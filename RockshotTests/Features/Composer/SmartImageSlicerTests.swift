@@ -2,9 +2,12 @@
 //  SmartImageSlicerTests.swift
 //  RockshotTests
 //
-//  Whitespace-valley cut accuracy on synthetic text-line bitmaps, page-count choice,
-//  band limits, and framed page geometry.
-//
+/**
+ * [INPUT]: 依赖 Rockshot 的 SmartImageSlicerService、SmartSliceModels 与 SlicePageRenderer。
+ * [OUTPUT]: 验证行能量、空白谷零断行切线精度、页数估算、比例与背景框渲染。
+ * [POS]: RockshotTests/Features/Composer 的长图切片算法单元测试。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import XCTest

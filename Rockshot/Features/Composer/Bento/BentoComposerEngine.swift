@@ -156,7 +156,7 @@ nonisolated enum BentoComposerEngine {
       for index in 0 ..< imageSizes.count {
         let x = padding + CGFloat(index) * (cellWidth + stepGutter)
         let rect = CGRect(x: x, y: padding, width: cellWidth, height: cellHeight)
-        cells.append(BentoCell(imageIndex: index, clipRect: rect, badge: .number(index + 1)))
+        cells.append(BentoCell(imageIndex: index, clipRect: rect, badge: showsBadges ? .number(index + 1) : nil))
         if index < imageSizes.count - 1 {
           connectors.append(CGRect(x: rect.maxX, y: padding, width: stepGutter, height: cellHeight))
         }

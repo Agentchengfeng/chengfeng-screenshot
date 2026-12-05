@@ -2,8 +2,12 @@
 //  ComposerTests.swift
 //  RockshotTests
 //
-//  Entry routing suggestion, numbered export, image IO and string wiring for the Composer studio.
-//
+/**
+ * [INPUT]: 依赖 Rockshot 的 CombineImagesLayout、ComposerImageIO、L10n.Composer 与 SmartSliceModels。
+ * [OUTPUT]: 验证选图分流建议、编号 PNG 写盘与本地化文案解析。
+ * [POS]: RockshotTests/Features/Composer 的入口路由与 IO 单元测试。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import XCTest

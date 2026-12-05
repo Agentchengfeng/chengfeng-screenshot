@@ -2,8 +2,12 @@
 //  BentoComposerTests.swift
 //  RockshotTests
 //
-//  Bento / before-after / step-flow rect layouts, badge assignment and rendered canvas geometry.
-//
+/**
+ * [INPUT]: 依赖 Rockshot 的 BentoComposerEngine、BentoModels 与 ComposerDrawing。
+ * [OUTPUT]: 验证六种 Bento / 前后对比 / 步骤流版式的矩形布局、角标显隐与离屏渲染结果。
+ * [POS]: RockshotTests/Features/Composer 的拼图单元测试，独立于界面运行。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import XCTest
@@ -147,6 +151,14 @@ final class BentoComposerTests: XCTestCase {
 
     XCTAssertEqual(BentoBadgeLabels.english, BentoBadgeLabels(before: "BEFORE", after: "AFTER"))
     XCTAssertEqual(BentoBadgeLabels.chinese, BentoBadgeLabels(before: "改版前", after: "改版后"))
+  }
+
+  func testStepFlowBadgesCanBeHidden() throws {
+    var hiddenStyle = style
+    hiddenStyle.showsBadges = false
+    let plan = try XCTUnwrap(BentoComposerEngine.layout(kind: .stepFlow, imageSizes: sizes(3), style: hiddenStyle))
+    XCTAssertEqual(plan.cells.map(\.badge), [nil, nil, nil])
+    XCTAssertEqual(plan.connectors.count, 2)
   }
 
   func testBentoKindsCarryNoBadges() throws {
