@@ -84,7 +84,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy File"
+            "value" : "Copy to Clipboard"
           }
         },
         "es" : {
@@ -132,7 +132,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "复制文件"
+            "value" : "自动复制到剪贴板"
           }
         },
         "zh-Hant" : {
@@ -155,7 +155,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy to clipboard automatically"
+            "value" : "Copy screenshots as images and recordings as files for instant ⌘V"
           }
         },
         "es" : {
@@ -203,7 +203,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自动复制到剪贴板"
+            "value" : "截图复制图像，录屏复制文件，可直接 ⌘V 粘贴"
           }
         },
         "zh-Hant" : {
@@ -226,7 +226,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Annotate Editor"
+            "value" : "Open Editor"
           }
         },
         "es" : {
@@ -274,13 +274,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开注释编辑器"
+            "value" : "立即打开编辑器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開注釋編輯器"
+            "value" : "開啟編輯器"
           }
         }
       }
@@ -297,7 +297,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open annotate editor after capture"
+            "value" : "Open screenshots in Annotate and recordings/GIFs in Editor"
           }
         },
         "es" : {
@@ -345,13 +345,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截取后打开标注编辑器"
+            "value" : "截图进入标注界面，录屏或 GIF 进入剪辑界面"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取後開啟標註編輯器"
+            "value" : "擷取或錄製後開啟編輯器"
           }
         }
       }
@@ -368,7 +368,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save"
+            "value" : "Save to Folder"
           }
         },
         "es" : {
@@ -416,7 +416,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "自动保存到文件夹"
           }
         },
         "zh-Hant" : {
@@ -439,7 +439,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save to export location"
+            "value" : "Save directly to your export folder; turn off to keep temporary"
           }
         },
         "es" : {
@@ -487,7 +487,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存到导出位置"
+            "value" : "直接保存到默认目录，关闭则仅暂存至悬浮预览"
           }
         },
         "zh-Hant" : {
@@ -510,7 +510,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Display overlay with quick actions"
+            "value" : "Show a corner preview card for quick copy, edit, or drag"
           }
         },
         "es" : {
@@ -558,7 +558,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过快速操作显示叠加"
+            "value" : "截取或录屏后在屏幕角落弹出预览，可一键复制、编辑或拖放"
           }
         },
         "zh-Hant" : {
@@ -4564,7 +4564,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tool selected when remembering the last tool is turned off"
+            "value" : "Used on first launch or when remembering the last drawing tool is off"
           }
         },
         "es" : {
@@ -4612,7 +4612,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭记住上次工具时使用的工具"
+            "value" : "首次打开或关闭“记住上次工具”时使用的默认标注工具"
           }
         },
         "zh-Hant" : {
@@ -4636,7 +4636,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Default Tool"
+            "value" : "Fallback Tool"
           }
         },
         "es" : {
@@ -4684,7 +4684,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "默认工具"
+            "value" : "默认标注工具"
           }
         },
         "zh-Hant" : {
@@ -9980,6 +9980,70 @@
         }
       }
     },
+    "preferences-capture.more-annotate-options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Editor Options (Interface & Drag Behavior)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多标注选项（界面显示与拖放行为）"
+          }
+        }
+      }
+    },
+    "preferences-capture.more-general-options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More General Options (Magnifier, Naming & App Windows)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多通用选项（放大镜、命名模板、窗口可见性）"
+          }
+        }
+      }
+    },
+    "preferences-capture.more-recording-options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Recording & Overlay Options (Studio, Effects, Keystrokes)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多录制与画面叠层选项（工作室模式、点击波纹、按键显示）"
+          }
+        }
+      }
+    },
+    "preferences-capture.more-screenshot-options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Screenshot Options"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多截图选项"
+          }
+        }
+      }
+    },
     "preferences-capture.ocr-link-detection-description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12926,7 +12990,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dim Non-Selected Area"
+            "value" : "Dim Outside Recording Area"
           }
         },
         "es" : {
@@ -12974,7 +13038,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "调暗未选定区域"
+            "value" : "暗化非录制区域"
           }
         },
         "zh-Hant" : {
@@ -13682,7 +13746,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记住最后一个区域"
+            "value" : "记住上次录制区域"
           }
         },
         "zh-Hant" : {
@@ -14415,7 +14479,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After Capture"
+            "value" : "After Capture & Recording"
           }
         },
         "es" : {
@@ -14463,7 +14527,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截取后"
+            "value" : "截取或录屏后"
           }
         },
         "zh-Hant" : {
@@ -15316,13 +15380,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记录行为"
+            "value" : "录制行为"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記錄行為"
+            "value" : "錄製行為"
           }
         }
       }
@@ -15469,6 +15533,22 @@
         }
       }
     },
+    "preferences-capture.section-recording-format-quality" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format & Quality"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格式与画质"
+          }
+        }
+      }
+    },
     "preferences-capture.section-recording-quality" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15611,6 +15691,22 @@
         }
       }
     },
+    "preferences-capture.section-screenshot-options" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Options"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图选项"
+          }
+        }
+      }
+    },
     "preferences-capture.section-screenshot-preset" : {
       "localizations" : {
         "de" : {
@@ -15748,6 +15844,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "捲動截圖"
+          }
+        }
+      }
+    },
+    "preferences-capture.section-selection-desktop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selection & Desktop"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选区与桌面"
           }
         }
       }

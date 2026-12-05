@@ -256,10 +256,25 @@ struct ShortcutsSettingsView: View {
       }
     }
 
+    if shortcutsEnabled {
+      PrefSection {
+        ForEach(KeyboardShortcutManager.coreGlobalKindsOrder, id: \.self) { kind in
+          coreShortcutRow(for: kind)
+        }
+      } header: {
+        ShortcutSectionHeader(
+          title: L10n.PreferencesShortcuts.coreGlobalSection,
+          help: L10n.PreferencesShortcuts.coreGlobalSectionDescription
+        )
+      } footer: {
+        Text(L10n.PreferencesShortcuts.coreGlobalSectionDescription)
+      }
+    }
+
     pageGroup(
       ShortcutsPage.globalPages,
       title: L10n.PreferencesShortcuts.globalSection,
-      help: L10n.PreferencesShortcuts.globalSectionDescription
+      help: L10n.PreferencesShortcuts.optionalGlobalHint
     )
     pageGroup(ShortcutsPage.inAppPages, title: L10n.PreferencesShortcuts.inAppSection)
 
@@ -360,6 +375,55 @@ struct ShortcutsSettingsView: View {
   }
 
   @ViewBuilder
+  private func coreShortcutRow(for kind: GlobalShortcutKind) -> some View {
+    let binding: Binding<ShortcutConfig?> = Binding(
+      get: { manager.shortcut(for: kind) },
+      set: { assignLocalGlobalState($0, for: kind) }
+    )
+    ShortcutRecorderView(
+      label: kind.displayName,
+      description: kind.shortcutDescription,
+      footnote: kind.shortcutFootnote,
+      shortcut: binding,
+      defaultShortcut: KeyboardShortcutManager.defaultBinding(for: kind),
+      isEnabled: globalEnabledBinding(for: kind),
+      validationIssue: globalValidationIssues[kind],
+      onSwap: swapAction(for: .global(kind)),
+      onShortcutChanged: { handleGlobalShortcutChange($0, for: kind) }
+    )
+  }
+
+  private func assignLocalGlobalState(_ config: ShortcutConfig?, for kind: GlobalShortcutKind) {
+    switch kind {
+    case .fullscreen: fullscreenShortcut = config
+    case .area: areaShortcut = config
+    case .repeatArea: repeatAreaShortcut = config
+    case .delayedCapture: delayedCaptureShortcut = config
+    case .delayedFullscreen: delayedFullscreenShortcut = config
+    case .areaAnnotate: areaAnnotateShortcut = config
+    case .activeWindow: activeWindowShortcut = config
+    case .scrollingCapture: scrollingCaptureShortcut = config
+    case .objectCutout: objectCutoutShortcut = config
+    case .ocr: ocrShortcut = config
+    case .translate: translateShortcut = config
+    case .smartElement: smartElementShortcut = config
+    case .recording: recordingShortcut = config
+    case .pauseResumeRecording: pauseResumeRecordingShortcut = config
+    case .togglePenRecording: togglePenRecordingShortcut = config
+    case .restartRecording: restartRecordingShortcut = config
+    case .deleteRecording: deleteRecordingShortcut = config
+    case .annotate: annotateShortcut = config
+    case .videoEditor: videoEditorShortcut = config
+    case .cloudUploads: cloudUploadsShortcut = config
+    case .shortcutList: shortcutListShortcut = config
+    case .pickColor: pickColorShortcut = config
+    case .measureScreen: measureScreenShortcut = config
+    case .history: historyShortcut = config
+    case .clipboard: clipboardShortcut = config
+    }
+  }
+
+  @ViewBuilder
   private var captureRows: some View {
     ShortcutRecorderView(
       label: L10n.Actions.captureFullscreen,
@@ -398,7 +462,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.captureRepeatArea,
       description: L10n.PreferencesShortcuts.captureRepeatAreaDescription,
       shortcut: $repeatAreaShortcut,
-      defaultShortcut: .defaultRepeatArea,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .repeatArea),
       validationIssue: globalValidationIssues[.repeatArea],
       onSwap: swapAction(for: .global(.repeatArea)),
@@ -442,7 +506,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.captureActiveWindow,
       description: L10n.PreferencesShortcuts.captureActiveWindowDescription,
       shortcut: $activeWindowShortcut,
-      defaultShortcut: .defaultActiveWindowCapture,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .activeWindow),
       validationIssue: globalValidationIssues[.activeWindow],
       onSwap: swapAction(for: .global(.activeWindow)),
@@ -486,7 +550,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Translate.actionTitle,
       description: L10n.Translate.shortcutDescription,
       shortcut: $translateShortcut,
-      defaultShortcut: .defaultTranslate,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .translate),
       validationIssue: globalValidationIssues[.translate],
       onSwap: swapAction(for: .global(.translate)),
@@ -497,7 +561,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.captureSmartElement,
       description: L10n.PreferencesShortcuts.smartElementCaptureDescription,
       shortcut: $smartElementShortcut,
-      defaultShortcut: .defaultSmartElement,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .smartElement),
       validationIssue: globalValidationIssues[.smartElement],
       onSwap: swapAction(for: .global(.smartElement)),
@@ -584,7 +648,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.openAnnotate,
       description: L10n.PreferencesShortcuts.openAnnotateDescription,
       shortcut: $annotateShortcut,
-      defaultShortcut: .defaultAnnotate,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .annotate),
       validationIssue: globalValidationIssues[.annotate],
       onSwap: swapAction(for: .global(.annotate)),
@@ -595,7 +659,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.openVideoEditor,
       description: L10n.PreferencesShortcuts.openVideoEditorDescription,
       shortcut: $videoEditorShortcut,
-      defaultShortcut: .defaultVideoEditor,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .videoEditor),
       validationIssue: globalValidationIssues[.videoEditor],
       onSwap: swapAction(for: .global(.videoEditor)),
@@ -606,7 +670,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.cloudUploads,
       description: L10n.PreferencesShortcuts.cloudUploadsDescription,
       shortcut: $cloudUploadsShortcut,
-      defaultShortcut: .defaultCloudUploads,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .cloudUploads),
       validationIssue: globalValidationIssues[.cloudUploads],
       onSwap: swapAction(for: .global(.cloudUploads)),
@@ -628,7 +692,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.measureScreen,
       description: L10n.PreferencesShortcuts.measureScreenDescription,
       shortcut: $measureScreenShortcut,
-      defaultShortcut: .defaultMeasureScreen,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .measureScreen),
       validationIssue: globalValidationIssues[.measureScreen],
       onSwap: swapAction(for: .global(.measureScreen)),
@@ -639,7 +703,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.showShortcutList,
       description: L10n.PreferencesShortcuts.shortcutListDescription,
       shortcut: $shortcutListShortcut,
-      defaultShortcut: .defaultShortcutList,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .shortcutList),
       validationIssue: globalValidationIssues[.shortcutList],
       onSwap: swapAction(for: .global(.shortcutList)),
@@ -653,7 +717,7 @@ struct ShortcutsSettingsView: View {
       label: L10n.Actions.openHistory,
       description: L10n.PreferencesShortcuts.openHistoryDescription,
       shortcut: $historyShortcut,
-      defaultShortcut: .defaultHistory,
+      defaultShortcut: nil,
       isEnabled: globalEnabledBinding(for: .history),
       validationIssue: globalValidationIssues[.history],
       onSwap: swapAction(for: .global(.history)),
@@ -864,17 +928,17 @@ struct ShortcutsSettingsView: View {
   private func resetCaptureSection(refresh: Bool = true) {
     fullscreenShortcut = .defaultFullscreen
     areaShortcut = .defaultArea
-    repeatAreaShortcut = .defaultRepeatArea
+    repeatAreaShortcut = nil
     delayedCaptureShortcut = nil
     delayedFullscreenShortcut = nil
     areaAnnotateShortcut = .defaultAreaAnnotate
-    activeWindowShortcut = .defaultActiveWindowCapture
+    activeWindowShortcut = nil
     areaApplicationCaptureShortcut = CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut
     scrollingCaptureShortcut = .defaultScrollingCapture
     objectCutoutShortcut = .defaultObjectCutout
     ocrShortcut = .defaultOCR
-    translateShortcut = .defaultTranslate
-    smartElementShortcut = .defaultSmartElement
+    translateShortcut = nil
+    smartElementShortcut = nil
 
     let captureKinds: [GlobalShortcutKind] = [
       .fullscreen, .area, .repeatArea, .delayedCapture, .delayedFullscreen, .areaAnnotate, .activeWindow, .scrollingCapture, .objectCutout, .ocr,
@@ -889,16 +953,16 @@ struct ShortcutsSettingsView: View {
 
     manager.setFullscreenShortcut(.defaultFullscreen)
     manager.setAreaShortcut(.defaultArea)
-    manager.setRepeatAreaShortcut(.defaultRepeatArea)
+    manager.setRepeatAreaShortcut(nil)
     manager.setDelayedCaptureShortcut(nil)
     manager.setDelayedFullscreenShortcut(nil)
     manager.setAreaAnnotateShortcut(.defaultAreaAnnotate)
-    manager.setActiveWindowShortcut(.defaultActiveWindowCapture)
+    manager.setActiveWindowShortcut(nil)
     manager.setScrollingCaptureShortcut(.defaultScrollingCapture)
     manager.setObjectCutoutShortcut(.defaultObjectCutout)
     manager.setOCRShortcut(.defaultOCR)
-    manager.setTranslateShortcut(.defaultTranslate)
-    manager.setSmartElementShortcut(.defaultSmartElement)
+    manager.setTranslateShortcut(nil)
+    manager.setSmartElementShortcut(nil)
     CaptureOverlayShortcutSettings.resetApplicationCaptureShortcut()
 
     if refresh {
@@ -948,12 +1012,12 @@ struct ShortcutsSettingsView: View {
   }
 
   private func resetToolsSection(refresh: Bool = true) {
-    annotateShortcut = .defaultAnnotate
-    videoEditorShortcut = .defaultVideoEditor
-    cloudUploadsShortcut = .defaultCloudUploads
-    shortcutListShortcut = .defaultShortcutList
+    annotateShortcut = nil
+    videoEditorShortcut = nil
+    cloudUploadsShortcut = nil
+    shortcutListShortcut = nil
     pickColorShortcut = nil
-    measureScreenShortcut = .defaultMeasureScreen
+    measureScreenShortcut = nil
 
     let toolsKinds: [GlobalShortcutKind] = [.annotate, .videoEditor, .cloudUploads, .shortcutList, .pickColor, .measureScreen]
     for kind in toolsKinds {
@@ -962,12 +1026,12 @@ struct ShortcutsSettingsView: View {
       globalValidationIssues.removeValue(forKey: kind)
     }
 
-    manager.setAnnotateShortcut(.defaultAnnotate)
-    manager.setVideoEditorShortcut(.defaultVideoEditor)
-    manager.setCloudUploadsShortcut(.defaultCloudUploads)
-    manager.setShortcutListShortcut(.defaultShortcutList)
+    manager.setAnnotateShortcut(nil)
+    manager.setVideoEditorShortcut(nil)
+    manager.setCloudUploadsShortcut(nil)
+    manager.setShortcutListShortcut(nil)
     manager.setPickColorShortcut(nil)
-    manager.setMeasureScreenShortcut(.defaultMeasureScreen)
+    manager.setMeasureScreenShortcut(nil)
 
     if refresh {
       manager.refreshShortcutRegistration()
@@ -976,11 +1040,11 @@ struct ShortcutsSettingsView: View {
   }
 
   private func resetHistorySection(refresh: Bool = true) {
-    historyShortcut = .defaultHistory
+    historyShortcut = nil
     globalShortcutEnabled[.history] = true
     manager.setShortcutEnabled(true, for: .history)
     globalValidationIssues.removeValue(forKey: .history)
-    manager.setHistoryShortcut(.defaultHistory)
+    manager.setHistoryShortcut(nil)
     clipboardShortcut = .defaultClipboard
     globalShortcutEnabled[.clipboard] = true
     manager.setShortcutEnabled(true, for: .clipboard)

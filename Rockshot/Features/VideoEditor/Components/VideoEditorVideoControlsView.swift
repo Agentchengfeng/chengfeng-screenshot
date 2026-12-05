@@ -287,10 +287,12 @@ struct VideoControlsView: View {
       .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut(.delete, modifiers: []) : nil)
       .tip(L10n.VideoEditor.deleteClipHint)
 
-      cutButton(icon: "plus.viewfinder", isDisabled: false) {
-        insertClipsViaPicker()
+      if !state.isGIF {
+        cutButton(icon: "plus.viewfinder", isDisabled: false) {
+          insertClipsViaPicker()
+        }
+        .tip(L10n.VideoEditor.addClipHint)
       }
-      .tip(L10n.VideoEditor.addClipHint)
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 6)

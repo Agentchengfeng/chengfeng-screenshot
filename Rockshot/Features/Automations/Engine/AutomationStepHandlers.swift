@@ -304,7 +304,7 @@ struct ShowQuickAccessStepHandler: AutomationStepHandler {
 }
 
 struct OpenAnnotateStepHandler: AutomationStepHandler {
-  func accepts(_: AutomationStepAction) -> Set<AutomationPayloadKind> { [.image] }
+  func accepts(_: AutomationStepAction) -> Set<AutomationPayloadKind> { AutomationPayloadKind.files }
 
   func run(
     _: AutomationStepAction,
@@ -314,7 +314,11 @@ struct OpenAnnotateStepHandler: AutomationStepHandler {
   ) async throws {
     guard let file = files.first else { throw AutomationStepError.noFile }
     state.retain([file])
-    environment.openAnnotate(file, quickAccessItemID: state.quickAccessItemIDs[file], sessionData: state.sessionData[file])
+    if state.kind(of: file) == .image {
+      environment.openAnnotate(file, quickAccessItemID: state.quickAccessItemIDs[file], sessionData: state.sessionData[file])
+    } else {
+      environment.openVideoEditor(file, quickAccessItemID: state.quickAccessItemIDs[file])
+    }
   }
 }
 

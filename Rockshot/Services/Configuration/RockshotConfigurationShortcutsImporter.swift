@@ -416,64 +416,6 @@ extension QuickAccessActionSlot {
 }
 
 @MainActor
-private extension KeyboardShortcutManager {
-  func setShortcut(_ config: ShortcutConfig?, for kind: GlobalShortcutKind) {
-    switch kind {
-    case .fullscreen:
-      setFullscreenShortcut(config)
-    case .area:
-      setAreaShortcut(config)
-    case .repeatArea:
-      setRepeatAreaShortcut(config)
-    case .areaAnnotate:
-      setAreaAnnotateShortcut(config)
-    case .activeWindow:
-      setActiveWindowShortcut(config)
-    case .scrollingCapture:
-      setScrollingCaptureShortcut(config)
-    case .recording:
-      setRecordingShortcut(config)
-    case .pauseResumeRecording:
-      setPauseResumeRecordingShortcut(config)
-    case .togglePenRecording:
-      setTogglePenRecordingShortcut(config)
-    case .restartRecording:
-      setRestartRecordingShortcut(config)
-    case .deleteRecording:
-      setDeleteRecordingShortcut(config)
-    case .delayedCapture:
-      setDelayedCaptureShortcut(config)
-    case .delayedFullscreen:
-      setDelayedFullscreenShortcut(config)
-    case .annotate:
-      setAnnotateShortcut(config)
-    case .videoEditor:
-      setVideoEditorShortcut(config)
-    case .cloudUploads:
-      setCloudUploadsShortcut(config)
-    case .shortcutList:
-      setShortcutListShortcut(config)
-    case .ocr:
-      setOCRShortcut(config)
-    case .translate:
-      setTranslateShortcut(config)
-    case .smartElement:
-      setSmartElementShortcut(config)
-    case .objectCutout:
-      setObjectCutoutShortcut(config)
-    case .history:
-      setHistoryShortcut(config)
-    case .clipboard:
-      setClipboardShortcut(config)
-    case .pickColor:
-      setPickColorShortcut(config)
-    case .measureScreen:
-      setMeasureScreenShortcut(config)
-    }
-  }
-}
-
-@MainActor
 private extension AnnotateShortcutManager {
   func setShortcut(_ config: ShortcutConfig?, for kind: AnnotateActionShortcutKind) {
     switch kind {

@@ -2,10 +2,7 @@
 //  RecordingStatusBarView.swift
 //  Rockshot
 //
-//  Status bar shown during active recording with timer and controls
-//  Styled to match Apple's native macOS recording toolbar aesthetic
-//
-//  Layout: [≡] | [● 00:00:00] | [⏸] [✏️] | [↺] | [🗑] | [Stop]
+//  Live recording control bar with status dot, timer, pause/annotate/restart/discard, and iconic red stop CTA.
 //
 
 import AppKit
@@ -13,8 +10,6 @@ import SwiftUI
 
 // MARK: - AppKit anchor reporter
 
-/// A transparent AppKit node is used instead of a SwiftUI PreferenceKey because native Liquid
-/// Glass can isolate preferences emitted from descendants of a glass control/container.
 private final class RecordingToolbarAnchorReportingView: NSView {
   var onLayout: ((CGFloat) -> Void)?
   private var lastReportedCenterX: CGFloat?
@@ -75,30 +70,33 @@ struct RecordingStatusBarView: View {
 
   @State private var indicatorOpacity: Double = 1.0
 
-  /// Show the audio waveform only when it accurately describes the recording:
-  /// microphone is being captured and the output supports audio (GIF has none).
   private var shouldShowWaveform: Bool {
     state.captureMicrophone && state.outputMode != .gif
   }
 
   var body: some View {
     HStack(spacing: ToolbarConstants.itemSpacing) {
-      // Drag handle (visual only — drag handled by NSWindow)
+      // Drag grip with cursor affordance
       Image(systemName: "line.3.horizontal")
         .font(.system(size: 10, weight: .bold))
-        .foregroundColor(.primary.opacity(0.3))
-        .frame(width: 20, height: 20)
+        .foregroundColor(.primary.opacity(0.35))
+        .frame(width: 20, height: 24)
+        .onHover { hovering in
+          if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+        }
 
       RecordingToolbarDivider()
 
-      // Recording indicator (pulsing red dot) + Timer
-      HStack(spacing: 8) {
+      // Live Recording Indicator + Monospaced Timer + optional GIF badge
+      HStack(spacing: 7) {
         Circle()
-          .fill(.red)
+          .fill(recorder.isPaused ? Color.orange : Color(nsColor: .systemRed))
           .frame(width: 8, height: 8)
-          .opacity(recorder.isPaused ? 0.4 : indicatorOpacity)
+          .opacity(recorder.isPaused ? 0.9 : indicatorOpacity)
           .animation(
-            .easeInOut(duration: 0.8).repeatForever(autoreverses: true),
+            recorder.isPaused
+              ? .default
+              : .easeInOut(duration: 0.75).repeatForever(autoreverses: true),
             value: indicatorOpacity
           )
           .onAppear { indicatorOpacity = 0.3 }
@@ -109,34 +107,51 @@ struct RecordingStatusBarView: View {
           )
 
         Text(recorder.formattedDuration)
-          .font(.system(size: 13, weight: .medium, design: .monospaced))
-          .foregroundColor(recorder.isPaused ? .primary.opacity(0.5) : .primary)
+          .font(.system(size: 13, weight: .semibold, design: .monospaced))
+          .monospacedDigit()
+          .foregroundColor(recorder.isPaused ? .primary.opacity(0.55) : .primary)
+
+        if state.outputMode == .gif {
+          Text(L10n.RecordingToolbar.outputGIF)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(Capsule().fill(Color.orange))
+        }
       }
-      .padding(.horizontal, 8)
+      .padding(.horizontal, 6)
 
       RecordingToolbarDivider()
 
-      // Pause/Resume button
+      // Pause / Resume button
       ToolbarIconButton(
         systemName: recorder.isPaused ? "play.fill" : "pause.fill",
-        action: { recorder.togglePause() },
+        action: {
+          NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+          recorder.togglePause()
+        },
         accessibilityLabel: recorder.isPaused
           ? L10n.RecordingToolbar.resumeRecording
-          : L10n.RecordingToolbar.pauseRecording
+          : L10n.RecordingToolbar.pauseRecording,
+        isActive: recorder.isPaused,
+        activeTint: .orange
       )
 
-      // Annotate toggle button
-      // Keep the reporter as a sibling of the button so its AppKit frame is the actual trigger
-      // frame, independent of the button's native Liquid Glass subtree.
+      // Live Annotate toggle button
       ZStack {
         ToolbarIconButton(
           systemName: annotationState.isAnnotationEnabled
             ? "pencil.tip.crop.circle.fill"
             : "pencil.tip.crop.circle",
-          action: { annotationState.isAnnotationEnabled.toggle() },
+          action: {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+            annotationState.isAnnotationEnabled.toggle()
+          },
           accessibilityLabel: annotationState.isAnnotationEnabled
             ? L10n.RecordingToolbar.disableAnnotations
-            : L10n.RecordingToolbar.enableAnnotations
+            : L10n.RecordingToolbar.enableAnnotations,
+          isActive: annotationState.isAnnotationEnabled
         )
 
         RecordingToolbarAnchorReporter { centerX in
@@ -159,30 +174,26 @@ struct RecordingStatusBarView: View {
         accessibilityLabel: L10n.RecordingToolbar.restartRecording
       )
 
-      // Delete button
+      // Discard / Delete button
       ToolbarIconButton(
         systemName: "trash",
         action: onDelete,
-        accessibilityLabel: L10n.RecordingToolbar.deleteRecording
+        accessibilityLabel: L10n.RecordingToolbar.deleteRecording,
+        hoverTint: .red
       )
 
       RecordingToolbarDivider()
 
-      // Stop button (native text style)
-      Button(action: onStop) {
-        Text(L10n.RecordingToolbar.stop)
-      }
-      .buttonStyle(StopButtonStyle())
-      .fixedSize()
-      .accessibilityLabel(L10n.RecordingToolbar.stopRecordingAccessibility(recorder.formattedDuration))
-      .accessibilityHint(L10n.RecordingToolbar.stopRecordingHint)
+      // Iconic Stop button (red circular badge with stop square)
+      RecordingStopIconButton(action: onStop)
+        .tip(L10n.RecordingToolbar.stopRecordingHint)
+        .accessibilityLabel(L10n.RecordingToolbar.stopRecordingAccessibility(recorder.formattedDuration))
+        .accessibilityHint(L10n.RecordingToolbar.stopRecordingHint)
     }
     .padding(.horizontal, ToolbarConstants.horizontalPadding)
     .padding(.vertical, ToolbarConstants.verticalPadding)
     .liquidGlassGroup(spacing: ToolbarConstants.itemSpacing)
     .background {
-      // Hidden entirely (not just faded) when no mic audio is captured so the
-      // TimelineView animation stops too.
       if shouldShowWaveform {
         RecordingWaveformView(
           level: audioLevelMeter.level,
@@ -196,17 +207,4 @@ struct RecordingStatusBarView: View {
     .accessibilityElement(children: .contain)
     .accessibilityLabel(L10n.RecordingToolbar.statusBarAccessibility)
   }
-}
-
-#Preview {
-  RecordingStatusBarView(
-    recorder: ScreenRecordingManager.shared,
-    audioLevelMeter: ScreenRecordingManager.shared.audioLevelMeter,
-    annotationState: RecordingAnnotationState(),
-    state: RecordingToolbarState(),
-    onDelete: {},
-    onRestart: {},
-    onStop: {}
-  )
-  .padding()
 }

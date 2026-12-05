@@ -39470,7 +39470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open in Annotate"
+            "value": "Open Editor"
           }
         },
         "es": {
@@ -39518,13 +39518,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Annotate 中打开"
+            "value": "打开编辑器"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Annotate 中打開"
+            "value": "開啟編輯器"
           }
         }
       }

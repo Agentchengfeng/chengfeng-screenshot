@@ -2,8 +2,7 @@
 //  ToolbarMicToggleButton.swift
 //  Rockshot
 //
-//  Microphone input menu button for the recording toolbar
-//  Styled to match Apple's native macOS recording toolbar
+//  Microphone input popover control for the recording toolbar (avoids AppKit Menu rendering dropouts).
 //
 
 import AVFoundation
@@ -12,56 +11,45 @@ import SwiftUI
 struct ToolbarMicToggleButton: View {
   @ObservedObject var state: RecordingToolbarState
   @State private var isHovered = false
+  @State private var showPopover = false
   @State private var showPermissionDeniedAlert = false
+  @State private var cachedDevices: [RecordingMicrophoneDevice] = []
 
-  private var systemName: String {
-    state.captureMicrophone ? "mic.fill" : "mic.slash.fill"
+  private var isGIFMode: Bool { state.outputMode == .gif }
+
+  private var isEffectivelyActive: Bool {
+    !isGIFMode && state.captureMicrophone
   }
 
-  private var accessibilityLabel: String {
-    L10n.Microphone.options
+  private var systemName: String {
+    isEffectivelyActive ? "mic.fill" : "mic.slash"
   }
 
   private var tooltipText: String {
-    state.captureMicrophone ? L10n.Microphone.on : L10n.Microphone.off
+    if isGIFMode { return L10n.RecordingToolbar.gifNoAudioHint }
+    return state.captureMicrophone ? L10n.Microphone.on : L10n.Microphone.off
   }
 
   var body: some View {
-    Menu {
-      Button {
-        selectNoMicrophone()
-      } label: {
-        menuItemLabel(
-          title: L10n.Microphone.doNotUse,
-          isSelected: !state.captureMicrophone
-        )
-      }
-
-      Divider()
-
-      ForEach(microphoneMenuDevices) { device in
-        Button {
-          selectMicrophoneDevice(device)
-        } label: {
-          menuItemLabel(
-            title: device.displayName,
-            isSelected: state.captureMicrophone && state.microphoneDeviceID == device.id
-          )
-        }
-      }
+    Button {
+      guard !isGIFMode else { return }
+      refreshDevices()
+      showPopover.toggle()
     } label: {
-      micButtonLabel
+      ToolbarIconButtonLabel(
+        systemName: systemName,
+        isHovered: !isGIFMode && (isHovered || showPopover),
+        isActive: isEffectivelyActive,
+        isMutedOrDimmed: isGIFMode || !state.captureMicrophone
+      )
     }
-    .menuStyle(.borderlessButton)
-    .menuIndicator(.hidden)
     .buttonStyle(.plain)
-    .frame(
-      width: ToolbarConstants.iconButtonSize,
-      height: ToolbarConstants.iconButtonSize
-    )
     .onHover { isHovered = $0 }
+    .popover(isPresented: $showPopover, arrowEdge: .bottom) {
+      micPopoverContent
+    }
     .tip(tooltipText)
-    .accessibilityLabel(accessibilityLabel)
+    .accessibilityLabel(L10n.Microphone.options)
     .accessibilityHint(L10n.Microphone.chooseInput)
     .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
       Button(L10n.Common.openSystemSettings) {
@@ -73,27 +61,63 @@ struct ToolbarMicToggleButton: View {
     }
   }
 
-  private var microphoneMenuDevices: [RecordingMicrophoneDevice] {
-    RecordingMicrophoneDeviceProvider.availableDevices(
+  private var micPopoverContent: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      popoverRow(
+        title: L10n.Microphone.doNotUse,
+        isSelected: !state.captureMicrophone
+      ) {
+        selectNoMicrophone()
+        showPopover = false
+      }
+
+      if !cachedDevices.isEmpty {
+        Divider()
+        ForEach(cachedDevices) { device in
+          popoverRow(
+            title: device.displayName,
+            isSelected: state.captureMicrophone && state.microphoneDeviceID == device.id
+          ) {
+            selectMicrophoneDevice(device)
+            showPopover = false
+          }
+        }
+      }
+    }
+    .padding(10)
+    .frame(width: 240)
+  }
+
+  private func popoverRow(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack(spacing: 8) {
+        Text(title)
+          .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+          .foregroundColor(isSelected ? .accentColor : .primary)
+          .lineLimit(1)
+        Spacer()
+        if isSelected {
+          Image(systemName: "checkmark")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundColor(.accentColor)
+        }
+      }
+      .padding(.horizontal, 8)
+      .padding(.vertical, 5)
+      .background(
+        RoundedRectangle(cornerRadius: Radius.controlS, style: .continuous)
+          .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func refreshDevices() {
+    cachedDevices = RecordingMicrophoneDeviceProvider.availableDevices(
       selectedDeviceID: state.microphoneDeviceID
     )
     .filter { !$0.isUnavailable }
-  }
-
-  private var micButtonLabel: some View {
-    ToolbarIconButtonLabel(
-      systemName: systemName,
-      isHovered: isHovered
-    )
-  }
-
-  @ViewBuilder
-  private func menuItemLabel(title: String, isSelected: Bool) -> some View {
-    if isSelected {
-      Label(title, systemImage: "checkmark")
-    } else {
-      Text(title)
-    }
   }
 
   private func selectNoMicrophone() {
@@ -135,13 +159,4 @@ struct ToolbarMicToggleButton: View {
       NSWorkspace.shared.open(url)
     }
   }
-}
-
-#Preview {
-  HStack(spacing: 4) {
-    ToolbarMicToggleButton(state: RecordingToolbarState())
-  }
-  .padding(10)
-  .background(.ultraThinMaterial)
-  .clipShape(Radius.rect(Radius.card))
 }

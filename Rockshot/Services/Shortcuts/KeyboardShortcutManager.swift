@@ -746,6 +746,176 @@ final class KeyboardShortcutManager {
   private var fnLocalMonitor: Any?
 
   // Hotkey IDs
+  /// Optional global shortcuts left unbound by default (Occam's razor) so only
+  /// the 8 high-frequency global combos (⌘⇧1–7 + ⌘⇧V) claim system-wide hotkeys.
+  static let occamOptionalGlobalKinds: Set<GlobalShortcutKind> = [
+    .pauseResumeRecording,
+    .togglePenRecording,
+    .restartRecording,
+    .deleteRecording,
+    .delayedCapture,
+    .delayedFullscreen,
+    .pickColor,
+    .annotate,
+    .videoEditor,
+    .history,
+    .shortcutList,
+    .cloudUploads,
+    .activeWindow,
+    .repeatArea,
+    .smartElement,
+    .translate,
+    .measureScreen,
+  ]
+
+  /// Ordered core global shortcuts shown prominently in Shortcuts Preferences.
+  static let coreGlobalKindsOrder: [GlobalShortcutKind] = [
+    .objectCutout,
+    .ocr,
+    .fullscreen,
+    .area,
+    .recording,
+    .scrollingCapture,
+    .areaAnnotate,
+    .clipboard,
+  ]
+
+  static func defaultBinding(for kind: GlobalShortcutKind) -> ShortcutConfig? {
+    guard !occamOptionalGlobalKinds.contains(kind) else { return nil }
+    return factoryDefaultConfig(for: kind)
+  }
+
+  static func factoryDefaultConfig(for kind: GlobalShortcutKind) -> ShortcutConfig {
+    switch kind {
+    case .fullscreen: return .defaultFullscreen
+    case .area: return .defaultArea
+    case .repeatArea: return .defaultRepeatArea
+    case .areaAnnotate: return .defaultAreaAnnotate
+    case .activeWindow: return .defaultActiveWindowCapture
+    case .scrollingCapture: return .defaultScrollingCapture
+    case .recording: return .defaultRecording
+    case .pauseResumeRecording: return .defaultPauseResumeRecording
+    case .togglePenRecording: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .restartRecording: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .deleteRecording: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .delayedCapture: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .delayedFullscreen: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .annotate: return .defaultAnnotate
+    case .videoEditor: return .defaultVideoEditor
+    case .cloudUploads: return .defaultCloudUploads
+    case .shortcutList: return .defaultShortcutList
+    case .ocr: return .defaultOCR
+    case .smartElement: return .defaultSmartElement
+    case .objectCutout: return .defaultObjectCutout
+    case .history: return .defaultHistory
+    case .clipboard: return .defaultClipboard
+    case .pickColor: return ShortcutConfig(keyCode: 0, modifiers: 0)
+    case .measureScreen: return .defaultMeasureScreen
+    case .translate: return .defaultTranslate
+    }
+  }
+
+  private func storageKey(for kind: GlobalShortcutKind) -> String {
+    switch kind {
+    case .fullscreen: return fullscreenShortcutKey
+    case .area: return areaShortcutKey
+    case .repeatArea: return repeatAreaShortcutKey
+    case .areaAnnotate: return areaAnnotateShortcutKey
+    case .activeWindow: return activeWindowShortcutKey
+    case .scrollingCapture: return scrollingCaptureShortcutKey
+    case .recording: return recordingShortcutKey
+    case .pauseResumeRecording: return pauseResumeRecordingShortcutKey
+    case .togglePenRecording: return togglePenRecordingShortcutKey
+    case .restartRecording: return restartRecordingShortcutKey
+    case .deleteRecording: return deleteRecordingShortcutKey
+    case .delayedCapture: return delayedCaptureShortcutKey
+    case .delayedFullscreen: return delayedFullscreenShortcutKey
+    case .annotate: return annotateShortcutKey
+    case .videoEditor: return videoEditorShortcutKey
+    case .cloudUploads: return cloudUploadsShortcutKey
+    case .shortcutList: return shortcutListShortcutKey
+    case .ocr: return ocrShortcutKey
+    case .smartElement: return smartElementShortcutKey
+    case .objectCutout: return objectCutoutShortcutKey
+    case .history: return historyShortcutKey
+    case .clipboard: return clipboardShortcutKey
+    case .pickColor: return pickColorShortcutKey
+    case .measureScreen: return measureScreenShortcutKey
+    case .translate: return translateShortcutKey
+    }
+  }
+
+  func setShortcut(_ config: ShortcutConfig?, for kind: GlobalShortcutKind) {
+    switch kind {
+    case .fullscreen: setFullscreenShortcut(config)
+    case .area: setAreaShortcut(config)
+    case .repeatArea: setRepeatAreaShortcut(config)
+    case .areaAnnotate: setAreaAnnotateShortcut(config)
+    case .activeWindow: setActiveWindowShortcut(config)
+    case .scrollingCapture: setScrollingCaptureShortcut(config)
+    case .recording: setRecordingShortcut(config)
+    case .pauseResumeRecording: setPauseResumeRecordingShortcut(config)
+    case .togglePenRecording: setTogglePenRecordingShortcut(config)
+    case .restartRecording: setRestartRecordingShortcut(config)
+    case .deleteRecording: setDeleteRecordingShortcut(config)
+    case .delayedCapture: setDelayedCaptureShortcut(config)
+    case .delayedFullscreen: setDelayedFullscreenShortcut(config)
+    case .annotate: setAnnotateShortcut(config)
+    case .videoEditor: setVideoEditorShortcut(config)
+    case .cloudUploads: setCloudUploadsShortcut(config)
+    case .shortcutList: setShortcutListShortcut(config)
+    case .ocr: setOCRShortcut(config)
+    case .smartElement: setSmartElementShortcut(config)
+    case .objectCutout: setObjectCutoutShortcut(config)
+    case .history: setHistoryShortcut(config)
+    case .clipboard: setClipboardShortcut(config)
+    case .pickColor: setPickColorShortcut(config)
+    case .measureScreen: setMeasureScreenShortcut(config)
+    case .translate: setTranslateShortcut(config)
+    }
+  }
+
+  /// Resets every global shortcut to the Occam's razor default set (8 active, 17 unbound).
+  func resetToDefaults() {
+    mutateShortcutRegistration {
+      disabledShortcuts = []
+      saveDisabledShortcuts()
+      clearedShortcuts = Self.occamOptionalGlobalKinds
+      for kind in GlobalShortcutKind.allCases {
+        let defaultValue = Self.factoryDefaultConfig(for: kind)
+        switch kind {
+        case .fullscreen: fullscreenShortcut = defaultValue
+        case .area: areaShortcut = defaultValue
+        case .repeatArea: repeatAreaShortcut = defaultValue
+        case .areaAnnotate: areaAnnotateShortcut = defaultValue
+        case .activeWindow: activeWindowShortcut = defaultValue
+        case .scrollingCapture: scrollingCaptureShortcut = defaultValue
+        case .recording: recordingShortcut = defaultValue
+        case .pauseResumeRecording: pauseResumeRecordingShortcut = defaultValue
+        case .togglePenRecording: togglePenRecordingShortcut = defaultValue
+        case .restartRecording: restartRecordingShortcut = defaultValue
+        case .deleteRecording: deleteRecordingShortcut = defaultValue
+        case .delayedCapture: delayedCaptureShortcut = defaultValue
+        case .delayedFullscreen: delayedFullscreenShortcut = defaultValue
+        case .annotate: annotateShortcut = defaultValue
+        case .videoEditor: videoEditorShortcut = defaultValue
+        case .cloudUploads: cloudUploadsShortcut = defaultValue
+        case .shortcutList: shortcutListShortcut = defaultValue
+        case .ocr: ocrShortcut = defaultValue
+        case .smartElement: smartElementShortcut = defaultValue
+        case .objectCutout: objectCutoutShortcut = defaultValue
+        case .history: historyShortcut = defaultValue
+        case .clipboard: clipboardShortcut = defaultValue
+        case .pickColor: pickColorShortcut = defaultValue
+        case .measureScreen: measureScreenShortcut = defaultValue
+        case .translate: translateShortcut = defaultValue
+        }
+      }
+      saveClearedShortcuts()
+      saveShortcuts()
+    }
+  }
+
   private let fullscreenHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4631), id: 1)  // "ZSF1"
   private let areaHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4632), id: 2)  // "ZSF2"
   private let scrollingCaptureHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4633), id: 3)  // "ZSF3"
@@ -836,6 +1006,7 @@ final class KeyboardShortcutManager {
     loadDisabledShortcuts()
     loadClearedShortcuts()
     seedDefaultClearedShortcutsOnFirstLaunchIfNeeded()
+    migrateToOccamShortcutDefaultsIfNeeded()
     unbindNewDefaultIfTaken(
       kind: .translate,
       storageKey: translateShortcutKey,
@@ -899,6 +1070,7 @@ final class KeyboardShortcutManager {
     }
 
     updateFnMonitors()
+    NotificationCenter.default.post(name: .globalShortcutsDidChange, object: nil)
   }
 
   /// Re-register shortcuts when a recording session starts or ends so
@@ -1548,44 +1720,44 @@ final class KeyboardShortcutManager {
     clearedShortcuts = Set(rawValues.compactMap(GlobalShortcutKind.init(rawValue:)))
   }
 
-  /// Ensure new optional-by-default shortcuts ship as unbound on a clean install,
+  /// Ensure all optional-by-default shortcuts ship as unbound on a clean install,
   /// without overriding any user-configured value once they have been touched.
   private func seedDefaultClearedShortcutsOnFirstLaunchIfNeeded() {
     var didMutate = false
-    if UserDefaults.standard.data(forKey: pauseResumeRecordingShortcutKey) == nil,
-       !clearedShortcuts.contains(.pauseResumeRecording) {
-      clearedShortcuts.insert(.pauseResumeRecording)
-      didMutate = true
+    for kind in Self.occamOptionalGlobalKinds {
+      if UserDefaults.standard.data(forKey: storageKey(for: kind)) == nil,
+         !clearedShortcuts.contains(kind) {
+        clearedShortcuts.insert(kind)
+        didMutate = true
+      }
     }
-    if UserDefaults.standard.data(forKey: togglePenRecordingShortcutKey) == nil,
-       !clearedShortcuts.contains(.togglePenRecording) {
-      clearedShortcuts.insert(.togglePenRecording)
-      didMutate = true
+    if didMutate {
+      saveClearedShortcuts()
     }
-    if UserDefaults.standard.data(forKey: restartRecordingShortcutKey) == nil,
-       !clearedShortcuts.contains(.restartRecording) {
-      clearedShortcuts.insert(.restartRecording)
-      didMutate = true
-    }
-    if UserDefaults.standard.data(forKey: deleteRecordingShortcutKey) == nil,
-       !clearedShortcuts.contains(.deleteRecording) {
-      clearedShortcuts.insert(.deleteRecording)
-      didMutate = true
-    }
-    if UserDefaults.standard.data(forKey: delayedCaptureShortcutKey) == nil,
-       !clearedShortcuts.contains(.delayedCapture) {
-      clearedShortcuts.insert(.delayedCapture)
-      didMutate = true
-    }
-    if UserDefaults.standard.data(forKey: delayedFullscreenShortcutKey) == nil,
-       !clearedShortcuts.contains(.delayedFullscreen) {
-      clearedShortcuts.insert(.delayedFullscreen)
-      didMutate = true
-    }
-    if UserDefaults.standard.data(forKey: pickColorShortcutKey) == nil,
-       !clearedShortcuts.contains(.pickColor) {
-      clearedShortcuts.insert(.pickColor)
-      didMutate = true
+  }
+
+  /// One-time migration for existing installs: release untouched legacy secondary
+  /// global shortcuts (⌘⇧A/E/H/K/L/9, ⌃⌘⇧4, ⌥⇧2/4/M) so they no longer hijack
+  /// other apps, while preserving any custom combo explicitly chosen by the user.
+  private func migrateToOccamShortcutDefaultsIfNeeded() {
+    guard !UserDefaults.standard.bool(forKey: PreferencesKeys.shortcutsOccamMigrationV1) else { return }
+    UserDefaults.standard.set(true, forKey: PreferencesKeys.shortcutsOccamMigrationV1)
+
+    let newlyOptional: [GlobalShortcutKind] = [
+      .annotate, .videoEditor, .history, .shortcutList, .cloudUploads,
+      .activeWindow, .repeatArea, .smartElement, .translate, .measureScreen,
+    ]
+    let decoder = JSONDecoder()
+    var didMutate = false
+    for kind in newlyOptional where !clearedShortcuts.contains(kind) {
+      let key = storageKey(for: kind)
+      let storedConfig = UserDefaults.standard.data(forKey: key)
+        .flatMap { try? decoder.decode(ShortcutConfig.self, from: $0) }
+      if storedConfig == nil || storedConfig == Self.factoryDefaultConfig(for: kind) {
+        clearedShortcuts.insert(kind)
+        UserDefaults.standard.removeObject(forKey: key)
+        didMutate = true
+      }
     }
     if didMutate {
       saveClearedShortcuts()

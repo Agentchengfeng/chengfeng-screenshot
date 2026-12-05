@@ -5243,13 +5243,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "记录"
+            "value": "录制"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "記錄"
+            "value": "錄製"
           }
         }
       }
@@ -9229,6 +9229,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "≤6 MB · ≤300 幀 · 640px 寬 · 15 FPS · 自動合併靜止幀"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-no-audio-hint": {
+      "comment": "Tooltip shown on mic and system audio toggles when GIF output is selected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio is not recorded in GIF mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 模式不录制音频"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 模式不錄製音訊"
           }
         }
       }

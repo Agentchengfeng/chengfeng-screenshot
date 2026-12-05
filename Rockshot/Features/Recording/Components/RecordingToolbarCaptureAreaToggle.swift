@@ -2,8 +2,7 @@
 //  ToolbarCaptureAreaToggle.swift
 //  Rockshot
 //
-//  Toggle button for switching between area selection and fullscreen capture
-//  Styled to match Apple's native macOS recording toolbar
+//  Segmented capture mode buttons (fullscreen / area / application window) with stable selection & hover chrome.
 //
 
 import SwiftUI
@@ -26,77 +25,54 @@ struct ToolbarCaptureAreaToggle: View {
 
   var body: some View {
     HStack(spacing: ToolbarConstants.groupSpacing) {
-      // Fullscreen capture button
-      Button {
-        state.captureMode = .fullscreen
-        state.onCaptureModeChanged?(.fullscreen)
-      } label: {
-        Image(systemName: "rectangle.inset.filled")
-          .font(.system(size: ToolbarConstants.iconSize, weight: .medium))
-          .foregroundColor(.primary.opacity(isSelected(.fullscreen) ? 1.0 : 0.5))
-          .frame(
-            width: ToolbarConstants.iconButtonSize,
-            height: ToolbarConstants.iconButtonSize
-          )
-          .liquidGlassChrome(shape: ToolbarConstants.buttonShape, isVisible: isFullscreenHovered)
-          .animation(LiquidGlassTokens.hoverSpring, value: isFullscreenHovered)
-      }
-      .buttonStyle(.plain)
-      .onHover { isFullscreenHovered = $0 }
-      .tip(L10n.RecordingToolbar.fullscreenCapture)
-      .accessibilityLabel(L10n.RecordingToolbar.fullscreenCapture)
-      .accessibilityAddTraits(isSelected(.fullscreen) ? .isSelected : [])
+      modeButton(
+        mode: .fullscreen,
+        systemName: "rectangle.inset.filled",
+        tooltip: L10n.RecordingToolbar.fullscreenCapture,
+        accessibilityLabel: L10n.RecordingToolbar.fullscreenCapture,
+        isHovered: $isFullscreenHovered
+      )
 
-      // Area selection button
-      Button {
-        state.captureMode = .area
-        state.onCaptureModeChanged?(.area)
-      } label: {
-        Image(systemName: "rectangle.dashed")
-          .font(.system(size: ToolbarConstants.iconSize, weight: .medium))
-          .foregroundColor(.primary.opacity(isSelected(.area) ? 1.0 : 0.5))
-          .frame(
-            width: ToolbarConstants.iconButtonSize,
-            height: ToolbarConstants.iconButtonSize
-          )
-          .liquidGlassChrome(shape: ToolbarConstants.buttonShape, isVisible: isAreaHovered)
-          .animation(LiquidGlassTokens.hoverSpring, value: isAreaHovered)
-      }
-      .buttonStyle(.plain)
-      .onHover { isAreaHovered = $0 }
-      .tip(L10n.RecordingToolbar.areaSelection)
-      .accessibilityLabel(L10n.RecordingToolbar.areaSelectionCapture)
-      .accessibilityAddTraits(isSelected(.area) ? .isSelected : [])
+      modeButton(
+        mode: .area,
+        systemName: "rectangle.dashed",
+        tooltip: L10n.RecordingToolbar.areaSelection,
+        accessibilityLabel: L10n.RecordingToolbar.areaSelectionCapture,
+        isHovered: $isAreaHovered
+      )
 
-      // Application window button
-      Button {
-        state.captureMode = .application
-        state.onCaptureModeChanged?(.application)
-      } label: {
-        Image(systemName: "square.on.square")
-          .font(.system(size: ToolbarConstants.iconSize, weight: .medium))
-          .foregroundColor(.primary.opacity(isSelected(.application) ? 1.0 : 0.5))
-          .frame(
-            width: ToolbarConstants.iconButtonSize,
-            height: ToolbarConstants.iconButtonSize
-          )
-          .liquidGlassChrome(shape: ToolbarConstants.buttonShape, isVisible: isApplicationHovered)
-          .animation(LiquidGlassTokens.hoverSpring, value: isApplicationHovered)
-      }
-      .buttonStyle(.plain)
-      .onHover { isApplicationHovered = $0 }
-      .tip(L10n.PreferencesShortcuts.applicationRecordingTitle)
-      .accessibilityLabel(L10n.PreferencesShortcuts.applicationRecordingTitle)
-      .accessibilityAddTraits(isSelected(.application) ? .isSelected : [])
+      modeButton(
+        mode: .application,
+        systemName: "square.on.square",
+        tooltip: L10n.PreferencesShortcuts.applicationRecordingTitle,
+        accessibilityLabel: L10n.PreferencesShortcuts.applicationRecordingTitle,
+        isHovered: $isApplicationHovered
+      )
     }
   }
-}
 
-#Preview {
-  HStack(spacing: 4) {
-    ToolbarCaptureAreaToggle(state: RecordingToolbarState())
+  private func modeButton(
+    mode: RecordingCaptureMode,
+    systemName: String,
+    tooltip: String,
+    accessibilityLabel: String,
+    isHovered: Binding<Bool>
+  ) -> some View {
+    let selected = isSelected(mode)
+    return Button {
+      state.captureMode = mode
+      state.onCaptureModeChanged?(mode)
+    } label: {
+      ToolbarIconButtonLabel(
+        systemName: systemName,
+        isHovered: isHovered.wrappedValue,
+        isActive: selected
+      )
+    }
+    .buttonStyle(.plain)
+    .onHover { isHovered.wrappedValue = $0 }
+    .tip(tooltip)
+    .accessibilityLabel(accessibilityLabel)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
-  .padding(10)
-  .background(.ultraThinMaterial)
-  .clipShape(Radius.rect(Radius.card))
 }

@@ -58,7 +58,7 @@ enum RecordingToolbarPreferences {
     guard let qualityString = defaults.string(forKey: PreferencesKeys.recordingGIFQuality),
           let quality = GIFQualityPreset(rawValue: qualityString)
     else {
-      return .balanced
+      return .wechat
     }
     return quality
   }
@@ -238,9 +238,10 @@ final class RecordingToolbarState: ObservableObject {
 final class RecordingToolbarWindow: NSWindow {
   private var anchorRect: CGRect
   private var mode: RecordingToolbarMode = .preRecord
-  private var hostingView: NSHostingView<AnyView>?
+  private var hostingView: FittingSizeHostingView<AnyView>?
   private var effectView: NSVisualEffectView?
   private var cachedContentSize: CGSize?
+  private var themeObserver: AnyCancellable?
 
   // Callbacks
   var onRecord: (() -> Void)?
@@ -372,8 +373,13 @@ final class RecordingToolbarWindow: NSWindow {
     hasShadow = true
     isReleasedWhenClosed = false
 
-    // Apply theme appearance at window level (mirrors AnnotateWindow.applyTheme)
+    // Apply theme appearance at window level and keep it synced live
     appearance = ThemeManager.shared.nsAppearance
+    themeObserver = ThemeManager.shared.objectWillChange
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.appearance = ThemeManager.shared.nsAppearance
+      }
   }
 
   func showPreRecordToolbar() {
@@ -542,8 +548,11 @@ final class RecordingToolbarWindow: NSWindow {
 
   private func setContent(_ view: AnyView) {
     let themedView = view.preferredColorScheme(ThemeManager.shared.systemAppearance)
-    let hosting = NSHostingView(rootView: AnyView(themedView))
+    let hosting = FittingSizeHostingView(rootView: AnyView(themedView))
     hosting.translatesAutoresizingMaskIntoConstraints = false
+    hosting.onFittingSizeChanged = { [weak self] newSize in
+      self?.updateWindowSizeIfNeeded(newSize)
+    }
 
     // NSVisualEffectView provides native wallpaper-tinted material backing,
     // matching AnnotateWindow's adaptive background behavior.
@@ -580,6 +589,21 @@ final class RecordingToolbarWindow: NSWindow {
     invalidateShadow()
   }
 
+  private func updateWindowSizeIfNeeded(_ newSize: CGSize) {
+    guard newSize.width > 0, newSize.height > 0 else { return }
+    if let cached = cachedContentSize,
+       abs(cached.width - newSize.width) < 0.5,
+       abs(cached.height - newSize.height) < 0.5 {
+      return
+    }
+    cachedContentSize = newSize
+    effectView?.frame.size = newSize
+    let centeredOrigin = CGPoint(x: frame.midX - newSize.width / 2, y: frame.origin.y)
+    let clampedOrigin = isVisible ? clampOriginToVisibleScreens(centeredOrigin, size: newSize) : centeredOrigin
+    setFrame(CGRect(origin: clampedOrigin, size: newSize), display: true)
+    invalidateShadow()
+  }
+
   private func positionBelowRect(_ rect: CGRect) {
     guard let size = cachedContentSize ?? contentView?.fittingSize else { return }
 
@@ -610,5 +634,22 @@ final class RecordingToolbarWindow: NSWindow {
   func updateAnchorRect(_ rect: CGRect) {
     anchorRect = rect
     positionBelowRect(rect)
+  }
+}
+
+private final class FittingSizeHostingView<Content: View>: NSHostingView<Content> {
+  var onFittingSizeChanged: ((CGSize) -> Void)?
+  private var lastReportedSize: CGSize = .zero
+
+  override func layout() {
+    super.layout()
+    let size = fittingSize
+    guard size.width > 0, size.height > 0 else { return }
+    if abs(size.width - lastReportedSize.width) > 0.5 || abs(size.height - lastReportedSize.height) > 0.5 {
+      lastReportedSize = size
+      DispatchQueue.main.async { [weak self, size] in
+        self?.onFittingSizeChanged?(size)
+      }
+    }
   }
 }

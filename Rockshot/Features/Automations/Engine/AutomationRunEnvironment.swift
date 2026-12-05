@@ -51,6 +51,7 @@ protocol AutomationRunEnvironment: AnyObject {
   func showQuickAccess(_ url: URL, kind: AutomationFileKind, sessionData: AnnotationSessionData?) async -> UUID?
   func setCloudLink(quickAccessItemID: UUID, result: CloudUploadResult)
   func openAnnotate(_ url: URL, quickAccessItemID: UUID?, sessionData: AnnotationSessionData?)
+  func openVideoEditor(_ url: URL, quickAccessItemID: UUID?)
   func pin(_ url: URL) async -> Bool
   func reveal(_ urls: [URL])
 
@@ -162,6 +163,18 @@ class LiveAutomationRunEnvironment: AutomationRunEnvironment {
       AnnotateManager.shared.openAnnotation(for: item)
     } else {
       AnnotateManager.shared.openAnnotation(url: url, sessionData: sessionData)
+    }
+  }
+
+  func openVideoEditor(_ url: URL, quickAccessItemID: UUID?) {
+    if let quickAccessItemID,
+       let item = QuickAccessManager.shared.items.first(where: { $0.id == quickAccessItemID })
+    {
+      VideoEditorManager.shared.openEditor(for: item)
+    } else if let item = QuickAccessManager.shared.items.first(where: { $0.url == url }) {
+      VideoEditorManager.shared.openEditor(for: item)
+    } else {
+      VideoEditorManager.shared.openEditor(for: url)
     }
   }
 

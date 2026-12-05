@@ -58,7 +58,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable, Hashable {
     case .capture: return "camera.viewfinder"
     case .clipboard: return "doc.on.clipboard"
     case .shortcuts: return "command"
-    case .ai: return "sparkles"
+    case .ai: return "cpu"
     case .advanced: return "wrench.and.screwdriver"
     case .about: return "info.circle"
     }
@@ -136,7 +136,7 @@ enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
     case .menuBar: return "menubar.dock.rectangle"
     case .capture: return "camera.viewfinder"
     case .annotate: return "pencil.and.scribble"
-    case .ai: return "sparkles"
+    case .ai: return "cpu"
     case .translate: return "translate"
     case .quickAccess: return "square.stack.3d.up.fill"
     case .history: return "clock.arrow.circlepath"

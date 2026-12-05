@@ -27,21 +27,23 @@ struct ToolbarOptionsMenu: View {
       .foregroundColor(.primary)
       .padding(.horizontal, 10)
       .padding(.vertical, 6)
-      .liquidGlassChrome(
-        shape: ToolbarConstants.textButtonShape,
-        isVisible: isHovered || showPopover,
-        isActive: showPopover
-      )
-      .animation(LiquidGlassTokens.hoverSpring, value: isHovered)
-      .animation(LiquidGlassTokens.hoverSpring, value: showPopover)
+      .background {
+        if showPopover {
+          ToolbarConstants.textButtonShape
+            .fill(Color.primary.opacity(0.10))
+        }
+      }
+      .controlHoverFill(ToolbarConstants.textButtonShape, isVisible: isHovered && !showPopover)
+      .contentShape(ToolbarConstants.textButtonShape)
+      .animation(ToolbarConstants.hoverAnimation, value: isHovered)
+      .animation(ToolbarConstants.hoverAnimation, value: showPopover)
     }
     .buttonStyle(.plain)
-    .onHover { hovering in
-      withAnimation(LiquidGlassTokens.hoverSpring) { isHovered = hovering }
-    }
+    .onHover { isHovered = $0 }
     .popover(isPresented: $showPopover, arrowEdge: .bottom) {
       ToolbarOptionsPopoverContent(state: state)
     }
+    .tip(L10n.RecordingToolbar.settingsTitle)
     .accessibilityLabel(L10n.RecordingToolbar.recordingOptionsAccessibility)
     .accessibilityHint(L10n.RecordingToolbar.recordingOptionsHint)
   }

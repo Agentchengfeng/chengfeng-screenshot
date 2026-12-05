@@ -374,6 +374,7 @@ final class VideoEditorState: ObservableObject {
       sourceSizeTask?.cancel()
       sourceSizeTask = nil
       cachedSourceFileSize = nil
+      sourceFileSize = 0
       recalculateEstimatedFileSize()
     }
   }
@@ -401,17 +402,16 @@ final class VideoEditorState: ObservableObject {
 
   /// Trim window on the PRIMARY asset.
   ///
-  /// For video the clip sequence is the source of truth, so this is derived: the
-  /// earliest primary in-point and the latest primary out-point. GIF has no clip
-  /// sequence (no `AVAsset`), so it keeps its own storage.
+  /// Both video and animated GIF use the clip sequence as the source of truth
+  /// once clips are seeded; `gifTrimStart`/`gifTrimEnd` remain fallbacks before load.
   var trimStart: CMTime {
     get {
-      if isGIF { return gifTrimStart }
+      if isGIF && clips.isEmpty { return gifTrimStart }
       let starts = clips.filter(\.isPrimary).map(\.sourceStart)
       return CMTime(seconds: starts.min() ?? 0, preferredTimescale: 600)
     }
     set {
-      guard !isGIF else {
+      if isGIF && clips.isEmpty {
         gifTrimStart = newValue
         return
       }
@@ -422,12 +422,12 @@ final class VideoEditorState: ObservableObject {
 
   var trimEnd: CMTime {
     get {
-      if isGIF { return gifTrimEnd }
+      if isGIF && clips.isEmpty { return gifTrimEnd }
       let ends = clips.filter(\.isPrimary).map(\.sourceEnd)
       return CMTime(seconds: ends.max() ?? CMTimeGetSeconds(duration), preferredTimescale: 600)
     }
     set {
-      guard !isGIF else {
+      if isGIF && clips.isEmpty {
         gifTrimEnd = newValue
         return
       }
@@ -465,7 +465,8 @@ final class VideoEditorState: ObservableObject {
       invalidateTimelineCaches()
       scheduleSpeedPreviewRebuild()
       updateHasUnsavedChanges()
-      updateClipActionAvailability()
+      if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
+    updateClipActionAvailability()
     }
   }
 
@@ -543,10 +544,9 @@ final class VideoEditorState: ObservableObject {
     return map
   }
 
-  /// Structural timeline axis length. GIF has no clip sequence, so it falls back to
-  /// its duration. Inactive trim slots stay on this axis for stable visual placement.
+  /// Structural timeline axis length. Inactive trim slots stay on this axis for stable visual placement.
   var timelineDuration: CMTime {
-    if isGIF { return duration }
+    if isGIF && clips.isEmpty { return duration }
     if let cachedTimelineDuration { return cachedTimelineDuration }
     let result = CMTime(seconds: TimelineSequence.duration(clips), preferredTimescale: 600)
     cachedTimelineDuration = result
@@ -632,7 +632,9 @@ final class VideoEditorState: ObservableObject {
 
   /// Final exported length: the sequence with speed scaling applied.
   var effectiveOutputDuration: CMTime {
-    if isGIF { return trimmedDuration }
+    if isGIF {
+      return clips.isEmpty ? trimmedDuration : CMTime(seconds: sequenceDuration, preferredTimescale: 600)
+    }
     return CMTime(seconds: sequenceMap.outputDuration, preferredTimescale: 600)
   }
 
@@ -773,10 +775,13 @@ final class VideoEditorState: ObservableObject {
   let clickSoundPlayer = VideoEditorClickSoundPlayer()
   @Published private(set) var autoFocusPaths: [UUID: [AutoFocusCameraSample]] = [:]
 
-  // MARK: - GIF Metadata
+  // MARK: - GIF Metadata & Timeline
 
   @Published private(set) var gifFrameCount: Int = 0
   @Published private(set) var gifDuration: Double = 0
+  @Published private(set) var currentGIFFrameImage: NSImage?
+  private(set) var gifTimeline: GIFFrameTimeline?
+  private var gifPlaybackTask: Task<Void, Never>?
 
   // MARK: - Background Settings
 
@@ -818,6 +823,7 @@ final class VideoEditorState: ObservableObject {
   // MARK: - Export Settings
 
   @Published var exportSettings: ExportSettings = .init()
+  @Published private(set) var sourceFileSize: Int64 = 0
   @Published private(set) var estimatedFileSize: Int64 = 0
 
   // MARK: - Unsaved Changes
@@ -974,6 +980,9 @@ final class VideoEditorState: ObservableObject {
   }
 
   var fileSizeString: String {
+    if sourceFileSize > 0 {
+      return VideoEditorFileSizeEstimator.formatBytes(sourceFileSize)
+    }
     let size: Int64? = SandboxFileAccessManager.shared.withScopedAccess(to: sourceURL) {
       guard let attrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path),
             let size = attrs[.size] as? Int64
@@ -981,7 +990,35 @@ final class VideoEditorState: ObservableObject {
       return size
     }
     guard let size else { return "—" }
-    return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+    return VideoEditorFileSizeEstimator.formatBytes(size)
+  }
+
+  var formattedEstimatedFileSize: String {
+    guard estimatedFileSize > 0 else { return "—" }
+    return "~" + VideoEditorFileSizeEstimator.formatBytes(estimatedFileSize)
+  }
+
+  var fileSizeDeltaPercent: Int? {
+    VideoEditorFileSizeEstimator.deltaPercent(current: sourceFileSize, estimated: estimatedFileSize)
+  }
+
+  var hasSizeImpactingChanges: Bool {
+    if isGIF {
+      return exportSettings.dimensionPreset != .original
+        || clips != initialClips
+        || exportSettings.gifQualityPreset != nil
+    }
+    return exportSettings.outputFormat == .gif
+      || exportSettings.quality != .high
+      || exportSettings.dimensionPreset != .original
+      || exportSettings.audioMode == .mute
+      || backgroundStyle != .none
+      || clips != initialClips
+      || !speedSegments.isEmpty
+  }
+
+  var hasGIFClipOrCompressionChanges: Bool {
+    isGIF && (clips != initialClips || exportSettings.gifQualityPreset != nil)
   }
 
   var fileCreationDate: Date? {
@@ -1112,6 +1149,7 @@ final class VideoEditorState: ObservableObject {
   }
 
   deinit {
+    gifPlaybackTask?.cancel()
     speedPreviewBuildTask?.cancel()
     autoFocusBuildTask?.cancel()
     mappedAutoFocusBuildTask?.cancel()
@@ -1134,19 +1172,41 @@ final class VideoEditorState: ObservableObject {
   func loadMetadata() async {
     loadRecordingMetadata()
 
-    // GIF files can't be loaded by AVAsset — use GIFResizer metadata
+    // GIF files use GIFFrameTimeline + the standard clip sequence so start/end trim, split, and delete work natively.
     if isGIF {
-      if let metadata = GIFResizer.metadata(for: editingSourceURL) {
-        naturalSize = metadata.size
-        gifFrameCount = metadata.frameCount
-        gifDuration = metadata.duration
+      let url = editingSourceURL
+      let timeline = await Task.detached(priority: .userInitiated) {
+        GIFFrameTimeline.load(url: url)
+      }.value
+
+      if let timeline {
+        gifTimeline = timeline
+        naturalSize = timeline.naturalSize
+        gifFrameCount = timeline.slices.count
+        gifDuration = timeline.totalDuration
+        duration = CMTime(seconds: timeline.totalDuration, preferredTimescale: 600)
+        gifTrimStart = .zero
+        gifTrimEnd = duration
+
+        if !restoreSessionIfNeeded(primaryDuration: timeline.totalDuration) {
+          let seed = TimelineClip(source: .primary, sourceDuration: timeline.totalDuration)
+          initialClips = [seed]
+          clips = [seed]
+          selectedClipId = seed.id
+          activeClipId = seed.id
+          activeItemSource = .primary
+          updateHasUnsavedChanges()
+        }
+        updateGIFFrame(atTimelineTime: 0)
+        recalculateEstimatedFileSize()
         DiagnosticLogger.shared.log(
           .info,
           .editor,
-          "GIF metadata loaded",
+          "GIF timeline metadata loaded",
           context: [
-            "size": "\(Int(metadata.size.width))x\(Int(metadata.size.height))",
-            "frames": "\(metadata.frameCount)",
+            "size": "\(Int(timeline.naturalSize.width))x\(Int(timeline.naturalSize.height))",
+            "frames": "\(timeline.slices.count)",
+            "duration": String(format: "%.2fs", timeline.totalDuration),
           ]
         )
       } else if let image = SandboxFileAccessManager.shared.withScopedAccess(to: editingSourceURL, {
@@ -1156,8 +1216,9 @@ final class VideoEditorState: ObservableObject {
           width: image.representations.first?.pixelsWide ?? Int(image.size.width),
           height: image.representations.first?.pixelsHigh ?? Int(image.size.height)
         )
+        currentGIFFrameImage = image
+        _ = restoreSessionIfNeeded()
       }
-      _ = restoreSessionIfNeeded()
       return
     }
 
@@ -1214,22 +1275,25 @@ final class VideoEditorState: ObservableObject {
 
     guard let sessionData = restoredSessionData else { return false }
 
-    if !isGIF {
-      guard let primaryDuration,
-            primaryDuration.isFinite,
-            primaryDuration > 0,
-            !sessionData.clips.isEmpty,
-            sessionData.clips.allSatisfy({ isRestorableClip($0, primaryDuration: primaryDuration) })
-      else {
-        DiagnosticLogger.shared.log(
-          .warning,
-          .editor,
-          "Video Editor session ignored; timeline source validation failed"
-        )
-        return false
-      }
-
+    if let primaryDuration,
+       primaryDuration.isFinite,
+       primaryDuration > 0,
+       !sessionData.clips.isEmpty,
+       sessionData.clips.allSatisfy({ isRestorableClip($0, primaryDuration: primaryDuration) }) {
       clips = sessionData.clips
+      selectedClipId = clips.first?.id
+      activeClipId = clips.first?.id
+      activeItemSource = clips.first?.source
+    } else if !isGIF {
+      DiagnosticLogger.shared.log(
+        .warning,
+        .editor,
+        "Video Editor session ignored; timeline source validation failed"
+      )
+      return false
+    }
+
+    if !isGIF {
       let structuralDuration = TimelineSequence.duration(clips)
       zoomSegments = sessionData.zoomSegments.compactMap { segment in
         guard segment.startTime.isFinite,
@@ -1249,9 +1313,6 @@ final class VideoEditorState: ObservableObject {
         }
         return segment.clamped(to: structuralDuration)
       }
-      selectedClipId = clips.first?.id
-      activeClipId = clips.first?.id
-      activeItemSource = clips.first?.source
     } else {
       zoomSegments = []
       speedSegments = []
@@ -1271,6 +1332,7 @@ final class VideoEditorState: ObservableObject {
     // Restored values are the new clean baseline. A later user change should
     // produce the normal unsaved-document state and a new session snapshot.
     markAsSaved()
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
     syncPlayerAudioWithExportSettings()
     recalculateEstimatedFileSize()
@@ -1349,6 +1411,10 @@ final class VideoEditorState: ObservableObject {
   private let primaryPlayerItem: AVPlayerItem
 
   func play() {
+    if isGIF {
+      startGIFPlayback()
+      return
+    }
     if speedPreviewBuildFailed {
       // A transient source/read error should not leave Play disabled forever.
       playbackState.setPlaying(true)
@@ -1450,6 +1516,12 @@ final class VideoEditorState: ObservableObject {
   }
 
   func pause() {
+    if isGIF {
+      gifPlaybackTask?.cancel()
+      gifPlaybackTask = nil
+      playbackState.setPlaying(false)
+      return
+    }
     previewRateController?.setPlaybackIntent(false)
     player.pause()
     if !speedPreviewIsPreparing,
@@ -1481,6 +1553,7 @@ final class VideoEditorState: ObservableObject {
     let clampedTime = normalizedTimelineTime(time)
     playbackState.setCurrentTime(clampedTime)
     seekPlayerInternally(to: CMTimeGetSeconds(clampedTime))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -1490,6 +1563,7 @@ final class VideoEditorState: ObservableObject {
     let clampedTime = normalizedTimelineTime(steppedTime)
     playbackState.setCurrentTime(clampedTime)
     seekPlayerInternally(to: CMTimeGetSeconds(clampedTime))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -1517,6 +1591,7 @@ final class VideoEditorState: ObservableObject {
     } else {
       seekPlayerInternally(to: seconds)
     }
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -1742,6 +1817,10 @@ final class VideoEditorState: ObservableObject {
   /// Point the player at whichever clip covers a sequence time, seeking to that
   /// clip's own source time.
   private func seekPlayerInternally(to sequenceSeconds: TimeInterval) {
+    if isGIF {
+      updateGIFFrame(atTimelineTime: sequenceSeconds)
+      return
+    }
     // Any seek supersedes a scrub target still waiting for the previous seek.
     pendingScrubSeekSeconds = nil
     previewRateController?.setEnabled(false)
@@ -1879,9 +1958,9 @@ final class VideoEditorState: ObservableObject {
 
   // MARK: - Trim Control
 
-  /// Trim the sequence's first primary clip. GIF keeps its own stored window.
+  /// Trim the sequence's first primary clip. GIF falls back to stored trim bounds if clips aren't loaded yet.
   func setTrimStart(_ time: CMTime, recordUndo: Bool = true) {
-    guard isGIF else {
+    guard isGIF && clips.isEmpty else {
       guard let first = clips.first(where: \.isPrimary) else { return }
       updateClip(id: first.id, sourceStart: CMTimeGetSeconds(time))
       return
@@ -1900,9 +1979,9 @@ final class VideoEditorState: ObservableObject {
     }
   }
 
-  /// Trim the sequence's last primary clip. GIF keeps its own stored window.
+  /// Trim the sequence's last primary clip. GIF falls back to stored trim bounds if clips aren't loaded yet.
   func setTrimEnd(_ time: CMTime, recordUndo: Bool = true) {
-    guard isGIF else {
+    guard isGIF && clips.isEmpty else {
       guard let last = clips.last(where: \.isPrimary) else { return }
       updateClip(id: last.id, sourceEnd: CMTimeGetSeconds(time))
       return
@@ -1923,20 +2002,29 @@ final class VideoEditorState: ObservableObject {
 
   /// Collapse the sequence back to one full-length primary clip.
   func resetTrim() {
-    guard !isGIF else {
+    if isGIF && clips.isEmpty {
       gifTrimStart = .zero
       gifTrimEnd = duration
       return
     }
     clips = [TimelineClip(source: .primary, sourceDuration: CMTimeGetSeconds(duration))]
     selectedClipId = clips.first?.id
+    if isGIF { updateGIFFrame(atTimelineTime: 0) }
   }
 
   // MARK: - Frame Extraction
 
   func extractFrames() async {
-    // GIF files don't use AVAsset — skip frame extraction
-    guard !isGIF else { return }
+    if isGIF {
+      guard let timeline = gifTimeline else { return }
+      isExtractingFrames = true
+      defer { isExtractingFrames = false }
+      let thumbs = await Task.detached(priority: .userInitiated) {
+        timeline.extractThumbnails(count: 24)
+      }.value
+      frameThumbnails = thumbs
+      return
+    }
     guard CMTimeGetSeconds(duration) > 0 else { return }
 
     isExtractingFrames = true
@@ -2259,7 +2347,8 @@ final class VideoEditorState: ObservableObject {
       if let selectedClipId, !old.contains(where: { $0.id == selectedClipId }) {
         self.selectedClipId = nil
       }
-      updateClipActionAvailability()
+      if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
+    updateClipActionAvailability()
       return .replaceClips(old: new, new: old)
 
     case .updateFrame(let old, let new):
@@ -2816,6 +2905,7 @@ final class VideoEditorState: ObservableObject {
 
   func selectClip(id: UUID?) {
     selectedClipId = id
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -2849,6 +2939,7 @@ final class VideoEditorState: ObservableObject {
     guard let (_, second) = splitClip(atTimeline: CMTimeGetSeconds(currentTime)) else { return }
     // The playhead sits on the new boundary, which belongs to the second half.
     selectedClipId = second
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -2857,7 +2948,6 @@ final class VideoEditorState: ObservableObject {
   /// be shorter than `TimelineClip.minDuration`.
   @discardableResult
   func splitClip(atTimeline t: TimeInterval) -> (first: UUID, second: UUID)? {
-    guard !isGIF else { return nil }
     guard let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return nil }
 
     let original = placement.clip
@@ -2891,6 +2981,7 @@ final class VideoEditorState: ObservableObject {
     clips.replaceSubrange(placement.index ... placement.index, with: [first, second])
     recordAction(.splitClip(original: original, index: placement.index, first: first, second: second))
     if selectedClipId == original.id { selectedClipId = second.id }
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
     return (first.id, second.id)
   }
@@ -2903,7 +2994,7 @@ final class VideoEditorState: ObservableObject {
   /// Zoom and speed blocks are not moved here: callers decide whether to shift them.
   @discardableResult
   func cutTimeline(range: ClosedRange<TimeInterval>) -> [ClosedRange<TimeInterval>]? {
-    guard !isGIF, let result = VideoEditorTimelineCut.cut(clips, range: range),
+    guard let result = VideoEditorTimelineCut.cut(clips, range: range),
           !result.removed.isEmpty else { return nil }
     let old = clips
     clips = result.clips
@@ -2913,6 +3004,7 @@ final class VideoEditorState: ObservableObject {
     }
     let landing = min(range.lowerBound, CMTimeGetSeconds(timelineDuration))
     seek(to: CMTime(seconds: max(0, landing), preferredTimescale: 600))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
     return result.removed
   }
@@ -2921,7 +3013,6 @@ final class VideoEditorState: ObservableObject {
 
   /// Remove a clip; everything after it slides left to close the gap.
   func removeClip(id: UUID) {
-    guard !isGIF else { return }
     guard clips.count > 1 else { return } // never leave an empty timeline
     guard let index = clips.firstIndex(where: { $0.id == id }) else { return }
 
@@ -2939,6 +3030,7 @@ final class VideoEditorState: ObservableObject {
     selectedClipId = clips.indices.contains(index) ? clips[index].id : clips.last?.id
     let structuralDuration = CMTimeGetSeconds(timelineDuration)
     seek(to: CMTime(seconds: min(gapStart, structuralDuration), preferredTimescale: 600))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -2953,7 +3045,6 @@ final class VideoEditorState: ObservableObject {
   /// Reorder a clip to an absolute index. Neighbours shift to close the gap, so the
   /// sequence stays gapless.
   func moveClip(id: UUID, toIndex: Int) {
-    guard !isGIF else { return }
     guard let from = clips.firstIndex(where: { $0.id == id }) else { return }
     let target = max(0, min(toIndex, clips.count - 1))
     guard target != from else { return }
@@ -2961,6 +3052,7 @@ final class VideoEditorState: ObservableObject {
     let clip = clips.remove(at: from)
     clips.insert(clip, at: target)
     recordAction(.moveClip(id: id, fromIndex: from, toIndex: target))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -3007,6 +3099,7 @@ final class VideoEditorState: ObservableObject {
     if clipTrimOriginal == nil {
       recordAction(.updateClip(old: old, new: new))
     }
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -3070,7 +3163,8 @@ final class VideoEditorState: ObservableObject {
         "index": "\(target)",
         "duration": String(format: "%.1fs", seconds),
       ])
-      updateClipActionAvailability()
+      if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
+    updateClipActionAvailability()
       return clip.id
     } catch {
       DiagnosticLogger.shared.logError(.editor, error, "Failed to load inserted clip duration")
@@ -3085,20 +3179,14 @@ final class VideoEditorState: ObservableObject {
   /// re-renders every view observing the whole editor state ~30×/s while playing.
   private func updateClipActionAvailability() {
     let canSplit: Bool
-    let canDelete: Bool
-    if isGIF {
-      canSplit = false
-      canDelete = false
+    if let placement = activePlacement {
+      let cutPoint = placement.sourceTime(at: CMTimeGetSeconds(currentTime))
+      canSplit = cutPoint - placement.clip.sourceStart >= TimelineClip.minDuration
+        && placement.clip.sourceEnd - cutPoint >= TimelineClip.minDuration
     } else {
-      if let placement = activePlacement {
-        let cutPoint = placement.sourceTime(at: CMTimeGetSeconds(currentTime))
-        canSplit = cutPoint - placement.clip.sourceStart >= TimelineClip.minDuration
-          && placement.clip.sourceEnd - cutPoint >= TimelineClip.minDuration
-      } else {
-        canSplit = false
-      }
-      canDelete = clips.count > 1 && targetClip != nil
+      canSplit = false
     }
+    let canDelete = clips.count > 1 && targetClip != nil
 
     if canSplitAtPlayhead != canSplit { canSplitAtPlayhead = canSplit }
     if canDeleteSelectedClip != canDelete { canDeleteSelectedClip = canDelete }
@@ -3724,6 +3812,15 @@ final class VideoEditorState: ObservableObject {
     if backgroundAspectRatio != settings.aspectRatio { backgroundAspectRatio = settings.aspectRatio }
   }
 
+  /// Refresh cached source file size from disk (called after replacing original file).
+  func refreshSourceFileSize() {
+    sourceSizeTask?.cancel()
+    sourceSizeTask = nil
+    cachedSourceFileSize = nil
+    sourceFileSize = 0
+    recalculateEstimatedFileSize(immediate: true)
+  }
+
   /// Recalculate estimated file size based on current settings
   func recalculateEstimatedFileSize(immediate: Bool = false) {
     guard !isPerformanceWorkClosed else { return }
@@ -3748,6 +3845,7 @@ final class VideoEditorState: ObservableObject {
         let size = await sourceSizeTask?.value
         guard !Task.isCancelled, estimateRevision == revision, sourceURL == sourceSnapshot else { return }
         cachedSourceFileSize = size
+        if sourceFileSize != (size ?? 0) { sourceFileSize = size ?? 0 }
         if size == nil { sourceSizeTask = nil }
       }
       guard !Task.isCancelled, estimateRevision == revision else { return }
@@ -3760,55 +3858,22 @@ final class VideoEditorState: ObservableObject {
   private func calculateEstimatedFileSize(sourceSize: Int64) -> Int64 {
     let interval = PerfSignpost.VideoEditor.beginInterval("Estimate")
     defer { PerfSignpost.VideoEditor.endInterval(interval) }
-    guard sourceSize > 0 else { return 0 }
-
-    // GIF mode: estimate based on pixel ratio
-    if isGIF {
-      let exportSize = exportSettings.exportSize(from: naturalSize)
-      let originalPixels = naturalSize.width * naturalSize.height
-      let newPixels = exportSize.width * exportSize.height
-      let pixelRatio = originalPixels > 0 ? newPixels / originalPixels : 1.0
-      let estimated = Double(sourceSize) * pixelRatio
-      return Int64(max(estimated, 1024))
-    }
-
-    let sourceDuration = CMTimeGetSeconds(duration)
-    guard sourceDuration > 0 else { return 0 }
-
-    // Whole sequence after trim, deletions, and speed scaling.
-    let outputSeconds = sequenceMap.outputDuration
-    let trimRatio = outputSeconds / sourceDuration
-
-    // Calculate dimension ratio (including background padding)
-    let exportSize = exportSettings.exportSize(from: naturalSize)
-    let originalPixels = naturalSize.width * naturalSize.height
-
-    // Include background padding in canvas size calculation
-    let canvasWidth: CGFloat
-    let canvasHeight: CGFloat
-    if backgroundStyle != .none, backgroundPadding > 0 {
-      canvasWidth = exportSize.width + (backgroundPadding * 2)
-      canvasHeight = exportSize.height + (backgroundPadding * 2)
-    } else {
-      canvasWidth = exportSize.width
-      canvasHeight = exportSize.height
-    }
-    let canvasPixels = canvasWidth * canvasHeight
-    let dimensionRatio = originalPixels > 0 ? canvasPixels / originalPixels : 1.0
-
-    // Apply quality multiplier
-    let qualityMultiplier = Double(exportSettings.quality.bitrateMultiplier)
-
-    // Audio adjustment (rough estimate: audio is ~10% of file)
-    let audioMultiplier = switch exportSettings.audioMode {
-    case .mute: 0.9 // Remove audio portion
-    case .keep, .custom: 1.0
-    }
-
-    // Primary estimate
-    let estimated = Double(sourceSize) * trimRatio * dimensionRatio * qualityMultiplier * audioMultiplier
-
-    return Int64(max(estimated, 1024)) // Minimum 1KB
+    let sourceSeconds = isGIF ? gifDuration : CMTimeGetSeconds(duration)
+    let outputSeconds = isGIF
+      ? (clips.isEmpty ? gifDuration : sequenceDuration)
+      : sequenceMap.outputDuration
+    return VideoEditorFileSizeEstimator.estimateBytes(
+      VideoEditorFileSizeEstimator.Input(
+        isGIF: isGIF,
+        sourceFileSize: sourceSize,
+        naturalSize: naturalSize,
+        sourceDuration: sourceSeconds,
+        outputDuration: outputSeconds,
+        exportSettings: exportSettings,
+        hasBackground: backgroundStyle != .none,
+        backgroundPadding: backgroundPadding
+      )
+    )
   }
 
   // MARK: - Private Methods
@@ -3911,7 +3976,8 @@ final class VideoEditorState: ObservableObject {
       }
       if let time = timelineTime(atPreviewOutput: itemTime) {
         playbackState.setCurrentTime(time)
-        updateClipActionAvailability()
+        if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
+    updateClipActionAvailability()
       }
       return
     }
@@ -3939,6 +4005,7 @@ final class VideoEditorState: ObservableObject {
     }
 
     playbackState.setCurrentTime(CMTime(seconds: sequenceTime, preferredTimescale: 600))
+    if isGIF { updateGIFFrame(atTimelineTime: CMTimeGetSeconds(normalizedTimelineTime(currentTime))) }
     updateClipActionAvailability()
   }
 
@@ -4108,12 +4175,14 @@ final class VideoEditorState: ObservableObject {
   }
 
   func updateHasUnsavedChanges(currentZoomSegments: [ZoomSegment]? = nil) {
-    // GIF mode: only track dimension changes
+    // GIF mode: track dimension changes, compression preset, and timeline clip edits (trim / split / delete)
     if isGIF {
       let dimensionChanged = exportSettings.dimensionPreset != initialExportSettings.dimensionPreset
         || exportSettings.customWidth != initialExportSettings.customWidth
         || exportSettings.customHeight != initialExportSettings.customHeight
-      if hasUnsavedChanges != dimensionChanged { hasUnsavedChanges = dimensionChanged }
+      let compressionChanged = exportSettings.gifQualityPreset != initialExportSettings.gifQualityPreset
+      let changed = dimensionChanged || compressionChanged || clips != initialClips
+      if hasUnsavedChanges != changed { hasUnsavedChanges = changed }
       return
     }
 
@@ -4138,6 +4207,71 @@ final class VideoEditorState: ObservableObject {
       || speedSegments != initialSpeedSegments
       || captions != initialCaptions
     if hasUnsavedChanges != changed { hasUnsavedChanges = changed }
+  }
+
+  // MARK: - GIF Playback Engine
+
+  private func updateGIFFrame(atTimelineTime timelineTime: TimeInterval) {
+    guard isGIF, let timeline = gifTimeline else { return }
+    let sourceSeconds: TimeInterval
+    if let context = sourceContext(atSequence: timelineTime) {
+      sourceSeconds = context.sourceTime
+    } else if let firstActive = placements.first(where: { $0.activeEnd > $0.activeStart }) {
+      sourceSeconds = firstActive.clip.sourceStart
+    } else {
+      sourceSeconds = timelineTime
+    }
+    if let frame = timeline.image(atSourceTime: sourceSeconds) {
+      currentGIFFrameImage = frame
+    }
+  }
+
+  private func startGIFPlayback() {
+    guard isGIF, let timeline = gifTimeline else { return }
+    gifPlaybackTask?.cancel()
+    let normalizedStart = normalizedTimelineTime(currentTime)
+    if CMTimeCompare(normalizedStart, currentTime) != 0 {
+      playbackState.setCurrentTime(normalizedStart)
+    }
+    updateGIFFrame(atTimelineTime: CMTimeGetSeconds(playbackState.currentTime))
+    playbackState.setPlaying(true)
+
+    gifPlaybackTask = Task { @MainActor [weak self, weak timeline] in
+      guard let self, let timeline else { return }
+      var lastTick = Date()
+      while !Task.isCancelled && self.isPlaying {
+        try? await Task.sleep(nanoseconds: 33_000_000)
+        guard !Task.isCancelled, self.isPlaying else { break }
+        let now = Date()
+        let dt = min(0.1, max(0.005, now.timeIntervalSince(lastTick)))
+        lastTick = now
+
+        let activePlacements = self.placements.filter { $0.activeEnd > $0.activeStart }
+        guard !activePlacements.isEmpty else {
+          self.pause()
+          break
+        }
+
+        let currentSeconds = CMTimeGetSeconds(self.playbackState.currentTime)
+        var nextSeconds = currentSeconds + dt
+
+        if let currentPlacement = activePlacements.first(where: { nextSeconds >= $0.activeStart && nextSeconds < $0.activeEnd }) {
+          nextSeconds = currentPlacement.activeStart + (nextSeconds - currentPlacement.activeStart)
+        } else if let following = activePlacements.first(where: { $0.activeStart > currentSeconds }) {
+          nextSeconds = following.activeStart
+        } else {
+          nextSeconds = activePlacements[0].activeStart
+        }
+
+        let nextCM = CMTime(seconds: nextSeconds, preferredTimescale: 600)
+        self.playbackState.setCurrentTime(nextCM)
+        if let context = self.sourceContext(atSequence: nextSeconds),
+           let frame = timeline.image(atSourceTime: context.sourceTime) {
+          self.currentGIFFrameImage = frame
+        }
+        self.updateClipActionAvailability()
+      }
+    }
   }
 
   private func formatTime(_ time: CMTime) -> String {

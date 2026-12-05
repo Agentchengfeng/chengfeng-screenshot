@@ -188,7 +188,7 @@ enum RockshotConfigurationDefaultDocument {
     writer.section("annotate")
     writer.value("clipboard_image_open_behavior", AnnotateClipboardImageBehavior.ask.rawValue)
     writer.value("default_tool", AnnotateToolPreference.fallbackTool.rawValue)
-    writer.value("remember_last_tool", false)
+    writer.value("remember_last_tool", true)
     writer.value("show_ai_button", false)
     writer.value("show_mode_switcher", false)
     writer.value("close_after_drag", true)
@@ -308,33 +308,7 @@ enum RockshotConfigurationDefaultDocument {
   }
 
   private static func globalShortcut(for kind: GlobalShortcutKind) -> ShortcutConfig? {
-    switch kind {
-    case .fullscreen: return .defaultFullscreen
-    case .area: return .defaultArea
-    case .repeatArea: return .defaultRepeatArea
-    case .areaAnnotate: return .defaultAreaAnnotate
-    case .activeWindow: return .defaultActiveWindowCapture
-    case .scrollingCapture: return .defaultScrollingCapture
-    case .recording: return .defaultRecording
-    case .pauseResumeRecording: return nil
-    case .togglePenRecording: return nil
-    case .restartRecording: return nil
-    case .deleteRecording: return nil
-    case .delayedCapture: return nil
-    case .delayedFullscreen: return nil
-    case .annotate: return .defaultAnnotate
-    case .videoEditor: return .defaultVideoEditor
-    case .cloudUploads: return .defaultCloudUploads
-    case .shortcutList: return .defaultShortcutList
-    case .ocr: return .defaultOCR
-    case .translate: return .defaultTranslate
-    case .smartElement: return nil
-    case .objectCutout: return .defaultObjectCutout
-    case .history: return .defaultHistory
-    case .clipboard: return .defaultClipboard
-    case .pickColor: return nil
-    case .measureScreen: return .defaultMeasureScreen
-    }
+    KeyboardShortcutManager.defaultBinding(for: kind)
   }
 
   private static func annotateActionShortcut(for kind: AnnotateActionShortcutKind) -> ShortcutConfig? {

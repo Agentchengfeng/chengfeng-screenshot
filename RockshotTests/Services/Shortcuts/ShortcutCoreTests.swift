@@ -70,6 +70,23 @@ final class ShortcutCoreTests: XCTestCase {
     XCTAssertEqual(relevant, [.fullscreen, .area, .repeatArea, .recording])
   }
 
+  @MainActor
+  func testOccamGlobalShortcutDefaults_keepsEightCoreAndUnbindsSeventeenOptional() {
+    let coreSet = Set(KeyboardShortcutManager.coreGlobalKindsOrder)
+    XCTAssertEqual(coreSet, [
+      .objectCutout, .ocr, .fullscreen, .area, .recording, .scrollingCapture, .areaAnnotate, .clipboard,
+    ])
+    XCTAssertEqual(KeyboardShortcutManager.occamOptionalGlobalKinds.count, 17)
+    XCTAssertTrue(coreSet.isDisjoint(with: KeyboardShortcutManager.occamOptionalGlobalKinds))
+
+    for kind in KeyboardShortcutManager.coreGlobalKindsOrder {
+      XCTAssertNotNil(KeyboardShortcutManager.defaultBinding(for: kind), "\(kind) should ship bound")
+    }
+    for kind in KeyboardShortcutManager.occamOptionalGlobalKinds {
+      XCTAssertNil(KeyboardShortcutManager.defaultBinding(for: kind), "\(kind) should ship unbound")
+    }
+  }
+
   func testAreaAnnotateDefaultEnabledUnlessPersistedDisabled() {
     let freshDefaults = KeyboardShortcutManager.disabledShortcutSet(from: nil)
     XCTAssertFalse(freshDefaults.contains(.areaAnnotate))

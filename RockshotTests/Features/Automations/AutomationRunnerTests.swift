@@ -177,6 +177,11 @@ final class FakeAutomationEnvironment: AutomationRunEnvironment {
     annotated.append((url, quickAccessItemID))
   }
 
+  func openVideoEditor(_ url: URL, quickAccessItemID: UUID?) {
+    events.append(.openAnnotate)
+    annotated.append((url, quickAccessItemID))
+  }
+
   func recordHistory(_ url: URL, kind: AutomationFileKind) async {
     history.append(url)
     historyKinds.append(kind)
@@ -407,7 +412,7 @@ final class AutomationRunnerTests: XCTestCase {
 
     XCTAssertEqual(environment.copiedMedia, [video], "A video is copied as a file")
     XCTAssertTrue(environment.copiedImages.isEmpty)
-    XCTAssertTrue(environment.annotated.isEmpty, "Annotate does not accept videos")
+    XCTAssertEqual(environment.annotated.map(\.0), [video], "Open Editor opens video/GIF editor for videos")
     XCTAssertEqual(environment.historyKinds, [.video])
   }
 

@@ -79,14 +79,14 @@ enum AnnotateQuickPropertiesSyncPreference {
 }
 
 enum AnnotateToolPreference {
-  static let fallbackTool: AnnotationToolType = .selection
+  static let fallbackTool: AnnotationToolType = .rectangle
 
   static func defaultTool(userDefaults: UserDefaults = .standard) -> AnnotationToolType {
     storedTool(forKey: PreferencesKeys.annotateDefaultTool, userDefaults: userDefaults) ?? fallbackTool
   }
 
   static func remembersLastTool(userDefaults: UserDefaults = .standard) -> Bool {
-    userDefaults.object(forKey: PreferencesKeys.annotateRememberLastTool) as? Bool ?? false
+    userDefaults.object(forKey: PreferencesKeys.annotateRememberLastTool) as? Bool ?? true
   }
 
   static func initialTool(userDefaults: UserDefaults = .standard) -> AnnotationToolType {
@@ -97,9 +97,11 @@ enum AnnotateToolPreference {
       ?? defaultTool(userDefaults: userDefaults)
   }
 
+  /// Remembers only drawing tools so momentary switches to `.selection` (`V`)
+  /// do not erase the user's preferred drawing tool for the next capture.
   static func remember(_ tool: AnnotationToolType, userDefaults: UserDefaults = .standard) {
     guard remembersLastTool(userDefaults: userDefaults),
-          AnnotationToolType.inlineAnnotateTools.contains(tool) else { return }
+          AnnotationToolType.drawableTools.contains(tool) else { return }
     userDefaults.set(tool.rawValue, forKey: PreferencesKeys.annotateLastUsedTool)
   }
 

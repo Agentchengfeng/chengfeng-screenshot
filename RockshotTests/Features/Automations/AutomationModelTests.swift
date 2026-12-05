@@ -210,8 +210,8 @@ final class AutomationModelTests: XCTestCase {
 
     let annotateOnly = Automation(name: "A", source: .input, steps: [AutomationStep(.openAnnotate)])
     XCTAssertTrue(annotateOnly.acceptsFile(of: .image))
-    XCTAssertFalse(annotateOnly.acceptsFile(of: .video))
-    XCTAssertFalse(annotateOnly.acceptsFile(of: .gif))
+    XCTAssertTrue(annotateOnly.acceptsFile(of: .video))
+    XCTAssertTrue(annotateOnly.acceptsFile(of: .gif))
   }
 
   func testAutomationRefParsesUUIDOrName() {

@@ -80,11 +80,14 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertTrue(AnnotateQuickPropertiesSyncPreference.isEnabled(userDefaults: defaults))
   }
 
-  func testAnnotateToolPreference_usesDefaultAndOptionalLastTool() throws {
+  func testAnnotateToolPreference_usesDefaultAndRemembersDrawingTools() throws {
     let defaults = try makeDefaults()
-    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .selection)
-    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .selection)
+    XCTAssertTrue(AnnotateToolPreference.remembersLastTool(userDefaults: defaults))
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .rectangle)
+    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .rectangle)
 
+    // When remembering is off, explicit fallback default tool takes precedence.
+    defaults.set(false, forKey: PreferencesKeys.annotateRememberLastTool)
     defaults.set(AnnotationToolType.arrow.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
     XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .arrow)
 
@@ -93,12 +96,16 @@ final class PreferencesCoreTests: XCTestCase {
 
     AnnotateToolPreference.remember(.text, userDefaults: defaults)
     XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .text)
+
+    // Switching briefly to Selection must not overwrite the remembered drawing tool.
+    AnnotateToolPreference.remember(.selection, userDefaults: defaults)
+    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .text)
   }
 
   func testAnnotateToolPreference_rejectsUnsupportedAndInvalidValues() throws {
     let defaults = try makeDefaults()
     defaults.set(AnnotationToolType.crop.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
-    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .selection)
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .rectangle)
 
     defaults.set(AnnotationToolType.arrow.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
     defaults.set(true, forKey: PreferencesKeys.annotateRememberLastTool)

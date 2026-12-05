@@ -26,19 +26,21 @@ struct ToolbarOutputModeDropdown: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .onHover { hovering in
-      withAnimation(LiquidGlassTokens.hoverSpring) {
-        isHovered = hovering
+    .onHover { isHovered = $0 }
+    .background {
+      if showPopover {
+        ToolbarConstants.buttonShape
+          .fill(Color.primary.opacity(0.10))
       }
     }
-    .liquidGlassChrome(
-      shape: ToolbarConstants.buttonShape,
-      isVisible: isHovered || showPopover,
-      isActive: showPopover
-    )
+    .controlHoverFill(ToolbarConstants.buttonShape, isVisible: isHovered && !showPopover)
+    .contentShape(ToolbarConstants.buttonShape)
+    .animation(ToolbarConstants.hoverAnimation, value: isHovered)
+    .animation(ToolbarConstants.hoverAnimation, value: showPopover)
     .popover(isPresented: $showPopover, arrowEdge: .bottom) {
       OutputModePopoverContent(state: state)
     }
+    .tip("\(L10n.RecordingToolbar.outputModeAccessibilityPrefix): \(state.outputMode.displayName)")
     .accessibilityLabel(
       "\(L10n.RecordingToolbar.outputModeAccessibilityPrefix): \(state.outputMode.displayName)"
     )
@@ -56,46 +58,51 @@ struct RecordButtonWithBadge: View {
   var body: some View {
     Button {
       guard !state.isPreparingToRecord else { return }
+      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
       onRecord()
     } label: {
       HStack(spacing: 6) {
+        Circle()
+          .fill(state.outputMode == .gif ? Color.orange : Color(nsColor: .systemRed))
+          .frame(width: 8, height: 8)
+
         Text(L10n.RecordingToolbar.record)
-          .font(.system(size: 13, weight: .regular))
+          .font(.system(size: 13, weight: .semibold))
 
         // Output mode badge
         Text(state.outputMode.displayName)
-          .font(.system(size: 8, weight: .semibold))
+          .font(.system(size: 9, weight: .bold))
           .foregroundColor(badgeTextColor)
-          .padding(.horizontal, 5)
+          .padding(.horizontal, 6)
           .padding(.vertical, 2)
           .background(
             Capsule()
               .fill(badgeBackgroundColor)
           )
       }
-      // Preparing-to-record dimming is applied to the label, not around the glass surface:
-      // an `.opacity()` wrapper would detach the backdrop (Rule 2).
       .foregroundColor(.primary.opacity(state.isPreparingToRecord ? 0.65 : 1))
-      .padding(.horizontal, 12)
+      .padding(.horizontal, 11)
       .padding(.vertical, 6)
-      // The glass chrome is applied to the outer button so it can merge with the adjacent
-      // output-mode control. Keep the label's hit shape explicit as well; Button otherwise
-      // falls back to the text and ignores the padded pill area.
+      .background(
+        ToolbarConstants.textButtonShape
+          .fill(Color.primary.opacity(isHovered ? 0.14 : 0.08))
+      )
       .contentShape(ToolbarConstants.textButtonShape)
+      .animation(ToolbarConstants.hoverAnimation, value: isHovered)
     }
     .buttonStyle(.plain)
     .disabled(state.isPreparingToRecord)
-    .onHover { hovering in
-      withAnimation(LiquidGlassTokens.hoverSpring) {
-        isHovered = hovering
-      }
-    }
-    .liquidGlassChrome(
-      shape: ToolbarConstants.textButtonShape,
-      isVisible: isHovered && !state.isPreparingToRecord
-    )
+    .onHover { isHovered = $0 }
+    .tip(recordButtonTooltip)
     .accessibilityLabel(L10n.RecordingToolbar.startRecordingAs(state.outputMode.displayName))
     .accessibilityHint(L10n.RecordingToolbar.startRecordingHint)
+  }
+
+  private var recordButtonTooltip: String {
+    if state.outputMode == .gif {
+      return "\(L10n.RecordingToolbar.startRecordingAs(state.outputMode.displayName)) · \(state.selectedGIFQuality.displayName)"
+    }
+    return L10n.RecordingToolbar.startRecordingAs(state.outputMode.displayName)
   }
 
   private var badgeTextColor: Color {
