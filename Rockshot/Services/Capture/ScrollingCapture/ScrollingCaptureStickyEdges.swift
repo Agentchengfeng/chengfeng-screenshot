@@ -1,11 +1,11 @@
-//
-//  ScrollingCaptureStickyEdges.swift
-//  Rockshot
-//
-//  Finds fixed chrome along the top and bottom of a scrolling viewport, such
-//  as a browser toolbar, a pinned header, a cookie banner, or a floating
-//  button, so stitching can keep it out of every strip.
-//
+/**
+ * [INPUT]: 依赖 ScrollingCaptureLumaPlane（来自 ScrollingCaptureEdgeDimmingDetector）提供单通道亮度采样。
+ * [OUTPUT]: 提供 ScrollingCaptureStickyEdges、ScrollingCaptureStaticSides、ScrollingCaptureStickyEdgeDetector、
+ *           ScrollingCaptureStickyEdgeAccumulator 与 ScrollingCaptureExactSideTracker。
+ * [POS]: 滚动截图的固定边缘检测器。同时利用像素等值与高频结构边缘持久性识别不透明及毛玻璃/半透明顶底栏，
+ *        并用底角二维静止簇识别悬浮聊天球与回到顶部按钮，供 ScrollingCaptureStitcher 在对齐与切片时剔除。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
@@ -41,6 +41,14 @@ nonisolated enum ScrollingCaptureStickyEdgeDetector {
   /// Non-chrome rows tolerated inside a band before it is considered finished,
   /// since chrome is not always one solid block.
   static let maximumGapRows = 48
+  /// High-frequency gradient floor for translucent / vibrancy chrome edges.
+  static let structuralEdgeFloor = 14
+  /// Share of sharp structural edges along a row that must persist in sign and
+  /// magnitude for a translucent navbar/footer row to count as chrome.
+  static let structuralChromeFraction = 0.36
+  /// Minimum sharp structural edge samples required before judging a row via
+  /// structural persistence.
+  static let minimumStructuralSamples = 6
 
   /// Estimate from one frame pair. Only meaningful when the two frames really
   /// moved: between frames that did not scroll, every row looks frozen.
@@ -85,11 +93,13 @@ nonisolated enum ScrollingCaptureStickyEdgeDetector {
     let height = previous.height
     let firstColumn = max(0, columnStart)
     let lastColumn = min(previous.width, columnEnd ?? previous.width)
-    guard lastColumn - firstColumn > minimumContrastySamples else { return [:] }
+    let span = lastColumn - firstColumn
+    guard span > minimumContrastySamples else { return [:] }
     let limit = Int(Double(height) * maximumFraction)
-    let columnStep = max(1, (lastColumn - firstColumn) / 80)
+    let columnStep = max(1, span / 80)
+    let edgeStep = max(1, span / 160)
 
-    func isChrome(row: Int) -> Bool? {
+    func isChrome(row: Int, isTopBand: Bool) -> Bool? {
       var contrasty = 0
       var stayed = 0
       for column in stride(from: firstColumn, to: lastColumn, by: columnStep) {
@@ -101,17 +111,341 @@ nonisolated enum ScrollingCaptureStickyEdgeDetector {
           stayed += 1
         }
       }
+      if contrasty >= minimumContrastySamples,
+         Double(stayed) / Double(contrasty) >= chromeRowFraction {
+        return true
+      }
+
+      // 毛玻璃 / Vibrancy 导航栏下方的背景滚动被模糊低通滤波后仍会改变绝对亮度，
+      // 但前景文字、图标与底部分割细线的高频梯度在原坐标保持同号同幅。
+      if let structural = isStructuralChromeRow(
+        previous: previous,
+        current: current,
+        row: row,
+        isTopBand: isTopBand,
+        firstColumn: firstColumn,
+        lastColumn: lastColumn,
+        step: edgeStep
+      ) {
+        if structural { return true }
+        return contrasty >= minimumContrastySamples ? false : false
+      }
+
       guard contrasty >= minimumContrastySamples else { return nil }
-      return Double(stayed) / Double(contrasty) >= chromeRowFraction
+      return false
     }
 
     var samples: [Int: Bool] = [:]
     for row in 0..<limit {
-      if let verdict = isChrome(row: row) { samples[row] = verdict }
+      if let verdict = isChrome(row: row, isTopBand: true) { samples[row] = verdict }
       let mirrored = height - 1 - row
-      if mirrored > row, let verdict = isChrome(row: mirrored) { samples[mirrored] = verdict }
+      if mirrored > row, let verdict = isChrome(row: mirrored, isTopBand: false) { samples[mirrored] = verdict }
+    }
+
+    for row in cornerFloatingWidgetRows(
+      previous: previous,
+      current: current,
+      firstColumn: firstColumn,
+      lastColumn: lastColumn,
+      maximumFraction: maximumFraction
+    ) {
+      samples[row] = true
     }
     return samples
+  }
+
+  /// Evaluates high-frequency structural edge persistence along `row`.
+  /// Inward vertical differences keep a header's bottom hairline (or footer's top
+  /// hairline) inside the chrome band instead of straddling unblurred scrolling rows.
+  private static func isStructuralChromeRow(
+    previous: ScrollingCaptureLumaPlane,
+    current: ScrollingCaptureLumaPlane,
+    row: Int,
+    isTopBand: Bool,
+    firstColumn: Int,
+    lastColumn: Int,
+    step: Int
+  ) -> Bool? {
+    let height = current.height
+    let inward1 = isTopBand ? max(0, row - 1) : min(height - 1, row + 1)
+    let inward2 = isTopBand ? max(0, row - 2) : min(height - 1, row + 2)
+
+    var edgeSamples = 0
+    var stayed = 0
+    var stayedWithVertical = 0
+
+    for x in stride(from: firstColumn, to: lastColumn, by: step) {
+      let xLeft1 = max(firstColumn, x - 1)
+      let xRight1 = min(lastColumn - 1, x + 1)
+      let xLeft2 = max(firstColumn, x - 2)
+      let xRight2 = min(lastColumn - 1, x + 2)
+
+      let dx1Curr = current.value(x: xRight1, y: row) - current.value(x: xLeft1, y: row)
+      let dx2Curr = current.value(x: xRight2, y: row) - current.value(x: xLeft2, y: row)
+      let useWideX = abs(dx2Curr) > abs(dx1Curr)
+      let gxCurr = useWideX ? dx2Curr : dx1Curr
+      let gxPrev = useWideX
+        ? (previous.value(x: xRight2, y: row) - previous.value(x: xLeft2, y: row))
+        : (previous.value(x: xRight1, y: row) - previous.value(x: xLeft1, y: row))
+
+      let dy1Curr = inward1 != row ? (current.value(x: x, y: row) - current.value(x: x, y: inward1)) : 0
+      let dy2Curr = inward2 != row ? (current.value(x: x, y: row) - current.value(x: x, y: inward2)) : 0
+      let useWideY = abs(dy2Curr) > abs(dy1Curr)
+      let gyCurr = useWideY ? dy2Curr : dy1Curr
+      let gyPrev: Int
+      if useWideY {
+        gyPrev = inward2 != row ? (previous.value(x: x, y: row) - previous.value(x: x, y: inward2)) : 0
+      } else {
+        gyPrev = inward1 != row ? (previous.value(x: x, y: row) - previous.value(x: x, y: inward1)) : 0
+      }
+
+      let magCurr = max(abs(gxCurr), abs(gyCurr))
+      let magPrev = max(abs(gxPrev), abs(gyPrev))
+      guard max(magCurr, magPrev) >= structuralEdgeFloor else { continue }
+      edgeSamples += 1
+
+      guard magCurr >= 10, magPrev >= 10 else { continue }
+      let sameDominantSign: Bool
+      if abs(gxCurr) >= abs(gyCurr) {
+        sameDominantSign = (gxCurr > 0 && gxPrev > 0) || (gxCurr < 0 && gxPrev < 0)
+      } else {
+        sameDominantSign = (gyCurr > 0 && gyPrev > 0) || (gyCurr < 0 && gyPrev < 0)
+      }
+      guard sameDominantSign else { continue }
+
+      let tolX = max(10, abs(gxCurr) * 38 / 100)
+      let tolY = max(10, abs(gyCurr) * 38 / 100)
+      if abs(gxCurr - gxPrev) <= tolX, abs(gyCurr - gyPrev) <= tolY {
+        stayed += 1
+        if abs(gyCurr) >= 8 || abs(gyPrev) >= 8 {
+          stayedWithVertical += 1
+        }
+      }
+    }
+
+    guard edgeSamples >= minimumStructuralSamples else { return nil }
+    // 纯竖向分栏线（gy 全为 0）不算顶底导航栏，防止多栏边框在空白行误判。
+    let has2DStructure = stayedWithVertical >= max(2, stayed / 5)
+    return has2DStructure && Double(stayed) / Double(edgeSamples) >= structuralChromeFraction
+  }
+
+  /// Detects compact stationary 2D widgets anchored near the bottom-left or
+  /// bottom-right corner (floating chat bubbles, back-to-top buttons, pills)
+  /// that occupy far less than 40% of the viewport width and float above a gap
+  /// of scrolling content. Returns `fabTop..<height` so the accumulator excludes
+  /// the widget band from intermediate strips.
+  private static func cornerFloatingWidgetRows(
+    previous: ScrollingCaptureLumaPlane,
+    current: ScrollingCaptureLumaPlane,
+    firstColumn: Int,
+    lastColumn: Int,
+    maximumFraction: Double
+  ) -> Range<Int> {
+    let height = current.height
+    let span = lastColumn - firstColumn
+    guard span >= 80, height >= 120 else { return 0..<0 }
+    let limit = Int(Double(height) * maximumFraction)
+    guard limit >= 24 else { return 0..<0 }
+
+    // 确认视口主体确实发生了滚动，避免完全未动的重复帧把角落内容当悬浮按钮。
+    guard viewportHasScrollMovement(
+      previous: previous,
+      current: current,
+      firstColumn: firstColumn,
+      lastColumn: lastColumn
+    ) else { return 0..<0 }
+
+    let cornerWidth = min(span / 2, max(64, span * 30 / 100))
+    let bottomZoneStart = max(0, height - limit)
+    let maxBottomMargin = min(64, max(24, height / 6))
+    let zones = [
+      firstColumn..<(firstColumn + cornerWidth),
+      (lastColumn - cornerWidth)..<lastColumn,
+    ]
+
+    var earliestWidgetTop: Int?
+    for zone in zones where zone.count >= 24 {
+      if let top = findCornerWidgetTop(
+        previous: previous,
+        current: current,
+        xRange: zone,
+        bottomZoneStart: bottomZoneStart,
+        maxBottomMargin: maxBottomMargin
+      ) {
+        earliestWidgetTop = min(earliestWidgetTop ?? top, top)
+      }
+    }
+
+    guard let top = earliestWidgetTop else { return 0..<0 }
+    return top..<height
+  }
+
+  private static func viewportHasScrollMovement(
+    previous: ScrollingCaptureLumaPlane,
+    current: ScrollingCaptureLumaPlane,
+    firstColumn: Int,
+    lastColumn: Int
+  ) -> Bool {
+    let yStart = current.height / 6
+    let yEnd = max(yStart + 1, current.height - current.height / 6)
+    let xStep = max(1, (lastColumn - firstColumn) / 24)
+    let yStep = max(1, (yEnd - yStart) / 24)
+    var changed = 0
+    for y in stride(from: yStart, to: yEnd, by: yStep) {
+      for x in stride(from: firstColumn, to: lastColumn, by: xStep) {
+        if abs(current.value(x: x, y: y) - previous.value(x: x, y: y)) > sameRowTolerance {
+          changed += 1
+          if changed >= 8 { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  private static func findCornerWidgetTop(
+    previous: ScrollingCaptureLumaPlane,
+    current: ScrollingCaptureLumaPlane,
+    xRange: Range<Int>,
+    bottomZoneStart: Int,
+    maxBottomMargin: Int
+  ) -> Int? {
+    let height = current.height
+    let probeAbove = 28
+    let scanStart = max(0, bottomZoneStart - probeAbove)
+    let xStep = max(1, xRange.count / 64)
+
+    struct RowSlice {
+      let width: Int
+      let verticalStayed: Int
+    }
+
+    func evaluateRow(_ y: Int) -> RowSlice? {
+      struct Sample {
+        let x: Int
+        let stayed: Bool
+        let moved: Bool
+        let vertical: Bool
+      }
+      var rowSamples: [Sample] = []
+      let yUp = max(0, y - 1)
+      let yDown = min(height - 1, y + 1)
+
+      for x in stride(from: xRange.lowerBound, to: xRange.upperBound, by: xStep) {
+        let xL = max(xRange.lowerBound, x - 1)
+        let xR = min(xRange.upperBound - 1, x + 1)
+        let gxCurr = current.value(x: xR, y: y) - current.value(x: xL, y: y)
+        let gxPrev = previous.value(x: xR, y: y) - previous.value(x: xL, y: y)
+        let gyCurr = current.value(x: x, y: yDown) - current.value(x: x, y: yUp)
+        let gyPrev = previous.value(x: x, y: yDown) - previous.value(x: x, y: yUp)
+
+        let magCurr = max(abs(gxCurr), abs(gyCurr))
+        let magPrev = max(abs(gxPrev), abs(gyPrev))
+        let hasFeature = max(magCurr, magPrev) >= contrastFloor
+        guard hasFeature else {
+          rowSamples.append(Sample(x: x, stayed: false, moved: false, vertical: false))
+          continue
+        }
+
+        let rawSame = abs(current.value(x: x, y: y) - previous.value(x: x, y: y)) <= sameRowTolerance
+          && magCurr >= contrastFloor && magPrev >= contrastFloor
+        let edgeSame: Bool = {
+          guard magCurr >= 10, magPrev >= 10 else { return false }
+          let signMatch = abs(gxCurr) >= abs(gyCurr)
+            ? ((gxCurr > 0 && gxPrev > 0) || (gxCurr < 0 && gxPrev < 0))
+            : ((gyCurr > 0 && gyPrev > 0) || (gyCurr < 0 && gyPrev < 0))
+          guard signMatch else { return false }
+          let tolX = max(10, abs(gxCurr) * 38 / 100)
+          let tolY = max(10, abs(gyCurr) * 38 / 100)
+          return abs(gxCurr - gxPrev) <= tolX && abs(gyCurr - gyPrev) <= tolY
+        }()
+
+        let isStayed = rawSame || edgeSame
+        let hasVert = abs(gyCurr) >= 10 || abs(gyPrev) >= 10
+        rowSamples.append(Sample(x: x, stayed: isStayed, moved: !isStayed, vertical: isStayed && hasVert))
+      }
+
+      // 连续 3 个以上移动特征点把滚动背景与悬浮按钮切开，防止按钮旁的滚动文字稀释簇得分。
+      var bestSlice: RowSlice?
+      var idx = 0
+      while idx < rowSamples.count {
+        var segEnd = idx
+        var consecutiveMoved = 0
+        while segEnd < rowSamples.count {
+          if rowSamples[segEnd].moved {
+            consecutiveMoved += 1
+            if consecutiveMoved >= 3 { break }
+          } else if rowSamples[segEnd].stayed {
+            consecutiveMoved = 0
+          }
+          segEnd += 1
+        }
+        let sliceRange = idx..<segEnd
+        if let firstStayed = sliceRange.first(where: { rowSamples[$0].stayed }),
+           let lastStayed = sliceRange.last(where: { rowSamples[$0].stayed }) {
+          let segWidth = rowSamples[lastStayed].x - rowSamples[firstStayed].x + xStep
+          var stayedCount = 0
+          var movedCount = 0
+          var vertCount = 0
+          for k in firstStayed...lastStayed {
+            if rowSamples[k].stayed { stayedCount += 1 }
+            if rowSamples[k].moved { movedCount += 1 }
+            if rowSamples[k].vertical { vertCount += 1 }
+          }
+          if stayedCount >= 2,
+             segWidth >= 14,
+             Double(stayedCount) / Double(stayedCount + movedCount) >= 0.55 {
+            if bestSlice == nil || segWidth > bestSlice!.width {
+              bestSlice = RowSlice(width: segWidth, verticalStayed: vertCount)
+            }
+          }
+        }
+        idx = max(idx + 1, segEnd + 1)
+      }
+      return bestSlice
+    }
+
+    var slices: [Int: RowSlice] = [:]
+    for y in scanStart..<height {
+      if let slice = evaluateRow(y) { slices[y] = slice }
+    }
+
+    // 自底向上寻找靠近底边的连续二维静止块（容忍内部最多 6 行低对比间隙）。
+    var bandBottom: Int?
+    var bandTop: Int?
+    var maxWidth = 0
+    var totalVert = 0
+    var gap = 0
+
+    for y in stride(from: height - 1, through: bottomZoneStart, by: -1) {
+      if let slice = slices[y] {
+        if bandBottom == nil {
+          guard height - 1 - y <= maxBottomMargin else { return nil }
+          bandBottom = y + 1
+        }
+        bandTop = y
+        maxWidth = max(maxWidth, slice.width)
+        totalVert += slice.verticalStayed
+        gap = 0
+      } else if bandBottom != nil {
+        gap += 1
+        if gap > 6 { break }
+      }
+    }
+
+    guard let top = bandTop, let bottom = bandBottom else { return nil }
+    let bandHeight = bottom - top
+    // 宽度与高度均须 >= 18px 且带竖向边缘，排除 12-15px 的滚动条轨道与纯竖线边框。
+    guard bandHeight >= 18, maxWidth >= 18, totalVert >= 6 else { return nil }
+
+    // 顶部必须与上方内容脱离，确认它是底角悬浮件而非贯穿全高的侧边栏。
+    let checkAboveStart = max(0, top - probeAbove)
+    let aboveSpan = top - checkAboveStart
+    if aboveSpan >= 10 {
+      let stationaryAbove = (checkAboveStart..<top).filter { slices[$0] != nil }.count
+      guard stationaryAbove * 2 < aboveSpan else { return nil }
+    }
+
+    return top
   }
 
   /// Share of a column's contrasty pixels that must stay put for the column to
@@ -222,6 +556,10 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
   /// a margin of blank page does not.
   static let maximumUnknownRun = 24
 
+  /// Rows without a verdict that a top/bottom chrome band may span (e.g. smooth
+  /// frosted-glass padding above Retina @2x navbar text).
+  static let maximumEdgeUnknownRun = 36
+
   mutating func add(_ samples: [Int: Bool]) {
     guard !samples.isEmpty else { return }
     rounds += 1
@@ -232,7 +570,12 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
   }
 
   func edges(frameHeight: Int, maximumFraction: Double = 0.3) -> ScrollingCaptureStickyEdges {
-    let bands = bandDepths(length: frameHeight, maximumFraction: maximumFraction, maximumTotalFraction: 0.5)
+    let bands = bandDepths(
+      length: frameHeight,
+      maximumFraction: maximumFraction,
+      maximumTotalFraction: 0.5,
+      maxUnknownRun: Self.maximumEdgeUnknownRun
+    )
     return ScrollingCaptureStickyEdges(top: bands.leading, bottom: bands.trailing)
   }
 
@@ -241,7 +584,8 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
     let bands = bandDepths(
       length: frameWidth,
       maximumFraction: ScrollingCaptureStickyEdgeDetector.maximumSideFraction,
-      maximumTotalFraction: 0.7
+      maximumTotalFraction: 0.7,
+      maxUnknownRun: Self.maximumUnknownRun
     )
     return ScrollingCaptureStaticSides(leading: bands.leading, trailing: bands.trailing)
   }
@@ -251,7 +595,8 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
   private func bandDepths(
     length frameHeight: Int,
     maximumFraction: Double,
-    maximumTotalFraction: Double
+    maximumTotalFraction: Double,
+    maxUnknownRun: Int
   ) -> (leading: Int, trailing: Int) {
     guard frameHeight > 0 else { return (0, 0) }
     let limit = Int(Double(frameHeight) * maximumFraction)
@@ -282,7 +627,7 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
           // a page with wide white margins was read as a sidebar taking 61% of
           // the frame, leaving almost nothing to align by.
           unknown += 1
-          if unknown > Self.maximumUnknownRun { return depth }
+          if unknown > maxUnknownRun { return depth }
         }
       }
       return depth

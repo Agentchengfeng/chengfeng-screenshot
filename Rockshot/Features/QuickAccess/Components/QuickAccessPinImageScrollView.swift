@@ -1,9 +1,12 @@
-//
-//  QuickAccessPinImageScrollView.swift
-//  Rockshot
-//
-//  AppKit-backed zoom and pan viewport for pinned screenshots.
-//
+/**
+ * [INPUT]: 依赖 QuickAccessPinWindowState 的缩放与平移状态；依赖 QuickAccessSuperPinModels 的
+ *          QuickAccessPinScrollZoom（滚轮步进）、QuickAccessPinOpacity（⌥ 滚轮透明度）与 QuickAccessPinLoupe（像素网格）。
+ * [OUTPUT]: 提供 QuickAccessPinImageViewport（SwiftUI 桥）、QuickAccessPinImageScrollView（缩放/平移视口）
+ *           与 QuickAccessPinImageDocumentView（画图；≥300% 最近邻插值并叠像素网格）。
+ * [POS]: 钉图图像的唯一渲染与滚轮入口。QuickAccessPinWindow 把捏合与滚轮转给它，
+ *        它把视口变化与透明度调整写回 QuickAccessPinWindowState。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -18,6 +21,9 @@ struct QuickAccessPinImageViewport: NSViewRepresentable {
     }
     scrollView.onViewportChange = { [weak state] magnification, panOffset in
       state?.updateViewport(magnification: magnification, panOffset: panOffset)
+    }
+    scrollView.onOpacityScroll = { [weak state] delta in
+      state?.adjustOpacity(by: delta)
     }
     scrollView.stateResizeRequest = { [weak state] size, fraction in state?.onWindowResize?(size, fraction) }
     scrollView.update(
@@ -51,10 +57,14 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   enum ScrollAction: Equatable {
     case magnify
     case pan
+    /// ⌥ + 纵向滚轮：调整钉图透明度。
+    case adjustOpacity
     case reject(String)
   }
 
   var onViewportChange: ViewportChangeHandler?
+  /// 透明度增量回调，取值见 QuickAccessPinOpacity.scrollDelta。
+  var onOpacityScroll: ((Double) -> Void)?
   var isLockedProvider: () -> Bool = { false } {
     didSet {
       imageView.isLockedProvider = isLockedProvider
@@ -154,7 +164,16 @@ final class QuickAccessPinImageScrollView: NSScrollView {
     case .magnify:
       let localPoint = convert(event.locationInWindow, from: nil)
       let contentPoint = contentView.convert(event.locationInWindow, from: nil)
-      applyMagnificationDelta(-event.scrollingDeltaY * 0.01, centeredAtContentPoint: contentPoint, windowPoint: localPoint)
+      let delta = QuickAccessPinScrollZoom.magnificationDelta(
+        deltaY: event.scrollingDeltaY,
+        isPrecise: event.hasPreciseScrollingDeltas
+      )
+      applyMagnificationDelta(delta, centeredAtContentPoint: contentPoint, windowPoint: localPoint)
+    case .adjustOpacity:
+      onOpacityScroll?(QuickAccessPinOpacity.scrollDelta(
+        deltaY: event.scrollingDeltaY,
+        isPrecise: event.hasPreciseScrollingDeltas
+      ))
     case .pan:
       applyScrollPan(for: event) { super.scrollWheel(with: event) }
     }
@@ -163,20 +182,21 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   func scrollAction(for event: NSEvent) -> ScrollAction {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     guard !isLockedProvider() else { return .reject("locked") }
+    let isVerticalScroll = abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) && abs(event.scrollingDeltaY) > 0
+    if modifiers == .option {
+      return isVerticalScroll ? .adjustOpacity : .reject("horizontalOrZeroDelta")
+    }
     if modifiers == .command {
-      guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), abs(event.scrollingDeltaY) > 0 else {
-        return .reject("horizontalOrZeroDelta")
-      }
-      return .magnify
+      return isVerticalScroll ? .magnify : .reject("horizontalOrZeroDelta")
     }
     guard modifiers.isEmpty else { return .reject("modifiers") }
     if zoomMode == .windowFollowsImage {
-      guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), abs(event.scrollingDeltaY) > 0 else {
-        return .reject("horizontalOrZeroDelta")
-      }
-      return .magnify
+      return isVerticalScroll ? .magnify : .reject("horizontalOrZeroDelta")
     }
-    guard event.hasPreciseScrollingDeltas else { return .reject("nonPrecise") }
+    // 鼠标滚轮没有捏合手势可用，滚轮就是它的缩放；触控板双指继续负责平移。
+    guard event.hasPreciseScrollingDeltas else {
+      return isVerticalScroll ? .magnify : .reject("horizontalOrZeroDelta")
+    }
     guard contentOverflowsViewport else { return .reject("noOverflow") }
     return .pan
   }
@@ -301,6 +321,7 @@ final class QuickAccessPinImageScrollView: NSScrollView {
       contentView.setBoundsOrigin(origin)
       reflectScrolledClipView(contentView)
     }
+    imageView.loupeMagnification = magnification
   }
 
   private func performStateApplication(_ body: () -> Void) {
@@ -380,6 +401,7 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   private func publishViewportChange() {
     requestedMagnification = magnification
     requestedPanOffset = currentPanOffset
+    imageView.loupeMagnification = magnification
     onViewportChange?(requestedMagnification, requestedPanOffset)
   }
 
@@ -410,8 +432,38 @@ final class QuickAccessPinImageDocumentView: NSView {
 
   var image: NSImage? {
     didSet {
+      pixelWidth = Self.pixelWidth(of: image)
       needsDisplay = true
     }
+  }
+
+  /// 滚动视图的当前放大倍率。跨过像素模式或网格阈值时重画。
+  var loupeMagnification: CGFloat = 1 {
+    didSet {
+      guard oldValue != loupeMagnification else { return }
+      let before = (QuickAccessPinLoupe.isPixelMode(zoomFactor: oldValue), showsGrid(at: oldValue))
+      let after = (QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification), showsGrid(at: loupeMagnification))
+      if before != after { needsDisplay = true }
+    }
+  }
+
+  private var pixelWidth = 0
+
+  private static func pixelWidth(of image: NSImage?) -> Int {
+    guard let image else { return 0 }
+    let widest = image.representations.map(\.pixelsWide).max() ?? 0
+    return widest > 0 ? widest : Int(image.size.width.rounded())
+  }
+
+  private func showsGrid(at magnification: CGFloat) -> Bool {
+    QuickAccessPinLoupe.showsGrid(
+      zoomFactor: magnification,
+      cellPoints: QuickAccessPinLoupe.cellPoints(
+        documentWidth: bounds.width,
+        pixelWidth: pixelWidth,
+        magnification: magnification
+      )
+    )
   }
 
   override var isFlipped: Bool {
@@ -437,13 +489,48 @@ final class QuickAccessPinImageDocumentView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     super.draw(dirtyRect)
     guard let image else { return }
+    let isPixelMode = QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification)
+    let interpolation: NSImageInterpolation = isPixelMode ? .none : .high
+    NSGraphicsContext.current?.imageInterpolation = interpolation
     image.draw(
       in: bounds,
       from: NSRect(origin: .zero, size: image.size),
       operation: .sourceOver,
       fraction: 1,
       respectFlipped: true,
-      hints: [.interpolation: NSImageInterpolation.high]
+      hints: [.interpolation: interpolation]
     )
+    if showsGrid(at: loupeMagnification) {
+      drawPixelGrid(in: dirtyRect)
+    }
+  }
+
+  /// 每个图像像素一格的细网格。线宽换算成屏幕上的一个物理像素，只画脏区内的线。
+  private func drawPixelGrid(in dirtyRect: NSRect) {
+    guard pixelWidth > 0, bounds.width > 0 else { return }
+    let cell = bounds.width / CGFloat(pixelWidth)
+    guard cell > 0 else { return }
+    let backingScale = window?.backingScaleFactor ?? 2
+    let lineWidth = 1 / max(loupeMagnification * backingScale, 1)
+    let rect = dirtyRect.intersection(bounds)
+    guard !rect.isNull, !rect.isEmpty else { return }
+
+    let path = NSBezierPath()
+    path.lineWidth = lineWidth
+    var x = (rect.minX / cell).rounded(.down) * cell
+    while x <= rect.maxX {
+      path.move(to: NSPoint(x: x, y: rect.minY))
+      path.line(to: NSPoint(x: x, y: rect.maxY))
+      x += cell
+    }
+    var y = (rect.minY / cell).rounded(.down) * cell
+    while y <= rect.maxY {
+      path.move(to: NSPoint(x: rect.minX, y: y))
+      path.line(to: NSPoint(x: rect.maxX, y: y))
+      y += cell
+    }
+    // 中灰半透明：亮像素与暗像素上都看得见，又不抢画面。
+    NSColor(white: 0.5, alpha: 0.3).setStroke()
+    path.stroke()
   }
 }

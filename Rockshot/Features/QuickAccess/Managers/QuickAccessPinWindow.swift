@@ -1,9 +1,11 @@
-//
-//  QuickAccessPinWindow.swift
-//  Rockshot
-//
-//  Borderless pin window with lock-mode mouse passthrough.
-//
+/**
+ * [INPUT]: 依赖 QuickAccessPinWindowState 的锁定/穿透状态；依赖 QuickAccessSuperPinModels 的
+ *          QuickAccessPinKeyCommand 与 QuickAccessPinGhostMetrics；依赖 DiagnosticLogger 记录拖拽归属。
+ * [OUTPUT]: 提供 PinWindowDragDecider（背景拖拽归属判定）与 QuickAccessPinWindow（无边框钉图面板）。
+ * [POS]: 钉图的窗口层。它决定鼠标何时放行（锁定、穿透、⌥ 临时可交互），把键盘命令与背景拖拽
+ *        交给 QuickAccessPinWindowManager 里的控制器与 QuickAccessSuperPinController，自己不持有业务状态。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 
@@ -160,6 +162,10 @@ final class QuickAccessPinWindow: NSPanel {
   private static let pinnedWindowLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
 
   var onEscapeRequested: (() -> Void)?
+  /// 超级钉图键盘命令。返回 true 表示已处理，事件不再下发。
+  var onSuperPinCommand: ((QuickAccessPinKeyCommand) -> Bool)?
+  /// 一次合格的背景拖拽刚按下。边缘磁吸从这里开始跟踪本次手势。
+  var onBackgroundDragBegan: (() -> Void)?
 
   /// While a flight runs, the window is a transparent frame around content that is being scaled along
   /// its path. It must not take the mouse, become key, or light hover chrome from a cursor that is
@@ -171,6 +177,8 @@ final class QuickAccessPinWindow: NSPanel {
   private var globalMouseMonitor: Any?
   private var localKeyMonitor: Any?
   private var globalKeyMonitor: Any?
+  private var localFlagsMonitor: Any?
+  private var globalFlagsMonitor: Any?
 
   // Native-first background drag ownership: the manual path in
   // `PinWindowDragDecider` only takes over when the native path does not
@@ -195,7 +203,7 @@ final class QuickAccessPinWindow: NSPanel {
   override var canBecomeMain: Bool { false }
 
   override func keyDown(with event: NSEvent) {
-    if handleEscapeIfNeeded(event) {
+    if handleEscapeIfNeeded(event) || handleSuperPinKey(event, isGlobal: false) {
       return
     }
 
@@ -269,6 +277,7 @@ final class QuickAccessPinWindow: NSPanel {
       NSEvent.removeMonitor(globalKeyMonitor)
       self.globalKeyMonitor = nil
     }
+    removeFlagsMonitors()
     isMouseMonitorsSuspended = false
     super.close()
   }
@@ -290,6 +299,20 @@ final class QuickAccessPinWindow: NSPanel {
 
     let isInside = frame.contains(mouseLocation)
     pinState.isMouseInside = isInside
+
+    // 穿透临摹：整窗放行。右上角药丸热区始终接收点击；按住 ⌥ 时整窗临时可交互，
+    // 用户随时能拖动、调透明度或退出，不会被自己的钉图困住。
+    if pinState.isGhost {
+      let isOptionHeld = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.option)
+      let isRevealed = isInside && isOptionHeld
+      if pinState.isGhostRevealed != isRevealed { pinState.isGhostRevealed = isRevealed }
+      let isOverPill = QuickAccessPinGhostMetrics.hotZoneRect(inWindowFrame: frame).contains(mouseLocation)
+      ignoresMouseEvents = !(isRevealed || (isInside && isOverPill)) && !isBackgroundDragInProgress
+      // ⌥ 亮出控件时取得键盘焦点，松开 ⌥ 后按 T 即可退出穿透。
+      if isRevealed, !isKeyWindow { makeKey() }
+      return
+    }
+    if pinState.isGhostRevealed { pinState.isGhostRevealed = false }
 
     guard pinState.isLocked else {
       ignoresMouseEvents = false
@@ -359,7 +382,8 @@ final class QuickAccessPinWindow: NSPanel {
     if localKeyMonitor == nil {
       localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         let didHandle = MainActor.assumeIsolated {
-          self?.handleEscapeIfNeeded(event) ?? false
+          guard let self else { return false }
+          return self.handleEscapeIfNeeded(event) || self.handleSuperPinKey(event, isGlobal: false)
         }
         return didHandle ? nil : event
       }
@@ -368,9 +392,44 @@ final class QuickAccessPinWindow: NSPanel {
     if globalKeyMonitor == nil {
       globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
         Task { @MainActor in
-          _ = self?.handleEscapeIfNeeded(event)
+          guard let self else { return }
+          if !self.handleEscapeIfNeeded(event) {
+            _ = self.handleSuperPinKey(event, isGlobal: true)
+          }
         }
       }
+    }
+
+    installFlagsMonitors()
+  }
+
+  /// ⌥ 按下或松开时立即重算放行，不等下一次鼠标移动。
+  private func installFlagsMonitors() {
+    if localFlagsMonitor == nil {
+      localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        MainActor.assumeIsolated {
+          self?.updateMousePassthrough()
+        }
+        return event
+      }
+    }
+    if globalFlagsMonitor == nil {
+      globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] _ in
+        Task { @MainActor in
+          self?.updateMousePassthrough()
+        }
+      }
+    }
+  }
+
+  private func removeFlagsMonitors() {
+    if let localFlagsMonitor {
+      NSEvent.removeMonitor(localFlagsMonitor)
+      self.localFlagsMonitor = nil
+    }
+    if let globalFlagsMonitor {
+      NSEvent.removeMonitor(globalFlagsMonitor)
+      self.globalFlagsMonitor = nil
     }
   }
 
@@ -425,6 +484,7 @@ final class QuickAccessPinWindow: NSPanel {
       grabOffset: event.locationInWindow,
       initialFrameOrigin: frame.origin
     )
+    onBackgroundDragBegan?()
   }
 
   private var isBackgroundDragInProgress: Bool {
@@ -525,11 +585,37 @@ final class QuickAccessPinWindow: NSPanel {
 
   private func handleEscapeIfNeeded(_ event: NSEvent) -> Bool {
     guard event.keyCode == 53 else { return false }
-    guard let pinState, !pinState.isLocked else { return false }
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed else { return false }
     guard isKeyWindow || frame.contains(NSEvent.mouseLocation) else { return false }
 
+    // 穿透中的 Esc 只退出穿透，绝不关掉一张正在临摹的钉图。
+    if pinState.isGhost {
+      pinState.setGhost(false)
+      updateMousePassthrough()
+      return true
+    }
     onEscapeRequested?()
     return true
+  }
+
+  /// 单键命令只在钉图是 key window 时生效，否则会把用户的输入抢走。
+  /// 全局监听只接受带修饰键的 ⌘⇧T，并要求指针在钉图上。
+  private func handleSuperPinKey(_ event: NSEvent, isGlobal: Bool) -> Bool {
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else { return false }
+    let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    guard let command = QuickAccessPinKeyCommand.resolve(
+      characters: event.charactersIgnoringModifiers,
+      modifiers: modifiers
+    ) else { return false }
+
+    if isGlobal || !isKeyWindow {
+      // 全局事件同时会送达前台应用（⌘⇧T 在浏览器里是重开标签页），
+      // 所以只在穿透中作为退出通道使用。
+      guard pinState.isGhost, modifiers.contains(.command), command.isSafeFromGlobalMonitor,
+            frame.contains(NSEvent.mouseLocation)
+      else { return false }
+    }
+    return onSuperPinCommand?(command) ?? false
   }
 
 }

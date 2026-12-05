@@ -1,9 +1,11 @@
-//
-//  QuickAccessPinWindowView.swift
-//  Rockshot
-//
-//  Floating image-first surface for pinned screenshots.
-//
+/**
+ * [INPUT]: 依赖 QuickAccessPinWindowState（含超级钉图状态）、QuickAccessPinImageViewport、QuickAccessPinDragHandleView；
+ *          依赖 QuickAccessSuperPinChrome 的按钮、工具列、穿透药丸与 HUD 胶囊。
+ * [OUTPUT]: 提供 QuickAccessPinWindowView（钉图表面）、PinWindowDragExclusionView 与其 SwiftUI 桥。
+ * [POS]: 钉图的界面层，由 QuickAccessPinWindowManager 的控制器挂进 QuickAccessPinWindow。
+ *        它只摆放控件与决定显隐；穿透、OCR、折叠通过 onSuperPinCommand 交回控制器。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -13,6 +15,7 @@ struct QuickAccessPinWindowView: View {
 
   let onClose: () -> Void
   let onLockChanged: () -> Void
+  var onSuperPinCommand: (QuickAccessPinKeyCommand) -> Void = { _ in }
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isZoomPickerPresented = false
@@ -39,18 +42,22 @@ struct QuickAccessPinWindowView: View {
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .stroke(Color.white.opacity(0.22), lineWidth: 1)
+        .stroke(Color.white.opacity(state.isGhost ? 0.12 : 0.22), lineWidth: 1)
     )
     .background(Color.clear)
+    .onChange(of: state.zoomPercent) { _ in
+      state.flashZoomHUD()
+    }
   }
 
   private var screenshotImage: some View {
     QuickAccessPinImageViewport(state: state)
       .frame(width: state.displaySize.width, height: state.displaySize.height)
       .clipped()
-      .opacity(state.isLocked && state.isMouseInside ? 0.18 : 1)
+      .opacity(state.effectiveImageOpacity)
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: state.isMouseInside)
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: state.isLocked)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: state.opacity)
   }
 
   private var chromeLayer: some View {
@@ -64,7 +71,31 @@ struct QuickAccessPinWindowView: View {
       )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding(controlInset)
+
+      ghostPillLayer
+
+      QuickAccessPinHUDCapsule(hud: state.hud)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, controlInset + 44)
     }
+  }
+
+  /// 穿透时右上角常驻的解锁药丸。⌥ 亮出全部控件时让位给工具列。
+  /// 始终留在视图树里，用 isVisible 隐藏，避免条件插入带来的透明度过渡让玻璃脱落。
+  private var ghostPillLayer: some View {
+    let isShown = state.isGhost && !state.isGhostRevealed
+    return interactiveRegion(
+      QuickAccessPinGhostPill(
+        opacityPercent: QuickAccessPinOpacity.percent(state.opacity),
+        isVisible: isShown
+      ) {
+        onSuperPinCommand(.toggleGhost)
+      },
+      isExcluded: isShown
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    .padding(.top, QuickAccessPinGhostMetrics.pillInset)
+    .padding(.trailing, QuickAccessPinGhostMetrics.pillInset)
   }
 
   /// Chrome answers to the pointer being over the pinned image instead of sitting on top of it
@@ -76,13 +107,18 @@ struct QuickAccessPinWindowView: View {
   }
 
   private var unlockedChromeIsRevealed: Bool {
-    !state.isLocked && wantsChrome
+    guard !state.isLocked else { return false }
+    // 穿透时窗口放行鼠标，控件只在按住 ⌥ 的临时交互里亮出。
+    if state.isGhost { return state.isGhostRevealed }
+    return wantsChrome
   }
 
   /// A locked pin is click-through everywhere but the lock rect, so there the button is revealed by
   /// its own hover; the pointer merely crossing the image would light something it cannot click.
+  /// A ghost pin shows its pill there instead of the lock.
   private var lockChromeIsRevealed: Bool {
-    state.isLocked ? isLockHovering : wantsChrome
+    if state.isGhost { return false }
+    return state.isLocked ? isLockHovering : wantsChrome
   }
 
   private var chromeMotion: Animation? {
@@ -116,6 +152,18 @@ struct QuickAccessPinWindowView: View {
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
       .padding(.bottom, controlInset)
+
+      interactiveRegion(
+        QuickAccessPinToolColumn(
+          isRevealed: unlockedChromeIsRevealed,
+          isGhost: state.isGhost,
+          onCommand: onSuperPinCommand
+        ),
+        isExcluded: unlockedChromeIsRevealed
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      .padding(.top, controlInset + 28 + 8)
+      .padding(.trailing, controlInset)
     }
   }
 
@@ -276,27 +324,15 @@ struct QuickAccessPinWindowView: View {
     isRevealed: Bool,
     action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
-      Image(systemName: systemName)
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
-        .frame(width: 28, height: 28)
-        // This button floats over the capture with nothing else to mark it as clickable, so while
-        // it is shown its surface stays lit and only brightens under the pointer. Hidden chrome
-        // gives up the resting surface instead of being wrapped in `.opacity()`, which would
-        // detach the glass backdrop (Rule 2).
-        .liquidGlassControl(
-          isActive: false,
-          in: Circle(),
-          emphasis: .overlay,
-          showsRestingSurface: isRevealed
-        )
-        .shadow(color: Color.black.opacity(isRevealed ? 0.12 : 0), radius: 6, x: 0, y: 2)
-    }
-    .buttonStyle(.plain)
-    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
-    .animation(chromeMotion, value: isRevealed)
-    .tip(help)
+    // This button floats over the capture with nothing else to mark it as clickable, so while it
+    // is shown its surface stays lit and only brightens under the pointer (Rule 2: hidden chrome
+    // gives up the resting surface instead of being wrapped in `.opacity()`).
+    QuickAccessPinChromeButton(
+      systemName: systemName,
+      help: help,
+      isRevealed: isRevealed,
+      action: action
+    )
   }
 
   private func dragForegroundColor(isRevealed: Bool) -> Color {
