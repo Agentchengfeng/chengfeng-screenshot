@@ -19,6 +19,8 @@ import SwiftUI
 nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
   case pixelated
   case gaussian
+  case skeleton
+  case secureRedact
   case hexagonal
   case crystallized
   case pointillism
@@ -34,6 +36,8 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
     switch self {
     case .pixelated: L10n.AnnotateUI.pixelated
     case .gaussian: L10n.AnnotateUI.gaussian
+    case .skeleton: L10n.SuperAnnotate.skeletonRedact
+    case .secureRedact: L10n.SuperAnnotate.secureRedact
     case .hexagonal: L10n.AnnotateUI.hexagonal
     case .crystallized: L10n.AnnotateUI.crystallized
     case .pointillism: L10n.AnnotateUI.pointillism
@@ -47,6 +51,8 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
     switch self {
     case .pixelated: "square.grid.3x3"
     case .gaussian: "drop.halffull"
+    case .skeleton: "capsule.inset.filled"
+    case .secureRedact: "capsule.fill"
     case .hexagonal: "hexagon"
     case .crystallized: "diamond"
     case .pointillism: "circle.grid.3x3.fill"

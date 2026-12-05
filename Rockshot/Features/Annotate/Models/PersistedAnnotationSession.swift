@@ -318,6 +318,7 @@ struct PersistedMagnifierGeometry: Codable, Equatable {
   var shape: String?
   var showsConnector: Bool?
   var showsShadow: Bool?
+  var dimsCanvas: Bool?
 
   init(geometry: MagnifierGeometry) {
     sourceCenter = geometry.sourceCenter
@@ -325,6 +326,7 @@ struct PersistedMagnifierGeometry: Codable, Equatable {
     shape = geometry.shape.rawValue
     showsConnector = geometry.showsConnector
     showsShadow = geometry.showsShadow
+    dimsCanvas = geometry.dimsCanvas
   }
 
   var magnifierGeometry: MagnifierGeometry? {
@@ -334,7 +336,8 @@ struct PersistedMagnifierGeometry: Codable, Equatable {
       zoom: zoom,
       shape: shape.flatMap(MagnifierShape.init(rawValue:)) ?? .circle,
       showsConnector: showsConnector ?? true,
-      showsShadow: showsShadow ?? true
+      showsShadow: showsShadow ?? true,
+      dimsCanvas: dimsCanvas ?? true
     )
   }
 }

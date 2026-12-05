@@ -288,12 +288,22 @@ struct AnnotateCanvasView: View {
       fitBounds = state.canvasFitBounds
     }
 
+    let activeFrameStyle: CanvasFrameStyle = (state.backgroundStyle != .none || state.frameStyle.hasWindowChrome)
+      && !state.isCombineMode && !(state.selectedTool == .crop && state.isCropActive)
+      ? state.frameStyle
+      : .none
+    let fitFrameOutsets = activeFrameStyle.hasWindowChrome ? activeFrameStyle.outsets(for: fitBounds.size) : .zero
+    let fitFramedSize = CGSize(
+      width: fitBounds.width + fitFrameOutsets.horizontal,
+      height: fitBounds.height + fitFrameOutsets.vertical
+    )
+
     // Scale is tied to the currently fitted image/crop, not to the live crop rect.
     // This keeps crop dimensions predictable while users drag handles outward.
     let fitLogicalCanvasSize = state.isCombineMode
       ? CGSize(width: fitBounds.width + currentPadding * 2, height: fitBounds.height + currentPadding * 2)
       : state.aspectRatio.canvasSize(
-        for: fitBounds.size,
+        for: fitFramedSize,
         padding: currentPadding,
         alignmentSpace: alignmentSpace,
         orientation: state.aspectRatioOrientation
@@ -315,10 +325,16 @@ struct AnnotateCanvasView: View {
       foregroundBounds = state.appliedCanvasRect ?? imageBounds
     }
 
+    let fgFrameOutsets = activeFrameStyle.hasWindowChrome ? activeFrameStyle.outsets(for: foregroundBounds.size) : .zero
+    let fgFramedSize = CGSize(
+      width: foregroundBounds.width + fgFrameOutsets.horizontal,
+      height: foregroundBounds.height + fgFrameOutsets.vertical
+    )
+
     let logicalCanvasSize = state.isCombineMode
       ? CGSize(width: foregroundBounds.width + currentPadding * 2, height: foregroundBounds.height + currentPadding * 2)
       : state.aspectRatio.canvasSize(
-        for: foregroundBounds.size,
+        for: fgFramedSize,
         padding: currentPadding,
         alignmentSpace: alignmentSpace,
         orientation: state.aspectRatioOrientation
@@ -335,11 +351,19 @@ struct AnnotateCanvasView: View {
 
     let foregroundWidth = foregroundBounds.width * scale
     let foregroundHeight = foregroundBounds.height * scale
-    let foregroundDisplaySize = CGSize(width: foregroundWidth, height: foregroundHeight)
-    let offset = state.isCombineMode ? .zero : state.imageOffset(
+    let framedDisplaySize = CGSize(width: fgFramedSize.width * scale, height: fgFramedSize.height * scale)
+    let windowOffset = state.isCombineMode ? .zero : state.imageOffset(
       for: CGSize(width: bgWidth, height: bgHeight),
-      imageDisplaySize: foregroundDisplaySize,
+      imageDisplaySize: framedDisplaySize,
       displayPadding: currentPadding * scale
+    )
+    let chromeContentShift = CGPoint(
+      x: (fgFrameOutsets.leading - fgFrameOutsets.trailing) * 0.5 * scale,
+      y: (fgFrameOutsets.top - fgFrameOutsets.bottom) * 0.5 * scale
+    )
+    let offset = CGPoint(
+      x: windowOffset.x + chromeContentShift.x,
+      y: windowOffset.y + chromeContentShift.y
     )
 
     // While a gesture grows the canvas, keep the pre-gesture (fit) area where it was on
@@ -349,15 +373,19 @@ struct AnnotateCanvasView: View {
       canvasGrowthAnchorOffset = displayOffset(for: foregroundBounds, in: fitBounds, scale: scale)
     } else if state.liveCanvasBounds != nil, !state.isCropActive {
       let fitBackgroundSize = state.aspectRatio.canvasSize(
-        for: fitBounds.size,
+        for: fitFramedSize,
         padding: currentPadding,
         alignmentSpace: alignmentSpace,
         orientation: state.aspectRatioOrientation
       )
-      let fitOffset = state.imageOffset(
+      let fitWindowOffset = state.imageOffset(
         for: CGSize(width: fitBackgroundSize.width * scale, height: fitBackgroundSize.height * scale),
-        imageDisplaySize: CGSize(width: fitBounds.width * scale, height: fitBounds.height * scale),
+        imageDisplaySize: CGSize(width: fitFramedSize.width * scale, height: fitFramedSize.height * scale),
         displayPadding: currentPadding * scale
+      )
+      let fitOffset = CGPoint(
+        x: fitWindowOffset.x + (fitFrameOutsets.leading - fitFrameOutsets.trailing) * 0.5 * scale,
+        y: fitWindowOffset.y + (fitFrameOutsets.top - fitFrameOutsets.bottom) * 0.5 * scale
       )
       let grownOffset = displayOffset(for: foregroundBounds, in: fitBounds, scale: scale)
       canvasGrowthAnchorOffset = CGPoint(
@@ -437,6 +465,19 @@ struct AnnotateCanvasView: View {
           .transition(.opacity.animation(.easeOut(duration: 0.15)))
         }
 
+        // In-Place Magic Text Surgery marquee while picking image text.
+        if state.isInPlaceTextSelecting {
+          AnnotateInPlaceTextSelectionOverlay(
+            state: state,
+            scale: scale,
+            canvasBounds: foregroundBounds
+          )
+          .frame(width: foregroundWidth, height: foregroundHeight)
+          .clipped()
+          .offset(x: offset.x, y: offset.y)
+          .transition(.opacity.animation(.easeOut(duration: 0.15)))
+        }
+
         // AI prompt: reading veil, target marks and the agent cursor.
         AnnotateAgentOverlayView(
           agent: state.agent,
@@ -505,6 +546,20 @@ struct AnnotateCanvasView: View {
         Label(L10n.AnnotateUI.extractText, systemImage: "text.viewfinder")
       }
       .disabled(!state.canExtractText)
+
+      Button {
+        state.triggerInPlaceTextFromContextMenu()
+      } label: {
+        Label(L10n.SuperAnnotate.editImageText, systemImage: "character.cursor.ibeam")
+      }
+      .disabled(!state.canEditImageTextInPlace)
+
+      Button {
+        state.autoRedactSensitiveData(preferredBlurType: .skeleton)
+      } label: {
+        Label(L10n.SuperAnnotate.privacyShieldSkeleton, systemImage: "shield.lefthalf.filled")
+      }
+      .disabled(!state.hasImage || state.isSensitiveRedactionScanning || state.editorMode != .annotate)
 
       Divider()
 
@@ -659,9 +714,13 @@ struct AnnotateCanvasView: View {
     let imageOffset = displayOffset(for: imageBounds, in: visibleBounds, scale: scale)
 
     let hasBackdrop = state.backgroundStyle != .none
-    // Frames need a backdrop to sit on, like the shadow; combine mode draws its own layers.
-    let frameStyle: CanvasFrameStyle = hasBackdrop && !state.isCombineMode ? state.frameStyle : .none
+    // Window chrome frames also render cleanly on their own; classic rim frames sit on a backdrop.
+    let frameStyle: CanvasFrameStyle = (hasBackdrop || state.frameStyle.hasWindowChrome)
+      && !state.isCombineMode && !(state.selectedTool == .crop && state.isCropActive)
+      ? state.frameStyle
+      : .none
     let frameOutset = frameStyle.outset(for: visibleBounds.size) * scale
+    let windowOutsets = frameStyle.outsets(for: visibleBounds.size)
 
     if let sourceImage = state.effectiveSourceImage {
       Image(nsImage: sourceImage)
@@ -674,9 +733,32 @@ struct AnnotateCanvasView: View {
         // Auto-balance: canvas areas past the screenshot continue its edge color.
         .background(state.canvasFillColor?.color ?? .clear)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: currentCornerRadius, style: .continuous))
+        .clipShape(WindowContentClipShape(
+          style: frameStyle,
+          baseCornerRadius: state.effectiveCornerRadius,
+          scale: scale
+        ))
         .overlay {
-          if frameStyle != .none {
+          if frameStyle.hasWindowChrome,
+             let overlayImage = AnnotateCanvasFrameRenderer.renderPreviewLayerImage(
+               frameStyle,
+               imageSize: visibleBounds.size,
+               cornerRadius: state.effectiveCornerRadius,
+               isOverlay: true
+             ) {
+            Image(nsImage: overlayImage)
+              .resizable()
+              .interpolation(.high)
+              .frame(
+                width: (visibleBounds.width + windowOutsets.horizontal) * scale,
+                height: (visibleBounds.height + windowOutsets.vertical) * scale
+              )
+              .offset(
+                x: (windowOutsets.trailing - windowOutsets.leading) * 0.5 * scale,
+                y: (windowOutsets.bottom - windowOutsets.top) * 0.5 * scale
+              )
+              .allowsHitTesting(false)
+          } else if frameStyle != .none {
             let lineWidth = AnnotateCanvasFrameRenderer.Metrics.lineWidth * scale
             RoundedRectangle(cornerRadius: currentCornerRadius, style: .continuous)
               .strokeBorder(
@@ -688,7 +770,26 @@ struct AnnotateCanvasView: View {
           }
         }
         .background {
-          if frameStyle == .glass {
+          if frameStyle.hasWindowChrome,
+             let underlayImage = AnnotateCanvasFrameRenderer.renderPreviewLayerImage(
+               frameStyle,
+               imageSize: visibleBounds.size,
+               cornerRadius: state.effectiveCornerRadius,
+               isOverlay: false
+             ) {
+            Image(nsImage: underlayImage)
+              .resizable()
+              .interpolation(.high)
+              .frame(
+                width: (visibleBounds.width + windowOutsets.horizontal) * scale,
+                height: (visibleBounds.height + windowOutsets.vertical) * scale
+              )
+              .offset(
+                x: (windowOutsets.trailing - windowOutsets.leading) * 0.5 * scale,
+                y: (windowOutsets.bottom - windowOutsets.top) * 0.5 * scale
+              )
+              .allowsHitTesting(false)
+          } else if frameStyle == .glass {
             RoundedRectangle(cornerRadius: currentCornerRadius + frameOutset, style: .continuous)
               .fill(Color.white.opacity(AnnotateCanvasFrameRenderer.Metrics.glassFillAlpha))
               .overlay(
@@ -1023,5 +1124,29 @@ final class KeyEventNSView: NSView {
     if let obs = windowObserver {
       NotificationCenter.default.removeObserver(obs)
     }
+  }
+}
+
+/// Bridges `AnnotateCanvasFrameRenderer.contentClipPath` (bottom-left CoreGraphics space) into
+/// SwiftUI's top-left shape space so window chrome clipping matches Export pixel-for-pixel.
+private struct WindowContentClipShape: Shape {
+  let style: CanvasFrameStyle
+  let baseCornerRadius: CGFloat
+  let scale: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let safeScale = max(scale, 0.0001)
+    let unscaledSize = CGSize(width: rect.width / safeScale, height: rect.height / safeScale)
+    let cgPath = AnnotateCanvasFrameRenderer.contentClipPath(
+      style,
+      imageRect: CGRect(origin: .zero, size: unscaledSize),
+      cornerRadius: baseCornerRadius
+    )
+    var transform = CGAffineTransform(scaleX: safeScale, y: -safeScale)
+      .translatedBy(x: 0, y: -unscaledSize.height)
+    if let transformed = cgPath.copy(using: &transform) {
+      return Path(transformed)
+    }
+    return Path(roundedRect: rect, cornerRadius: baseCornerRadius * safeScale)
   }
 }

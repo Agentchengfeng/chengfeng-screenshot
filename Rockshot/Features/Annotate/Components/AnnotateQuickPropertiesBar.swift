@@ -1548,7 +1548,7 @@ private struct QuickMeasureUnitControl: View {
   }
 }
 
-/// Zoom, lens shape, shadow and connector for magnifiers.
+/// Zoom, lens/card mode, ambient dim, shadow and connector for magnifiers.
 private struct QuickMagnifierControl: View {
   let style: MagnifierStyle
   let buttonWidth: CGFloat
@@ -1559,7 +1559,7 @@ private struct QuickMagnifierControl: View {
     HStack(spacing: groupSpacing * 2) {
       QuickPropertiesGroup(title: L10n.AnnotateUI.magnifierZoom, spacing: groupSpacing) {
         Menu {
-          ForEach(MagnifierGeometry.zoomPresets, id: \.self) { zoom in
+          ForEach(MagnifierGeometry.zoomPresets(for: style.shape), id: \.self) { zoom in
             Button {
               update { $0.zoom = zoom }
             } label: {
@@ -1587,16 +1587,35 @@ private struct QuickMagnifierControl: View {
       QuickPropertiesGroup(title: L10n.AnnotateUI.magnifierShape, spacing: groupSpacing) {
         ForEach(MagnifierShape.allCases, id: \.self) { shape in
           chip(
-            symbol: shape == .circle ? "circle" : "app",
-            title: shape == .circle ? L10n.AnnotateUI.magnifierShapeCircle : L10n.AnnotateUI.magnifierShapeRoundedRect,
+            symbol: Self.shapeSymbol(for: shape),
+            title: Self.shapeTitle(for: shape),
             isActive: style.shape == shape
           ) {
-            update { $0.shape = shape }
+            update { draft in
+              let wasCallout = draft.shape == .calloutCard
+              draft.shape = shape
+              if shape == .calloutCard, !wasCallout {
+                draft.zoom = MagnifierGeometry.clampedZoom(draft.zoom, for: .calloutCard)
+                draft.showsConnector = false
+                draft.showsShadow = true
+              } else if wasCallout, shape != .calloutCard {
+                draft.showsConnector = true
+              }
+            }
           }
         }
       }
 
       HStack(spacing: groupSpacing) {
+        if style.shape == .calloutCard {
+          chip(
+            symbol: "circle.lefthalf.filled",
+            title: L10n.SuperAnnotate.ambientDim,
+            isActive: style.dimsCanvas
+          ) {
+            update { $0.dimsCanvas.toggle() }
+          }
+        }
         chip(symbol: "shadow", title: L10n.AnnotateUI.magnifierShadow, isActive: style.showsShadow) {
           update { $0.showsShadow.toggle() }
         }
@@ -1604,6 +1623,22 @@ private struct QuickMagnifierControl: View {
           update { $0.showsConnector.toggle() }
         }
       }
+    }
+  }
+
+  private static func shapeSymbol(for shape: MagnifierShape) -> String {
+    switch shape {
+    case .circle: return "circle"
+    case .roundedRect: return "app"
+    case .calloutCard: return "rectangle.on.rectangle"
+    }
+  }
+
+  private static func shapeTitle(for shape: MagnifierShape) -> String {
+    switch shape {
+    case .circle: return L10n.SuperAnnotate.circleLoupe
+    case .roundedRect: return L10n.AnnotateUI.magnifierShapeRoundedRect
+    case .calloutCard: return L10n.SuperAnnotate.calloutCard
     }
   }
 
@@ -1915,9 +1950,10 @@ private struct QuickAutoRedactControl: View {
         tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
         help: state.isSensitiveRedactionScanning
           ? L10n.AnnotateUI.autoRedactionScanning
-          : L10n.AnnotateUI.autoRedactSensitiveData
+          : L10n.SuperAnnotate.privacyShieldSkeleton
       ) {
-        state.autoRedactSensitiveData()
+        let style: BlurType = state.blurType == .secureRedact ? .secureRedact : .skeleton
+        state.autoRedactSensitiveData(preferredBlurType: style)
       }
 
       ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in

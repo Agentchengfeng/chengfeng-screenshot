@@ -301,6 +301,13 @@ class AnnotateWindow: NSWindow {
       return true
     }
 
+    // ⇧⌘E — In-Place Magic Text Surgery ("原位改字 / Edit Image Text")
+    if flags == [.command, .shift], !textInputActive, event.keyCode == 14,
+       let interactionState, interactionState.canEditImageTextInPlace || interactionState.isInPlaceTextSelecting {
+      interactionState.triggerInPlaceTextAction()
+      return true
+    }
+
     // ⌘L / ⌘R — rotate left / right (Preview convention). Key codes keep it layout-independent.
     if flags == .command, !textInputActive, event.keyCode == 37 || event.keyCode == 15,
        let interactionState, interactionState.canRotateImage {
@@ -499,6 +506,10 @@ class AnnotateWindow: NSWindow {
       }
       if interactionState?.isTranslateAreaSelecting == true {
         interactionState?.endTranslateAreaSelection()
+        return
+      }
+      if interactionState?.isInPlaceTextSelecting == true {
+        interactionState?.endInPlaceTextSelection()
         return
       }
       if interactionState?.agent.isPromptPresented == true {

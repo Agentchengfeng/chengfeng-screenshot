@@ -2,26 +2,17 @@
 //  AnnotateSensitiveRedactionService.swift
 //  Rockshot
 //
-//  Local OCR + deterministic sensitive-data detection for annotate redaction.
+//  [INPUT]: 依赖 Vision、AppKit、Services/AnnotateSensitiveDataDetector.swift 与 VisionImageGeometry。
+//  [OUTPUT]: 提供 AnnotateSensitiveRedactionService、AnnotateVisualRedactionTarget、
+//            AnnotateSensitiveRedactionRegion 与 AnnotateSensitiveRedactionResult。
+//  [POS]: 标注隐私脱敏服务层。负责本机 Vision OCR / 人脸人物检测与敏感区域几何映射，不上传任何像素。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
 import CoreGraphics
 import Foundation
 import Vision
-
-enum AnnotateSensitiveDataKind: String, CaseIterable, Sendable {
-  case email
-  case phoneNumber
-  case url
-  case creditCard
-  case paymentCardExpiration
-  case paymentCardholderName
-  case credential
-  case accessToken
-  case face
-  case person
-}
 
 /// What the Vision-based (non-text) auto-redaction looks for.
 enum AnnotateVisualRedactionTarget: String, CaseIterable, Sendable {
@@ -34,12 +25,6 @@ enum AnnotateVisualRedactionTarget: String, CaseIterable, Sendable {
     case .people: return .person
     }
   }
-}
-
-struct AnnotateSensitiveTextMatch: Equatable, Sendable {
-  let kind: AnnotateSensitiveDataKind
-  let range: NSRange
-  let confidence: Float
 }
 
 struct AnnotateSensitiveRedactionRegion: Equatable, Sendable {
@@ -76,216 +61,6 @@ enum AnnotateSensitiveRedactionError: LocalizedError {
     case .visualDetectionFailed:
       return "Unable to detect faces or people in this image."
     }
-  }
-}
-
-struct AnnotateSensitiveDataDetector {
-  private static let linkAndPhoneDetector = try? NSDataDetector(
-    types: NSTextCheckingResult.CheckingType.link.rawValue
-      | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
-  )
-
-  private static let emailRegex = makeRegex(
-    #"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,
-    options: [.caseInsensitive]
-  )
-  private static let creditCardRegex = makeRegex(#"\b(?:\d[ -]?){13,19}\b"#)
-  private static let groupedCardRegex = makeRegex(#"^\d{4}(?:[ -]\d{4}){2,4}$"#)
-  private static let credentialValueRegex = makeRegex(
-    #"\b(?:api[_-]?key|api[_-]?secret|access[_-]?token|auth[_-]?token|password|passwd|secret|client[_-]?secret|private[_-]?key)\b\s*[:=]\s*["']?([A-Za-z0-9_./+=:-]{6,})"#,
-    options: [.caseInsensitive]
-  )
-  private static let bearerTokenRegex = makeRegex(
-    #"\bAuthorization\s*:\s*Bearer\s+([A-Za-z0-9._~+/=-]{10,})"#,
-    options: [.caseInsensitive]
-  )
-  private static let accessTokenRegexes: [NSRegularExpression] = [
-    makeRegex(#"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#),
-    makeRegex(#"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"#),
-    makeRegex(#"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"#),
-    makeRegex(#"\b(?:sk|pk)_(?:live|test)_[A-Za-z0-9]{16,}\b"#),
-    makeRegex(#"\bsk-[A-Za-z0-9]{20,}\b"#),
-    makeRegex(#"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"#)
-  ]
-
-  func detect(in text: String) -> [AnnotateSensitiveTextMatch] {
-    guard !text.isEmpty else { return [] }
-    let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
-    var matches: [AnnotateSensitiveTextMatch] = []
-
-    appendNSDataDetectorMatches(in: text, fullRange: fullRange, to: &matches)
-    appendRegexMatches(Self.emailRegex, kind: .email, confidence: 0.94, in: text, fullRange: fullRange, to: &matches)
-    appendCreditCardMatches(in: text, fullRange: fullRange, to: &matches)
-    appendCapturedRegexMatches(
-      Self.credentialValueRegex,
-      kind: .credential,
-      confidence: 0.96,
-      in: text,
-      fullRange: fullRange,
-      to: &matches
-    )
-    appendCapturedRegexMatches(
-      Self.bearerTokenRegex,
-      kind: .accessToken,
-      confidence: 0.97,
-      in: text,
-      fullRange: fullRange,
-      to: &matches
-    )
-
-    for regex in Self.accessTokenRegexes {
-      appendRegexMatches(regex, kind: .accessToken, confidence: 0.98, in: text, fullRange: fullRange, to: &matches)
-    }
-
-    return matches.sorted {
-      if $0.range.location == $1.range.location {
-        return $0.range.length < $1.range.length
-      }
-      return $0.range.location < $1.range.location
-    }
-  }
-
-  private func appendNSDataDetectorMatches(
-    in text: String,
-    fullRange: NSRange,
-    to matches: inout [AnnotateSensitiveTextMatch]
-  ) {
-    guard let detector = Self.linkAndPhoneDetector else { return }
-
-    detector.enumerateMatches(in: text, options: [], range: fullRange) { result, _, _ in
-      guard let result else { return }
-      switch result.resultType {
-      case .link:
-        if result.url?.scheme?.lowercased() == "mailto" || text.nsSubstring(with: result.range).contains("@") {
-          appendUnique(.init(kind: .email, range: result.range, confidence: 0.93), to: &matches)
-        } else {
-          appendUnique(.init(kind: .url, range: result.range, confidence: 0.88), to: &matches)
-        }
-      case .phoneNumber:
-        appendUnique(.init(kind: .phoneNumber, range: result.range, confidence: 0.82), to: &matches)
-      default:
-        break
-      }
-    }
-  }
-
-  private func appendRegexMatches(
-    _ regex: NSRegularExpression,
-    kind: AnnotateSensitiveDataKind,
-    confidence: Float,
-    in text: String,
-    fullRange: NSRange,
-    to matches: inout [AnnotateSensitiveTextMatch]
-  ) {
-    regex.enumerateMatches(in: text, options: [], range: fullRange) { result, _, _ in
-      guard let result else { return }
-      appendUnique(.init(kind: kind, range: result.range, confidence: confidence), to: &matches)
-    }
-  }
-
-  private func appendCapturedRegexMatches(
-    _ regex: NSRegularExpression,
-    kind: AnnotateSensitiveDataKind,
-    confidence: Float,
-    in text: String,
-    fullRange: NSRange,
-    to matches: inout [AnnotateSensitiveTextMatch]
-  ) {
-    regex.enumerateMatches(in: text, options: [], range: fullRange) { result, _, _ in
-      guard let result, result.numberOfRanges > 1 else { return }
-      let valueRange = result.range(at: 1)
-      guard valueRange.location != NSNotFound, valueRange.length > 0 else { return }
-      appendUnique(.init(kind: kind, range: valueRange, confidence: confidence), to: &matches)
-    }
-  }
-
-  private func appendCreditCardMatches(
-    in text: String,
-    fullRange: NSRange,
-    to matches: inout [AnnotateSensitiveTextMatch]
-  ) {
-    Self.creditCardRegex.enumerateMatches(in: text, options: [], range: fullRange) { result, _, _ in
-      guard let result else { return }
-      let candidate = text.nsSubstring(with: result.range)
-      let digits = candidate.filter(\.isNumber)
-      guard (13...19).contains(digits.count),
-            Self.hasPlausiblePaymentCardPrefix(digits),
-            Self.passesLuhn(digits) || Self.isGroupedPaymentCardNumber(candidate) else { return }
-      appendUnique(.init(kind: .creditCard, range: result.range, confidence: 0.98), to: &matches)
-    }
-  }
-
-  private func appendUnique(
-    _ candidate: AnnotateSensitiveTextMatch,
-    to matches: inout [AnnotateSensitiveTextMatch]
-  ) {
-    if let overlappingIndex = matches.firstIndex(where: { $0.range.intersects(candidate.range) }) {
-      let existing = matches[overlappingIndex]
-      if candidate.confidence > existing.confidence || candidate.range.length > existing.range.length {
-        matches[overlappingIndex] = candidate
-      }
-      return
-    }
-    matches.append(candidate)
-  }
-
-  private static func makeRegex(
-    _ pattern: String,
-    options: NSRegularExpression.Options = []
-  ) -> NSRegularExpression {
-    do {
-      return try NSRegularExpression(pattern: pattern, options: options)
-    } catch {
-      preconditionFailure("Invalid sensitive-data regex: \(pattern)")
-    }
-  }
-
-  fileprivate static func isGroupedPaymentCardNumber(_ text: String) -> Bool {
-    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fullRange = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
-    let digits = trimmed.filter(\.isNumber)
-    return groupedCardRegex.firstMatch(in: trimmed, options: [], range: fullRange) != nil
-      && hasPlausiblePaymentCardPrefix(digits)
-  }
-
-  fileprivate static func hasPlausiblePaymentCardPrefix(_ digits: String) -> Bool {
-    guard digits.count >= 2 else { return false }
-    let prefix2 = Int(digits.prefix(2)) ?? -1
-    let prefix3 = Int(digits.prefix(3)) ?? -1
-    let prefix4 = Int(digits.prefix(4)) ?? -1
-
-    return digits.hasPrefix("4")
-      || (51...55).contains(prefix2)
-      || prefix2 == 34
-      || prefix2 == 37
-      || (2221...2720).contains(prefix4)
-      || digits.hasPrefix("6011")
-      || digits.hasPrefix("65")
-      || (644...649).contains(prefix3)
-      || digits.hasPrefix("35")
-      || prefix2 == 30
-      || prefix2 == 36
-      || prefix2 == 38
-      || prefix2 == 39
-      || digits.hasPrefix("62")
-  }
-
-  fileprivate static func passesLuhn(_ digits: String) -> Bool {
-    var sum = 0
-    var shouldDouble = false
-
-    for character in digits.reversed() {
-      guard let digit = character.wholeNumberValue else { return false }
-      var value = digit
-      if shouldDouble {
-        value *= 2
-        if value > 9 { value -= 9 }
-      }
-      sum += value
-      shouldDouble.toggle()
-    }
-
-    return sum > 0 && sum.isMultiple(of: 10)
   }
 }
 
@@ -788,18 +563,5 @@ final class AnnotateSensitiveRedactionService {
         merged.append(region)
       }
     }
-  }
-}
-
-private extension NSRange {
-  func intersects(_ other: NSRange) -> Bool {
-    NSIntersectionRange(self, other).length > 0
-  }
-}
-
-private extension String {
-  func nsSubstring(with range: NSRange) -> String {
-    guard let swiftRange = Range(range, in: self) else { return "" }
-    return String(self[swiftRange])
   }
 }

@@ -149,13 +149,31 @@ nonisolated enum GradientPreset: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-/// Edge treatment drawn around the screenshot on top of the backdrop.
+/// Edge or window-chrome treatment drawn around the screenshot on top of the backdrop.
 nonisolated enum CanvasFrameStyle: String, CaseIterable, Identifiable, Codable, Sendable {
   case none
   /// 1pt dark hairline, like a window edge.
   case hairline
   /// Translucent light rim outside the screenshot, like a glass bezel.
   case glass
+  /// Clean macOS light window top-bar chrome (traffic-light dots + frosted address/title bar).
+  case macosLight
+  /// Clean macOS dark window top-bar chrome (traffic-light dots + dark glass bar).
+  case macosDark
+  /// Clean Arc minimal browser/studio frame (muted traffic lights + sleek minimal top bar + thin bezel).
+  case arcMinimal
+
+  struct FrameOutsets: Equatable, Sendable {
+    var top: CGFloat = 0
+    var leading: CGFloat = 0
+    var bottom: CGFloat = 0
+    var trailing: CGFloat = 0
+
+    static let zero = FrameOutsets()
+
+    var horizontal: CGFloat { leading + trailing }
+    var vertical: CGFloat { top + bottom }
+  }
 
   var id: String {
     rawValue
@@ -166,6 +184,18 @@ nonisolated enum CanvasFrameStyle: String, CaseIterable, Identifiable, Codable, 
     case .none: L10n.Common.none
     case .hairline: L10n.AnnotateBackdrop.frameHairline
     case .glass: L10n.AnnotateBackdrop.frameGlass
+    case .macosLight: L10n.SuperAnnotate.frameMacOSLight
+    case .macosDark: L10n.SuperAnnotate.frameMacOSDark
+    case .arcMinimal: L10n.SuperAnnotate.frameArcMinimal
+    }
+  }
+
+  var hasWindowChrome: Bool {
+    switch self {
+    case .macosLight, .macosDark, .arcMinimal:
+      return true
+    case .none, .hairline, .glass:
+      return false
     }
   }
 
@@ -175,9 +205,65 @@ nonisolated enum CanvasFrameStyle: String, CaseIterable, Identifiable, Codable, 
     min(max(min(imageSize.width, imageSize.height) * 0.014, 4), 16)
   }
 
-  /// Extra space the frame takes outside the screenshot.
+  /// Height of the macOS window top bar, scaled proportionally and clamped to crisp bounds.
+  static func windowTitleBarHeight(for imageSize: CGSize) -> CGFloat {
+    min(max((min(imageSize.width, imageSize.height) * 0.065).rounded(), 28), 38)
+  }
+
+  /// Height of the Arc minimal top bar.
+  static func arcTopBarHeight(for imageSize: CGSize) -> CGFloat {
+    min(max((min(imageSize.width, imageSize.height) * 0.052).rounded(), 26), 32)
+  }
+
+  /// Thin outer bezel width for Arc minimal chrome.
+  static func arcRimWidth(for imageSize: CGSize) -> CGFloat {
+    min(max((min(imageSize.width, imageSize.height) * 0.012).rounded(), 5), 10)
+  }
+
+  /// Directional space the frame adds around `imageSize`.
+  func outsets(for imageSize: CGSize) -> FrameOutsets {
+    switch self {
+    case .none, .hairline:
+      return .zero
+    case .glass:
+      let rim = Self.glassRimWidth(for: imageSize)
+      return FrameOutsets(top: rim, leading: rim, bottom: rim, trailing: rim)
+    case .macosLight, .macosDark:
+      return FrameOutsets(top: Self.windowTitleBarHeight(for: imageSize), leading: 0, bottom: 0, trailing: 0)
+    case .arcMinimal:
+      let rim = Self.arcRimWidth(for: imageSize)
+      return FrameOutsets(top: Self.arcTopBarHeight(for: imageSize), leading: rim, bottom: rim, trailing: rim)
+    }
+  }
+
+  /// Uniform outset for symmetric frames (`.glass`); preserved for existing callers.
   func outset(for imageSize: CGSize) -> CGFloat {
     self == .glass ? Self.glassRimWidth(for: imageSize) : 0
+  }
+
+  /// Outer silhouette rect of the framed window given the inner `imageRect` (bottom-left CG coords).
+  func windowRect(for imageRect: CGRect) -> CGRect {
+    let o = outsets(for: imageRect.size)
+    return CGRect(
+      x: imageRect.minX - o.leading,
+      y: imageRect.minY - o.bottom,
+      width: imageRect.width + o.horizontal,
+      height: imageRect.height + o.vertical
+    )
+  }
+
+  /// Window frames enforce a clean minimum outer corner radius even if user corner slider is 0.
+  func resolvedWindowCornerRadius(baseCornerRadius: CGFloat, imageSize: CGSize) -> CGFloat {
+    switch self {
+    case .none, .hairline:
+      return baseCornerRadius
+    case .glass:
+      return baseCornerRadius + outset(for: imageSize)
+    case .macosLight, .macosDark:
+      return max(baseCornerRadius, 11)
+    case .arcMinimal:
+      return max(baseCornerRadius + Self.arcRimWidth(for: imageSize) * 0.5, 13)
+    }
   }
 }
 

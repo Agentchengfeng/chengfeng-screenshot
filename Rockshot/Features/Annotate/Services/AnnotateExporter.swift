@@ -329,7 +329,12 @@ final class AnnotateExporter {
     let effectiveBounds = balance?.canvasRect ?? CGRect(origin: .zero, size: sourceImage.size)
     let padding = hasBackdrop ? effects.padding : 0
     let alignmentSpace: CGFloat = effects.imageAlignment != .center ? 40 : 0
-    let frameStyle = hasBackdrop ? effects.frameStyle : .none
+    let frameStyle: CanvasFrameStyle = (hasBackdrop || effects.frameStyle.hasWindowChrome) ? effects.frameStyle : .none
+    let frameOutsets = frameStyle.hasWindowChrome ? frameStyle.outsets(for: effectiveBounds.size) : .zero
+    let framedSize = CGSize(
+      width: effectiveBounds.width + frameOutsets.horizontal,
+      height: effectiveBounds.height + frameOutsets.vertical
+    )
     let backdropSpec: BackdropSpec?
     if case .gradient(let preset) = effects.backgroundStyle {
       backdropSpec = preset == .auto
@@ -340,7 +345,7 @@ final class AnnotateExporter {
     }
 
     let totalSize: NSSize = effects.aspectRatio.canvasSize(
-      for: effectiveBounds.size,
+      for: framedSize,
       padding: padding,
       alignmentSpace: alignmentSpace,
       orientation: effects.aspectRatioOrientation
@@ -384,10 +389,14 @@ final class AnnotateExporter {
     }
     drawBackground(effects: effects, backdropSpec: backdropSpec, in: context, size: totalSize)
 
-    let destinationOrigin = destinationOrigin(
-      imageSize: effectiveBounds.size,
+    let framedOrigin = destinationOrigin(
+      imageSize: framedSize,
       totalSize: totalSize,
       alignment: effects.imageAlignment
+    )
+    let destinationOrigin = CGPoint(
+      x: framedOrigin.x + frameOutsets.leading,
+      y: framedOrigin.y + frameOutsets.bottom
     )
     let imageRect = CGRect(origin: destinationOrigin, size: effectiveBounds.size)
 
@@ -476,7 +485,16 @@ final class AnnotateExporter {
       effectiveBounds = CGRect(origin: .zero, size: sourceImage.size)
     }
 
-    let padding = snapshot.isCombineMode ? snapshot.padding : (snapshot.backgroundStyle != .none ? snapshot.padding : 0)
+    let hasBackdrop = snapshot.backgroundStyle != .none
+    let activeFrameStyle: CanvasFrameStyle = (hasBackdrop || snapshot.frameStyle.hasWindowChrome) && !snapshot.isCombineMode
+      ? snapshot.frameStyle
+      : .none
+    let frameOutsets = activeFrameStyle.hasWindowChrome ? activeFrameStyle.outsets(for: effectiveBounds.size) : .zero
+    let framedSize = CGSize(
+      width: effectiveBounds.width + frameOutsets.horizontal,
+      height: effectiveBounds.height + frameOutsets.vertical
+    )
+    let padding = snapshot.isCombineMode ? snapshot.padding : (hasBackdrop ? snapshot.padding : 0)
 
     // Add alignment space for non-center alignments (matches preview)
     let alignmentSpace: CGFloat = snapshot.imageAlignment != .center ? 40 : 0
@@ -484,7 +502,7 @@ final class AnnotateExporter {
     let totalSize: NSSize = snapshot.isCombineMode
       ? NSSize(width: effectiveBounds.width + padding * 2, height: effectiveBounds.height + padding * 2)
       : snapshot.aspectRatio.canvasSize(
-        for: effectiveBounds.size,
+        for: framedSize,
         padding: padding,
         alignmentSpace: alignmentSpace,
         orientation: snapshot.aspectRatioOrientation
@@ -522,46 +540,46 @@ final class AnnotateExporter {
     // Draw background
     drawBackground(snapshot: snapshot, in: context, size: totalSize)
 
-    // Calculate image position based on alignment
-    let imageWidth = effectiveBounds.width
-    let imageHeight = effectiveBounds.height
-    let totalExtraWidth = totalSize.width - imageWidth
-    let totalExtraHeight = totalSize.height - imageHeight
+    // Calculate framed window position based on alignment, then inset to the screenshot rect.
+    let totalExtraWidth = totalSize.width - framedSize.width
+    let totalExtraHeight = totalSize.height - framedSize.height
 
-    // Calculate destRect origin based on alignment
     // Note: CoreGraphics Y=0 is at bottom, so top alignment needs higher Y value
-    let destX: CGFloat
-    let destY: CGFloat
+    let windowX: CGFloat
+    let windowY: CGFloat
 
     switch snapshot.isCombineMode ? ImageAlignment.center : snapshot.imageAlignment {
     case .center:
-      destX = totalExtraWidth / 2
-      destY = totalExtraHeight / 2
+      windowX = totalExtraWidth / 2
+      windowY = totalExtraHeight / 2
     case .topLeft:
-      destX = 0
-      destY = totalExtraHeight  // Top in CG = max Y
+      windowX = 0
+      windowY = totalExtraHeight  // Top in CG = max Y
     case .top:
-      destX = totalExtraWidth / 2
-      destY = totalExtraHeight
+      windowX = totalExtraWidth / 2
+      windowY = totalExtraHeight
     case .topRight:
-      destX = totalExtraWidth
-      destY = totalExtraHeight
+      windowX = totalExtraWidth
+      windowY = totalExtraHeight
     case .left:
-      destX = 0
-      destY = totalExtraHeight / 2
+      windowX = 0
+      windowY = totalExtraHeight / 2
     case .right:
-      destX = totalExtraWidth
-      destY = totalExtraHeight / 2
+      windowX = totalExtraWidth
+      windowY = totalExtraHeight / 2
     case .bottomLeft:
-      destX = 0
-      destY = 0  // Bottom in CG = Y=0
+      windowX = 0
+      windowY = 0  // Bottom in CG = Y=0
     case .bottom:
-      destX = totalExtraWidth / 2
-      destY = 0
+      windowX = totalExtraWidth / 2
+      windowY = 0
     case .bottomRight:
-      destX = totalExtraWidth
-      destY = 0
+      windowX = totalExtraWidth
+      windowY = 0
     }
+
+    let destX = windowX + frameOutsets.leading
+    let destY = windowY + frameOutsets.bottom
 
     let imageRect = CGRect(
       x: destX,
@@ -569,7 +587,6 @@ final class AnnotateExporter {
       width: effectiveBounds.width,
       height: effectiveBounds.height
     )
-    let hasBackdrop = snapshot.backgroundStyle != .none
     // Combine mode keeps the rounded clip through the annotation pass (stitched layers
     // are annotations), so it clips here and resets after annotations.
     drawScreenshotPlate(
@@ -578,7 +595,7 @@ final class AnnotateExporter {
       cornerRadius: snapshot.cornerRadius,
       shadowIntensity: hasBackdrop ? snapshot.shadowIntensity : 0,
       fill: snapshot.canvasFill,
-      frameStyle: hasBackdrop && !snapshot.isCombineMode ? snapshot.frameStyle : .none,
+      frameStyle: activeFrameStyle,
       keepsClip: snapshot.isCombineMode,
       in: context
     ) {
@@ -613,6 +630,29 @@ final class AnnotateExporter {
       regions: spotlightRegions,
       previewRegion: nil,
       canvasRect: CGRect(x: destX, y: destY, width: effectiveBounds.width, height: effectiveBounds.height),
+      in: context
+    )
+
+    let shiftedCalloutItems: [AnnotationItem] = snapshot.annotations.compactMap { item in
+      guard case .magnifier(let geometry) = item.type,
+            geometry.shape == .calloutCard,
+            geometry.dimsCanvas else { return nil }
+      let itemBounds = AnnotateMagnifierRenderer.drawnBounds(for: item) ?? item.bounds
+      if let cropRect = snapshot.cropRect, !itemBounds.intersects(cropRect) {
+        return nil
+      }
+      return offsetAnnotationForExport(
+        item,
+        cropOrigin: effectiveBounds.origin,
+        imageX: destX,
+        imageY: destY
+      )
+    }
+    AnnotateCalloutCardRenderer.drawAmbientDimOverlay(
+      items: shiftedCalloutItems,
+      previewItem: nil,
+      canvasRect: CGRect(x: destX, y: destY, width: effectiveBounds.width, height: effectiveBounds.height),
+      cornerRadius: snapshot.cornerRadius,
       in: context
     )
 
@@ -668,20 +708,22 @@ final class AnnotateExporter {
     in context: CGContext,
     drawPixels: () -> Void
   ) {
-    let outset = frameStyle.outset(for: imageRect.size)
-    let silhouetteRect = imageRect.insetBy(dx: -outset, dy: -outset)
+    let silhouetteRect = frameStyle.windowRect(for: imageRect)
+    let shadowCornerRadius = frameStyle.resolvedWindowCornerRadius(
+      baseCornerRadius: cornerRadius,
+      imageSize: imageRect.size
+    )
     drawCanvasShadow(
       imageRect: silhouetteRect,
       canvasRect: canvasRect,
-      cornerRadius: cornerRadius > 0 || outset > 0 ? cornerRadius + outset : 0,
+      cornerRadius: shadowCornerRadius,
       intensity: shadowIntensity,
       in: context
     )
     AnnotateCanvasFrameRenderer.drawUnderlay(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius, in: context)
 
-    if cornerRadius > 0 {
-      let radius = AnnotateCanvasFrameRenderer.clampedRadius(cornerRadius, in: imageRect)
-      context.addPath(CGPath(roundedRect: imageRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    if cornerRadius > 0 || frameStyle.hasWindowChrome {
+      context.addPath(AnnotateCanvasFrameRenderer.contentClipPath(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius))
       context.clip()
     }
     if let fill, fill.alpha > 0 {
