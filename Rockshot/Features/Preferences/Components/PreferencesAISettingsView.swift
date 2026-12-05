@@ -20,8 +20,8 @@ struct AISettingsView: View {
 
   @ObservedObject private var endpointStore = CustomOCRModelStore.shared
   @ObservedObject private var detector = AnnotateAgentCLIDetector.shared
-  @State private var appleStatus = AnnotateAgentAppleIntelligence.status
-  @State private var consentCount = AnnotateAgentAISettings.consentedProviderCount()
+  @State private var appleStatus: AnnotateAgentAppleIntelligence.Status = .modelNotReady
+  @State private var consentCount = 0
 
   var body: some View {
     PrefForm {
@@ -33,7 +33,7 @@ struct AISettingsView: View {
       videoEditorSection
       privacySection
     }
-    .onAppear {
+    .task {
       appleStatus = AnnotateAgentAppleIntelligence.status
       consentCount = AnnotateAgentAISettings.consentedProviderCount()
       detector.refresh(includeVersions: true)

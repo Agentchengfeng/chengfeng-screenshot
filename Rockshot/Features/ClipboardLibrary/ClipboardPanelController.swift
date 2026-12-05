@@ -2,12 +2,12 @@
 //  ClipboardPanelController.swift
 //  Rockshot
 //
-//  [INPUT]: ClipboardPanelViewModel；ClipboardPanelView；ClipboardPanelGeometry；AppKit 的 NSPanel / NSHostingView
-//  [OUTPUT]: ClipboardPanelController（show / hide / toggle）、ClipboardPanel（键盘路由）、
-//           Notification.Name.clipboardPanelDidShow
-//  [POS]: 剪贴板面板的窗口层。键盘路由分三态：确认框（全放行）、灯箱（左右换图）、主视图。全局快捷键、菜单栏、深链都只调用 controller.toggle()。
-//         面板是 non-activating：打开它不会抢走前台 App，所以回车后 ⌘V 会落回原 App。
-//         面板可拖边缩放（ClipboardPanelResizeHandles）、拖顶栏移动；位置与大小在移动、缩放后写入偏好，下次唤出原样恢复。
+//  [INPUT]: ClipboardPanelViewModel；ClipboardPanelView；ClipboardPanelGeometry；KeyboardShortcutManager；AppKit 的 NSPanel / NSHostingView
+//  [OUTPUT]: ClipboardPanelController（show / hide / toggle / handleShortcutTrigger）、ClipboardPanel（键盘路由）、
+//           ClipboardHotkeyCycleState、Notification.Name.clipboardPanelDidShow
+//  [POS]: 剪贴板面板的窗口层。窗口层级高于截图标注编辑窗（.floating + 3），保证在编辑界面内也能正常唤出。
+//         支持类 Maccy 的按住/连按循环选定并松开修饰键即复制。键盘路由分三态：确认框（全放行）、灯箱（左右换图）、主视图；
+//         ⌘ 组合键在 performKeyEquivalent 里先过路由，否则 ⌘A 被主菜单的「全选」吃掉。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -22,6 +22,51 @@ extension Notification.Name {
 }
 
 // ============================================================
+// MARK: - Hotkey Cycle State Machine
+// ============================================================
+
+nonisolated enum ClipboardHotkeyTriggerAction: Equatable {
+  case openAndArm
+  case cycleNext
+  case toggleClose
+}
+
+nonisolated enum ClipboardHotkeyReleaseAction: Equatable {
+  case none
+  case copyAndClose
+  case keepOpen
+}
+
+nonisolated struct ClipboardHotkeyCycleState: Equatable {
+  let requiredModifiers: NSEvent.ModifierFlags
+  let keyCode: UInt32
+  var hasCycled: Bool = false
+
+  private static let trackedModifiers: NSEvent.ModifierFlags = [.command, .shift, .option, .control]
+
+  func modifiersStillHeld(_ flags: NSEvent.ModifierFlags) -> Bool {
+    !requiredModifiers.isEmpty && flags.intersection(Self.trackedModifiers).isSuperset(of: requiredModifiers)
+  }
+
+  static func actionForTrigger(
+    isVisible: Bool,
+    session: ClipboardHotkeyCycleState?,
+    currentModifiers: NSEvent.ModifierFlags
+  ) -> ClipboardHotkeyTriggerAction {
+    guard isVisible else { return .openAndArm }
+    if let session, session.modifiersStillHeld(currentModifiers) {
+      return .cycleNext
+    }
+    return .toggleClose
+  }
+
+  static func actionForModifierRelease(session: ClipboardHotkeyCycleState?) -> ClipboardHotkeyReleaseAction {
+    guard let session else { return .none }
+    return session.hasCycled ? .copyAndClose : .keepOpen
+  }
+}
+
+// ============================================================
 // MARK: - Controller
 // ============================================================
 
@@ -31,9 +76,16 @@ final class ClipboardPanelController {
 
   nonisolated deinit {}
 
+  private static let holdRepeatInitialDelayNs: UInt64 = 360_000_000
+  private static let holdRepeatIntervalNs: UInt64 = 220_000_000
+
   private(set) lazy var viewModel = ClipboardPanelViewModel()
   private var panel: ClipboardPanel?
   private var cancellables: Set<AnyCancellable> = []
+  private var hotkeySession: ClipboardHotkeyCycleState?
+  private var hotkeyRepeatTask: Task<Void, Never>?
+  private var hotkeyLocalMonitor: Any?
+  private var hotkeyGlobalMonitor: Any?
 
 
   private init() {}
@@ -42,6 +94,37 @@ final class ClipboardPanelController {
 
   func toggle() {
     isVisible ? hide() : show()
+  }
+
+  /// Entry point for the global clipboard shortcut: opens & arms hold/repeat cycling when hidden,
+  /// steps to the next item if triggered while modifiers remain held, or closes otherwise.
+  func handleShortcutTrigger() {
+    let config = KeyboardShortcutManager.shared.shortcut(for: .clipboard) ?? .defaultClipboard
+    let requiredModifiers = config.menuModifierFlags.intersection([.command, .shift, .option, .control])
+    guard !requiredModifiers.isEmpty else {
+      toggle()
+      return
+    }
+
+    switch ClipboardHotkeyCycleState.actionForTrigger(
+      isVisible: isVisible,
+      session: hotkeySession,
+      currentModifiers: NSEvent.modifierFlags
+    ) {
+    case .openAndArm:
+      show()
+      hotkeySession = ClipboardHotkeyCycleState(
+        requiredModifiers: requiredModifiers,
+        keyCode: config.keyCode
+      )
+      installHotkeyMonitors()
+      restartHotkeyRepeatTimer()
+    case .cycleNext:
+      advanceHotkeyCycle()
+      restartHotkeyRepeatTimer()
+    case .toggleClose:
+      hide(reason: "shortcutToggle")
+    }
   }
 
   func show() {
@@ -57,12 +140,109 @@ final class ClipboardPanelController {
   }
 
   func hide(reason: String = "request") {
+    cancelHotkeySession()
     if isVisible { DiagnosticLogger.shared.log(.debug, .clipboard, "Clipboard panel hidden", context: ["reason": reason]) }
     viewModel.previewItem = nil
     viewModel.lightboxItem = nil
     viewModel.tagEditorItem = nil
     viewModel.pendingDeletion = nil
     panel?.orderOut(nil)
+  }
+
+  // MARK: - Hold/Repeat Hotkey Cycling
+
+  private func advanceHotkeyCycle() {
+    guard isVisible, hotkeySession != nil else { return }
+    hotkeySession?.hasCycled = true
+    viewModel.stepFocusLinear(by: 1, wrap: true)
+  }
+
+  private func restartHotkeyRepeatTimer() {
+    stopHotkeyRepeatTimer()
+    guard let session = hotkeySession else { return }
+    hotkeyRepeatTask = Task { [weak self] in
+      try? await Task.sleep(nanoseconds: Self.holdRepeatInitialDelayNs)
+      while !Task.isCancelled {
+        guard let self, let activeSession = self.hotkeySession, self.isVisible else { return }
+        if !activeSession.modifiersStillHeld(NSEvent.modifierFlags) {
+          self.handleHotkeyModifiersReleased()
+          return
+        }
+        guard CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(session.keyCode)) else {
+          self.stopHotkeyRepeatTimer()
+          return
+        }
+        self.advanceHotkeyCycle()
+        try? await Task.sleep(nanoseconds: Self.holdRepeatIntervalNs)
+      }
+    }
+  }
+
+  private func stopHotkeyRepeatTimer() {
+    hotkeyRepeatTask?.cancel()
+    hotkeyRepeatTask = nil
+  }
+
+  private func installHotkeyMonitors() {
+    removeHotkeyMonitors()
+    hotkeyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyUp]) { [weak self] event in
+      MainActor.assumeIsolated {
+        self?.handleHotkeyMonitorEvent(event)
+      }
+      return event
+    }
+    hotkeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyUp]) { [weak self] event in
+      Task { @MainActor [weak self] in
+        self?.handleHotkeyMonitorEvent(event)
+      }
+    }
+  }
+
+  private func removeHotkeyMonitors() {
+    if let hotkeyLocalMonitor {
+      NSEvent.removeMonitor(hotkeyLocalMonitor)
+      self.hotkeyLocalMonitor = nil
+    }
+    if let hotkeyGlobalMonitor {
+      NSEvent.removeMonitor(hotkeyGlobalMonitor)
+      self.hotkeyGlobalMonitor = nil
+    }
+  }
+
+  private func handleHotkeyMonitorEvent(_ event: NSEvent) {
+    guard let session = hotkeySession else { return }
+    if event.type == .keyUp, UInt32(event.keyCode) == session.keyCode {
+      stopHotkeyRepeatTimer()
+      return
+    }
+    if event.type == .flagsChanged, !session.modifiersStillHeld(event.modifierFlags) {
+      handleHotkeyModifiersReleased()
+    }
+  }
+
+  private func handleHotkeyModifiersReleased() {
+    let releasedSession = hotkeySession
+    cancelHotkeySession()
+    switch ClipboardHotkeyCycleState.actionForModifierRelease(session: releasedSession) {
+    case .copyAndClose:
+      if viewModel.copy() {
+        AppToastManager.shared.show(
+          message: L10n.ClipboardLibrary.copied,
+          style: .success,
+          duration: 1.4,
+          variant: .compact
+        )
+      }
+      hide(reason: "hotkeyCycleCopy")
+    case .keepOpen, .none:
+      break
+    }
+  }
+
+  func cancelHotkeySession() {
+    stopHotkeyRepeatTimer()
+    removeHotkeyMonitors()
+    hotkeySession = nil
   }
 
   private func makePanel() -> ClipboardPanel {
@@ -76,9 +256,10 @@ final class ClipboardPanelController {
     host.sizingOptions = []
     panel.contentView = ClipboardPanelResizeHandles.container(wrapping: host)
     panel.onFrameChangedByUser = { [weak self] frame in self?.savedFrame = frame }
+    panel.onUserInteraction = { [weak self] in self?.cancelHotkeySession() }
     panel.onDidResignKey = { [weak self] in
-      // 确认框是独立窗口，弹出时面板会失去 key，不能借此关面板。
-      guard let self, !self.viewModel.isPinned, self.viewModel.tagEditorItem == nil,
+      // 确认框是独立窗口，弹出时面板会失去 key，不能借此关面板；已隐藏时也不再触发激活重现。
+      guard let self, self.isVisible, !self.viewModel.isPinned, self.viewModel.tagEditorItem == nil,
             self.viewModel.pendingDeletion == nil else { return }
       if self.isActivationSideEffect() {
         self.panel?.makeKeyAndOrderFront(nil)
@@ -92,6 +273,10 @@ final class ClipboardPanelController {
       .store(in: &cancellables)
     viewModel.$isPinned
       .sink { [weak panel] pinned in panel?.updateWindowLevel(isPinned: pinned) }
+      .store(in: &cancellables)
+    viewModel.$queryText
+      .dropFirst()
+      .sink { [weak self] _ in self?.cancelHotkeySession() }
       .store(in: &cancellables)
 
     self.panel = panel
@@ -141,13 +326,16 @@ final class ClipboardPanelController {
 /// 键盘优先：搜索框始终持有焦点，导航、粘贴、收藏、多选、灯箱等按键在这里拦截后转给视图模型。
 final class ClipboardPanel: NSPanel {
   var onDidResignKey: (() -> Void)?
+  var onUserInteraction: (() -> Void)?
   /// 用户拖动或缩放结束后的窗口位置。程序调用 setFrame 不触发。
   /// ClipboardPanelResizeHandles 松手时也直接调用它。
   var onFrameChangedByUser: ((CGRect) -> Void)?
   private weak var viewModel: ClipboardPanelViewModel?
 
-  private static let defaultLevel: NSWindow.Level = .floating
-  private static let pinnedLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+  // Higher than AnnotateWindow / VideoEditorWindow (.floating + 1) and QuickAccessPinWindow (.floating + 2)
+  // while remaining below modal alerts and menus/popovers.
+  static let defaultLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 3)
+  static let pinnedLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 4)
 
   init(contentRect: NSRect, viewModel: ClipboardPanelViewModel) {
     self.viewModel = viewModel
@@ -194,6 +382,9 @@ final class ClipboardPanel: NSPanel {
   }
 
   override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown || event.type == .rightMouseDown {
+      onUserInteraction?()
+    }
     if event.type == .keyDown, handleKey(event) { return }
     super.sendEvent(event)
   }
@@ -201,7 +392,15 @@ final class ClipboardPanel: NSPanel {
   /// ⌘ 组合键先走主菜单的快捷键（⌘A 会变成输入框的「全选」），到不了 sendEvent。
   /// 在这里先过一遍面板路由；没处理的再交给菜单。
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
-    if event.type == .keyDown, handleKey(event) { return true }
+    if event.type == .keyDown {
+      if let shortcut = KeyboardShortcutManager.shared.shortcut(for: .clipboard),
+         shortcut.matches(event: event) {
+        // Consume auto-repeats of the global hotkey so they don't beep in the search field;
+        // the controller's hold-repeat timer drives the steady cycling cadence.
+        return true
+      }
+      if handleKey(event) { return true }
+    }
     return super.performKeyEquivalent(with: event)
   }
 
@@ -249,6 +448,7 @@ final class ClipboardPanel: NSPanel {
       vm.activate(vm.previewItem, plainText: flags.contains(.option)); return true
 
     case kVK_Escape:
+      onUserInteraction?()
       if vm.previewItem != nil {
         vm.previewItem = nil
       } else if !vm.selectedIDs.isEmpty {

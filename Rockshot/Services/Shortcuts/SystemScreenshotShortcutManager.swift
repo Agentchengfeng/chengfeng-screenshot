@@ -85,6 +85,37 @@ final class SystemScreenshotShortcutManager {
   ///
   /// Reads `com.apple.symbolichotkeys` via UserDefaults(suiteName:),
   /// which requires the shared-preference.read-only entitlement in sandbox.
+  /// Async conflict check: reads `com.apple.symbolichotkeys` off the main thread so
+  /// opening the Shortcuts preferences pane never stalls first paint.
+  func checkHasConflictingSystemShortcuts() async -> Bool {
+    let activeShortcuts: [(kind: GlobalShortcutKind, config: ShortcutConfig)] = GlobalShortcutKind.allCases
+      .filter(\.isSystemConflictRelevant)
+      .compactMap { kind in
+        guard KeyboardShortcutManager.shared.isShortcutEnabled(for: kind),
+              let config = KeyboardShortcutManager.shared.shortcut(for: kind) else { return nil }
+        return (kind, config)
+      }
+    guard !activeShortcuts.isEmpty else { return false }
+
+    let snapshots = await Task.detached(priority: .utility) {
+      Self.readSymbolicHotkeySnapshots()
+    }.value
+
+    guard let snapshots else { return false }
+
+    for (kind, rockshotShortcut) in activeShortcuts {
+      let relevantIDs = relevantSystemHotkeys(for: kind)
+      for hotkeyID in relevantIDs {
+        guard let snapshot = snapshots[hotkeyID.rawValue], snapshot.enabled else { continue }
+        let systemShortcut = snapshot.parsedConfig ?? hotkeyID.fallbackShortcut
+        if systemShortcut == rockshotShortcut {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
   func hasConflictingSystemShortcuts() -> Bool {
     guard let hotkeys = readHotkeys() else {
       // Can't read — assume NO conflicts (don't nag user if we can't verify)
@@ -152,6 +183,70 @@ final class SystemScreenshotShortcutManager {
   }
 
   // MARK: - Private
+
+  private struct SymbolicHotkeySnapshot: Sendable {
+    let enabled: Bool
+    let keyCode: Int?
+    let systemFlags: UInt64?
+
+    @MainActor
+    var parsedConfig: ShortcutConfig? {
+      guard let keyCode, let systemFlags else { return nil }
+      var modifiers: UInt32 = 0
+      if systemFlags & UInt64(NSEvent.ModifierFlags.command.rawValue) != 0 { modifiers |= UInt32(cmdKey) }
+      if systemFlags & UInt64(NSEvent.ModifierFlags.shift.rawValue) != 0 { modifiers |= UInt32(shiftKey) }
+      if systemFlags & UInt64(NSEvent.ModifierFlags.option.rawValue) != 0 { modifiers |= UInt32(optionKey) }
+      if systemFlags & UInt64(NSEvent.ModifierFlags.control.rawValue) != 0 { modifiers |= UInt32(controlKey) }
+      return ShortcutConfig(keyCode: UInt32(keyCode), modifiers: modifiers)
+    }
+  }
+
+  nonisolated private static func readSymbolicHotkeySnapshots() -> [Int: SymbolicHotkeySnapshot]? {
+    let rawHotkeys: [String: Any]?
+    if let prefs = UserDefaults(suiteName: "com.apple.symbolichotkeys"),
+       let dict = prefs.dictionary(forKey: "AppleSymbolicHotKeys") {
+      rawHotkeys = dict
+    } else if let value = CFPreferencesCopyAppValue(
+      "AppleSymbolicHotKeys" as CFString,
+      "com.apple.symbolichotkeys" as CFString
+    ) as? [String: Any] {
+      rawHotkeys = value
+    } else {
+      rawHotkeys = nil
+    }
+    guard let rawHotkeys else { return nil }
+
+    let ids = [28, 29, 30, 31, 184]
+    var result: [Int: SymbolicHotkeySnapshot] = [:]
+    for id in ids {
+      guard let entry = rawHotkeys[String(id)] as? [String: Any] else { continue }
+      let enabled: Bool
+      if let boolVal = entry["enabled"] as? Bool {
+        enabled = boolVal
+      } else if let numVal = entry["enabled"] as? NSNumber {
+        enabled = numVal.boolValue
+      } else {
+        enabled = true
+      }
+
+      var extractedKeyCode: Int?
+      var extractedFlags: UInt64?
+      if let value = entry["value"] as? [String: Any],
+         let parameters = value["parameters"] as? [Any],
+         parameters.count >= 3 {
+        if let n1 = parameters[1] as? NSNumber { extractedKeyCode = n1.intValue }
+        else if let i1 = parameters[1] as? Int { extractedKeyCode = i1 }
+        if let n2 = parameters[2] as? NSNumber { extractedFlags = n2.uint64Value }
+        else if let i2 = parameters[2] as? Int { extractedFlags = UInt64(i2) }
+      }
+      result[id] = SymbolicHotkeySnapshot(
+        enabled: enabled,
+        keyCode: extractedKeyCode,
+        systemFlags: extractedFlags
+      )
+    }
+    return result
+  }
 
   /// Read the AppleSymbolicHotKeys dictionary from the system preferences domain.
   private func readHotkeys() -> [String: Any]? {

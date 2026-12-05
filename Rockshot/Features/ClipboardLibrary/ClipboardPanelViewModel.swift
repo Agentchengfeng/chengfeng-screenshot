@@ -6,7 +6,7 @@
 //           ClipSearchQuery、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
 //  [OUTPUT]: ClipboardPanelViewModel、ClipDaySection、ClipFacet
 //  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed，按分类、标签、来源与搜索过滤、按天分组，
-//         持有焦点、多选、预览与大图状态；键盘事件由 ClipboardPanel 转成这里的方法调用。
+//         持有焦点、多选、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；键盘事件由 ClipboardPanel 转成这里的方法调用。
 //         数据变化时为每个条目建一次索引（分类集合 + 折叠后的全文），每次按键只做集合查找与子串匹配。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -279,6 +279,18 @@ final class ClipboardPanelViewModel: ObservableObject {
     if previewItem != nil { previewItem = flatItems[target] }
   }
 
+  /// Moves focus linearly across `flatItems` (used by hold/repeat shortcut cycling); wraps around when `wrap` is true.
+  func stepFocusLinear(by delta: Int, wrap: Bool = true) {
+    guard !flatItems.isEmpty else { return }
+    let current = flatItems.firstIndex { $0.id == focusedID } ?? 0
+    let count = flatItems.count
+    let next = wrap
+      ? ((current + delta) % count + count) % count
+      : min(max(current + delta, 0), count - 1)
+    focusedID = flatItems[next].id
+    if previewItem != nil { previewItem = flatItems[next] }
+  }
+
   func cycleCategory(backward: Bool) {
     let all = visibleCategories
     guard let index = all.firstIndex(of: category) else { category = .all; return }
@@ -396,10 +408,12 @@ final class ClipboardPanelViewModel: ObservableObject {
     activate(flatItems[index])
   }
 
-  func copy(_ item: ClipFeedItem? = nil, plainText: Bool = false) {
-    guard let item = item ?? focusedItem else { return }
+  @discardableResult
+  func copy(_ item: ClipFeedItem? = nil, plainText: Bool = false) -> Bool {
+    guard let item = item ?? focusedItem else { return false }
     let ok = plainText ? ClipPasteService.copyPlainText(item) : ClipPasteService.copy(item)
     if ok { markCopied(item) }
+    return ok
   }
 
   func copy(_ item: ClipFeedItem, transform: ClipTextTransform) {

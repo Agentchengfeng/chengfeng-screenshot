@@ -5,8 +5,8 @@
 /**
  * [INPUT]: 依赖 PreferencesNavigationState（跳转、窗口标题）、ThemeManager（外观）
  * [OUTPUT]: 对外提供 PreferencesWindowController.shared.show(tab:) / close()
- * [POS]: 设置窗口的唯一入口。管理 NSWindow 生命周期与激活策略（.regular ↔ .accessory）。
- *        关窗时拆掉 SwiftUI 层级，再次打开时重建，避免隐藏窗口里的视图继续耗电。
+ * [POS]: 设置窗口的唯一入口。管理 NSWindow 生命周期与激活策略（.regular ↔ .accessory）；支持自由缩放、全屏与尺寸记忆；
+ *        NSHostingView 关闭反向尺寸同步（sizingOptions = []）以避免缩放与切换时卡顿；关窗即拆掉层级。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
 
   /// 小于此尺寸时行标题会被截断。
   static let minimumContentSize = CGSize(width: 720, height: 480)
+  static let frameAutosaveName = "RockshotPreferencesWindow"
 
   private var didElevateActivationPolicy = false
 
@@ -55,7 +56,8 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
     let window = self.window ?? makeWindow()
     self.window = window
 
-    if !window.isVisible {
+    let autosaveKey = "NSWindow Frame \(Self.frameAutosaveName)"
+    if !window.isVisible, UserDefaults.standard.string(forKey: autosaveKey) == nil {
       window.center()
     }
     window.makeKeyAndOrderFront(nil)
@@ -69,30 +71,17 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
   }
 
   private func makeWindow() -> NSWindow {
-    let created = NSWindow(
-      contentRect: NSRect(origin: .zero, size: Self.defaultContentSize),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-      backing: .buffered,
-      defer: false
-    )
+    let created = Self.makeBaseWindow()
     created.title = Self.windowTitle(for: PreferencesNavigationState.shared.selectedSection)
     created.delegate = self
-    created.isReleasedWhenClosed = false
-    created.level = .normal
-    created.collectionBehavior = [.managed, .participatesInCycle, .fullScreenAuxiliary]
-    created.contentMinSize = Self.minimumContentSize
-
-    // Let the sidebar material run the full height under the titlebar behind the traffic lights
-    created.titlebarAppearsTransparent = true
-    // 页面自己有大标题；标题栏文字只留给窗口菜单和 Dock。
-    created.titleVisibility = .hidden
 
     // Sync appearance and background with current theme
     created.appearance = ThemeManager.shared.nsAppearance
     created.backgroundColor = WindowSurfacePalette.backgroundColor(for: ThemeManager.shared.preferredAppearance)
 
-    let rootView = PreferencesView()
-    created.contentView = NSHostingView(rootView: rootView)
+    let host = Self.makeHostingView(rootView: PreferencesView())
+    created.contentView = host
+    created.setFrameAutosaveName(Self.frameAutosaveName)
 
     setupThemeObserver(for: created)
     titleObserver = PreferencesNavigationState.shared.$selectedSection
@@ -102,6 +91,37 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
       }
 
     return created
+  }
+
+  static func makeBaseWindow() -> NSWindow {
+    let created = NSWindow(
+      contentRect: NSRect(origin: .zero, size: defaultContentSize),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered,
+      defer: false
+    )
+    created.isReleasedWhenClosed = false
+    created.level = .normal
+    created.collectionBehavior = [.managed, .participatesInCycle, .fullScreenPrimary]
+    created.contentMinSize = minimumContentSize
+    created.minSize = minimumContentSize
+    created.contentMaxSize = NSSize(
+      width: CGFloat.greatestFiniteMagnitude,
+      height: CGFloat.greatestFiniteMagnitude
+    )
+
+    // Let the sidebar material run the full height under the titlebar behind the traffic lights
+    created.titlebarAppearsTransparent = true
+    // 页面自己有大标题；标题栏文字只留给窗口菜单和 Dock。
+    created.titleVisibility = .hidden
+    return created
+  }
+
+  static func makeHostingView<Content: View>(rootView: Content) -> NSHostingView<Content> {
+    let host = NSHostingView(rootView: rootView)
+    // 由 NSWindow 主导尺寸，不让 SwiftUI 反向推约束，避免拖动缩放卡顿。
+    host.sizingOptions = []
+    return host
   }
 
   /// 「Rockshot · 通用」：标题跟随分区，Dock 和窗口菜单里也能分清。

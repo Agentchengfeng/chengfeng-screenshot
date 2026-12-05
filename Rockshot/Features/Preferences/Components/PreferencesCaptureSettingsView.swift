@@ -46,7 +46,7 @@ struct CaptureSettingsView: View {
   private var delayedCaptureSeconds = CaptureDelayOption.defaultValue.seconds
   @AppStorage(PreferencesKeys.screenshotLivePassthrough)
   private var livePassthrough = PreferencesKeys.screenshotLivePassthroughDefault
-  @State private var livePassthroughAccessibilityGranted = AXIsProcessTrusted()
+  @State private var livePassthroughAccessibilityGranted = true
   @AppStorage(PreferencesKeys.screenshotShowSelectionAreaOverlay) private var showSelectionAreaOverlay = true
   @AppStorage(PreferencesKeys.screenshotReverseMagnifierZoomDirection) private var reverseMagnifierZoomDirection = false
   @AppStorage(PreferencesKeys.screenshotAutoDetectWindowUnderCursor) private var autoDetectWindowUnderCursor = false
@@ -828,12 +828,17 @@ struct CaptureSettingsView: View {
         }
       }
     }
-    .onAppear(perform: refreshMicrophoneDevices)
     .task {
+      livePassthroughAccessibilityGranted = AXIsProcessTrusted()
       await refreshNotificationAuthorization()
+    }
+    .task(id: selectedPane) {
+      guard selectedPane == .recording, microphoneDevices.isEmpty else { return }
+      await refreshMicrophoneDevicesAsync()
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       // Picks up the change after the user flips the switch in System Settings.
+      livePassthroughAccessibilityGranted = AXIsProcessTrusted()
       Task { await refreshNotificationAuthorization() }
     }
   }
@@ -967,10 +972,12 @@ struct CaptureSettingsView: View {
     }
   }
 
-  private func refreshMicrophoneDevices() {
-    microphoneDevices = RecordingMicrophoneDeviceProvider.availableDevices(
-      selectedDeviceID: microphoneDeviceID
-    )
+  private func refreshMicrophoneDevicesAsync() async {
+    let selectedID = microphoneDeviceID
+    let devices = await Task.detached(priority: .userInitiated) {
+      RecordingMicrophoneDeviceProvider.availableDevices(selectedDeviceID: selectedID)
+    }.value
+    microphoneDevices = devices
   }
 
   // MARK: - Reset Defaults

@@ -61,7 +61,7 @@ struct ShortcutsSettingsView: View {
   @State private var isConfirmedDisable: Bool = false
   @State private var hasSystemConflict: Bool = false
   @State private var isRefreshingConflict: Bool = false
-  @State private var accessibilityGranted: Bool = AXIsProcessTrusted()
+  @State private var accessibilityGranted: Bool = true
   /// Overview cards open in place; all start collapsed.
   @State private var expandedPages: Set<ShortcutsPage> = []
   /// Bumped by Quick Access reset so the card-action rows drop stale validation highlights.
@@ -148,9 +148,7 @@ struct ShortcutsSettingsView: View {
       )
     )
     _shortcutsEnabled = State(initialValue: KeyboardShortcutManager.shared.isEnabled)
-    _hasSystemConflict = State(
-      initialValue: SystemScreenshotShortcutManager.shared.hasConflictingSystemShortcuts()
-    )
+    _hasSystemConflict = State(initialValue: false)
   }
 
   var body: some View {
@@ -203,8 +201,9 @@ struct ShortcutsSettingsView: View {
     } message: {
       Text(L10n.PreferencesShortcuts.disableShortcutsMessage)
     }
-    .onAppear {
+    .task {
       accessibilityGranted = AXIsProcessTrusted()
+      hasSystemConflict = await SystemScreenshotShortcutManager.shared.checkHasConflictingSystemShortcuts()
     }
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
       accessibilityGranted = AXIsProcessTrusted()

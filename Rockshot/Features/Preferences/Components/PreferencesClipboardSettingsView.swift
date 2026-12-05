@@ -22,6 +22,7 @@ struct ClipboardSettingsView: View {
   @AppStorage(PreferencesKeys.clipboardLibraryIncludeCaptures) private var includeCaptures = true
 
   @State private var excluded: [String] = ClipboardLibraryPreferences.excludedBundleIDs()
+  @State private var excludedAppNames: [String: String] = [:]
   @State private var storageText = L10n.PreferencesGeneral.calculating
   @State private var confirmClear = false
   @ObservedObject private var monitor = ClipboardMonitor.shared
@@ -103,7 +104,7 @@ struct ClipboardSettingsView: View {
         ForEach(excluded, id: \.self) { bundleID in
           HStack(spacing: 8) {
             ClipAppIcon(bundleID: bundleID, size: 18)
-            Text(appName(for: bundleID))
+            Text(excludedAppNames[bundleID] ?? bundleID)
             Text(bundleID).font(.system(size: 10)).foregroundStyle(.tertiary)
             Spacer()
             Button(L10n.ClipboardLibrary.prefsRemove) { remove(bundleID) }
@@ -112,6 +113,9 @@ struct ClipboardSettingsView: View {
         }
         Button(L10n.ClipboardLibrary.prefsAddApp, action: addApp)
       }
+    }
+    .task(id: excluded) {
+      await refreshExcludedAppNames()
     }
     .onAppear(perform: refreshStorage)
     .onChange(of: maxCount) { _ in ClipLibraryStore.shared.enforceMaxCount(); refreshStorage() }
@@ -127,9 +131,22 @@ struct ClipboardSettingsView: View {
     }
   }
 
-  private func appName(for bundleID: String) -> String {
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
-    return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+  private func refreshExcludedAppNames() async {
+    let missing = excluded.filter { excludedAppNames[$0] == nil }
+    guard !missing.isEmpty else { return }
+    let resolved = await Task.detached(priority: .utility) {
+      var names: [String: String] = [:]
+      for bundleID in missing {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+          names[bundleID] = FileManager.default.displayName(atPath: url.path)
+            .replacingOccurrences(of: ".app", with: "")
+        } else {
+          names[bundleID] = bundleID
+        }
+      }
+      return names
+    }.value
+    excludedAppNames.merge(resolved) { _, new in new }
   }
 
   private func remove(_ bundleID: String) {

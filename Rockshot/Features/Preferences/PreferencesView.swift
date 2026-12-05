@@ -5,8 +5,8 @@
 /**
  * [INPUT]: 依赖 PreferencesNavigationState（分区、折叠、跳转）；依赖各 *SettingsView 作为设置块内容
  * [OUTPUT]: 对外提供 PreferencesView
- * [POS]: 设置窗口的根视图。左栏选分区，右侧一页竖排该分区的设置块：
- *        首块常开，其余块折叠成一行（图标、标题、一句话），展开后才渲染内容，打开窗口不付其余块的成本。
+ * [POS]: 设置窗口的根视图。左栏选分区，右侧复用同一个 ScrollView 竖排该分区的设置块（切页不重建滚动器）：
+ *        首块常开，其余块折叠成一行（图标、标题、一句话），展开后才渲染内容，宽屏/全屏时内容列居中展示。
  *        不用 NavigationSplitView：它带来侧栏折叠、工具栏、标题栏重排等额外布局，切页明显卡顿。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,9 +17,6 @@ struct PreferencesView: View {
   @ObservedObject private var themeManager = ThemeManager.shared
   @ObservedObject private var navigationState = PreferencesNavigationState.shared
 
-  /// 内容列最大宽度。超过后行太长，开关离标题太远。
-  private static let contentMaxWidth: CGFloat = 640
-
   var body: some View {
     HStack(spacing: 0) {
       PreferencesSidebarView(navigationState: navigationState)
@@ -27,26 +24,35 @@ struct PreferencesView: View {
 
       Divider()
 
-      detail
+      PreferencesDetailPane(navigationState: navigationState)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .ignoresSafeArea(.container, edges: .top)
     .preferredColorScheme(themeManager.systemAppearance)
-    .frame(
-      minWidth: PreferencesWindowController.minimumContentSize.width,
-      minHeight: PreferencesWindowController.minimumContentSize.height
-    )
   }
+}
 
-  // ============================================================
-  // MARK: - 右侧页面
-  // ============================================================
+// ============================================================
+// MARK: - 右侧详情容器（复用 ScrollView，避免切页重建）
+// ============================================================
 
-  private var detail: some View {
+private struct PreferencesDetailPane: View {
+  @ObservedObject var navigationState: PreferencesNavigationState
+
+  /// 内容列最大宽度，全屏/宽窗下居中排布，避免开关离标题太远。
+  private static let contentMaxWidth: CGFloat = 720
+  private static let topAnchorID = "preferences.scrollTop"
+
+  var body: some View {
     let section = navigationState.selectedSection
-    return ScrollViewReader { proxy in
+    ScrollViewReader { proxy in
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
+          Color.clear
+            .frame(height: 0)
+            .id(Self.topAnchorID)
+
           if section != .about {
             Text(section.title)
               .font(.system(size: 22, weight: .bold))
@@ -62,15 +68,17 @@ struct PreferencesView: View {
         .padding(.horizontal, 32)
         .padding(.top, 40)
         .padding(.bottom, 32)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
       }
-      // 换分区时重建页面，滚动位置回到顶部，旧分区的视图立即释放。
-      .id(section)
       .environment(\.preferencesHighlightedSetting, navigationState.highlightedSetting)
+      .onChange(of: section) { _ in
+        if navigationState.revealRequest == nil {
+          proxy.scrollTo(Self.topAnchorID, anchor: .top)
+        }
+      }
       .onChange(of: navigationState.revealRequest) { request in
         perform(request, with: proxy)
       }
-      // 换分区会重建 ScrollView，新视图收不到 onChange 的初值，这里补处理一次。
       .onAppear { perform(navigationState.revealRequest, with: proxy) }
     }
   }

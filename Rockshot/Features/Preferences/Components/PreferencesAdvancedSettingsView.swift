@@ -511,20 +511,25 @@ struct AdvancedSettingsView: View {
 
   private func updateLogSize() {
     let logDir = DiagnosticLogger.shared.logDirectoryURL
-    let fm = FileManager.default
-    guard let files = try? fm.contentsOfDirectory(atPath: logDir.path) else {
-      logSizeText = L10n.PreferencesAdvanced.noLogs
-      return
-    }
-    let totalBytes = files.compactMap { file -> Int? in
-      let path = logDir.appendingPathComponent(file).path
-      return (try? fm.attributesOfItem(atPath: path))?[.size] as? Int
-    }.reduce(0, +)
+    DispatchQueue.global(qos: .utility).async {
+      let fm = FileManager.default
+      guard let files = try? fm.contentsOfDirectory(atPath: logDir.path) else {
+        DispatchQueue.main.async {
+          logSizeText = L10n.PreferencesAdvanced.noLogs
+        }
+        return
+      }
+      let totalBytes = files.compactMap { file -> Int? in
+        let path = logDir.appendingPathComponent(file).path
+        return (try? fm.attributesOfItem(atPath: path))?[.size] as? Int
+      }.reduce(0, +)
 
-    if totalBytes == 0 {
-      logSizeText = L10n.PreferencesAdvanced.noLogs
-    } else {
-      logSizeText = ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)
+      let formatted = totalBytes == 0
+        ? L10n.PreferencesAdvanced.noLogs
+        : ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)
+      DispatchQueue.main.async {
+        logSizeText = formatted
+      }
     }
   }
 

@@ -35,6 +35,14 @@ struct RockshotApp: App {
       PreferencesView()
         .preferredColorScheme(themeManager.systemAppearance)
     }
+    .commands {
+      CommandGroup(replacing: .appSettings) {
+        Button(L10n.Menu.preferences) {
+          AppStatusBarController.shared.openPreferencesWindow()
+        }
+        .keyboardShortcut(",", modifiers: .command)
+      }
+    }
   }
 }
 

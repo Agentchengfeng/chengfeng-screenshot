@@ -20,7 +20,8 @@ struct GeneralSettingsView: View {
   @Environment(\.openWindow) private var openWindow
   @ObservedObject private var themeManager = ThemeManager.shared
 
-  @State private var startAtLogin = LoginItemManager.isEnabled
+  @State private var startAtLogin = false
+  @State private var hasLoadedAsyncState = false
   private let fileAccessManager = SandboxFileAccessManager.shared
 
   var body: some View {
@@ -131,7 +132,10 @@ struct GeneralSettingsView: View {
         }
       }
     }
-    .onAppear {
+    .task {
+      guard !hasLoadedAsyncState else { return }
+      hasLoadedAsyncState = true
+      await Task.yield()
       startAtLogin = LoginItemManager.isEnabled
       initializeExportLocation()
     }

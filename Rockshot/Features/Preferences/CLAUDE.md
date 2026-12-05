@@ -30,8 +30,8 @@ PreferencesSection 是侧栏分区，由 `tabs` 决定包含哪些块。调整�
 
 ## 成员清单
 
-PreferencesView.swift: 根视图。左栏 + 右侧 ScrollView；按 revealRequest 滚动到块或 SettingRow；含 PreferencesFoldBlock 折叠行。
-PreferencesWindowController.swift: 窗口唯一入口，管理激活策略；标题跟随分区；关窗即拆 SwiftUI 层级。
+PreferencesView.swift: 根视图 + PreferencesDetailPane（复用 ScrollView，切页不重建滚动容器）；宽窗/全屏下内容列（720pt）居中展示；按 revealRequest 滚动到块或 SettingRow；含 PreferencesFoldBlock 折叠行。
+PreferencesWindowController.swift: 窗口唯一入口，管理激活策略；使用 .fullScreenPrimary 与 frameAutosaveName 支持自由缩放、全屏与尺寸记忆；NSHostingView.sizingOptions = [] 消除缩放卡顿；关窗即拆 SwiftUI 层级。
 PreferencesManager.swift / PreferencesProviding.swift: 偏好读写服务，与界面无关。
 Models/PreferencesNavigationState.swift: PreferencesSection、PreferencesTab、PreferencesRevealRequest、导航状态（分区、展开集合、跳转、行闪烁）。
 Models/PreferencesUpdateStatus.swift: 在线更新状态源。UpdaterManager 委托回调写入；侧栏小点与关于页读取。

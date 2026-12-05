@@ -27,15 +27,18 @@ struct SettingRow<Content: View>: View {
   @Environment(\.preferencesHighlightedSetting) private var highlightedSetting
 
   var body: some View {
+    let isHighlighted = highlightedSetting == title
     row
       // The title doubles as the anchor Preferences search scrolls to.
       .id(title)
       .background {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .fill(Color.accentColor.opacity(highlightedSetting == title ? 0.16 : 0))
-          .padding(.horizontal, -6)
-          .padding(.vertical, -4)
-          .animation(.easeInOut(duration: 0.35), value: highlightedSetting == title)
+        if isHighlighted {
+          Radius.rect(Radius.tile)
+            .fill(Color.accentColor.opacity(0.16))
+            .padding(.horizontal, -6)
+            .padding(.vertical, -4)
+            .transition(.opacity.animation(.easeInOut(duration: 0.35)))
+        }
       }
   }
 

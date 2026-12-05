@@ -5,6 +5,7 @@
 //  Unit tests for persisted preferences value models.
 //
 
+import SwiftUI
 @testable import Rockshot
 import XCTest
 
@@ -241,6 +242,18 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertFalse(L10n.PreferencesAbout.seeMore.isEmpty)
     XCTAssertFalse(L10n.PreferencesAbout.seeLess.isEmpty)
     XCTAssertNotEqual(L10n.PreferencesAbout.seeMore, L10n.PreferencesAbout.seeLess)
+  }
+
+  func testPreferencesWindowSupportsResizeFullScreenAndExplicitSizing() {
+    let window = PreferencesWindowController.makeBaseWindow()
+    XCTAssertTrue(window.styleMask.contains(.resizable))
+    XCTAssertTrue(window.collectionBehavior.contains(.fullScreenPrimary))
+    XCTAssertFalse(window.collectionBehavior.contains(.fullScreenAuxiliary))
+    XCTAssertEqual(window.contentMinSize, PreferencesWindowController.minimumContentSize)
+    XCTAssertEqual(window.minSize, PreferencesWindowController.minimumContentSize)
+
+    let host = PreferencesWindowController.makeHostingView(rootView: EmptyView())
+    XCTAssertTrue(host.sizingOptions.isEmpty)
   }
 
   private func makeDefaults(
