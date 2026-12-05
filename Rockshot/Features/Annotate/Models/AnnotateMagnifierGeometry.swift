@@ -2,37 +2,51 @@
 //  AnnotateMagnifierGeometry.swift
 //  Rockshot
 //
-//  What a Magnifier (loupe) annotation remembers. The item's `bounds` is the lens; the source
-//  is a point in image space (bottom-left origin, like every annotation) plus the zoom. The
-//  source area is always the lens's size divided by the zoom, centered on `sourceCenter`, so it
-//  follows the lens shape and a resize keeps the zoom. Pixels are sampled from the current
-//  source image at draw time, so rotate, flip, cut out and the cutout overlay never leave a
-//  stale copy behind.
+//  [INPUT]: 依赖 CoreGraphics、Foundation。
+//  [OUTPUT]: 提供 MagnifierShape（含圆形、圆角与 Apple/Linear 风格焦点放大卡片 calloutCard）、
+//            MagnifierStyle 与 MagnifierGeometry（同心圆角、1.8×–2.5× 卡片缩放与选区布局纯函数）。
+//  [POS]: 放大镜与焦点卡片的几何/样式真源，画布预览、浮动检查器、会话持久化与导出共用。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import CoreGraphics
 import Foundation
 
-nonisolated enum MagnifierShape: String, CaseIterable, Codable, Equatable {
+nonisolated enum MagnifierShape: String, CaseIterable, Codable, Equatable, Sendable {
   case circle
   case roundedRect
+  /// Apple / Linear release-note style rounded-rect zoom card (1.8x–2.5x zoom, concentric corners,
+  /// soft elevation shadow, 0.5pt specular border, subtle ambient canvas dim outside the card).
+  case calloutCard
+
+  var isCalloutCard: Bool {
+    self == .calloutCard
+  }
 }
 
 /// The look of a magnifier: new items take the tool's style, and the quick properties bar
 /// edits the selected items' style.
-nonisolated struct MagnifierStyle: Codable, Equatable {
+nonisolated struct MagnifierStyle: Codable, Equatable, Sendable {
   var zoom: CGFloat = MagnifierGeometry.defaultZoom
   var shape: MagnifierShape = .circle
   var showsConnector = true
   var showsShadow = true
+  /// Dims the canvas outside a `.calloutCard` to draw editorial focus.
+  var dimsCanvas = true
 }
 
-nonisolated struct MagnifierGeometry: Equatable {
+nonisolated struct MagnifierGeometry: Equatable, Sendable {
   static let minimumZoom: CGFloat = 1.5
   static let maximumZoom: CGFloat = 8
   static let defaultZoom: CGFloat = 2
-  /// Zoom choices offered in the quick properties bar.
+  /// Zoom choices offered in the quick properties bar for classic loupes.
   static let zoomPresets: [CGFloat] = [1.5, 2, 3, 4, 6, 8]
+
+  /// Editorial Callout Card zoom bounds and sweet-spot presets (1.8x–2.5x).
+  static let calloutCardMinimumZoom: CGFloat = 1.8
+  static let calloutCardMaximumZoom: CGFloat = 2.5
+  static let calloutCardDefaultZoom: CGFloat = 2.0
+  static let calloutCardZoomPresets: [CGFloat] = [1.8, 2.0, 2.2, 2.5]
 
   /// Center of the magnified area, in image points.
   var sourceCenter: CGPoint
@@ -41,19 +55,23 @@ nonisolated struct MagnifierGeometry: Equatable {
   /// Draws the source outline and a line to the lens when they are apart.
   var showsConnector: Bool
   var showsShadow: Bool
+  /// Subtle ambient dim over the rest of the canvas when `shape == .calloutCard`.
+  var dimsCanvas: Bool
 
   init(
     sourceCenter: CGPoint,
     zoom: CGFloat = MagnifierGeometry.defaultZoom,
     shape: MagnifierShape = .circle,
     showsConnector: Bool = true,
-    showsShadow: Bool = true
+    showsShadow: Bool = true,
+    dimsCanvas: Bool = true
   ) {
     self.sourceCenter = sourceCenter
-    self.zoom = Self.clampedZoom(zoom)
     self.shape = shape
+    self.zoom = Self.clampedZoom(zoom, for: shape)
     self.showsConnector = showsConnector
     self.showsShadow = showsShadow
+    self.dimsCanvas = dimsCanvas
   }
 
   init(sourceCenter: CGPoint, style: MagnifierStyle) {
@@ -62,21 +80,39 @@ nonisolated struct MagnifierGeometry: Equatable {
       zoom: style.zoom,
       shape: style.shape,
       showsConnector: style.showsConnector,
-      showsShadow: style.showsShadow
+      showsShadow: style.showsShadow,
+      dimsCanvas: style.dimsCanvas
     )
   }
 
   var style: MagnifierStyle {
-    get { MagnifierStyle(zoom: zoom, shape: shape, showsConnector: showsConnector, showsShadow: showsShadow) }
+    get {
+      MagnifierStyle(
+        zoom: zoom,
+        shape: shape,
+        showsConnector: showsConnector,
+        showsShadow: showsShadow,
+        dimsCanvas: dimsCanvas
+      )
+    }
     set {
-      zoom = Self.clampedZoom(newValue.zoom)
       shape = newValue.shape
+      zoom = Self.clampedZoom(newValue.zoom, for: newValue.shape)
       showsConnector = newValue.showsConnector
       showsShadow = newValue.showsShadow
+      dimsCanvas = newValue.dimsCanvas
     }
   }
 
-  static func clampedZoom(_ zoom: CGFloat) -> CGFloat {
+  static func zoomPresets(for shape: MagnifierShape) -> [CGFloat] {
+    shape.isCalloutCard ? calloutCardZoomPresets : zoomPresets
+  }
+
+  static func clampedZoom(_ zoom: CGFloat, for shape: MagnifierShape = .circle) -> CGFloat {
+    if shape.isCalloutCard {
+      guard zoom.isFinite else { return calloutCardDefaultZoom }
+      return min(max(zoom, calloutCardMinimumZoom), calloutCardMaximumZoom)
+    }
     guard zoom.isFinite else { return defaultZoom }
     return min(max(zoom, minimumZoom), maximumZoom)
   }
@@ -102,23 +138,38 @@ nonisolated struct MagnifierGeometry: Equatable {
   }
 
   /// Corner radius of the rounded-rect shape for a lens of `lensBounds`.
-  static func cornerRadius(forLens lensBounds: CGRect) -> CGFloat {
-    min(lensBounds.width, lensBounds.height) * 0.18
+  static func cornerRadius(forLens lensBounds: CGRect, shape: MagnifierShape = .roundedRect) -> CGFloat {
+    if shape == .calloutCard {
+      return calloutCardCornerRadius(forCard: lensBounds)
+    }
+    return min(lensBounds.width, lensBounds.height) * 0.18
+  }
+
+  /// Concentric rounded corner radius for an Editorial Callout Card (`R_inner = R_outer - inset`).
+  static func calloutCardCornerRadius(forCard cardBounds: CGRect, inset: CGFloat = 0) -> CGFloat {
+    let shortSide = min(abs(cardBounds.width), abs(cardBounds.height))
+    let outerRadius = min(max(12, shortSide * 0.14), min(28, shortSide / 2))
+    return min(max(0, outerRadius - inset), max(0, (shortSide - inset * 2) / 2))
   }
 
   static func path(for shape: MagnifierShape, in rect: CGRect) -> CGPath {
     switch shape {
     case .circle:
       return CGPath(ellipseIn: rect, transform: nil)
-    case .roundedRect:
-      let radius = min(cornerRadius(forLens: rect), min(rect.width, rect.height) / 2)
+    case .roundedRect, .calloutCard:
+      let radius = min(cornerRadius(forLens: rect, shape: shape), min(rect.width, rect.height) / 2)
       return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
   }
 
   /// Lens size for a new magnifier on a canvas of `canvasBounds`.
-  static func defaultLensSize(for canvasBounds: CGRect) -> CGSize {
+  static func defaultLensSize(for canvasBounds: CGRect, shape: MagnifierShape = .circle) -> CGSize {
     let shortSide = min(canvasBounds.width, canvasBounds.height)
+    if shape == .calloutCard {
+      let height = min(max(shortSide * 0.30, 96), 240)
+      let width = min(max(height * 1.48, 142), max(canvasBounds.width * 0.72, 142))
+      return CGSize(width: width.rounded(), height: height.rounded())
+    }
     let side = min(max(shortSide * 0.28, 72), 220)
     return CGSize(width: side, height: side)
   }
@@ -158,7 +209,11 @@ nonisolated struct MagnifierGeometry: Equatable {
   ) -> (lens: CGRect, geometry: MagnifierGeometry) {
     let canvas = canvasBounds.standardized
     guard isDrag else {
-      let lens = lensBounds(centeredAt: start, size: defaultLensSize(for: canvas), within: canvas)
+      let lens = lensBounds(
+        centeredAt: start,
+        size: defaultLensSize(for: canvas, shape: style.shape),
+        within: canvas
+      )
       return (lens, MagnifierGeometry(sourceCenter: start, style: style))
     }
 
@@ -174,15 +229,18 @@ nonisolated struct MagnifierGeometry: Equatable {
       region = CGRect(x: region.midX - side / 2, y: region.midY - side / 2, width: side, height: side)
     }
 
+    let minZoom = style.shape.isCalloutCard ? calloutCardMinimumZoom : minimumZoom
+    let maxZoom = style.shape.isCalloutCard ? calloutCardMaximumZoom : maximumZoom
     let regionLongSide = max(region.width, region.height)
     let canvasShortSide = canvas.isEmpty ? 600 : min(canvas.width, canvas.height)
-    let maximumLensSide = max(minimumCreatedLensSide, canvasShortSide * 0.6)
-    var zoom = clampedZoom(style.zoom)
+    let maximumLensSide = max(minimumCreatedLensSide, canvasShortSide * (style.shape.isCalloutCard ? 0.72 : 0.6))
+    var zoom = clampedZoom(style.zoom, for: style.shape)
     if regionLongSide * zoom > maximumLensSide {
-      zoom = max(minimumZoom, maximumLensSide / regionLongSide)
+      zoom = max(minZoom, maximumLensSide / regionLongSide)
     } else if regionLongSide * zoom < minimumCreatedLensSide {
-      zoom = min(maximumZoom, minimumCreatedLensSide / regionLongSide)
+      zoom = min(maxZoom, minimumCreatedLensSide / regionLongSide)
     }
+    zoom = clampedZoom(zoom, for: style.shape)
     var lensSize = CGSize(width: region.width * zoom, height: region.height * zoom)
     let lensLongSide = max(lensSize.width, lensSize.height)
     if lensLongSide > maximumLensSide {
@@ -193,6 +251,14 @@ nonisolated struct MagnifierGeometry: Equatable {
 
     var geometry = MagnifierGeometry(sourceCenter: CGPoint(x: region.midX, y: region.midY), style: style)
     geometry.zoom = zoom
+    if style.shape == .calloutCard && !style.showsConnector {
+      let centeredCard = lensBounds(
+        centeredAt: CGPoint(x: region.midX, y: region.midY),
+        size: lensSize,
+        within: canvas
+      )
+      return (centeredCard, geometry)
+    }
     return (calloutLensBounds(size: lensSize, beside: region, within: canvas), geometry)
   }
 
@@ -226,12 +292,15 @@ nonisolated struct MagnifierGeometry: Equatable {
   // MARK: - Zoom steps
 
   /// The next zoom preset up or down from `zoom` (scroll wheel, `+` / `−`).
-  static func steppedZoom(from zoom: CGFloat, up: Bool) -> CGFloat {
-    let current = clampedZoom(zoom)
+  static func steppedZoom(from zoom: CGFloat, up: Bool, for shape: MagnifierShape = .circle) -> CGFloat {
+    let presets = zoomPresets(for: shape)
+    let minZ = shape.isCalloutCard ? calloutCardMinimumZoom : minimumZoom
+    let maxZ = shape.isCalloutCard ? calloutCardMaximumZoom : maximumZoom
+    let current = clampedZoom(zoom, for: shape)
     if up {
-      return zoomPresets.first(where: { $0 > current + 0.001 }) ?? maximumZoom
+      return presets.first(where: { $0 > current + 0.001 }) ?? maxZ
     }
-    return zoomPresets.last(where: { $0 < current - 0.001 }) ?? minimumZoom
+    return presets.last(where: { $0 < current - 0.001 }) ?? minZ
   }
 
   // MARK: - Callout cone
@@ -310,13 +379,13 @@ nonisolated struct MagnifierGeometry: Equatable {
     switch shape {
     case .circle:
       distance = 1 / sqrt((ux * ux) / (a * a) + (uy * uy) / (b * b))
-    case .roundedRect:
+    case .roundedRect, .calloutCard:
       let tx = ux == 0 ? CGFloat.infinity : a / abs(ux)
       let ty = uy == 0 ? CGFloat.infinity : b / abs(uy)
       distance = min(tx, ty)
       // In a corner zone, land on the corner's arc instead of the square corner.
       let point = CGPoint(x: center.x + ux * distance, y: center.y + uy * distance)
-      let radius = min(cornerRadius(forLens: rect), min(a, b))
+      let radius = min(cornerRadius(forLens: rect, shape: shape), min(a, b))
       let insetX = a - radius
       let insetY = b - radius
       guard radius > 0, abs(point.x - center.x) > insetX, abs(point.y - center.y) > insetY else { return point }

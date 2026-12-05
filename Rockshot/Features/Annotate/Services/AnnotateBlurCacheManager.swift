@@ -288,6 +288,24 @@ final class BlurCacheManager {
         radius: Double(effectValue),
         quality: quality
       )
+    case .skeleton:
+      AnnotateRedactionStyleRenderer.drawSkeletonRegion(
+        in: context,
+        sourceCGImage: sourceCGImage,
+        sourceSize: sourceSize,
+        sourceRegion: bounds,
+        destRegion: localRegion,
+        controlValue: effectValue
+      )
+    case .secureRedact:
+      AnnotateRedactionStyleRenderer.drawSecureRedactRegion(
+        in: context,
+        sourceCGImage: sourceCGImage,
+        sourceSize: sourceSize,
+        sourceRegion: bounds,
+        destRegion: localRegion,
+        controlValue: effectValue
+      )
     case .hexagonal:
       BlurEffectRenderer.drawHexagonalRegion(
         in: context,

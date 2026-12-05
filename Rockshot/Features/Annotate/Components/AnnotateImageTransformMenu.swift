@@ -129,6 +129,9 @@ struct AnnotateImageToolbarMenuButton: View {
     }
 
     menu.addItem(.separator())
+    menu.addItem(editImageTextItem())
+    menu.addItem(privacyShieldItem())
+    menu.addItem(.separator())
     menu.addItem(removeBackgroundItem())
 
     isMenuOpen = true
@@ -136,6 +139,26 @@ struct AnnotateImageToolbarMenuButton: View {
     let origin = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
     menu.popUp(positioning: nil, at: origin, in: view)
     isMenuOpen = false
+  }
+
+  private func editImageTextItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.editImageText, keyEquivalent: "e") { [weak state] in
+      state?.triggerInPlaceTextAction()
+    }
+    item.keyEquivalentModifierMask = [.command, .shift]
+    item.image = NSImage.glyph(state.isInPlaceTextProcessing ? "lucide.hourglass" : "lucide.pencil-line")
+    item.state = state.isInPlaceTextSelecting ? .on : .off
+    item.isEnabled = state.canEditImageTextInPlace
+    return item
+  }
+
+  private func privacyShieldItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.privacyShieldSkeleton, keyEquivalent: "") { [weak state] in
+      state?.autoRedactSensitiveData(preferredBlurType: .skeleton)
+    }
+    item.image = NSImage.glyph(state.isSensitiveRedactionScanning ? "lucide.hourglass" : "shield.lefthalf.filled")
+    item.isEnabled = state.hasImage && !state.isSensitiveRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive
+    return item
   }
 
   private func removeBackgroundItem() -> NSMenuItem {

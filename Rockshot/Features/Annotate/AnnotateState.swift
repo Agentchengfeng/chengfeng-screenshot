@@ -279,6 +279,13 @@ final class AnnotateState: ObservableObject {
   /// Area of the run in flight (nil = whole image); the overlay focuses it.
   @Published var autoTranslateRegion: CGRect?
   let autoTranslateRuntime = AnnotateAutoTranslateRuntime()
+
+  // MARK: In-Place Magic Text Surgery (see AnnotateState+InPlaceText.swift)
+  @Published var isInPlaceTextSelecting: Bool = false
+  @Published var inPlaceTextDraftRect: CGRect?
+  @Published var isInPlaceTextProcessing: Bool = false
+  var lastContextMenuImagePoint: CGPoint?
+  let inPlaceTextRuntime = AnnotateInPlaceTextRuntime()
   /// AI prompt ("Ask") for this window. Views observe it directly.
   lazy var agent = AnnotateAgentController(state: self)
   /// Off where the canvas styling (background, padding, shadow, corners) has no preview,
@@ -2454,7 +2461,7 @@ final class AnnotateState: ObservableObject {
 
   /// Store `image` as an embedded asset and append its layer. No undo checkpoint,
   /// layout pass or selection change; callers own those.
-  private func insertEmbeddedImageLayer(_ image: NSImage, sourceData: Data?, bounds: CGRect) -> UUID {
+  func insertEmbeddedImageLayer(_ image: NSImage, sourceData: Data?, bounds: CGRect) -> UUID {
     let assetId = UUID()
     embeddedImageAssets[assetId] = image
     if let sourceData {
@@ -2651,6 +2658,7 @@ final class AnnotateState: ObservableObject {
     cancelSensitiveRedactionScan()
     cancelAutoTranslate()
     endTranslateAreaSelection()
+    cancelInPlaceTextSurgery()
     autoTranslateNotice = nil
     isPeekingOriginalTranslations = false
     sourceImage = image
@@ -2778,12 +2786,13 @@ final class AnnotateState: ObservableObject {
     }
   }
 
-  func autoRedactSensitiveData() {
+  func autoRedactSensitiveData(preferredBlurType: BlurType? = .skeleton) {
     let preferredLanguageIdentifier = AppLanguageManager.shared.activeOCRLanguageIdentifier
     runAutoRedactionScan(
       scanningMessage: L10n.AnnotateUI.autoRedactionScanning,
       noMatchesMessage: L10n.AnnotateUI.autoRedactionNoMatches,
-      logName: "Sensitive redaction scan"
+      logName: "Sensitive redaction scan",
+      preferredBlurType: preferredBlurType
     ) { image in
       try await AnnotateSensitiveRedactionService.shared.detectRegions(
         in: image,
@@ -2797,7 +2806,8 @@ final class AnnotateState: ObservableObject {
     runAutoRedactionScan(
       scanningMessage: L10n.AnnotateUI.autoRedactionScanning(target),
       noMatchesMessage: L10n.AnnotateUI.autoRedactionNoMatches(target),
-      logName: "Visual redaction scan (\(target.rawValue))"
+      logName: "Visual redaction scan (\(target.rawValue))",
+      preferredBlurType: nil
     ) { image in
       try await AnnotateSensitiveRedactionService.shared.detectVisualRegions(in: image, target: target)
     }
@@ -2807,6 +2817,7 @@ final class AnnotateState: ObservableObject {
     scanningMessage: String,
     noMatchesMessage: String,
     logName: String,
+    preferredBlurType: BlurType?,
     detect: @escaping (NSImage) async throws -> AnnotateSensitiveRedactionResult
   ) {
     guard !isSensitiveRedactionScanning else { return }
@@ -2838,7 +2849,7 @@ final class AnnotateState: ObservableObject {
         isSensitiveRedactionScanning = false
         activeSensitiveRedactionOperationID = nil
 
-        let insertedCount = applySensitiveRedactionRegions(result.regions)
+        let insertedCount = applySensitiveRedactionRegions(result.regions, preferredBlurType: preferredBlurType)
         if insertedCount == 0 {
           updateSensitiveRedactionToast(message: noMatchesMessage, style: .warning)
         } else {
@@ -2866,7 +2877,10 @@ final class AnnotateState: ObservableObject {
   }
 
   @discardableResult
-  func applySensitiveRedactionRegions(_ regions: [AnnotateSensitiveRedactionRegion]) -> Int {
+  func applySensitiveRedactionRegions(
+    _ regions: [AnnotateSensitiveRedactionRegion],
+    preferredBlurType: BlurType? = nil
+  ) -> Int {
     let clampedRegions = regions
       .map { region in
         AnnotateSensitiveRedactionRegion(
@@ -2881,7 +2895,7 @@ final class AnnotateState: ObservableObject {
 
     saveState()
     let blurProperties = annotationCreationProperties(for: .blur)
-    let redactionBlurType = blurType
+    let redactionBlurType = preferredBlurType ?? blurType
     let newAnnotations = clampedRegions.map { region in
       AnnotationItem(
         type: .blur(redactionBlurType),
@@ -4602,7 +4616,7 @@ final class AnnotateState: ObservableObject {
   private static func loadMagnifierStyle(from defaults: UserDefaults) -> MagnifierStyle {
     guard let data = defaults.data(forKey: PreferencesKeys.annotateMagnifierStyle),
           var style = try? JSONDecoder().decode(MagnifierStyle.self, from: data) else { return MagnifierStyle() }
-    style.zoom = MagnifierGeometry.clampedZoom(style.zoom)
+    style.zoom = MagnifierGeometry.clampedZoom(style.zoom, for: style.shape)
     return style
   }
 
@@ -4615,7 +4629,7 @@ final class AnnotateState: ObservableObject {
     }
     if indices.isEmpty {
       change(&magnifierStyle)
-      magnifierStyle.zoom = MagnifierGeometry.clampedZoom(magnifierStyle.zoom)
+      magnifierStyle.zoom = MagnifierGeometry.clampedZoom(magnifierStyle.zoom, for: magnifierStyle.shape)
       if let data = try? JSONEncoder().encode(magnifierStyle) {
         defaults.set(data, forKey: PreferencesKeys.annotateMagnifierStyle)
       }
@@ -4650,7 +4664,7 @@ final class AnnotateState: ObservableObject {
   func stepSelectedMagnifierZoom(up: Bool) -> Bool {
     guard !selectedMagnifiers.isEmpty else { return false }
     updateMagnifierStyle { style in
-      style.zoom = MagnifierGeometry.steppedZoom(from: style.zoom, up: up)
+      style.zoom = MagnifierGeometry.steppedZoom(from: style.zoom, up: up, for: style.shape)
     }
     return true
   }
@@ -7409,6 +7423,8 @@ final class AnnotateState: ObservableObject {
         value = AnnotationProperties.pixelatedBlurSize(for: controlValue)
       case .gaussian:
         value = AnnotationProperties.gaussianBlurRadius(for: controlValue)
+      case .skeleton, .secureRedact:
+        value = AnnotationProperties.clampedControlValue(controlValue)
       case .hexagonal:
         value = AnnotationProperties.hexagonalScale(for: controlValue)
       case .crystallized:

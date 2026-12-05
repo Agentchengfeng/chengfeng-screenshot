@@ -568,6 +568,10 @@ final class DrawingCanvasNSView: NSView {
       .removeDuplicates()
       .sink { [weak self] _ in self?.refreshCursorAtPointer() }
       .store(in: &stateObservers)
+    state.$isInPlaceTextSelecting
+      .removeDuplicates()
+      .sink { [weak self] _ in self?.refreshCursorAtPointer() }
+      .store(in: &stateObservers)
     state.$isPeekingOriginalTranslations
       .removeDuplicates()
       .sink { [weak self] _ in self?.invalidateDrawing() }
@@ -1023,8 +1027,9 @@ final class DrawingCanvasNSView: NSView {
 
   /// Select the layer under a right-click when it is not already part of the selection.
   func selectAnnotationForContextMenu(_ event: NSEvent) {
-    guard state.selectedTool == .selection, state.editingTextAnnotationId == nil else { return }
     let imagePoint = displayToImage(convert(event.locationInWindow, from: nil))
+    state.lastContextMenuImagePoint = imagePoint
+    guard state.selectedTool == .selection, state.editingTextAnnotationId == nil else { return }
     guard let hit = hitTestAnnotation(at: imagePoint),
           !state.isAnnotationSelected(hit.id) else { return }
     state.setSelectedAnnotationIds([hit.id])
@@ -1150,6 +1155,7 @@ final class DrawingCanvasNSView: NSView {
       && state.selectedTool != .cutOut
       && state.selectedTool != .measure
       && !state.isTranslateAreaSelecting
+      && !state.isInPlaceTextSelecting
   }
 
   /// Moving or resizing layers in combine mode may leave the canvas: it grows to
@@ -1262,6 +1268,9 @@ final class DrawingCanvasNSView: NSView {
     let imagePoint = interactionPoint(from: displayPoint)
     // Translate Area owns the press: the drag picks the area, nothing else reacts.
     if state.updateTranslateAreaDrag(from: imagePoint, to: imagePoint) {
+      return
+    }
+    if state.updateInPlaceTextDrag(from: imagePoint, to: imagePoint) {
       return
     }
     dragStart = imagePoint // Store in image coords
@@ -1587,6 +1596,9 @@ final class DrawingCanvasNSView: NSView {
     updateCanvasMouseLocation(for: displayPoint)
     let imagePoint = interactionPoint(from: displayPoint)
     if state.updateTranslateAreaDrag(from: nil, to: imagePoint) {
+      return
+    }
+    if state.updateInPlaceTextDrag(from: nil, to: imagePoint) {
       return
     }
 
@@ -1982,6 +1994,9 @@ final class DrawingCanvasNSView: NSView {
       state.isCanvasPointerActive = false
     }
     if state.finishTranslateAreaDrag(at: imagePoint) {
+      return
+    }
+    if state.finishInPlaceTextDrag(at: imagePoint) {
       return
     }
     drawingToolGesture?.trackPointer(at: displayPoint, zoomLevel: state.zoomLevel)
@@ -2592,6 +2607,35 @@ final class DrawingCanvasNSView: NSView {
       regions: spotlightRegions,
       previewRegion: spotlightPreview,
       canvasRect: effectiveCanvasBounds,
+      in: context
+    )
+
+    let calloutPreview: AnnotationItem? = {
+      guard isDrawing, state.selectedTool == .magnifier,
+            state.magnifierStyle.shape == .calloutCard,
+            let start = dragStart else { return nil }
+      return AnnotationFactory.createAnnotation(
+        tool: .magnifier,
+        from: start,
+        to: currentPath.last ?? start,
+        path: [],
+        context: AnnotationFactory.CreationContext(
+          properties: state.annotationCreationProperties(for: .magnifier),
+          arrowStyle: .straight,
+          blurType: state.blurType,
+          counterValue: 1,
+          watermarkText: state.watermarkText,
+          activeAnnotationBounds: state.activeAnnotationBounds,
+          counterArrowMinimumDragDistance: counterArrowMinimumDragDistance,
+          magnifierStyle: state.magnifierStyle
+        )
+      )
+    }()
+    AnnotateCalloutCardRenderer.drawAmbientDimOverlay(
+      items: currentDisplayItems(),
+      previewItem: calloutPreview,
+      canvasRect: effectiveCanvasBounds,
+      cornerRadius: state.effectiveCornerRadius,
       in: context
     )
 
@@ -3313,7 +3357,7 @@ final class DrawingCanvasNSView: NSView {
 
     // Cut out always draws a full-crossing strip, and Translate Area draws a
     // marquee — crosshair everywhere, no annotation affordances.
-    if state.selectedTool == .cutOut || state.isTranslateAreaSelecting {
+    if state.selectedTool == .cutOut || state.isTranslateAreaSelecting || state.isInPlaceTextSelecting {
       NSCursor.crosshair.set()
       return
     }
