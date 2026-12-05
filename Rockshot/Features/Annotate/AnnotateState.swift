@@ -5202,6 +5202,8 @@ final class AnnotateState: ObservableObject {
       || scaled.properties != annotations[index].properties else { return }
     annotations[index] = scaled
     hasUnsavedChanges = true
+    // 拖角缩放后的字号同样记为文字工具的默认字号（滑杆范围内）。
+    rememberAnnotationFontSize(scaled.properties.fontSize, for: .text)
   }
 
   func updateLineEndpoint(id: UUID, start newStart: CGPoint? = nil, end newEnd: CGPoint? = nil) {
@@ -5952,6 +5954,21 @@ final class AnnotateState: ObservableObject {
       guard let tool = AnnotationToolType(rawValue: entry.key) else { return }
       result[tool] = sanitizedAnnotationProperties(entry.value.annotationProperties, for: tool)
     }
+    migrateTextDefaultFontIfNeeded()
+  }
+
+  /// 文字默认字体改为思源黑体。旧版已持久化的「系统」字体只迁移一次，之后用户重新选「系统」会被保留。
+  static let defaultTextFontName = "NotoSansSC-Bold"
+  private static let textDefaultFontMigrationKey = "annotate.textDefaultFontMigrated.v1"
+
+  private func migrateTextDefaultFontIfNeeded() {
+    guard !defaults.bool(forKey: Self.textDefaultFontMigrationKey) else { return }
+    defaults.set(true, forKey: Self.textDefaultFontMigrationKey)
+    guard var properties = annotationToolProperties[.text],
+          properties.fontName == AnnotateTextFont.systemFontName else { return }
+    properties.fontName = Self.defaultTextFontName
+    annotationToolProperties[.text] = properties
+    persistAnnotationToolProperties()
   }
 
   private func persistAnnotationToolProperties() {
@@ -6200,6 +6217,9 @@ final class AnnotateState: ObservableObject {
       var properties = AnnotationProperties(strokeColor: sharedAnnotationColor ?? .red)
       if tool == .blur {
         properties.strokeWidth = AnnotationProperties.controlValueRange.lowerBound
+      }
+      if tool == .text {
+        properties.fontName = Self.defaultTextFontName
       }
       applySharedParameterDefaults(to: &properties, for: tool)
       if tool == .filledRectangle {
@@ -6846,7 +6866,7 @@ final class AnnotateState: ObservableObject {
       set: { [weak self] newSize in
         guard let self else { return }
         let clampedSize = min(max(newSize, 12), 72)
-        if !self.updateQuickSelectionProperties(
+        if self.updateQuickSelectionProperties(
           fontSize: clampedSize,
           recordsUndo: true,
           matching: {
@@ -6858,10 +6878,23 @@ final class AnnotateState: ObservableObject {
             }
           }
         ) {
+          // 改选中文字的字号也记为下次默认：字号记住上次的选择。
+          if let tool = self.quickSelectedFontSizeTool {
+            self.rememberAnnotationFontSize(clampedSize, for: tool)
+          }
+        } else {
           self.rememberAnnotationFontSize(clampedSize, for: self.quickPropertiesTool)
         }
       }
     )
+  }
+
+  /// 选中项里带字号的工具：有文字优先文字，其次水印。
+  private var quickSelectedFontSizeTool: AnnotationToolType? {
+    let selected = quickPropertiesSelectionAnnotations
+    if selected.contains(where: { if case .text = $0.type { return true }; return false }) { return .text }
+    if selected.contains(where: { if case .watermark = $0.type { return true }; return false }) { return .watermark }
+    return nil
   }
 
   var quickTextBackgroundBinding: Binding<Color> {
@@ -7527,8 +7560,14 @@ final class AnnotateState: ObservableObject {
 
   /// Commit the current text editing and exit edit mode
   func commitTextEditing() {
+    commitTextEditing(selectsCommittedText: false)
+  }
+
+  /// 点击编辑区外提交文字时用：非空文字提交后保持选中，可直接拖动、缩放、旋转。
+  func commitTextEditing(selectsCommittedText: Bool) {
     guard let editingId = editingTextAnnotationId else { return }
 
+    var keepsAnnotation = false
     if let annotation = annotations.first(where: { $0.id == editingId }),
        case .text(let text) = annotation.type {
       let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -7539,9 +7578,13 @@ final class AnnotateState: ObservableObject {
         hasUnsavedChanges = true
       } else {
         updateAnnotationText(id: editingId, text: trimmed)
+        keepsAnnotation = true
       }
     }
     finishTextEditing()
+    if selectsCommittedText {
+      setSelectedAnnotationIds(keepsAnnotation ? [editingId] : [])
+    }
   }
 
   /// Deselect current annotation

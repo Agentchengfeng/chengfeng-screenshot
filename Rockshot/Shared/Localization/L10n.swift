@@ -4374,6 +4374,16 @@ nonisolated enum L10n {
       defaultValue: "Editor Interface",
       comment: "Annotate preferences section title for optional editor entries"
     )
+    static let showSidebarOnOpenTitle = string(
+      "preferences-capture.annotate-show-sidebar-on-open-title",
+      defaultValue: "Open Sidebar by Default",
+      comment: "Annotate preferences setting title for opening the left sidebar when the editor opens"
+    )
+    static let showSidebarOnOpenDescription = string(
+      "preferences-capture.annotate-show-sidebar-on-open-description",
+      defaultValue: "Show the background and mockup sidebar on the left when the editor opens",
+      comment: "Annotate preferences setting description for opening the left sidebar when the editor opens"
+    )
     static let showAIDockTitle = string(
       "preferences-capture.annotate-show-ai-dock-title",
       defaultValue: "Show AI Button",

@@ -29,6 +29,7 @@ struct AnnotateSettingsView: View {
   private var annotateHighlighterTextSnappingEnabled = true
   @AppStorage(PreferencesKeys.annotateShowsAIDock) private var annotateShowsAIDock = false
   @AppStorage(PreferencesKeys.annotateShowsModeSwitcher) private var annotateShowsModeSwitcher = false
+  @AppStorage(PreferencesKeys.annotateShowsSidebarOnOpen) private var annotateShowsSidebarOnOpen = true
 
   var body: some View {
     PrefForm {
@@ -68,6 +69,14 @@ struct AnnotateSettingsView: View {
       }
 
       PrefSection(L10n.PreferencesAnnotate.interfaceSection) {
+        SettingRow(
+          title: L10n.PreferencesAnnotate.showSidebarOnOpenTitle,
+          description: L10n.PreferencesAnnotate.showSidebarOnOpenDescription
+        ) {
+          Toggle("", isOn: $annotateShowsSidebarOnOpen)
+            .labelsHidden()
+        }
+
         SettingRow(
           title: L10n.PreferencesAnnotate.showAIDockTitle,
           description: L10n.PreferencesAnnotate.showAIDockDescription

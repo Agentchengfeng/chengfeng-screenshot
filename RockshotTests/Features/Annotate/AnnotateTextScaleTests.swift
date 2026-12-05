@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Rockshot
 
@@ -183,5 +184,63 @@ final class AnnotateTextScaleTests: XCTestCase {
 
     state.undo()
     XCTAssertEqual(state.annotations.first?.properties.fontName, AnnotateTextFont.systemFontName)
+  }
+
+  // ------------------------------------------------------------
+  // 默认字体、字号记忆、点击外部提交后选中
+  // ------------------------------------------------------------
+
+  private func makeIsolatedState() throws -> (AnnotateState, UserDefaults) {
+    let suite = "RockshotTests.AnnotateTextScaleTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defaults.removePersistentDomain(forName: suite)
+    let state = AnnotateState(defaults: defaults)
+    Self.retainedAnnotateStates.append(state)
+    return (state, defaults)
+  }
+
+  func testTextToolDefaultsToNotoSansSC() throws {
+    let (state, _) = try makeIsolatedState()
+    state.selectedTool = .text
+    XCTAssertEqual(state.quickTextFontName, AnnotateState.defaultTextFontName)
+  }
+
+  func testChangingSelectedTextSizeIsRememberedAsDefault() throws {
+    let (state, _) = try makeIsolatedState()
+    state.sourceImage = NSImage(size: CGSize(width: 800, height: 600))
+    let item = makeText(fontSize: 20)
+    state.annotations = [item]
+    state.selectedAnnotationId = item.id
+    state.selectedTool = .text
+
+    state.quickTextFontSizeBinding.wrappedValue = 40
+    XCTAssertEqual(state.annotations.first?.properties.fontSize, 40)
+
+    state.setSelectedAnnotationIds([])
+    XCTAssertEqual(state.quickTextFontSizeBinding.wrappedValue, 40)
+  }
+
+  func testClickOutsideCommitKeepsTextSelected() throws {
+    let (state, _) = try makeIsolatedState()
+    state.sourceImage = NSImage(size: CGSize(width: 800, height: 600))
+    let item = makeText("Draft")
+    state.annotations = [item]
+    state.beginTextEditing(id: item.id)
+
+    state.commitTextEditing(selectsCommittedText: true)
+    XCTAssertNil(state.editingTextAnnotationId)
+    XCTAssertEqual(state.selectedAnnotationIds, [item.id])
+  }
+
+  func testClickOutsideCommitOfEmptyTextSelectsNothing() throws {
+    let (state, _) = try makeIsolatedState()
+    state.sourceImage = NSImage(size: CGSize(width: 800, height: 600))
+    let item = makeText("   ")
+    state.annotations = [item]
+    state.beginTextEditing(id: item.id)
+
+    state.commitTextEditing(selectsCommittedText: true)
+    XCTAssertTrue(state.annotations.isEmpty)
+    XCTAssertTrue(state.selectedAnnotationIds.isEmpty)
   }
 }

@@ -24,9 +24,10 @@ Components/AnnotateAIDockView.swift: AI 圆钮。默认隐藏（annotate.showsAI
 浮动检查器（渐进式呈现）
 AnnotateMainView.swift: 根布局。工具栏 → 画布 → 底栏；检查器以 overlay 浮在画布顶部，不占布局，显隐时截图不跳动。AnnotateInspectorMotion 收口位置与动效
 AnnotateState+Inspector.swift: 检查器显隐的唯一判断。有可编辑样式才显示；选择工具空选时隐藏
-Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示
+Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
 AnnotateState.isCanvasPointerActive: 画布按下期间为 true，检查器淡出让位；由 AnnotateCanvasDrawingView 的 mouseDown / mouseUp 维护
 Managers/AnnotateWindow.swift: Esc 阶梯。先取消选中，再关窗
+Managers/AnnotateWindowController.swift: 开窗时按 annotate.showsSidebarOnOpen（默认开）打开左侧栏；只打开不关闭，恢复的拼接会话照常显示侧栏
 
 精简工具栏（13 个图标）
 Components/AnnotateToolbarView.swift: 顶栏。左：裁剪 / 背景 / 图像菜单；中：选择 + 6 个工具家族 + 更多；右：撤销重做与完成。宽度不够时家族从末尾折进「更多」
@@ -36,6 +37,9 @@ Components/AnnotateImageTransformMenu.swift: 「图像」菜单。添加图片�
 
 文字字体与缩放（预览、提交、导出、会话恢复走同一数据）
 Models/AnnotateTextFont.swift: 文字字体目录。系统字体 + 6 款内置 OFL 字体（霞鹜文楷、思源黑体、思源宋体、得意黑、Caveat、JetBrains Mono）。fontName 存 PostScript 名；字体只注册到本进程
+默认字体与字号: 文字工具默认思源黑体（AnnotateState.defaultTextFontName）；旧版持久化的「系统」只迁移一次。滑杆改选中文字或拖角缩放后，字号都记为下次默认
+提交与选中: 正在编辑文字时点画布其他地方，只提交不新建，提交后选中这段文字（commitTextEditing(selectsCommittedText:)）
+选区外观: 单选文字时框内浅蓝底色 = 拖动区；方形角标 = 缩放（斜向箭头光标）；蓝色圆钮带旋转箭头 = 旋转。尺寸见 AnnotateSelectionChromeMetrics
 Rockshot/Resources/Fonts/: 字体文件与 FONT-LICENSES.txt。同步文件夹把它们平铺进 bundle，注册时两种路径都找
 Components/AnnotateTextFontMenu.swift: 字体菜单唯一实现，编辑器浮动检查器与选区内标注属性条共用。系统 + 内置 +「更多字体」子菜单（本机字体族，取常规字重，首次打开时缓存）。按钮用当前字体显示名字；有选中改选中，无选中改文字工具默认值
 AnnotationItem.applyingTextScale: 文字拖角缩放的纯函数。字号 × 宽度比例，受 AnnotateTextLayout 8–144pt 限制；框按新字号重排，换行不变；锚定对角；气泡尾巴同比缩放；有旋转时补偿位移

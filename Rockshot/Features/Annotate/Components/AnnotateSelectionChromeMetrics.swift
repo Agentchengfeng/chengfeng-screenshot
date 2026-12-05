@@ -11,11 +11,18 @@ import CoreGraphics
 /// after fit scale, so it only needs the inverse zoom factor.
 struct AnnotateSelectionChromeMetrics {
   static let handleSize: CGFloat = 8
+  /// Extra hit area around corner and endpoint grips, so the small squares are easy to catch.
+  static let handleHitSlop: CGFloat = 4
+  /// The rotation grip is a larger round button with a rotate arrow, so it never reads
+  /// as another resize corner.
+  static let rotationHandleSize: CGFloat = 18
   static let selectionLineWidth: CGFloat = 1
   static let selectionDashLength: CGFloat = 4
   static let selectionHaloWidth: CGFloat = 4
+  /// Tint inside a selected box item: the whole body is the move target.
+  static let selectionBodyTintAlpha: CGFloat = 0.07
   /// Gap between an item's top edge and the center of its rotation handle.
-  static let rotationHandleOffset: CGFloat = 22
+  static let rotationHandleOffset: CGFloat = 28
 
   private let fitScale: CGFloat
   private let zoomScale: CGFloat

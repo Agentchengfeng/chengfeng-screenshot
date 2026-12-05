@@ -871,11 +871,22 @@ final class DrawingCanvasNSView: NSView {
     in coordinateSpace: ResizeHandleCoordinateSpace
   ) -> ResizeHandle? {
     for (handle, rect) in resizeHandleRects(for: annotation, in: coordinateSpace) {
-      if rect.contains(point) {
+      // Small grips get a few points of slack; the round rotation grip is already large.
+      let slop = handle == .rotation ? 0 : handleHitSlop(in: coordinateSpace)
+      if rect.insetBy(dx: -slop, dy: -slop).contains(point) {
         return handle
       }
     }
     return nil
+  }
+
+  private func handleHitSlop(in coordinateSpace: ResizeHandleCoordinateSpace) -> CGFloat {
+    switch coordinateSpace {
+    case .image:
+      return selectionChromeMetrics.imageLength(forScreenPoints: AnnotateSelectionChromeMetrics.handleHitSlop)
+    case .canvas:
+      return selectionChromeMetrics.canvasLength(forScreenPoints: AnnotateSelectionChromeMetrics.handleHitSlop)
+    }
   }
 
   private func resizeHandleRects(
@@ -965,16 +976,24 @@ final class DrawingCanvasNSView: NSView {
       offset: selectionChromeMetrics.imageLength(forScreenPoints: AnnotateSelectionChromeMetrics.rotationHandleOffset)
     )
     let point = coordinateSpace == .canvas ? imageToDisplay(center) : center
-    return [(.rotation, handleRect(at: point, in: coordinateSpace))]
+    return [(.rotation, handleRect(
+      at: point,
+      in: coordinateSpace,
+      screenSize: AnnotateSelectionChromeMetrics.rotationHandleSize
+    ))]
   }
 
-  private func handleRect(at center: CGPoint, in coordinateSpace: ResizeHandleCoordinateSpace) -> CGRect {
+  private func handleRect(
+    at center: CGPoint,
+    in coordinateSpace: ResizeHandleCoordinateSpace,
+    screenSize: CGFloat = AnnotateSelectionChromeMetrics.handleSize
+  ) -> CGRect {
     let size: CGFloat
     switch coordinateSpace {
     case .image:
-      size = selectionChromeMetrics.imageLength(forScreenPoints: AnnotateSelectionChromeMetrics.handleSize)
+      size = selectionChromeMetrics.imageLength(forScreenPoints: screenSize)
     case .canvas:
-      size = selectionChromeMetrics.canvasLength(forScreenPoints: AnnotateSelectionChromeMetrics.handleSize)
+      size = selectionChromeMetrics.canvasLength(forScreenPoints: screenSize)
     }
     return CGRect(
       x: center.x - size / 2,
@@ -1235,11 +1254,11 @@ final class DrawingCanvasNSView: NSView {
       }
     }
 
-    // Commit text editing when clicking elsewhere — just blur, don't create new
+    // Commit text editing when clicking elsewhere — don't create new text. The
+    // committed text stays selected so it can be moved, scaled or rotated at once.
     if state.editingTextAnnotationId != nil {
       Task { @MainActor in
-        state.commitTextEditing()
-        state.selectedAnnotationId = nil
+        state.commitTextEditing(selectsCommittedText: true)
       }
       invalidateDrawing()
       return
@@ -2774,8 +2793,18 @@ final class DrawingCanvasNSView: NSView {
     default:
       // Every other type reads as selected via a bounding box that frames the
       // annotation instead of overlapping its body; rotated items get a box
-      // that turns with them.
-      drawSelectionBounds(annotation.selectionDecorationBounds, transform: annotation.rotationTransform, in: context)
+      // that turns with them. A single selected text also gets a faint body tint:
+      // the tinted area is the move target, the grips outside it resize or rotate.
+      let tintsBody: Bool = {
+        guard showsHandles, case .text = annotation.type else { return false }
+        return true
+      }()
+      drawSelectionBounds(
+        annotation.selectionDecorationBounds,
+        transform: annotation.rotationTransform,
+        tintsBody: tintsBody,
+        in: context
+      )
     }
 
     guard showsHandles else { return }
@@ -2857,11 +2886,22 @@ final class DrawingCanvasNSView: NSView {
     return "\(number)×"
   }
 
-  private func drawSelectionBounds(_ bounds: CGRect, transform: CGAffineTransform? = nil, in context: CGContext) {
+  private func drawSelectionBounds(
+    _ bounds: CGRect,
+    transform: CGAffineTransform? = nil,
+    tintsBody: Bool = false,
+    in context: CGContext
+  ) {
     context.saveGState()
     defer { context.restoreGState() }
     if let transform {
       context.concatenate(transform)
+    }
+    if tintsBody {
+      context.setFillColor(
+        NSColor.systemBlue.withAlphaComponent(AnnotateSelectionChromeMetrics.selectionBodyTintAlpha).cgColor
+      )
+      context.fill(bounds)
     }
     context.setStrokeColor(NSColor.systemBlue.cgColor)
     context.setLineWidth(selectionChromeMetrics.imageLength(
@@ -2928,14 +2968,12 @@ final class DrawingCanvasNSView: NSView {
     for (handle, rect) in resizeHandleRects(for: annotation, in: .image) {
       switch handle {
       case .rotation:
-        // A short stem ties the round grip to the middle of the top edge.
-        let stemStart = AnnotationRotationGesture.handleStemStart(for: annotation)
-        context.beginPath()
-        context.move(to: stemStart)
-        context.addLine(to: CGPoint(x: rect.midX, y: rect.midY))
-        context.strokePath()
-        context.fillEllipse(in: rect)
-        context.strokeEllipse(in: rect)
+        drawRotationHandle(in: rect, stemStart: AnnotationRotationGesture.handleStemStart(for: annotation), context: context)
+        context.setFillColor(NSColor.white.cgColor)
+        context.setStrokeColor(NSColor.systemBlue.cgColor)
+        context.setLineWidth(selectionChromeMetrics.imageLength(
+          forScreenPoints: AnnotateSelectionChromeMetrics.selectionLineWidth
+        ))
       case .lineStart, .lineEnd, .arrowControl, .counterArrowTip, .magnifierSource:
         // Circular grips for line/arrow endpoint and Bezier control editing.
         context.fillEllipse(in: rect)
@@ -2945,6 +2983,62 @@ final class DrawingCanvasNSView: NSView {
         context.stroke(rect)
       }
     }
+  }
+
+  /// Rotation grip: a solid blue round button with a white circular arrow, tied to the
+  /// top edge by a stem. It is visibly different from the square resize corners.
+  private func drawRotationHandle(in rect: CGRect, stemStart: CGPoint, context: CGContext) {
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    let radius = rect.width / 2
+    let lineWidth = selectionChromeMetrics.imageLength(forScreenPoints: 1.5)
+
+    context.saveGState()
+    defer { context.restoreGState() }
+
+    // Stem from the box edge to the button rim.
+    let dx = center.x - stemStart.x
+    let dy = center.y - stemStart.y
+    let length = max(hypot(dx, dy), 0.0001)
+    let rim = CGPoint(x: center.x - dx / length * radius, y: center.y - dy / length * radius)
+    context.setStrokeColor(NSColor.systemBlue.cgColor)
+    context.setLineWidth(selectionChromeMetrics.imageLength(forScreenPoints: 1))
+    context.beginPath()
+    context.move(to: stemStart)
+    context.addLine(to: rim)
+    context.strokePath()
+
+    // Button: blue fill with a white ring so it reads on any image.
+    context.setFillColor(NSColor.systemBlue.cgColor)
+    context.fillEllipse(in: rect)
+    context.setStrokeColor(NSColor.white.cgColor)
+    context.setLineWidth(lineWidth)
+    context.strokeEllipse(in: rect.insetBy(dx: lineWidth / 2, dy: lineWidth / 2))
+
+    // Circular arrow: a 280° arc with an arrowhead at its end.
+    let arcRadius = radius * 0.48
+    let startAngle = CGFloat.pi * 0.62
+    let endAngle = startAngle - CGFloat.pi * 1.55
+    context.setStrokeColor(NSColor.white.cgColor)
+    context.setLineWidth(lineWidth)
+    context.setLineCap(.round)
+    context.beginPath()
+    context.addArc(center: center, radius: arcRadius, startAngle: startAngle, endAngle: endAngle, clockwise: true)
+    context.strokePath()
+
+    let tip = CGPoint(x: center.x + cos(endAngle) * arcRadius, y: center.y + sin(endAngle) * arcRadius)
+    // Tangent of a clockwise arc points along (sin, -cos).
+    let tangent = CGPoint(x: sin(endAngle), y: -cos(endAngle))
+    let normal = CGPoint(x: cos(endAngle), y: sin(endAngle))
+    let headLength = radius * 0.42
+    let headWidth = radius * 0.32
+    let base = CGPoint(x: tip.x - tangent.x * headLength * 0.2, y: tip.y - tangent.y * headLength * 0.2)
+    context.setFillColor(NSColor.white.cgColor)
+    context.beginPath()
+    context.move(to: CGPoint(x: base.x + tangent.x * headLength, y: base.y + tangent.y * headLength))
+    context.addLine(to: CGPoint(x: base.x + normal.x * headWidth, y: base.y + normal.y * headWidth))
+    context.addLine(to: CGPoint(x: base.x - normal.x * headWidth, y: base.y - normal.y * headWidth))
+    context.closePath()
+    context.fillPath()
   }
 
   private func drawAreaSelectionPreview(in context: CGContext) {
@@ -3215,12 +3309,15 @@ final class DrawingCanvasNSView: NSView {
 
   private func setCursorForHandle(_ handle: ResizeHandle) {
     switch handle {
-    case .topLeft, .bottomRight, .lineStart, .lineEnd, .arrowControl, .textCalloutTail, .counterArrowTip:
+    case .lineStart, .lineEnd, .arrowControl, .textCalloutTail, .counterArrowTip:
       NSCursor.crosshair.set()
     case .magnifierSource:
       NSCursor.openHand.set()
+    case .topLeft, .bottomRight:
+      // Box corners resize: a diagonal arrow says so, unlike the crosshair before.
+      NSCursor(image: diagonalResizeCursorImage(nwse: true), hotSpot: NSPoint(x: 8, y: 8)).set()
     case .topRight, .bottomLeft:
-      NSCursor.crosshair.set()
+      NSCursor(image: diagonalResizeCursorImage(nwse: false), hotSpot: NSPoint(x: 8, y: 8)).set()
     case .top, .bottom:
       NSCursor.resizeUpDown.set()
     case .left, .right:

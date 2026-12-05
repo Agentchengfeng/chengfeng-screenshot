@@ -53,6 +53,10 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
   /// inline area-annotate overlay.
   private func applyStartupToolPreference() {
     state.selectedTool = AnnotateToolPreference.initialTool()
+    // Only opens: a restored combine session has already surfaced the sidebar.
+    if UserDefaults.standard.object(forKey: PreferencesKeys.annotateShowsSidebarOnOpen) as? Bool ?? true {
+      state.showSidebar = true
+    }
     state.onToolActivated = { tool in
       AnnotateToolPreference.remember(tool)
     }

@@ -121,6 +121,8 @@ enum PreferencesKeys {
   static let annotateShowsAIDock = "annotate.showsAIDock"
   /// Show the Annotate / 3D / Preview switcher in the bottom bar. Default off for the same reason.
   static let annotateShowsModeSwitcher = "annotate.showsModeSwitcher"
+  /// Open the left sidebar (background, mockup, combine) when the editor window opens. Default on.
+  static let annotateShowsSidebarOnOpen = "annotate.showsSidebarOnOpen"
   static let annotateLastUsedTool = "annotate.lastUsedTool"
   static let annotateCloseAfterDrag = "annotate.closeAfterDrag"
   static let annotateBringForwardAfterDrag = "annotate.bringForwardAfterDrag"

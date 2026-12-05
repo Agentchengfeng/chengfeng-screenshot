@@ -617,6 +617,9 @@ enum RockshotConfigurationImporter {
     collectBool(&reader, "annotate", "show_mode_switcher", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateShowsModeSwitcher)
     }
+    collectBool(&reader, "annotate", "show_sidebar_on_open", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateShowsSidebarOnOpen)
+    }
     collectBool(&reader, "annotate", "close_after_drag", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateCloseAfterDrag)
     }

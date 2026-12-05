@@ -171,7 +171,6 @@ struct AnnotateQuickPropertiesBar: View {
     let showStrokeColor = state.quickPropertiesSupportsStrokeColor
     let showFill = state.quickPropertiesSupportsFill
     let showTextBackground = state.quickPropertiesSupportsTextBackground
-    let showTextPresentation = state.quickPropertiesSupportsTextPresentation
     let showTextFont = state.quickPropertiesSupportsTextFont
     let showTextFontSize = state.quickPropertiesSupportsTextFontSize
     let showWatermark = state.quickPropertiesSupportsWatermark
@@ -186,8 +185,8 @@ struct AnnotateQuickPropertiesBar: View {
     let showMagnifier = state.quickPropertiesSupportsMagnifier
     let showTranslation = state.quickPropertiesSelectedAnnotationCount == 1 && state.selectedTranslation != nil
     let showAnnotationRotation = state.quickPropertiesSupportsAnnotationRotation
-    let hasBeforeTextPresentation = showStrokeColor || showFill
-    let hasBeforeTextBackground = hasBeforeTextPresentation || showTextPresentation
+    // 文本样式（纯文字 / 标签 / 气泡）不再单独提供：选了背景色即自动切为标签样式。
+    let hasBeforeTextBackground = showStrokeColor || showFill
     let hasBeforeTextFont = hasBeforeTextBackground || showTextBackground
     let hasBeforeTextFontSize = hasBeforeTextFont || showTextFont
     let hasBeforeWatermarkText = hasBeforeTextFontSize || showTextFontSize
@@ -249,20 +248,6 @@ struct AnnotateQuickPropertiesBar: View {
           role: .annotationFill,
           quickColorLimit: density == .regular ? 4 : 2,
           groupSpacing: density.groupSpacing
-        )
-      }
-
-      activePropertySlot(
-        isVisible: showTextPresentation,
-        isEnabled: state.quickPropertiesSupportsTextPresentation,
-        showsLeadingDivider: hasBeforeTextPresentation,
-        width: nil
-      ) {
-        QuickTextPresentationControl(
-          buttonWidth: density.controlButtonWidth,
-          groupSpacing: density.groupSpacing,
-          selectedPresentation: state.quickTextPresentation,
-          onSelect: state.setTextPresentation
         )
       }
 
@@ -1434,36 +1419,6 @@ private struct QuickTextFontSizeControl: View {
           .lineLimit(1)
           .monospacedDigit()
           .frame(width: 34, alignment: .trailing)
-      }
-    }
-  }
-}
-
-private struct QuickTextPresentationControl: View {
-  let buttonWidth: CGFloat
-  let groupSpacing: CGFloat
-  let selectedPresentation: TextPresentation
-  let onSelect: (TextPresentation) -> Void
-
-  var body: some View {
-    QuickPropertiesGroup(title: L10n.AnnotateUI.textStyle, spacing: groupSpacing) {
-      HStack(spacing: 5) {
-        ForEach(TextPresentation.allCases) { presentation in
-          Button {
-            onSelect(presentation)
-          } label: {
-            Image(systemName: presentation.icon)
-              .font(.system(size: 12, weight: .semibold))
-              .foregroundColor(selectedPresentation == presentation ? LiquidGlassTokens.inkPrimary : .secondary)
-              .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
-              .liquidGlassControl(
-                isActive: selectedPresentation == presentation,
-                activeGlassTint: nil
-              )
-          }
-          .buttonStyle(.plain)
-          .help(presentation.helpText)
-        }
       }
     }
   }
