@@ -6,7 +6,7 @@
 //  Direction-based gesture handling: swipe toward edge = dismiss, drag away = external app
 //
 /**
- * [INPUT]: 依赖 QuickAccessManager、QuickAccessActionConfigurationStore 与动作按钮组件。
+ * [INPUT]: 依赖 QuickAccessManager、QuickAccessActionConfigurationStore、ComposerWindowController 与动作按钮组件。
  * [OUTPUT]: 提供 QuickAccessCardView。
  * [POS]: 快捷访问的单张卡片。悬停按钮常驻视图树，只切换透明度与命中，
  *        避免插入视图重建跟踪区域，引发悬停进出循环与闪烁。
@@ -782,9 +782,18 @@ struct QuickAccessCardView: View {
         )
       )
 
+      if action == .edit, !item.isVideo {
+        entries.append(contentsOf: composerContextMenuEntries)
+      }
+
       if action == .uploadToCloud, let automationsEntry = runAutomationContextMenuEntry {
         entries.append(automationsEntry)
       }
+    }
+
+    if !contextActions.contains(.edit), !item.isVideo {
+      let destructiveIndex = entries.firstIndex { if case .separator = $0 { return true } else { return false } }
+      entries.insert(contentsOf: composerContextMenuEntries, at: destructiveIndex ?? entries.endIndex)
     }
 
     if !contextActions.contains(.uploadToCloud), let automationsEntry = runAutomationContextMenuEntry {
@@ -793,6 +802,37 @@ struct QuickAccessCardView: View {
     }
 
     return entries
+  }
+
+  /// Composer Studio quick entries for screenshot cards: Slice Long Image and Bento / Before-After.
+  private var composerContextMenuEntries: [QuickAccessContextMenuEntry] {
+    let primaryURL = item.url
+    let allImageURLs: [URL] = {
+      var seen: Set<URL> = [primaryURL.standardizedFileURL]
+      var ordered: [URL] = [primaryURL]
+      for candidate in manager.items where !candidate.isVideo {
+        let std = candidate.url.standardizedFileURL
+        if seen.insert(std).inserted {
+          ordered.append(candidate.url)
+        }
+        if ordered.count >= ComposerState.maxBentoImages { break }
+      }
+      return ordered
+    }()
+    return [
+      .action(
+        title: L10n.Composer.openSlicer,
+        systemImage: "scissors",
+        isEnabled: true,
+        action: { ComposerWindowController.shared.openSlicer(imageURL: primaryURL) }
+      ),
+      .action(
+        title: L10n.Composer.openBento,
+        systemImage: "square.grid.2x2",
+        isEnabled: true,
+        action: { ComposerWindowController.shared.openBento(imageURLs: allImageURLs) }
+      ),
+    ]
   }
 
   /// "Run Automation" submenu: automations marked for Quick Access whose steps

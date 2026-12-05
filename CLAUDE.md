@@ -13,9 +13,9 @@ Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公
 </identity>
 
 <directory>
-Rockshot/App/ - 启动、AppCoordinator、菜单栏、deep link 路由
-Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, History, Onboarding, Preferences, Recording, VideoEditor 等）
-Rockshot/Services/ - 无界面服务（Capture, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）
+Rockshot/App/ - 启动、AppCoordinator、菜单栏（含切片与拼图直达入口）、deep link 路由（含 rockshot://open/slicer 与 open/bento）
+Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, Composer, History, Onboarding, Preferences, QuickAccess, Recording, VideoEditor 等）
+Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）
 Rockshot/Shared/ - 共享组件与 L10n 字符串入口
 Rockshot/Resources/ - Info.plist、Localization/*.xcstrings 与 manifest.json
 RockshotTests/ - XCTest，目录镜像 Rockshot/
@@ -38,15 +38,29 @@ Rockshot/Resources/Assets.xcassets/MenubarIcon - 6×7 像素 R 模板图，字�
 
 <fusion>
 剪贴板历史与截图历史融合为同一个 feed：截图是一种 Clip。
+支持连续粘贴栈 / 实时收集篮（PasteQueueManager + 浮动 Liquid Glass 胶囊，FIFO/LIFO）、斜杠智能令牌搜索（/shot /img /code /link /color /fav /today app: >1000 wide tall）与 AI 优化图（≤1568px）/ Markdown 复制。
 macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终允许时读内容，否则只轮询 changeCount，不弹询问。
 授权入口：引导第 4 步、剪贴板面板横幅、偏好设置 ▸ 剪贴板，均走 ClipboardAccess。
 详见 Rockshot/Services/ClipboardLibrary/CLAUDE.md 与 Rockshot/Features/ClipboardLibrary/CLAUDE.md。
 </fusion>
 
 <annotate>
-截图背景（丝绸流体渐变、自动配色、自动平衡、补边、边框）由同一个 CoreGraphics 渲染器画出。画布预览、导出、Mockup 与视频共用它。
+截图背景（丝绸流体渐变、自动配色、自动平衡、补边、边框与 macOS/Arc 窗口顶栏）由同一个 CoreGraphics 渲染器画出。画布预览、导出、Composer、Mockup 与视频共用它。
+内建圆角焦点放大卡片（calloutCard）、磨砂骨架屏隐私脱敏（skeleton / secureRedact，覆盖密钥、手机号、银行卡、身份证等）与无损原位改字（Vision OCR + 边缘插值净版补丁）。
 详见 Rockshot/Features/Annotate/CLAUDE.md 与 docs/ANNOTATE.md。
 </annotate>
+
+<composer>
+长图切片与 Bento / 前后对比工作室（ComposerWindowController.shared）：零断行语义切线（3:4 小红书、4:5、1:1、16:9）与 6 种对比/Bento/步骤流版式。
+支持菜单栏、QuickAccess 卡片右键菜单、Combine 分流菜单及 rockshot://open/slicer、rockshot://open/bento 调用。
+详见 Rockshot/Features/Composer/CLAUDE.md 与 docs/COMPOSER.md。
+</composer>
+
+<capabilities>
+结构化 OCR（Services/Media/OCR + Features/Capture/OCR*）：自动识别二维表格（输出 Excel/飞书 HTML+TSV、Markdown、CSV）与代码/终端块（去行号栏、恢复缩进），普通正文保持零打扰直拷。
+超级钉图与滚动截图（Features/QuickAccess + Services/Capture/ScrollingCapture）：钉图支持穿透临摹（Ghost Overlay + 解锁胶囊/⌥ 临时显形）、25%–400% 滚轮缩放与 ≥300% 像素网格、边缘磁吸折叠与即时 OCR；滚动截图支持毛玻璃吸顶栏结构边缘检测与右下悬浮按钮剔除。
+大片级录屏剪辑（Features/VideoEditor）：解析二阶弹簧运镜（C¹ 位置与速度连续 + 柔膝边缘夹紧）、点击零误差锚定的丝滑光标轨迹、平移+缩放耦合动态模糊与单步可撤销「一键大片精修」。
+</capabilities>
 
 <perf>
 响应速度四条硬规则（2026-12-05 实测得出）:

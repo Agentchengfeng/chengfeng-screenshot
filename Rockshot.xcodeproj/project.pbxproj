@@ -61,6 +61,7 @@
 				Config/Secrets.xcconfig,
 				Features/Annotate/CLAUDE.md,
 				Features/ClipboardLibrary/CLAUDE.md,
+				Features/Composer/CLAUDE.md,
 				Features/Onboarding/CLAUDE.md,
 				Features/Preferences/CLAUDE.md,
 				Resources/Info.plist,

@@ -2,8 +2,12 @@
 //  MenuBarItemKind.swift
 //  Rockshot
 //
-//  Stable identifiers for customizable status bar menu entries.
-//
+/**
+ * [INPUT]: 依赖 Shared/Localization/L10n 与 Features/Composer/L10n+Composer 的菜单文案。
+ * [OUTPUT]: 提供 MenuBarItemGroup 与 MenuBarItemKind（状态栏菜单分组、持久化键、标题与图标）。
+ * [POS]: Rockshot/App 状态栏菜单可自定义条目的唯一标识契约；供 AppStatusBarController、MenuBarCustomizationStore 与偏好设置读取。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
@@ -43,6 +47,8 @@ enum MenuBarItemKind: String, CaseIterable {
   // Tools
   case openAnnotate
   case combineImages
+  case sliceLongImage
+  case composeBento
   case pickColor
   case measureScreen
   case editVideo
@@ -62,7 +68,7 @@ enum MenuBarItemKind: String, CaseIterable {
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .pickColor, .measureScreen, .editVideo, .cloudUploads, .openHistory, .openClipboard, .shortcutList:
+    case .openAnnotate, .combineImages, .sliceLongImage, .composeBento, .pickColor, .measureScreen, .editVideo, .cloudUploads, .openHistory, .openClipboard, .shortcutList:
       return .tools
     case .checkForUpdates:
       return nil
@@ -95,6 +101,8 @@ enum MenuBarItemKind: String, CaseIterable {
     case .recordApplication: return L10n.PreferencesShortcuts.applicationRecordingTitle
     case .openAnnotate: return L10n.Actions.openAnnotate
     case .combineImages: return L10n.Combine.open
+    case .sliceLongImage: return L10n.Composer.openSlicer
+    case .composeBento: return L10n.Composer.openBento
     case .pickColor: return L10n.Actions.pickColor
     case .measureScreen: return L10n.Actions.measureScreen
     case .editVideo: return L10n.Menu.editVideo
@@ -126,6 +134,8 @@ enum MenuBarItemKind: String, CaseIterable {
     case .recordApplication: return "square.on.square"
     case .openAnnotate: return "pencil.and.outline"
     case .combineImages: return "rectangle.3.group"
+    case .sliceLongImage: return "scissors"
+    case .composeBento: return "square.grid.2x2"
     case .pickColor: return "eyedropper"
     case .measureScreen: return "ruler"
     case .editVideo: return "film"

@@ -1,18 +1,20 @@
 # Composer：长图切片与拼图 / 前后对比工作室
 
-> 模块位置：`Rockshot/Features/Composer/`。本文放在 `docs/`，因为 `Rockshot/` 下的 `.md` 须登记 `membershipExceptions`，该登记由 integrator 在合并时完成（同时在该目录建 L2 `CLAUDE.md`）。
+> 模块位置：`Rockshot/Features/Composer/`（L2 索引见 `Rockshot/Features/Composer/CLAUDE.md`，已在 `project.pbxproj` 登记 `membershipExceptions`）。
 
 ## 入口 API
 
 ```swift
-ComposerWindowController.shared.openSlicer(imageURL: URL)      // 长图切片
+ComposerWindowController.shared.openSlicer(imageURL: URL)      // 长图切片（QuickAccess 右键菜单 / URL file=）
 ComposerWindowController.shared.openBento(imageURLs: [URL])    // 拼图 / 前后对比，取前 5 张
-ComposerWindowController.shared.show(mode: .slicer | .bento)   // 不带图片，显示空状态
+ComposerWindowController.shared.show(mode: .slicer | .bento)   // 不带图片，显示空状态（菜单栏 / URL）
 
 CombineImagesCoordinator.shared.presentPicker()         // 选 1 张 → 切片；选 2 张以上 → 去向菜单
-CombineImagesCoordinator.shared.presentSlicerPicker()   // 菜单栏 / QuickAccess 直达：选长图
-CombineImagesCoordinator.shared.presentBentoPicker()    // 菜单栏 / QuickAccess 直达：选 2–5 张
+CombineImagesCoordinator.shared.presentSlicerPicker()   // 选单张长图直达切片
+CombineImagesCoordinator.shared.presentBentoPicker()    // 选 2–5 张直达拼图
 ```
+
+URL Scheme：`rockshot://open/slicer`（可选 `?file=/path/to/long.png`）与 `rockshot://open/bento`（可选重复 `?file=...`）。
 
 单窗口复用。已开则换内容并前置；关窗取消后台任务并释放 `ComposerState`。
 

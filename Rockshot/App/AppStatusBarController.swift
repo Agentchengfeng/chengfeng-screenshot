@@ -2,8 +2,12 @@
 //  AppStatusBarController.swift
 //  Rockshot
 //
-//  Manages the NSStatusItem for menu-driven capture actions and live recording status.
-//
+/**
+ * [INPUT]: 依赖 MenuBarCustomizationStore、ScreenCaptureViewModel、ScreenRecordingManager、AnnotateManager、CombineImagesCoordinator、ComposerWindowController、VideoEditorManager、ClipboardPanelController 等。
+ * [OUTPUT]: 提供 AppStatusBarController.shared，负责 NSStatusItem 渲染、菜单构建、录制状态展示与偏好设置弹窗。
+ * [POS]: Rockshot/App 状态栏主入口控制器，桥接菜单栏操作与截图、录屏、标注、切片拼图工作室、剪贴板和设置模块。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Carbon
@@ -839,6 +843,28 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .sliceLongImage:
+      let item = NSMenuItem(
+        title: L10n.Composer.openSlicer,
+        action: #selector(openSlicerAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = MenuBarItemImage.symbol("scissors")
+      item.isEnabled = true
+      return item
+
+    case .composeBento:
+      let item = NSMenuItem(
+        title: L10n.Composer.openBento,
+        action: #selector(openBentoAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = MenuBarItemImage.symbol("square.grid.2x2")
+      item.isEnabled = true
+      return item
+
     case .pickColor:
       let item = NSMenuItem(
         title: L10n.Actions.pickColor,
@@ -1081,6 +1107,16 @@ final class AppStatusBarController: ObservableObject {
   @objc private func openCombineImagesAction() {
     logMenuAction("openCombineImages")
     CombineImagesCoordinator.shared.presentPicker()
+  }
+
+  @objc private func openSlicerAction() {
+    logMenuAction("openSlicer")
+    ComposerWindowController.shared.show(mode: .slicer)
+  }
+
+  @objc private func openBentoAction() {
+    logMenuAction("openBento")
+    ComposerWindowController.shared.show(mode: .bento)
   }
 
   @objc private func pickColorAction() {

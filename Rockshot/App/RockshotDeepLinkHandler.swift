@@ -2,8 +2,12 @@
 //  RockshotDeepLinkHandler.swift
 //  Rockshot
 //
-//  Handles rockshot:// automation URLs for external launchers and workflows.
-//
+/**
+ * [INPUT]: 依赖 ScreenCaptureViewModel、AnnotateManager、CombineImagesCoordinator、ComposerWindowController、VideoEditorManager、ClipboardPanelController、HistoryFloatingManager、AppStatusBarController 与 AutomationLauncher。
+ * [OUTPUT]: 提供 RockshotDeepLinkHandler 与 RockshotDeepLinkAction（解析并分发 rockshot:// URL scheme 路由）。
+ * [POS]: Rockshot/App 外部 URL 自动化路由层，供 CLI、Raycast/Alfred 与系统链接调用截图、标注、长图切片、Bento 拼图、剪贴板与自动化工作流。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Foundation
@@ -89,6 +93,18 @@ struct RockshotDeepLinkHandler {
         CombineImagesCoordinator.shared.presentPicker()
       }
       NSApp.activate(ignoringOtherApps: true)
+    case .openSlicer(let fileURL):
+      if let fileURL {
+        ComposerWindowController.shared.openSlicer(imageURL: fileURL)
+      } else {
+        ComposerWindowController.shared.show(mode: .slicer)
+      }
+    case .openBento(let fileURLs):
+      if !fileURLs.isEmpty {
+        ComposerWindowController.shared.openBento(imageURLs: fileURLs)
+      } else {
+        ComposerWindowController.shared.show(mode: .bento)
+      }
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
       NSApp.activate(ignoringOtherApps: true)
@@ -149,6 +165,8 @@ enum RockshotDeepLinkAction: Equatable {
   case recordApplication
   case openAnnotate
   case openCombine([URL])
+  case openSlicer(URL?)
+  case openBento([URL])
   case openVideoEditor
   case openCloudUploads
   case openHistory
@@ -207,6 +225,10 @@ enum RockshotDeepLinkAction: Equatable {
       self = .openAnnotate
     case "open/combine", "combine", "combine-images", "open-combine":
       self = .openCombine(Self.combineFileURLs(from: components))
+    case "open/slicer", "slicer", "slice", "open-slicer":
+      self = .openSlicer(Self.combineFileURLs(from: components).first)
+    case "open/bento", "bento", "before-after", "open-bento":
+      self = .openBento(Self.combineFileURLs(from: components))
     case "open/video-editor", "video-editor", "edit-video", "open-video-editor":
       self = .openVideoEditor
     case "open/cloud-uploads", "cloud-uploads", "uploads", "open-uploads":
@@ -261,6 +283,8 @@ enum RockshotDeepLinkAction: Equatable {
     case .recordApplication: return "recordApplication"
     case .openAnnotate: return "openAnnotate"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
+    case .openSlicer(let fileURL): return fileURL == nil ? "openSlicer" : "openSlicer(1)"
+    case .openBento(let fileURLs): return "openBento(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
     case .openCloudUploads: return "openCloudUploads"
     case .openHistory: return "openHistory"
