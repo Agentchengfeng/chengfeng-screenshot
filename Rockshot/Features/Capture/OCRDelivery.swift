@@ -4,6 +4,12 @@
 //
 //  How an OCR capture reports a slow run and hands over a late result.
 //
+/**
+ * [INPUT]: 依赖 OCRStructuredCache / OCRStructuredContent 取回表格与代码结构；依赖 OCRPendingResultPrompt 显示结果卡；依赖 ClipboardHelper 的 RockshotPasteboardWrites 登记写入
+ * [OUTPUT]: 导出 OCRTextOutcome、OCRDeliveryPolicy、OCRSlowRunNotice、OCRStructuredAction、OCRStructuredPayload、OCRStructuredDelivery
+ * [POS]: Features/Capture 的 OCR 交付层。管慢任务提示、迟到结果的剪贴板策略，以及识别出表格或代码后的一键复制；普通散文不触发任何额外 UI。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 
@@ -111,6 +117,150 @@ final class OCRSlowRunNotice {
         variant: .compact,
         iconMode: .spinner
       )
+    }
+  }
+}
+
+// MARK: - Structured results (table / code)
+
+/// One-click copies offered after a table or code capture. The plain text is already on
+/// the clipboard; each action replaces it with a richer representation.
+nonisolated enum OCRStructuredAction: Equatable {
+  case copyTable
+  case copyMarkdownTable
+  case copyCode
+}
+
+nonisolated extension OCRStructuredContent {
+  var actions: [OCRStructuredAction] {
+    switch self {
+    case .table: return [.copyTable, .copyMarkdownTable]
+    case .code: return [.copyCode]
+    }
+  }
+}
+
+extension OCRStructuredAction {
+  var title: String {
+    switch self {
+    case .copyTable: return L10n.SmartOCR.copyTable
+    case .copyMarkdownTable: return L10n.SmartOCR.copyMarkdownTable
+    case .copyCode: return L10n.SmartOCR.copyCode
+    }
+  }
+
+  var systemImage: String {
+    switch self {
+    case .copyTable: return "tablecells"
+    case .copyMarkdownTable: return "number"
+    case .copyCode: return "chevron.left.forwardslash.chevron.right"
+    }
+  }
+}
+
+extension OCRStructuredContent {
+  var cardTitle: String {
+    switch self {
+    case .table: return L10n.SmartOCR.tableTitle
+    case .code(let block): return block.kind == .terminal ? L10n.SmartOCR.terminalTitle : L10n.SmartOCR.codeTitle
+    }
+  }
+
+  var cardSummary: String {
+    switch self {
+    case .table(let table): return L10n.SmartOCR.tableSummary(rows: table.rowCount, columns: table.columnCount)
+    case .code(let block): return L10n.SmartOCR.codeSummary(lines: block.lineCount)
+    }
+  }
+
+  var headerIcon: String {
+    switch self {
+    case .table: return "tablecells"
+    case .code(let block): return block.kind == .terminal ? "terminal" : "chevron.left.forwardslash.chevron.right"
+    }
+  }
+}
+
+/// What each action puts on the pasteboard. Pure, so tests can check it without a pasteboard.
+nonisolated enum OCRStructuredPayload {
+  /// Flavours in the order they are declared. A table carries HTML and TSV together: apps
+  /// that read HTML (Feishu, Notion, Google Sheets) get cells, and so do those that read
+  /// tabular text (Excel, Numbers). `.string` is the fallback for everything else.
+  static func items(
+    for action: OCRStructuredAction,
+    content: OCRStructuredContent
+  ) -> [(type: NSPasteboard.PasteboardType, value: String)]? {
+    switch (action, content) {
+    case (.copyTable, .table(let table)):
+      return [(.html, table.html), (.tabularText, table.tsv), (.string, table.tsv)]
+    case (.copyMarkdownTable, .table(let table)):
+      return [(.string, table.markdown)]
+    case (.copyCode, .code(let block)):
+      return [(.string, block.text)]
+    default:
+      return nil
+    }
+  }
+
+  /// Text shown in the card preview: what the action will paste.
+  static func previewText(for content: OCRStructuredContent) -> String {
+    switch content {
+    case .table(let table): return table.tsv.replacingOccurrences(of: "\t", with: "  ")
+    case .code(let block): return block.text
+    }
+  }
+}
+
+@MainActor
+enum OCRStructuredDelivery {
+  /// Replaces the clipboard with the rich representation. Returns false for a mismatched pair.
+  @discardableResult
+  static func write(
+    _ action: OCRStructuredAction,
+    content: OCRStructuredContent,
+    to pasteboard: NSPasteboard = .general
+  ) -> Bool {
+    guard let items = OCRStructuredPayload.items(for: action, content: content) else { return false }
+    pasteboard.clearContents()
+    pasteboard.declareTypes(items.map(\.type), owner: nil)
+    for item in items {
+      pasteboard.setString(item.value, forType: item.type)
+    }
+    RockshotPasteboardWrites.record(pasteboard)
+    return true
+  }
+
+  /// Looks for a table or code block behind `copiedText` and, when found, shows the action
+  /// card. Prose finds nothing and shows nothing. Analysis runs off the main actor.
+  static func offer(forCopiedText copiedText: String) {
+    Task { @MainActor in
+      let content = await Task.detached(priority: .userInitiated) {
+        OCRStructuredCache.shared.content(forClipboardText: copiedText)
+      }.value
+      guard let content else { return }
+      DiagnosticLogger.shared.log(.info, .ocr, "OCR structured content detected", context: [
+        "kind": content.diagnosticName
+      ])
+      OCRPendingResultPrompt.shared.showStructured(
+        content: content,
+        previewText: OCRStructuredPayload.previewText(for: content)
+      ) { action in
+        guard write(action, content: content) else { return }
+        AppToastManager.shared.show(
+          message: L10n.Common.copiedToClipboard,
+          style: .success,
+          position: .bottomCenter
+        )
+      }
+    }
+  }
+}
+
+nonisolated extension OCRStructuredContent {
+  var diagnosticName: String {
+    switch self {
+    case .table: return "table"
+    case .code(let block): return "code-\(block.kind.rawValue)"
     }
   }
 }

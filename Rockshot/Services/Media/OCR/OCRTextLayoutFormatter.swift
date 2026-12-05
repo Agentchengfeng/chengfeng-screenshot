@@ -1,3 +1,10 @@
+/**
+ * [INPUT]: 依赖 OCRResult.swift 的 OCRTextLine；依赖 OCRStructuredCache 记录结构侧信道
+ * [OUTPUT]: 导出 OCRTextLayoutFormatter（format 把 Vision 行还原成段落、列表与硬换行）
+ * [POS]: OCRService 的排版出口。输出纯文本的同时，把带坐标的行交给 OCRStructuredCache，供交付层识别表格与代码。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
 //
 //  OCRTextLayoutFormatter.swift
 //  Rockshot
@@ -32,11 +39,14 @@ nonisolated struct OCRTextLayoutFormatter {
 
   func format(_ lines: [OCRTextLine]) -> String {
     let rows = mergeRows(droppingEdgeFragments(from: lines))
-    return groupParagraphs(rows)
+    let text = groupParagraphs(rows)
       .map(formatParagraph)
       .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
       .joined(separator: "\n\n")
+    // Side channel: the delivery layer asks for table or code structure by this text.
+    OCRStructuredCache.shared.record(text: text, lines: lines, aspectRatio: aspectRatio)
+    return text
   }
 
   // MARK: - Rows
