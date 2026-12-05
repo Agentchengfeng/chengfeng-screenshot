@@ -984,13 +984,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开标注"
+            "value" : "打开编辑器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟標註"
+            "value" : "開啟編輯器"
           }
         }
       }

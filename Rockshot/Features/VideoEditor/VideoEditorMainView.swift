@@ -154,11 +154,9 @@ struct VideoEditorMainView: View {
       .disabled(isAuthoringLocked)
 
       // The AI prompt shortcut (configurable, default ⌘K) is matched by VideoEditorWindow.
-      if !state.isGIF {
-        editingShortcuts
-          .disabled(isAuthoringLocked)
-          .disabled(!aiChrome.allowsPlainKeyShortcuts)
-      }
+      editingShortcuts
+        .disabled(isAuthoringLocked)
+        .disabled(!aiChrome.allowsPlainKeyShortcuts)
     }
     .disabled(state.isExporting)
     .overlay {
@@ -241,17 +239,19 @@ struct VideoEditorMainView: View {
     }
   }
 
-  /// Plain-key editing shortcuts (Z, S, Delete, I, O, ⌘=, ⌘-, ⌘0).
+  /// Plain-key editing shortcuts (Z for video zoom, S split, Delete, I, O, ⌘=, ⌘-, ⌘0).
   @ViewBuilder
   private var editingShortcuts: some View {
-    // Add zoom at playhead (Z key)
-    Button("") {
-      let currentTime = CMTimeGetSeconds(state.currentTime)
-      state.addZoom(at: currentTime)
+    if !state.isGIF {
+      // Add zoom at playhead (Z key)
+      Button("") {
+        let currentTime = CMTimeGetSeconds(state.currentTime)
+        state.addZoom(at: currentTime)
+      }
+      .keyboardShortcut("z", modifiers: [])
+      .opacity(0)
+      .frame(width: 0, height: 0)
     }
-    .keyboardShortcut("z", modifiers: [])
-    .opacity(0)
-    .frame(width: 0, height: 0)
 
     // Split at playhead (S key)
     Button("") {
@@ -325,10 +325,37 @@ struct VideoEditorMainView: View {
 
   private var gifContent: some View {
     VStack(spacing: 0) {
-      AnimatedGIFView(url: state.sourceURL)
+      VStack(spacing: 0) {
+        Group {
+          if let frameImage = state.currentGIFFrameImage {
+            Image(nsImage: frameImage)
+              .resizable()
+              .aspectRatio(contentMode: .fit)
+              .clipShape(Radius.rect(Radius.card))
+          } else {
+            AnimatedGIFView(url: state.sourceURL)
+          }
+        }
         .frame(minHeight: 200)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .layoutPriority(1)
+        .contentShape(Rectangle())
+        .onTapGesture {
+          state.togglePlayback()
+        }
+
+        VideoControlsView(state: state)
+          .padding(.horizontal, WindowSpacingConfiguration.default.contentHPadding)
+          .padding(.top, 8)
+          .padding(.bottom, 4)
+      }
+      .padding(.top, WindowSpacingConfiguration.default.contentTopPadding)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+      Divider()
+
+      VideoTimelineView(state: state)
+        .disabled(isAuthoringLocked)
+        .windowContentHPadding()
         .padding(.top, WindowSpacingConfiguration.default.contentTopPadding)
         .padding(.bottom, WindowSpacingConfiguration.default.contentBottomPadding)
     }

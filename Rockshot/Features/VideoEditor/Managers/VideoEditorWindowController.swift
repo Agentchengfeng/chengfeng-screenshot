@@ -404,8 +404,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
       do {
         preparedSource = try await prepareSessionSourceIfNeeded(for: state)
-        try await GIFResizer.resize(
+        try await GIFFrameTimeline.exportEditedGIF(
           sourceURL: state.editingSourceURL,
+          clips: state.clips,
           targetSize: targetSize,
           outputURL: tempURL
         ) { progress in
@@ -493,8 +494,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
     Task {
       do {
-        try await GIFResizer.resize(
+        try await GIFFrameTimeline.exportEditedGIF(
           sourceURL: state.editingSourceURL,
+          clips: state.clips,
           targetSize: targetSize,
           outputURL: outputURL
         ) { progress in

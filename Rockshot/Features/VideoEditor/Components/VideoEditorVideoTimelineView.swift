@@ -94,25 +94,15 @@ struct VideoTimelineView: View {
       // multiple clips, and scrubs the playhead while it is still a single
       // clip. A plain click inside a block selects and moves the playhead, and
       // the ruler above remains the always-available scrub surface.
-      if state.isGIF {
-        VideoTimelineFrameStrip(
-          thumbnails: state.frameThumbnails,
-          isLoading: state.isExtractingFrames
-        )
-        .frame(height: frameStripHeight)
-        .contentShape(Rectangle())
-        .gesture(scrubGesture(timelineWidth: contentWidth))
-      } else {
-        VideoEditorClipStripView(
-          state: state,
-          thumbnailCache: state.clipThumbnailCache,
-          timelineWidth: contentWidth,
-          trackHeight: frameStripHeight,
-          visibleRange: renderRange
-        )
-        .equatable()
-        .frame(height: frameStripHeight)
-      }
+      VideoEditorClipStripView(
+        state: state,
+        thumbnailCache: state.clipThumbnailCache,
+        timelineWidth: contentWidth,
+        trackHeight: frameStripHeight,
+        visibleRange: renderRange
+      )
+      .equatable()
+      .frame(height: frameStripHeight)
 
       // Zoom timeline track
       if state.isZoomTrackVisible {

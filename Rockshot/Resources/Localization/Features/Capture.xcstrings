@@ -226,7 +226,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Annotate Editor"
+            "value" : "Open Editor"
           }
         },
         "es" : {
@@ -274,13 +274,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开注释编辑器"
+            "value" : "打开编辑器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開注釋編輯器"
+            "value" : "開啟編輯器"
           }
         }
       }
@@ -297,7 +297,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open annotate editor after capture"
+            "value" : "Open Annotate or Video/GIF editor after capture"
           }
         },
         "es" : {
@@ -345,13 +345,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截取后打开标注编辑器"
+            "value" : "截取或录制后打开编辑器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擷取後開啟標註編輯器"
+            "value" : "擷取或錄製後開啟編輯器"
           }
         }
       }
@@ -15292,13 +15292,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记录行为"
+            "value" : "录制行为"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記錄行為"
+            "value" : "錄製行為"
           }
         }
       }

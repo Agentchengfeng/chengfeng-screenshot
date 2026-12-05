@@ -26,10 +26,16 @@ final class RecordingToolbarInteractionTests: XCTestCase {
       backing: .buffered,
       defer: false
     )
+    window.isReleasedWhenClosed = false
     window.contentView = host
     window.orderFrontRegardless()
     window.makeKey()
-    defer { window.close() }
+    defer {
+      window.contentView = nil
+      window.orderOut(nil)
+      window.close()
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
 
     host.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))

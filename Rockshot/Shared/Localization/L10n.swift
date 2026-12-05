@@ -755,8 +755,8 @@ nonisolated enum L10n {
     )
     static let openAnnotate = string(
       "action.open-annotate",
-      defaultValue: "Open Annotate",
-      comment: "Action title for opening annotate"
+      defaultValue: "Open Editor",
+      comment: "Action title for opening editor"
     )
     static let openVideoEditor = string(
       "action.open-video-editor",
@@ -9419,6 +9419,11 @@ nonisolated enum L10n {
       defaultValue: "1280px · 20 FPS · lossless static merge · crisp detail",
       comment: "GIF quality preset summary for High mode"
     )
+    static let gifNoAudioHint = string(
+      "recording-toolbar.gif-no-audio-hint",
+      defaultValue: "Audio is not recorded in GIF mode",
+      comment: "Tooltip shown on mic and system audio toggles when GIF output is selected"
+    )
     static let maxResolutionSection = string(
       "recording-toolbar.max-resolution-section",
       defaultValue: "Max Resolution",
@@ -9713,7 +9718,7 @@ nonisolated enum L10n {
     )
     static let openAnnotateAction = string(
       "after-capture.open-annotate-action",
-      defaultValue: "Open Annotate Editor",
+      defaultValue: "Open Editor",
       comment: "After capture action title"
     )
 
@@ -9734,7 +9739,7 @@ nonisolated enum L10n {
     )
     static let openAnnotateDescription = string(
       "after-capture.open-annotate-description",
-      defaultValue: "Open annotate editor after capture",
+      defaultValue: "Open Annotate or Video/GIF editor after capture",
       comment: "After capture action description"
     )
 

@@ -138,6 +138,23 @@ struct CaptureSettingsView: View {
         .fixedSize()
 
         if selectedPane == .general {
+          PrefSection(L10n.PreferencesCapture.afterCaptureSection) {
+            AfterCaptureMatrixView()
+            AfterCaptureCustomizeRow()
+
+            Text(L10n.PreferencesCapture.removeBackground)
+              .font(.caption)
+              .foregroundColor(.secondary)
+
+            SettingRow(
+              title: L10n.PreferencesCapture.autoCropSubjectTitle,
+              description: L10n.PreferencesCapture.autoCropSubjectDescription
+            ) {
+              Toggle("", isOn: $backgroundCutoutAutoCropEnabled)
+                .labelsHidden()
+            }
+          }
+
           PrefSection(L10n.PreferencesCapture.appWindowsSection) {
             SettingRow(
               title: L10n.PreferencesCapture.includeInScreenshotsTitle,
@@ -805,34 +822,13 @@ struct CaptureSettingsView: View {
               .frame(width: 220)
             }
           }
-          .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
+        .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
             Button(L10n.Common.openSystemSettings) {
               openMicrophoneSettings()
             }
             Button(L10n.Common.cancel, role: .cancel) {}
           } message: {
             Text(L10n.Microphone.preferencesMessage)
-          }
-        }
-
-        // MARK: - After Capture
-
-        if selectedPane == .general {
-          PrefSection(L10n.PreferencesCapture.afterCaptureSection) {
-            AfterCaptureMatrixView()
-            AfterCaptureCustomizeRow()
-
-            Text(L10n.PreferencesCapture.removeBackground)
-              .font(.caption)
-              .foregroundColor(.secondary)
-
-            SettingRow(
-              title: L10n.PreferencesCapture.autoCropSubjectTitle,
-              description: L10n.PreferencesCapture.autoCropSubjectDescription
-            ) {
-              Toggle("", isOn: $backgroundCutoutAutoCropEnabled)
-                .labelsHidden()
-            }
           }
         }
       }

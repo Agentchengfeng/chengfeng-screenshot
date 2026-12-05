@@ -2,8 +2,7 @@
 //  ToolbarSystemAudioToggleButton.swift
 //  Rockshot
 //
-//  System audio quick toggle for the recording toolbar
-//  Styled to match Apple's native macOS recording toolbar
+//  System audio quick toggle for the recording toolbar.
 //
 
 import SwiftUI
@@ -13,9 +12,11 @@ struct ToolbarSystemAudioToggleButton: View {
   @State private var isHovered = false
 
   private let speakerIconSize = ToolbarConstants.iconSize - 1
+  private var isGIFMode: Bool { state.outputMode == .gif }
+  private var isEffectivelyActive: Bool { !isGIFMode && state.captureAudio }
 
   private var systemName: String {
-    state.captureAudio ? "speaker.wave.2.fill" : "speaker.slash.fill"
+    isEffectivelyActive ? "speaker.wave.2.fill" : "speaker.slash"
   }
 
   private var statusText: String {
@@ -23,17 +24,21 @@ struct ToolbarSystemAudioToggleButton: View {
   }
 
   private var helpText: String {
-    "\(L10n.RecordingToolbar.systemAudio): \(statusText)"
+    if isGIFMode { return L10n.RecordingToolbar.gifNoAudioHint }
+    return "\(L10n.RecordingToolbar.systemAudio): \(statusText)"
   }
 
   var body: some View {
     Button {
+      guard !isGIFMode else { return }
       state.captureAudio.toggle()
     } label: {
       ToolbarIconButtonLabel(
         systemName: systemName,
         iconSize: speakerIconSize,
-        isHovered: isHovered
+        isHovered: !isGIFMode && isHovered,
+        isActive: isEffectivelyActive,
+        isMutedOrDimmed: isGIFMode || !state.captureAudio
       )
     }
     .buttonStyle(.plain)
@@ -42,13 +47,4 @@ struct ToolbarSystemAudioToggleButton: View {
     .accessibilityLabel(L10n.RecordingToolbar.systemAudio)
     .accessibilityValue(statusText)
   }
-}
-
-#Preview {
-  HStack(spacing: 4) {
-    ToolbarSystemAudioToggleButton(state: RecordingToolbarState())
-  }
-  .padding(10)
-  .background(.ultraThinMaterial)
-  .clipShape(Radius.rect(Radius.card))
 }

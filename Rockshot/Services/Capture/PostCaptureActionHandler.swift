@@ -518,20 +518,37 @@ final class PostCaptureActionHandler {
       )
     }
 
-    // Open Annotate Editor (screenshots only)
-    if captureType == .screenshot && preferences.isActionEnabled(.openAnnotate, for: captureType) {
-      if let quickAccessItem {
-        AnnotateManager.shared.openAnnotation(for: quickAccessItem)
+    // Open Editor (Annotate for screenshots, Video/GIF Editor for recordings)
+    if preferences.isActionEnabled(.openAnnotate, for: captureType) {
+      if captureType == .screenshot {
+        if let quickAccessItem {
+          AnnotateManager.shared.openAnnotation(for: quickAccessItem)
+        } else {
+          AnnotateManager.shared.openAnnotation(url: url, sessionData: screenshotSessionData)
+        }
+        logger.debug("Annotate editor opened for \(url.lastPathComponent)")
+        DiagnosticLogger.shared.log(
+          .info,
+          .annotate,
+          "Post-capture annotate action executed",
+          context: ["fileName": url.lastPathComponent]
+        )
       } else {
-        AnnotateManager.shared.openAnnotation(url: url, sessionData: screenshotSessionData)
+        if let quickAccessItem {
+          VideoEditorManager.shared.openEditor(for: quickAccessItem)
+        } else if let existingItem = QuickAccessManager.shared.items.first(where: { $0.url == url }) {
+          VideoEditorManager.shared.openEditor(for: existingItem)
+        } else {
+          VideoEditorManager.shared.openEditor(for: url)
+        }
+        logger.debug("Video/GIF editor opened for \(url.lastPathComponent)")
+        DiagnosticLogger.shared.log(
+          .info,
+          .editor,
+          "Post-capture video/GIF editor action executed",
+          context: ["fileName": url.lastPathComponent]
+        )
       }
-      logger.debug("Annotate editor opened for \(url.lastPathComponent)")
-      DiagnosticLogger.shared.log(
-        .info,
-        .annotate,
-        "Post-capture annotate action executed",
-        context: ["fileName": url.lastPathComponent]
-      )
     }
 
     return quickAccessItem

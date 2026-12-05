@@ -490,13 +490,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于在注释编辑器中切换工具的单键快捷键。"
+            "value": "用于在编辑器中切换工具的单键快捷键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用於在注釋編輯器中切換工具的單鍵快捷鍵。"
+            "value": "用於在編輯器中切換工具的單鍵快捷鍵。"
           }
         }
       }
@@ -3691,13 +3691,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开图像注释编辑器"
+            "value": "打开图像编辑器"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開圖像注釋編輯器"
+            "value": "開啟影像編輯器"
           }
         }
       }
@@ -4688,13 +4688,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "注释编辑器中使用的标准 macOS 快捷键。"
+            "value": "编辑器中使用的标准 macOS 快捷键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "注釋編輯器中使用的標準 macOS 快捷鍵。"
+            "value": "編輯器中使用的標準 macOS 快捷鍵。"
           }
         }
       }
@@ -6747,13 +6747,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内部注释编辑器"
+            "value": "编辑器内"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "內部注釋編輯器"
+            "value": "編輯器內"
           }
         }
       }
@@ -8309,13 +8309,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已被注释编辑器中的 %@ 使用。"
+            "value": "已被编辑器中的 %@ 使用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已被注釋編輯器中的 %@ 使用。"
+            "value": "已被編輯器中的 %@ 使用。"
           }
         }
       }

@@ -50,7 +50,7 @@ final class AutomationSystemDefaultTests: XCTestCase {
 
   /// What the legacy handler did, written out from `executeActions` before the
   /// switch: copy → Quick Access (unless skipped) → pin (screenshots, flag) →
-  /// Annotate (screenshots only).
+  /// Open Editor (Annotate for screenshots, Video/GIF editor for recordings).
   private static func golden(
     _ type: CaptureType,
     _ matrix: [AfterCaptureAction: Bool],
@@ -61,7 +61,7 @@ final class AutomationSystemDefaultTests: XCTestCase {
     if matrix[.copyFile]! { effects.append(.copyFile) }
     if matrix[.showQuickAccess]!, !skipQuickAccess { effects.append(.showQuickAccess) }
     if type == .screenshot, pin { effects.append(.pin) }
-    if type == .screenshot, matrix[.openAnnotate]! { effects.append(.openAnnotate) }
+    if matrix[.openAnnotate]! { effects.append(.openAnnotate) }
     return effects
   }
 
@@ -161,10 +161,8 @@ final class AutomationSystemDefaultTests: XCTestCase {
   func testProjectionRoundTripsEveryMatrix() {
     for type in CaptureType.allCases {
       for matrix in Self.allMatrices {
-        var expected = matrix
-        if type == .recording { expected[.openAnnotate] = false }
         let automation = AutomationSystemDefault.make(for: type, matrix: matrix)
-        XCTAssertEqual(AutomationSystemDefault.project(automation, type: type), expected)
+        XCTAssertEqual(AutomationSystemDefault.project(automation, type: type), matrix)
         XCTAssertFalse(automation.isCustomizedSystemDefault)
         XCTAssertTrue(automation.isSystemDefault)
         XCTAssertEqual(automation.systemCaptureType, type)
@@ -226,11 +224,11 @@ final class AutomationSystemDefaultTests: XCTestCase {
     let skipped = AutomationSystemDefault.runtimeSteps(steps, type: .screenshot, pinToScreen: false, skipQuickAccess: true)
     XCTAssertEqual(skipped.compactMap(\.action?.kind), [.copyFile, .openAnnotate])
 
-    // Recordings never pin.
+    // Recordings can also open the unified editor, but never pin.
     let recordingSteps = AutomationSystemDefault.make(for: .recording, matrix: matrix).steps
     XCTAssertEqual(
       AutomationSystemDefault.runtimeSteps(recordingSteps, type: .recording, pinToScreen: true, skipQuickAccess: false).compactMap(\.action?.kind),
-      [.copyFile, .showQuickAccess]
+      [.copyFile, .showQuickAccess, .openAnnotate]
     )
   }
 

@@ -21,15 +21,9 @@ struct AfterCaptureMatrixView: View {
         Spacer()
           .frame(width: 28)
         Spacer()
-        HStack(spacing: 16) {
-          Text(CaptureType.screenshot.displayName)
-            .font(.caption2)
-            .foregroundColor(.secondary)
-            .frame(width: 70)
-          Text(CaptureType.recording.displayName)
-            .font(.caption2)
-            .foregroundColor(.secondary)
-            .frame(width: 70)
+        HStack(alignment: .top, spacing: 16) {
+          columnHeader(for: .screenshot)
+          columnHeader(for: .recording)
         }
       }
       .padding(.bottom, 4)
@@ -67,15 +61,34 @@ struct AfterCaptureMatrixView: View {
   }
 
   @ViewBuilder
+  private func columnHeader(for type: CaptureType) -> some View {
+    let isCustom = automations.defaultAutomation(for: type).isCustomizedSystemDefault
+    VStack(spacing: 2) {
+      Text(type.displayName)
+        .font(.caption2)
+        .foregroundColor(.secondary)
+      if isCustom {
+        Text(L10n.Automations.systemDefaultCustomBadge)
+          .font(.system(size: 9, weight: .semibold))
+          .padding(.horizontal, 5)
+          .padding(.vertical, 1)
+          .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+          .foregroundStyle(Color.accentColor)
+      }
+    }
+    .frame(width: 70)
+  }
+
+  @ViewBuilder
   private func toggleColumn(captureType: CaptureType, action: AfterCaptureAction, type: CaptureType) -> some View {
     let isCustom = action != .save && automations.defaultAutomation(for: type).isCustomizedSystemDefault
-    let isDisabled = (action == .openAnnotate && type == .recording) || isCustom
+    let isDisabled = isCustom
     Toggle("", isOn: binding(for: action, type: type))
       .labelsHidden()
       .accessibilityLabel(L10n.AfterCapture.accessibilityLabel(action.displayName, captureKind: captureType.displayName))
       .frame(width: 70)
       .disabled(isDisabled)
-      .opacity(isDisabled ? 0.3 : 1)
+      .opacity(isDisabled ? 0.35 : 1)
       .tip(isCustom ? L10n.Automations.systemDefaultCustomSummary(type.displayName) : "")
   }
 

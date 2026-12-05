@@ -306,8 +306,8 @@ extension L10n {
     )
     static let stepOpenAnnotate = string(
       "automations.step.open-annotate",
-      defaultValue: "Open in Annotate",
-      comment: "Automation step: open the capture in Annotate"
+      defaultValue: "Open Editor",
+      comment: "Automation step: open the capture in Annotate or Video/GIF editor"
     )
     static let stepNotify = string(
       "automations.step.notify",
