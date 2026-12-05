@@ -69,6 +69,27 @@ final class SuperPinStateTests: XCTestCase {
     XCTAssertFalse(window.ignoresMouseEvents)
   }
 
+  func testCollapsedWindowPassthrough_ignoresOldFrameAndClearsHoverAndGhostReveal() {
+    let state = makeState(baseSize: CGSize(width: 320, height: 220))
+    let frame = NSRect(x: 200, y: 200, width: 320, height: 220)
+    let window = QuickAccessPinWindow(contentRect: frame, state: state)
+    defer { window.close() }
+
+    // 折叠前指针在窗内，窗口不放行鼠标且标记 isMouseInside = true。
+    let insidePoint = NSPoint(x: 320, y: 280)
+    window.updateMousePassthrough(at: insidePoint)
+    XCTAssertTrue(state.isMouseInside)
+    XCTAssertFalse(window.ignoresMouseEvents)
+
+    // 折叠期间或折叠后指针再次掠过旧窗口框：不得恢复鼠标拦截、不得亮出悬停或抢 key。
+    state.isGhostRevealed = true
+    state.isCollapsed = true
+    window.updateMousePassthrough(at: insidePoint)
+    XCTAssertTrue(window.ignoresMouseEvents)
+    XCTAssertFalse(state.isMouseInside)
+    XCTAssertFalse(state.isGhostRevealed)
+  }
+
   // ==========================================================================
   // MARK: - 滚轮缩放（25%–400%）、像素网格（>=300%）与 ⌥+滚轮透明度（15%–100%）
   // ==========================================================================

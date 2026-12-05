@@ -127,8 +127,7 @@ nonisolated enum ScrollingCaptureStickyEdgeDetector {
         lastColumn: lastColumn,
         step: edgeStep
       ) {
-        if structural { return true }
-        return contrasty >= minimumContrastySamples ? false : false
+        return structural
       }
 
       guard contrasty >= minimumContrastySamples else { return nil }

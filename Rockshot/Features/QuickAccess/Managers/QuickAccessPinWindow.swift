@@ -297,6 +297,13 @@ final class QuickAccessPinWindow: NSPanel {
       return
     }
 
+    if pinState.isCollapsed {
+      ignoresMouseEvents = true
+      if pinState.isMouseInside { pinState.isMouseInside = false }
+      if pinState.isGhostRevealed { pinState.isGhostRevealed = false }
+      return
+    }
+
     let isInside = frame.contains(mouseLocation)
     pinState.isMouseInside = isInside
 
@@ -435,6 +442,7 @@ final class QuickAccessPinWindow: NSPanel {
 
   private func removeEventMonitors() {
     removeMouseMonitorsOnly()
+    removeFlagsMonitors()
     if let localKeyMonitor {
       NSEvent.removeMonitor(localKeyMonitor)
       self.localKeyMonitor = nil
@@ -454,6 +462,7 @@ final class QuickAccessPinWindow: NSPanel {
       NSEvent.removeMonitor(globalMouseMonitor)
       self.globalMouseMonitor = nil
     }
+    removeFlagsMonitors()
   }
 
   func suspendMouseMonitors() {
