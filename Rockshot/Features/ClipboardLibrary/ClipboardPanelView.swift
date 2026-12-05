@@ -2,13 +2,14 @@
 //  ClipboardPanelView.swift
 //  Rockshot
 //
-//  [INPUT]: ClipboardPanelViewModel；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView；
+//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
+//           PasteQueueManager（连续收集开关态）；
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
-//  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 工具按钮）、左侧分组分类与标签、
-//         按天分组（含全选当天）的网格或列表、底部多选操作栏与快捷键循环提示、
+//  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 连续收集开关 + 工具按钮）、左侧分组分类与标签、
+//         按天分组（含全选当天）的网格或列表、底部多选操作栏（含加入粘贴栈）与快捷键循环提示、
 //         预览 / 灯箱 / 标签编辑 / 自定义确认弹窗浮层。
-//         收藏、标签、来源都靠点选筛选，界面不提示搜索语法。
+//         收藏、标签、来源靠点选筛选；搜索框占位符给出智能令牌示例，敲 `/` 时顶栏下方出现令牌补全条。
 //         键盘事件不在这里处理，由 ClipboardPanel 统一转发给视图模型。
 //         卡片/行的主单击与拖拽在各自内部兄弟层处理，不在容器外包 onTapGesture / onDrag。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,11 +23,13 @@ struct ClipboardPanelView: View {
   @ObservedObject var viewModel: ClipboardPanelViewModel
   @FocusState private var searchFocused: Bool
   @ObservedObject private var monitor = ClipboardMonitor.shared
+  @ObservedObject private var stack = PasteQueueManager.shared
 
   var body: some View {
     VStack(spacing: 0) {
       header
       Divider().opacity(0.4)
+      smartTokenBar
       if !monitor.readAccess.canCapture {
         accessBanner
         Divider().opacity(0.4)
@@ -77,6 +80,23 @@ struct ClipboardPanelView: View {
   }
 
   // ============================================================
+  // MARK: - Smart token bar
+  // ============================================================
+
+  /// 搜索词末尾是未敲完的 `/令牌` 时，在顶栏下方列出可补全的令牌；点一下补全并回到搜索框。
+  @ViewBuilder
+  private var smartTokenBar: some View {
+    let suggestions = ClipSmartQueryParser.slashSuggestions(for: viewModel.queryText)
+    if !suggestions.isEmpty {
+      ClipSmartTokenBar(suggestions: suggestions) { token in
+        viewModel.queryText = ClipSmartQueryParser.applying(suggestion: token, to: viewModel.queryText)
+        searchFocused = true
+      }
+      Divider().opacity(0.4)
+    }
+  }
+
+  // ============================================================
   // MARK: - Header
   // ============================================================
 
@@ -97,6 +117,9 @@ struct ClipboardPanelView: View {
         help: viewModel.isSelectionActive ? L10n.ClipboardLibrary.exitMultiSelect : L10n.ClipboardLibrary.multiSelect,
         isOn: viewModel.isSelectionActive
       ) { viewModel.toggleSelectionMode() }
+      toolbarButton("square.stack.3d.up.fill", help: L10n.ClipboardLibrary.stackCollect, isOn: stack.isCollecting) {
+        viewModel.toggleLiveCollect()
+      }
       toolbarButton(
         viewModel.isPaused ? "play.fill" : "pause.fill",
         help: viewModel.isPaused ? L10n.ClipboardLibrary.resume : L10n.ClipboardLibrary.pause,
@@ -373,7 +396,7 @@ struct ClipboardPanelView: View {
       if let tag = viewModel.tagFilter {
         filterChip("#" + tag) { viewModel.tagFilter = nil }
       }
-      TextField(L10n.ClipboardLibrary.searchPlaceholder, text: $viewModel.queryText)
+      TextField(L10n.ClipboardLibrary.searchPlaceholderSmart, text: $viewModel.queryText)
         .textFieldStyle(.plain)
         .font(.system(size: 14))
         .focused($searchFocused)
@@ -500,6 +523,10 @@ struct ClipboardPanelView: View {
       .disabled(viewModel.flatItems.isEmpty)
       Button { viewModel.toggleFavoriteSelection() } label: {
         Label(L10n.ClipboardLibrary.favorite, systemImage: "star")
+      }
+      .disabled(count == 0)
+      Button { viewModel.addToPasteStack() } label: {
+        Label(L10n.ClipboardLibrary.stackAdd, systemImage: "square.stack.3d.up")
       }
       .disabled(count == 0)
       Button(role: .destructive) { viewModel.requestDelete() } label: {
@@ -666,67 +693,6 @@ private struct ClipConfirmDialog: View {
       .shadow(color: .black.opacity(0.28), radius: 18, y: 6)
     }
     .transition(.opacity)
-  }
-}
-
-// ============================================================
-// MARK: - Context menu
-// ============================================================
-
-private struct ClipItemContextMenu: View {
-  let item: ClipFeedItem
-  @ObservedObject var viewModel: ClipboardPanelViewModel
-
-  var body: some View {
-    let isSelected = viewModel.selectedIDs.contains(item.id)
-    let batchDeleteCount = (isSelected && viewModel.selectedIDs.count > 1) ? viewModel.selectedIDs.count : nil
-
-    Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
-    if ClipVisualStyle.isImage(item) {
-      Button(L10n.ClipboardLibrary.viewLarge) { viewModel.openLightbox(item) }
-    }
-    Button(L10n.ClipboardLibrary.pastePlain) { viewModel.activate(item, plainText: true) }
-    Divider()
-    Button(L10n.ClipboardLibrary.copy) { viewModel.copy(item) }
-    Button(L10n.ClipboardLibrary.copyPlain) { viewModel.copy(item, plainText: true) }
-    if ClipPasteService.plainText(of: item)?.isEmpty == false {
-      Menu(L10n.ClipboardLibrary.transform) {
-        ForEach(ClipTextTransform.allCases) { transform in
-          Button(transform.title) { viewModel.copy(item, transform: transform) }
-        }
-      }
-    }
-    Divider()
-    Button(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select) {
-      viewModel.toggleSelection(item)
-    }
-    Button(item.isFavorite ? L10n.ClipboardLibrary.unfavorite : L10n.ClipboardLibrary.favorite) {
-      viewModel.toggleFavorite(item)
-    }
-    if case .clip(let record) = item {
-      Button(L10n.ClipboardLibrary.editTags) { viewModel.tagEditorItem = item }
-      if record.kind == .image {
-        Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
-      }
-      if record.kind == .link {
-        Button(L10n.ClipboardLibrary.openLink) { viewModel.openLink(item) }
-      }
-      if !record.fileURLs.isEmpty {
-        Button(L10n.ClipboardLibrary.revealInFinder) { viewModel.reveal(item) }
-      }
-    }
-    if case .capture = item {
-      Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
-      Button(L10n.ClipboardLibrary.revealInFinder) { viewModel.reveal(item) }
-    }
-    Divider()
-    // 右键落在多选内时删整组（同 Finder），先确认。
-    Button(
-      batchDeleteCount.map(L10n.ClipboardLibrary.deleteCount) ?? L10n.ClipboardLibrary.delete,
-      role: .destructive
-    ) {
-      viewModel.requestDelete(item)
-    }
   }
 }
 

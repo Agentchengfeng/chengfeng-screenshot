@@ -4,7 +4,8 @@
 //
 //  [INPUT]: ClipPayloadStore（原样写回）；ClipboardHelper（截图/媒体/纯文本写剪贴板）；
 //           ClipLibraryStore（使用计数）；CoreGraphics 的 CGEvent（模拟 ⌘V）；AXIsProcessTrusted
-//  [OUTPUT]: ClipPasteService（copy / copyPlainText / copyTransformed / paste）
+//  [OUTPUT]: ClipPasteService（copy / copyPlainText / copyTransformed / paste / postCommandV / canPostKeystrokes / requestAccessibility）；
+//           ClipAIExport.swift 以 extension 追加 copyAIOptimizedImage / copyMarkdown
 //  [POS]: 面板里“复制 / 粘贴”动作的唯一出口。面板只描述意图，写剪贴板与模拟按键都在这里。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -91,7 +92,8 @@ enum ClipPasteService {
     }
   }
 
-  private static func postCommandV() {
+  /// 向前台 App 发送 ⌘V。粘贴栈的「粘贴下一项」直接调用，不经过面板隐藏的等待。
+  static func postCommandV() {
     let source = CGEventSource(stateID: .combinedSessionState)
     let key = CGKeyCode(kVK_ANSI_V)
     let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
@@ -102,7 +104,11 @@ enum ClipPasteService {
     up?.post(tap: .cgAnnotatedSessionEventTap)
   }
 
-  private static func requestAccessibility() {
+  /// 是否已有辅助功能权限。只读，不弹窗。
+  static var canPostKeystrokes: Bool { AXIsProcessTrusted() }
+
+  /// 弹出系统辅助功能授权询问。只在用户明确点击授权入口时调用。
+  static func requestAccessibility() {
     let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
     _ = AXIsProcessTrustedWithOptions(options)
   }
