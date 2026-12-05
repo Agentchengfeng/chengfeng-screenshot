@@ -1,9 +1,10 @@
-//
-//  QuickAccessPinWindowManager.swift
-//  Rockshot
-//
-//  Manages independent always-on-top pinned screenshot windows.
-//
+/**
+ * [INPUT]: 依赖 QuickAccessItem、QuickAccessPinWindowState、QuickAccessPinWindow、QuickAccessPinWindowView；
+ *          依赖 QuickAccessSuperPinController 协调穿透、贴边折叠与即时 OCR；依赖 QuickAccessPinWindowSizing 计算飞行与停靠几何。
+ * [OUTPUT]: 提供 QuickAccessPinWindowManager（全局钉图生命周期入口）。
+ * [POS]: 钉图模块的实例总管。外界只调它的 show / update / close，每个钉图窗口的飞行动画与超级钉图控制器封装在内部控制器中。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import QuartzCore
@@ -95,6 +96,7 @@ private final class QuickAccessPinWindowController {
   private let id: UUID
   private let state: QuickAccessPinWindowState
   private let window: QuickAccessPinWindow
+  private var superPin: QuickAccessSuperPinController?
   /// Fills the window, so the frame change AppKit performs on every `setFrame` lands here instead of
   /// on the view that holds the laid-out content.
   private let contentHost = NSView(frame: .zero)
@@ -149,9 +151,21 @@ private final class QuickAccessPinWindowController {
     state.onWindowResize = { [weak self] size, anchorFraction in
       self?.resize(to: size, preservingAnchorFraction: anchorFraction, animated: false)
     }
+    let superPin = QuickAccessSuperPinController(
+      window: window,
+      state: state,
+      onBeforeGeometryChange: { [weak self] in self?.completeFlight() }
+    )
+    self.superPin = superPin
     installContent()
     window.onEscapeRequested = { [weak self] in
       self?.handleUserClose()
+    }
+    window.onSuperPinCommand = { [weak superPin] command in
+      superPin?.perform(command) ?? false
+    }
+    window.onBackgroundDragBegan = { [weak superPin] in
+      superPin?.beginTrackingBackgroundDrag()
     }
   }
 
@@ -166,6 +180,10 @@ private final class QuickAccessPinWindowController {
   }
 
   func orderFront() {
+    if state.isCollapsed {
+      superPin?.expand()
+      return
+    }
     window.orderFrontRegardless()
     window.updateMousePassthrough()
   }
@@ -334,6 +352,13 @@ private final class QuickAccessPinWindowController {
     // A second close while a pin is already on its way out would land it and send it off again, which
     // is exactly the flicker a mashed Esc or a double click on the close button would show.
     guard !isLeaving else { return }
+    let wasCollapsed = state.isCollapsed
+    superPin?.teardown()
+    if wasCollapsed {
+      state.isCollapsed = false
+      window.close()
+      return
+    }
     completeFlight()
     flightLease = self
     guard let flight = makeFlight() else {
@@ -414,9 +439,12 @@ private final class QuickAccessPinWindowController {
       },
       onLockChanged: { [weak self] in
         self?.window.updateMousePassthrough()
+      },
+      onSuperPinCommand: { [weak self] command in
+        _ = self?.superPin?.perform(command)
       }
     )
-    let hostingView = NSHostingView(rootView: view)
+    let hostingView = QuickAccessEdgePeekHostingView(rootView: view)
     // This controller owns every frame the pin takes, so the host has no size to report to the
     // window. Left on, its constraint pass re-measures the root on every update and, while a flight
     // moves the container inside a larger window, keeps invalidating its own transform until AppKit
