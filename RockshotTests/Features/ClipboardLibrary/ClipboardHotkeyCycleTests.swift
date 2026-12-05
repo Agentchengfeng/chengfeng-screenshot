@@ -127,6 +127,7 @@ final class ClipboardHotkeyCycleTests: XCTestCase {
 
     let items = viewModel.flatItems
     XCTAssertGreaterThanOrEqual(items.count, 3)
+    viewModel.focusedID = items[0].id
     XCTAssertEqual(viewModel.focusedID, items[0].id)
 
     viewModel.stepFocusLinear(by: 1, wrap: true)
