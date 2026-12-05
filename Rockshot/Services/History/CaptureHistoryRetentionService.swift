@@ -75,10 +75,12 @@ final class CaptureHistoryRetentionService {
     )
 
     // Collect temp file paths before deleting records so we can clean them up afterward
+    let favoriteIDs = ClipLibraryStore.shared.favoriteCaptureIDs
     let tempPathsToDelete = Self.tempFilePathsForRecordsToDelete(
       in: recordsBeforeSweep,
       retentionDays: retentionDays,
-      maxCount: maxCount
+      maxCount: maxCount,
+      favoriteIDs: favoriteIDs
     )
     DiagnosticLogger.shared.log(
       .debug,
@@ -129,16 +131,18 @@ final class CaptureHistoryRetentionService {
     in allRecords: [CaptureHistoryRecord],
     retentionDays: Int,
     maxCount: Int,
+    favoriteIDs: Set<UUID> = [],
     now: Date = Date(),
     isTempFile: ((URL) -> Bool)? = nil
   ) -> [String] {
     let isTempFile = isTempFile ?? { TempCaptureManager.shared.isTempFile($0) }
     var pathsToDelete: [String] = []
+    let candidates = allRecords.filter { !favoriteIDs.contains($0.id) }
 
     // Find records older than retentionDays
     if retentionDays > 0 {
       let cutoff = now.addingTimeInterval(-TimeInterval(retentionDays * 24 * 60 * 60))
-      for record in allRecords where record.capturedAt < cutoff {
+      for record in candidates where record.capturedAt < cutoff {
         if isTempFile(record.fileURL) {
           pathsToDelete.append(record.filePath)
         }
@@ -148,7 +152,7 @@ final class CaptureHistoryRetentionService {
     // Find records that would be trimmed by maxCount
     if maxCount > 0, allRecords.count > maxCount {
       let excess = allRecords.count - maxCount
-      let oldestRecords = allRecords.suffix(excess)
+      let oldestRecords = candidates.suffix(excess)
       for record in oldestRecords {
         if isTempFile(record.fileURL), !pathsToDelete.contains(record.filePath) {
           pathsToDelete.append(record.filePath)

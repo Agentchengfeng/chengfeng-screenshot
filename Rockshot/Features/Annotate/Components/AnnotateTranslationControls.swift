@@ -34,13 +34,13 @@ struct QuickTranslationControl: View {
 
           coverMenu(selection.id, current: selection.block.cover)
 
-          iconButton("textformat.size.smaller", help: L10n.AnnotateTranslate.smallerText) {
+          iconButton("minus", help: L10n.AnnotateTranslate.smallerText) {
             state.setTranslationFontSize(id: selection.id, size: selection.item.properties.fontSize - 1)
           }
-          Text("\(Int(selection.item.properties.fontSize.rounded()))")
+          Text(verbatim: "\(Int(selection.item.properties.fontSize.rounded()))")
             .font(.system(size: 11, weight: .medium).monospacedDigit())
             .frame(minWidth: 18)
-          iconButton("textformat.size.larger", help: L10n.AnnotateTranslate.largerText) {
+          iconButton("plus", help: L10n.AnnotateTranslate.largerText) {
             state.setTranslationFontSize(id: selection.id, size: selection.item.properties.fontSize + 1)
           }
 

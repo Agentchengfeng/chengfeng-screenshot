@@ -2,7 +2,10 @@
 //  AnnotateCanvasView.swift
 //  Rockshot
 //
-//  Canvas view displaying the image with annotations
+//  [INPUT]: 依赖 AnnotateState、CanvasDrawingView、TextEditOverlay、AnnotateBackdropView 与缩放视口布局参数
+//  [OUTPUT]: 提供 AnnotateCanvasView 与 AnnotateCanvasViewportLayout（前景截图、背景衬垫、圆角裁剪与交互代理组装）
+//  [POS]: 标注编辑器的画布容器层，连接 SwiftUI 视口变换与 AppKit 绘制交互代理，保证预览圆角/阴影与导出同比例
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import SwiftUI
@@ -439,7 +442,7 @@ struct AnnotateCanvasView: View {
           agent: state.agent,
           scale: scale,
           canvasBounds: foregroundBounds,
-          cornerRadius: state.effectiveCornerRadius
+          cornerRadius: state.effectiveCornerRadius * scale
         )
         .frame(width: foregroundWidth, height: foregroundHeight)
         .clipped()
@@ -451,7 +454,7 @@ struct AnnotateCanvasView: View {
             state: state,
             scale: scale,
             canvasBounds: foregroundBounds,
-            cornerRadius: state.effectiveCornerRadius
+            cornerRadius: state.effectiveCornerRadius * scale
           )
           .frame(width: foregroundWidth, height: foregroundHeight)
           .clipped()
@@ -650,7 +653,7 @@ struct AnnotateCanvasView: View {
 
   @ViewBuilder
   private func sourceImageLayer(visibleBounds: CGRect, scale: CGFloat) -> some View {
-    let currentCornerRadius = state.effectiveCornerRadius
+    let currentCornerRadius = state.effectiveCornerRadius * scale
     let currentShadowIntensity = state.effectiveShadowIntensity
     let imageBounds = state.sourceImageBounds
     let imageOffset = displayOffset(for: imageBounds, in: visibleBounds, scale: scale)
@@ -700,9 +703,9 @@ struct AnnotateCanvasView: View {
         }
         .shadow(
           color: .black.opacity(hasBackdrop ? currentShadowIntensity : 0),
-          radius: AnnotateCanvasDefaults.shadowRadius,
-          x: AnnotateCanvasDefaults.shadowOffsetX,
-          y: AnnotateCanvasDefaults.shadowOffsetY
+          radius: AnnotateCanvasDefaults.shadowRadius * scale,
+          x: AnnotateCanvasDefaults.shadowOffsetX * scale,
+          y: AnnotateCanvasDefaults.shadowOffsetY * scale
         )
     }
   }

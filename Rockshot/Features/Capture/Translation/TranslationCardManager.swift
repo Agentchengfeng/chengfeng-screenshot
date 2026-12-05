@@ -331,7 +331,7 @@ final class TranslationCardWindow: NSWindow {
       switch event.charactersIgnoringModifiers?.lowercased() {
       case "c":
         if !hasTextSelection, onCopy?() == true { return true }
-      case "w":
+      case "w", "q":
         onCancel?()
         return true
       default:

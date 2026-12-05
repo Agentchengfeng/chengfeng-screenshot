@@ -7,7 +7,8 @@
 //           ClipboardHotkeyCycleState、Notification.Name.clipboardPanelWillShow / clipboardPanelDidShow
 //  [POS]: 剪贴板面板的窗口层。窗口层级设为最高可用浮层（.popUpMenu - 2 / 置顶 -1），始终盖住截图标注编辑窗、
 //         钉图窗与各类状态浮窗，并在唤出时通知选区行内标注让出 .screenSaver 层级，同时保持右键菜单与工具提示在最上层。
-//         支持类 Maccy 的按住/连按/方向键循环选定并松开修饰键即复制。键盘路由分三态：确认框（Esc 取消 / 回车确认 / 其余吞掉）、灯箱（左右换图）、主视图（多选态下 Esc 退出多选、空搜索词时单按 Delete 删除）；
+//         支持类 Maccy 的按住/连按/方向键循环选定并松开修饰键即复制；每次 show() 触发 reconcileDeletedFiles 清理磁盘已删条目。
+//         键盘路由分三态：确认框（Esc 取消 / 回车确认 / 其余吞掉）、灯箱（左右换图）、主视图（多选态下 Esc 退出多选、空搜索词时单按 Delete 删除）；
 //         ⌘ 组合键在 performKeyEquivalent 里先过路由，否则 ⌘A 被主菜单的「全选」吃掉。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -116,12 +117,15 @@ final class ClipboardPanelController {
     ) {
     case .openAndArm:
       show()
-      hotkeySession = ClipboardHotkeyCycleState(
+      let candidate = ClipboardHotkeyCycleState(
         requiredModifiers: requiredModifiers,
         keyCode: config.keyCode
       )
-      installHotkeyMonitors()
-      restartHotkeyRepeatTimer()
+      if candidate.modifiersStillHeld(NSEvent.modifierFlags) {
+        hotkeySession = candidate
+        installHotkeyMonitors()
+        restartHotkeyRepeatTimer()
+      }
     case .cycleNext:
       advanceHotkeyCycle()
       restartHotkeyRepeatTimer()
@@ -134,10 +138,11 @@ final class ClipboardPanelController {
     NotificationCenter.default.post(name: .clipboardPanelWillShow, object: nil)
     let panel = panel ?? makePanel()
     panel.updateWindowLevel(isPinned: viewModel.isPinned)
-    // 每次唤出都从“全部”和空搜索开始，避免上次的筛选让人以为没采集到。
+    // 每次唤出都从“全部”和空搜索开始，并同步已在外删除的文件与左侧计数。
     viewModel.category = .all
     viewModel.clearFilters()
     viewModel.clearSelection()
+    viewModel.reconcileDeletedFiles()
     panel.setFrame(ClipboardPanelGeometry.frame(saved: savedFrame, visible: mouseScreenVisibleFrame), display: true)
     panel.orderFrontRegardless()
     panel.makeKeyAndOrderFront(nil)
@@ -275,7 +280,10 @@ final class ClipboardPanelController {
     panel.contentView = ClipboardPanelResizeHandles.container(wrapping: host)
     panel.onFrameChangedByUser = { [weak self] frame in self?.savedFrame = frame }
     panel.onUserInteraction = { [weak self] in self?.cancelHotkeySession() }
-    panel.isHotkeySessionActive = { [weak self] in self?.hotkeySession != nil }
+    panel.isHotkeySessionActive = { [weak self] in
+      guard let session = self?.hotkeySession else { return false }
+      return session.modifiersStillHeld(NSEvent.modifierFlags)
+    }
     panel.onHotkeyArrowCycle = { [weak self] direction in self?.handleHotkeyArrowCycle(direction) }
     panel.onDidResignKey = { [weak self] in
       // 确认框是独立窗口，弹出时面板会失去 key，不能借此关面板；已隐藏时也不再触发激活重现。
@@ -439,6 +447,16 @@ final class ClipboardPanel: NSPanel {
     (fieldEditor?.selectedRange().length ?? 0) > 0
   }
 
+  private var fieldHasAllSelected: Bool {
+    guard let editor = fieldEditor else { return false }
+    let length = (editor.string as NSString).length
+    return length > 0 && editor.selectedRange().length == length
+  }
+
+  private var fieldHasMarkedText: Bool {
+    fieldEditor?.hasMarkedText() == true
+  }
+
   private static let digitKeyCodes: [UInt16] = [
     UInt16(kVK_ANSI_1), UInt16(kVK_ANSI_2), UInt16(kVK_ANSI_3), UInt16(kVK_ANSI_4), UInt16(kVK_ANSI_5),
     UInt16(kVK_ANSI_6), UInt16(kVK_ANSI_7), UInt16(kVK_ANSI_8), UInt16(kVK_ANSI_9),
@@ -471,6 +489,24 @@ final class ClipboardPanel: NSPanel {
       return true
     }
     if vm.lightboxItem != nil { return handleLightboxKey(event, flags: flags, vm: vm) }
+
+    // 浮窗级 ⌘Q / ⌘W / ⌘, 优先拦截：绝不因误按 ⌘Q 退出整个驻留应用，支持直接开设置。
+    if flags == .command {
+      switch Int(event.keyCode) {
+      case kVK_ANSI_Q, kVK_ANSI_W:
+        vm.closeRequests.send()
+        return true
+      case kVK_ANSI_Comma:
+        vm.closeRequests.send()
+        AppStatusBarController.shared.openPreferencesWindow()
+        return true
+      default:
+        break
+      }
+    }
+
+    // 中文输入法等组字态（hasMarkedText）下，回车选英文、方向键选词、Esc 取消拼音、Tab 切音调一律交给输入法。
+    if fieldHasMarkedText { return false }
 
     if vm.isHotkeyCycling || (isHotkeySessionActive?() == true) {
       switch Int(event.keyCode) {
@@ -522,10 +558,20 @@ final class ClipboardPanel: NSPanel {
     case kVK_ANSI_Y where flags == .command:
       vm.togglePreview(); return true
 
-    // 第一次 ⌘A 全选条目；已全选且搜索框有字时，再按一次交给输入框全选文字。
+    // 搜索框有文字且未处于卡片多选态时，第一次 ⌘A 先全选搜索词；搜索词已全选或处于多选态时全选卡片。
     case kVK_ANSI_A where flags == .command:
+      if !queryEmpty, !vm.isSelectionActive, fieldEditor != nil, !fieldHasAllSelected {
+        return false
+      }
       if !queryEmpty, vm.selectedIDs.count == vm.flatItems.count { return false }
       vm.selectAll(); return true
+
+    case kVK_ANSI_E where flags == .command:
+      if let item = vm.focusedItem, vm.canOpenInEditor(item) {
+        vm.openInEditor(item)
+        return true
+      }
+      return false
 
     case kVK_ANSI_C where flags == .command && !fieldHasSelection:
       vm.copy(); return true
@@ -565,7 +611,7 @@ final class ClipboardPanel: NSPanel {
     case kVK_Escape, kVK_Space: vm.lightboxItem = nil
     case kVK_Return, kVK_ANSI_KeypadEnter: vm.activate(vm.lightboxItem)
     case kVK_ANSI_C where flags == .command: vm.copy(vm.lightboxItem)
-    case kVK_ANSI_W where flags == .command: vm.lightboxItem = nil
+    case kVK_ANSI_W where flags == .command, kVK_ANSI_Q where flags == .command: vm.lightboxItem = nil
     default: return flags.contains(.command) ? false : true
     }
     return true

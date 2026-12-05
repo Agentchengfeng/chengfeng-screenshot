@@ -84,14 +84,15 @@ final class ClipPayloadStore: @unchecked Sendable {
     }
   }
 
-  /// 图片数据优先；其次是单个图片文件。
+  /// 单个图片文件优先读原文件（避免把 Finder 写入剪贴板的 512×512 文件图标当成原图）；否则读剪贴板图像字节。
   private func thumbnailSource(for snapshot: ClipboardSnapshot) -> CGImageSource? {
+    if let url = snapshot.fileURLs.first,
+       UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
+       let fileSource = CGImageSourceCreateWithURL(url as CFURL, nil) {
+      return fileSource
+    }
     if let rep = snapshot.items.first?.first(where: { ClipboardSnapshotReader.imageTypes.contains($0.type) }) {
       return CGImageSourceCreateWithData(rep.data as CFData, nil)
-    }
-    if let url = snapshot.fileURLs.first,
-       UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
-      return CGImageSourceCreateWithURL(url as CFURL, nil)
     }
     return nil
   }
@@ -143,8 +144,13 @@ final class ClipPayloadStore: @unchecked Sendable {
     }
   }
 
-  /// 第一张可解码的图片（预览、OCR 用）。
+  /// 第一张可解码的图片（预览、OCR 用）。若是图片文件剪贴，优先读取真实文件而非 Finder 图标。
   func loadImage(id: UUID, fallbackFileURL: URL? = nil) -> NSImage? {
+    if let fallbackFileURL,
+       UTType(filenameExtension: fallbackFileURL.pathExtension)?.conforms(to: .image) == true,
+       let fileImage = NSImage(contentsOf: fallbackFileURL) {
+      return fileImage
+    }
     for item in load(id: id) {
       for rep in item where ClipboardSnapshotReader.imageTypes.contains(rep.type) {
         if let image = NSImage(data: rep.data) { return image }
@@ -152,6 +158,33 @@ final class ClipPayloadStore: @unchecked Sendable {
     }
     if let fallbackFileURL { return NSImage(contentsOf: fallbackFileURL) }
     return nil
+  }
+
+  /// 为剪贴图片物化可供标注编辑器直接打开的本地文件 URL（已有磁盘图片直接复用，内存位图写入条目目录内 editor-source.png）。
+  func materializeEditorImageURL(id: UUID, fallbackFileURL: URL? = nil) -> URL? {
+    if let fallbackFileURL,
+       fileManager.fileExists(atPath: fallbackFileURL.path),
+       UTType(filenameExtension: fallbackFileURL.pathExtension)?.conforms(to: .image) == true {
+      return fallbackFileURL
+    }
+    let dir = directory(for: id)
+    let materializedURL = dir.appendingPathComponent("editor-source.png")
+    if fileManager.fileExists(atPath: materializedURL.path) {
+      return materializedURL
+    }
+    guard let image = loadImage(id: id, fallbackFileURL: fallbackFileURL),
+          let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+          let pngData = ImageEncoderSupport.encodePNG(cgImage)
+    else {
+      return nil
+    }
+    do {
+      try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+      try pngData.write(to: materializedURL, options: .atomic)
+      return materializedURL
+    } catch {
+      return nil
+    }
   }
 
   // ============================================================

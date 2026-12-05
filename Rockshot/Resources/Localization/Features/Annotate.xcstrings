@@ -3671,16 +3671,16 @@
       "comment" : "Annotate AI dock: button that opens the natural-language prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
           }
         },
         "es" : {
@@ -3743,16 +3743,16 @@
       "comment" : "Tooltip and shortcut name for the Annotate AI prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask AI"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask AI"
           }
         },
         "es" : {
@@ -3887,16 +3887,16 @@
       "comment" : "Button that leaves the AI prompt and returns to the AI tools",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
           }
         },
         "es" : {
@@ -3959,16 +3959,16 @@
       "comment" : "Number of changes an AI request made",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes: %lld"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Änderungen: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes: %lld"
           }
         },
         "es" : {
@@ -4031,16 +4031,16 @@
       "comment" : "Removes the selection chip from the AI prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear Selection"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auswahl aufheben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Selection"
           }
         },
         "es" : {
@@ -4751,16 +4751,16 @@
       "comment" : "Generic error when an AI request fails",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The AI request didn’t finish"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die KI-Anfrage wurde nicht abgeschlossen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI request didn’t finish"
           }
         },
         "es" : {
@@ -4823,16 +4823,16 @@
       "comment" : "Placeholder of the AI prompt field after a first request",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ask a follow-up…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nachfrage stellen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask a follow-up…"
           }
         },
         "es" : {
@@ -4967,16 +4967,16 @@
       "comment" : "Menu item that forgets earlier AI prompts in this window",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Conversation"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neue Unterhaltung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation"
           }
         },
         "es" : {
@@ -5039,16 +5039,16 @@
       "comment" : "AI request finished without changing anything",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No changes"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine Änderungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No changes"
           }
         },
         "es" : {
@@ -5111,16 +5111,16 @@
       "comment" : "Shown when no AI provider is available for the Annotate prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI isn’t set up yet"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI ist noch nicht eingerichtet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI isn’t set up yet"
           }
         },
         "es" : {
@@ -5183,16 +5183,16 @@
       "comment" : "Placeholder of the Annotate AI prompt field",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Describe what to annotate…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beschreiben, was markiert werden soll…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe what to annotate…"
           }
         },
         "es" : {
@@ -5255,16 +5255,16 @@
       "comment" : "Chip in the AI prompt: number of selected annotations the prompt applies to",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected: %lld"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ausgewählt: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected: %lld"
           }
         },
         "es" : {
@@ -5327,16 +5327,16 @@
       "comment" : "Button that sends the AI prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
           }
         },
         "es" : {
@@ -5399,16 +5399,16 @@
       "comment" : "Menu item that opens AI settings",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI Settings…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Einstellungen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Settings…"
           }
         },
         "es" : {
@@ -6407,16 +6407,16 @@
       "comment" : "Settings › AI agent CLI reasoning effort description",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Higher effort handles complex edits better, but replies slower."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mehr Aufwand bewältigt komplexe Bearbeitungen besser, antwortet aber langsamer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Higher effort handles complex edits better, but replies slower."
           }
         },
         "es" : {
@@ -6479,16 +6479,16 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "High"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
           }
         },
         "es" : {
@@ -6551,16 +6551,16 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Low"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niedrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
           }
         },
         "es" : {
@@ -6623,16 +6623,16 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Max"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maximal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max"
           }
         },
         "es" : {
@@ -6695,16 +6695,16 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medium"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
           }
         },
         "es" : {
@@ -6767,13 +6767,13 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minimal"
           }
         },
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minimal"
@@ -6839,16 +6839,16 @@
       "comment" : "OpenCode effort needs an explicit model",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a model to set its effort."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle ein Modell, um seinen Aufwand festzulegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a model to set its effort."
           }
         },
         "es" : {
@@ -6911,16 +6911,16 @@
       "comment" : "Settings › AI agent CLI row: reasoning effort",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reasoning effort"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Denkaufwand"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reasoning effort"
           }
         },
         "es" : {
@@ -6983,16 +6983,16 @@
       "comment" : "Reasoning effort level",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extra high"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sehr hoch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra high"
           }
         },
         "es" : {
@@ -7127,16 +7127,16 @@
       "comment" : "Settings › AI agent CLI location row description",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Found in your shell’s PATH unless you choose a file."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird im PATH deiner Shell gesucht, sofern du keine Datei auswählst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found in your shell’s PATH unless you choose a file."
           }
         },
         "es" : {
@@ -7199,16 +7199,16 @@
       "comment" : "Agent CLI model picker: type a model id",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Custom…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eigenes…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom…"
           }
         },
         "es" : {
@@ -7271,16 +7271,16 @@
       "comment" : "Placeholder of the custom agent CLI model field",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Model id, e.g. provider/model"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modell-ID, z. B. provider/model"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model id, e.g. provider/model"
           }
         },
         "es" : {
@@ -7343,16 +7343,16 @@
       "comment" : "Agent CLI model picker: use the CLI's own model",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI default"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "CLI-Standard"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI default"
           }
         },
         "es" : {
@@ -7487,16 +7487,16 @@
       "comment" : "Agent CLI model picker while the list loads",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading models…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelle werden geladen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading models…"
           }
         },
         "es" : {
@@ -7559,16 +7559,16 @@
       "comment" : "Agent CLI model picker: the CLI listed no models",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No models found"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine Modelle gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No models found"
           }
         },
         "es" : {
@@ -7631,16 +7631,16 @@
       "comment" : "Settings › AI agent CLI model picker description",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Models this CLI can use. CLI default follows its own settings."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelle, die diese CLI nutzen kann. „CLI-Standard“ folgt ihren eigenen Einstellungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models this CLI can use. CLI default follows its own settings."
           }
         },
         "es" : {
@@ -9863,16 +9863,16 @@
       "comment" : "Shortcut settings description for the Annotate AI prompt",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Describe what to annotate and let AI add it"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beschreiben, was markiert werden soll – die KI fügt es hinzu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe what to annotate and let AI add it"
           }
         },
         "es" : {
@@ -9935,16 +9935,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arranging layers…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ebenen werden angeordnet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arranging layers…"
           }
         },
         "es" : {
@@ -10007,16 +10007,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adding an arrow…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pfeil wird hinzugefügt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding an arrow…"
           }
         },
         "es" : {
@@ -10079,16 +10079,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blurring…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird unkenntlich gemacht…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blurring…"
           }
         },
         "es" : {
@@ -10151,16 +10151,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drawing a box…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rahmen wird gezeichnet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawing a box…"
           }
         },
         "es" : {
@@ -10223,16 +10223,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Styling the canvas…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leinwand wird gestaltet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styling the canvas…"
           }
         },
         "es" : {
@@ -10367,16 +10367,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Numbering steps…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schritte werden nummeriert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbering steps…"
           }
         },
         "es" : {
@@ -10439,16 +10439,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Removing annotations…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anmerkungen werden entfernt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing annotations…"
           }
         },
         "es" : {
@@ -10511,16 +10511,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editing annotations…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anmerkungen werden bearbeitet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing annotations…"
           }
         },
         "es" : {
@@ -10583,16 +10583,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Looking for text…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text wird gesucht…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for text…"
           }
         },
         "es" : {
@@ -10655,16 +10655,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlighting…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird hervorgehoben…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlighting…"
           }
         },
         "es" : {
@@ -10727,16 +10727,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drawing a line…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linie wird gezeichnet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawing a line…"
           }
         },
         "es" : {
@@ -10799,16 +10799,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circling…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird eingekreist…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circling…"
           }
         },
         "es" : {
@@ -10871,16 +10871,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading the screenshot…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bildschirmfoto wird gelesen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the screenshot…"
           }
         },
         "es" : {
@@ -10943,16 +10943,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adding a spotlight…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spotlight wird hinzugefügt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding a spotlight…"
           }
         },
         "es" : {
@@ -11087,16 +11087,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Writing a note…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notiz wird geschrieben…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing a note…"
           }
         },
         "es" : {
@@ -11144,7 +11144,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在写注释…"
+            "value" : "正在添加标注…"
           }
         },
         "zh-Hant" : {
@@ -11159,16 +11159,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thinking…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Denkt nach…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thinking…"
           }
         },
         "es" : {
@@ -11231,16 +11231,16 @@
       "comment" : "AI working status",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adding a watermark…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wasserzeichen wird hinzugefügt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding a watermark…"
           }
         },
         "es" : {
@@ -11303,16 +11303,16 @@
       "comment" : "Button that stops the running AI request",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stoppen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
           }
         },
         "es" : {
@@ -11375,16 +11375,16 @@
       "comment" : "Result after the user stopped an AI request",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stopped"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gestoppt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
           }
         },
         "es" : {
@@ -14225,22 +14225,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polarlicht"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aurora"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "极光"
+            "value" : "Aurora"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "極光"
+            "value" : "Aurore"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זוהר"
           }
         },
         "ja" : {
@@ -14255,24 +14267,6 @@
             "value" : "오로라"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polarlicht"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurore"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aurora"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14285,10 +14279,16 @@
             "value" : "Cực quang"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "זוהר"
+            "value" : "极光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "極光"
           }
         }
       }
@@ -14297,22 +14297,34 @@
       "comment" : "Backdrop preset that derives colors from the screenshot",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auto"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自动配色"
+            "value" : "Automático"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自動配色"
+            "value" : "Auto"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אוטומטי"
           }
         },
         "ja" : {
@@ -14327,24 +14339,6 @@
             "value" : "자동"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automático"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14357,10 +14351,16 @@
             "value" : "Tự động"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אוטומטי"
+            "value" : "自动配色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動配色"
           }
         }
       }
@@ -14369,22 +14369,34 @@
       "comment" : "Tooltip for the Auto-balance toggle",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleicht die Ränder um den Inhalt aus und erweitert die Randfarbe"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Evens out the margins around the content and extends the screenshot’s own edge color"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让内容四周留白一致，用截图边缘的底色无缝拓展"
+            "value" : "Iguala los márgenes alrededor del contenido y extiende el color del borde"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "讓內容四周留白一致，用截圖邊緣的底色無縫延展"
+            "value" : "Égalise les marges autour du contenu et prolonge la couleur du bord"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משווה את השוליים סביב התוכן ומרחיב את צבע השוליים"
           }
         },
         "ja" : {
@@ -14399,24 +14411,6 @@
             "value" : "콘텐츠 주변 여백을 고르게 하고 가장자리 색으로 확장합니다"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gleicht die Ränder um den Inhalt aus und erweitert die Randfarbe"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Égalise les marges autour du contenu et prolonge la couleur du bord"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iguala los márgenes alrededor del contenido y extiende el color del borde"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14429,10 +14423,16 @@
             "value" : "Cân bằng lề quanh nội dung và mở rộng màu viền ảnh"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "משווה את השוליים סביב התוכן ומרחיב את צבע השוליים"
+            "value" : "让内容四周留白一致，用截图边缘的底色无缝拓展"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓內容四周留白一致，用截圖邊緣的底色無縫延展"
           }
         }
       }
@@ -14441,22 +14441,34 @@
       "comment" : "Tooltip for the Auto backdrop",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farben aus dem Screenshot"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colors picked from your screenshot"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从截图中取色生成背景"
+            "value" : "Colores tomados de la captura"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從截圖中取色生成背景"
+            "value" : "Couleurs tirées de la capture"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צבעים מצילום המסך"
           }
         },
         "ja" : {
@@ -14471,24 +14483,6 @@
             "value" : "스크린샷에서 색상 추출"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Farben aus dem Screenshot"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couleurs tirées de la capture"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colores tomados de la captura"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14501,10 +14495,16 @@
             "value" : "Lấy màu từ ảnh chụp"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "צבעים מצילום המסך"
+            "value" : "从截图中取色生成背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從截圖中取色生成背景"
           }
         }
       }
@@ -14513,22 +14513,34 @@
       "comment" : "Toolbar tooltip for the beautify panel: backdrop, frame, padding, shadow and corners",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschönern: Hintergrund, Rahmen & Schatten"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beautify: Background, Frame & Shadow"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "美化：加背景、画框与阴影"
+            "value" : "Embellecer: fondo, marco y sombra"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "美化：加背景、畫框與陰影"
+            "value" : "Embellir : arrière-plan, cadre et ombre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ייפוי: רקע, מסגרת וצל"
           }
         },
         "ja" : {
@@ -14543,24 +14555,6 @@
             "value" : "꾸미기: 배경, 프레임, 그림자"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verschönern: Hintergrund, Rahmen & Schatten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Embellir : arrière-plan, cadre et ombre"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Embellecer: fondo, marco y sombra"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14573,10 +14567,16 @@
             "value" : "Làm đẹp: nền, khung và bóng"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ייפוי: רקע, מסגרת וצל"
+            "value" : "美化：加背景、画框与阴影"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美化：加背景、畫框與陰影"
           }
         }
       }
@@ -14585,22 +14585,34 @@
       "comment" : "Sidebar header for the backdrop grid",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergründe"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backgrounds"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "背景"
+            "value" : "Fondos"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "背景"
+            "value" : "Arrière-plans"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רקעים"
           }
         },
         "ja" : {
@@ -14615,24 +14627,6 @@
             "value" : "배경"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hintergründe"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrière-plans"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fondos"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14645,10 +14639,16 @@
             "value" : "Nền"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "רקעים"
+            "value" : "背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景"
           }
         }
       }
@@ -14657,22 +14657,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blüte"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloom"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "花开"
+            "value" : "Floración"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "花開"
+            "value" : "Floraison"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פריחה"
           }
         },
         "ja" : {
@@ -14687,24 +14699,6 @@
             "value" : "꽃"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blüte"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Floraison"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Floración"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14717,10 +14711,16 @@
             "value" : "Nở hoa"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "פריחה"
+            "value" : "花开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花開"
           }
         }
       }
@@ -14729,22 +14729,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gezeiten"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tide"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "潮汐"
+            "value" : "Marea"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "潮汐"
+            "value" : "Marée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גאות"
           }
         },
         "ja" : {
@@ -14759,24 +14771,6 @@
             "value" : "조수"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gezeiten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marea"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14789,10 +14783,16 @@
             "value" : "Thủy triều"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "גאות"
+            "value" : "潮汐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮汐"
           }
         }
       }
@@ -14801,22 +14801,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indigo"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indigo"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "靛蓝"
+            "value" : "Índigo"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "靛藍"
+            "value" : "Indigo"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אינדיגו"
           }
         },
         "ja" : {
@@ -14831,24 +14843,6 @@
             "value" : "인디고"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indigo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indigo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Índigo"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14861,10 +14855,16 @@
             "value" : "Chàm"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אינדיגו"
+            "value" : "靛蓝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靛藍"
           }
         }
       }
@@ -14873,22 +14873,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zitrus"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Citrus"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "柑橘"
+            "value" : "Cítrico"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "柑橘"
+            "value" : "Agrumes"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הדרים"
           }
         },
         "ja" : {
@@ -14903,24 +14915,6 @@
             "value" : "시트러스"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zitrus"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agrumes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cítrico"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14933,10 +14927,16 @@
             "value" : "Cam chanh"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הדרים"
+            "value" : "柑橘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柑橘"
           }
         }
       }
@@ -14945,22 +14945,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Himmel"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sky"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "晴空"
+            "value" : "Cielo"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "晴空"
+            "value" : "Ciel"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שמיים"
           }
         },
         "ja" : {
@@ -14975,24 +14987,6 @@
             "value" : "하늘"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Himmel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cielo"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15005,10 +14999,16 @@
             "value" : "Bầu trời"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמיים"
+            "value" : "晴空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晴空"
           }
         }
       }
@@ -15017,22 +15017,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dämmerung"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dusk"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "黄昏"
+            "value" : "Atardecer"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "黃昏"
+            "value" : "Crépuscule"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דמדומים"
           }
         },
         "ja" : {
@@ -15047,24 +15059,6 @@
             "value" : "황혼"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dämmerung"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crépuscule"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atardecer"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15077,10 +15071,16 @@
             "value" : "Hoàng hôn"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "דמדומים"
+            "value" : "黄昏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黃昏"
           }
         }
       }
@@ -15089,22 +15089,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glut"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ember"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余烬"
+            "value" : "Brasa"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "餘燼"
+            "value" : "Braise"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גחלת"
           }
         },
         "ja" : {
@@ -15119,24 +15131,6 @@
             "value" : "잉걸불"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glut"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Braise"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brasa"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15149,10 +15143,16 @@
             "value" : "Than hồng"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "גחלת"
+            "value" : "余烬"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餘燼"
           }
         }
       }
@@ -15161,22 +15161,34 @@
       "comment" : "Sidebar label for the screenshot frame picker",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rahmen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frame"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "边框"
+            "value" : "Marco"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "邊框"
+            "value" : "Cadre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מסגרת"
           }
         },
         "ja" : {
@@ -15191,24 +15203,6 @@
             "value" : "프레임"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rahmen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cadre"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marco"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15221,10 +15215,16 @@
             "value" : "Khung"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מסגרת"
+            "value" : "边框"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邊框"
           }
         }
       }
@@ -15233,22 +15233,34 @@
       "comment" : "Frame style: translucent light rim around the screenshot",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glas"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glass"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "玻璃"
+            "value" : "Cristal"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "玻璃"
+            "value" : "Verre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זכוכית"
           }
         },
         "ja" : {
@@ -15263,24 +15275,6 @@
             "value" : "유리"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verre"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cristal"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15293,10 +15287,16 @@
             "value" : "Kính"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "זכוכית"
+            "value" : "玻璃"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玻璃"
           }
         }
       }
@@ -15305,22 +15305,34 @@
       "comment" : "Frame style: thin dark outline around the screenshot",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haarlinie"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hairline"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "细线"
+            "value" : "Línea fina"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "細線"
+            "value" : "Filet"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קו דק"
           }
         },
         "ja" : {
@@ -15335,24 +15347,6 @@
             "value" : "가는 선"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haarlinie"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Línea fina"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15365,10 +15359,16 @@
             "value" : "Viền mảnh"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "קו דק"
+            "value" : "细线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "細線"
           }
         }
       }
@@ -15377,22 +15377,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gletscher"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glacier"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "冰川"
+            "value" : "Glaciar"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "冰川"
+            "value" : "Glacier"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קרחון"
           }
         },
         "ja" : {
@@ -15407,24 +15419,6 @@
             "value" : "빙하"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gletscher"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glacier"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glaciar"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15437,10 +15431,16 @@
             "value" : "Sông băng"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "קרחון"
+            "value" : "冰川"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冰川"
           }
         }
       }
@@ -15449,22 +15449,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graphit"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Graphite"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "石墨"
+            "value" : "Grafito"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "石墨"
+            "value" : "Graphite"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גרפיט"
           }
         },
         "ja" : {
@@ -15479,24 +15491,6 @@
             "value" : "그래파이트"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graphit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graphite"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grafito"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15509,10 +15503,16 @@
             "value" : "Than chì"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "גרפיט"
+            "value" : "石墨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "石墨"
           }
         }
       }
@@ -15521,22 +15521,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeresschaum"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seafoam"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "海沫"
+            "value" : "Espuma"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "海沫"
+            "value" : "Écume"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קצף ים"
           }
         },
         "ja" : {
@@ -15551,24 +15563,6 @@
             "value" : "바다 거품"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meeresschaum"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écume"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espuma"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15581,10 +15575,16 @@
             "value" : "Bọt biển"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "קצף ים"
+            "value" : "海沫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海沫"
           }
         }
       }
@@ -15593,22 +15593,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagune"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lagoon"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "泻湖"
+            "value" : "Laguna"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "瀉湖"
+            "value" : "Lagon"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לגונה"
           }
         },
         "ja" : {
@@ -15623,24 +15635,6 @@
             "value" : "석호"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lagune"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lagon"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laguna"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15653,10 +15647,16 @@
             "value" : "Đầm phá"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לגונה"
+            "value" : "泻湖"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瀉湖"
           }
         }
       }
@@ -15665,22 +15665,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiese"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meadow"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "草地"
+            "value" : "Pradera"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "草地"
+            "value" : "Prairie"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אחו"
           }
         },
         "ja" : {
@@ -15695,24 +15707,6 @@
             "value" : "초원"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wiese"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prairie"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pradera"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15725,10 +15719,16 @@
             "value" : "Đồng cỏ"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אחו"
+            "value" : "草地"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "草地"
           }
         }
       }
@@ -15737,22 +15737,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitternacht"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Midnight"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "午夜"
+            "value" : "Medianoche"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "午夜"
+            "value" : "Minuit"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חצות"
           }
         },
         "ja" : {
@@ -15767,24 +15779,6 @@
             "value" : "자정"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mitternacht"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minuit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medianoche"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15797,10 +15791,16 @@
             "value" : "Nửa đêm"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חצות"
+            "value" : "午夜"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午夜"
           }
         }
       }
@@ -15809,22 +15809,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunst"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mist"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "薄雾"
+            "value" : "Neblina"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "薄霧"
+            "value" : "Brume"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ערפל"
           }
         },
         "ja" : {
@@ -15839,24 +15851,6 @@
             "value" : "안개"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dunst"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brume"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neblina"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15869,10 +15863,16 @@
             "value" : "Sương mù"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ערפל"
+            "value" : "薄雾"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "薄霧"
           }
         }
       }
@@ -15881,22 +15881,34 @@
       "comment" : "Disclosure in the background panel that reveals inset, frame, alignment and ratio",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Optionen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "More options"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更多选项"
+            "value" : "Más opciones"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更多選項"
+            "value" : "Plus d’options"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשרויות נוספות"
           }
         },
         "ja" : {
@@ -15911,24 +15923,6 @@
             "value" : "추가 옵션"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weitere Optionen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus d’options"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más opciones"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15941,10 +15935,16 @@
             "value" : "Tùy chọn khác"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אפשרויות נוספות"
+            "value" : "更多选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多選項"
           }
         }
       }
@@ -15953,22 +15953,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nebel"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nebula"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "星云"
+            "value" : "Nebulosa"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "星雲"
+            "value" : "Nébuleuse"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ערפילית"
           }
         },
         "ja" : {
@@ -15983,24 +15995,6 @@
             "value" : "성운"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nebel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nébuleuse"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nebulosa"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16013,10 +16007,16 @@
             "value" : "Tinh vân"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ערפילית"
+            "value" : "星云"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星雲"
           }
         }
       }
@@ -16025,22 +16025,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozean"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocean"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "深海"
+            "value" : "Océano"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "深海"
+            "value" : "Océan"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אוקיינוס"
           }
         },
         "ja" : {
@@ -16055,24 +16067,6 @@
             "value" : "심해"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ozean"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Océan"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Océano"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16085,10 +16079,16 @@
             "value" : "Đại dương"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אוקיינוס"
+            "value" : "深海"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深海"
           }
         }
       }
@@ -16097,22 +16097,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flamme"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flame"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "火焰"
+            "value" : "Llama"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "火焰"
+            "value" : "Flamme"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להבה"
           }
         },
         "ja" : {
@@ -16127,24 +16139,6 @@
             "value" : "불꽃"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flamme"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flamme"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llama"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16157,10 +16151,16 @@
             "value" : "Ngọn lửa"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "להבה"
+            "value" : "火焰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "火焰"
           }
         }
       }
@@ -16169,22 +16169,34 @@
       "comment" : "Slider in the background panel: corner radius of the whole backdrop frame",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundecken"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backdrop Corners"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外框圆角"
+            "value" : "Esquinas del fondo"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外框圓角"
+            "value" : "Coins du fond"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פינות הרקע"
           }
         },
         "ja" : {
@@ -16199,24 +16211,6 @@
             "value" : "배경 모서리"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hintergrundecken"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coins du fond"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esquinas del fondo"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16229,10 +16223,16 @@
             "value" : "Bo góc nền"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "פינות הרקע"
+            "value" : "外框圆角"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外框圓角"
           }
         }
       }
@@ -16241,22 +16241,34 @@
       "comment" : "Checkbox under Backdrop Corners: radius follows the screenshot corners and padding",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Screenshot"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Match screenshot"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟随截图"
+            "value" : "Igual que la captura"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟隨截圖"
+            "value" : "Suivre la capture"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לפי צילום המסך"
           }
         },
         "ja" : {
@@ -16271,24 +16283,6 @@
             "value" : "스크린샷에 맞춤"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie Screenshot"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suivre la capture"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Igual que la captura"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16301,10 +16295,16 @@
             "value" : "Theo ảnh chụp"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לפי צילום המסך"
+            "value" : "跟随截图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨截圖"
           }
         }
       }
@@ -16313,22 +16313,34 @@
       "comment" : "Tooltip of the Match screenshot checkbox for backdrop corners",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hält den Hintergrund konzentrisch zum Screenshot. JPEG füllt die Ecken weiß."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keeps the backdrop concentric with the screenshot. JPEG fills the cut corners with white."
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外框与截图同心。JPEG 不支持透明，切掉的角会填成白色。"
+            "value" : "Mantiene el fondo concéntrico con la captura. En JPEG las esquinas se rellenan de blanco."
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外框與截圖同心。JPEG 不支援透明，切掉的角會填成白色。"
+            "value" : "Garde le fond concentrique à la capture. En JPEG, les coins coupés sont remplis de blanc."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שומר על הרקע במרכז משותף עם הצילום. ב-JPEG הפינות החתוכות ימולאו בלבן."
           }
         },
         "ja" : {
@@ -16343,24 +16355,6 @@
             "value" : "배경을 스크린샷과 동심으로 유지합니다. JPEG는 잘린 모서리를 흰색으로 채웁니다."
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hält den Hintergrund konzentrisch zum Screenshot. JPEG füllt die Ecken weiß."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Garde le fond concentrique à la capture. En JPEG, les coins coupés sont remplis de blanc."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantiene el fondo concéntrico con la captura. En JPEG las esquinas se rellenan de blanco."
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16373,10 +16367,16 @@
             "value" : "Giữ nền đồng tâm với ảnh chụp. JPEG tô trắng các góc bị cắt."
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שומר על הרקע במרכז משותף עם הצילום. ב-JPEG הפינות החתוכות ימולאו בלבן."
+            "value" : "外框与截图同心。JPEG 不支持透明，切掉的角会填成白色。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外框與截圖同心。JPEG 不支援透明，切掉的角會填成白色。"
           }
         }
       }
@@ -16385,22 +16385,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papier"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paper"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "纸张"
+            "value" : "Papel"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "紙張"
+            "value" : "Papier"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נייר"
           }
         },
         "ja" : {
@@ -16415,24 +16427,6 @@
             "value" : "종이"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Papier"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Papier"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Papel"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16445,10 +16439,16 @@
             "value" : "Giấy"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "נייר"
+            "value" : "纸张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紙張"
           }
         }
       }
@@ -16457,22 +16457,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koralle"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coral"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "珊瑚"
+            "value" : "Coral"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "珊瑚"
+            "value" : "Corail"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אלמוג"
           }
         },
         "ja" : {
@@ -16487,24 +16499,6 @@
             "value" : "코랄"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Koralle"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corail"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coral"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16517,10 +16511,16 @@
             "value" : "San hô"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אלמוג"
+            "value" : "珊瑚"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "珊瑚"
           }
         }
       }
@@ -16529,22 +16529,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orchidee"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orchid"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "兰紫"
+            "value" : "Orquídea"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "蘭紫"
+            "value" : "Orchidée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סחלב"
           }
         },
         "ja" : {
@@ -16559,24 +16571,6 @@
             "value" : "난초"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orchidee"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orchidée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orquídea"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16589,10 +16583,16 @@
             "value" : "Phong lan"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "סחלב"
+            "value" : "兰紫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蘭紫"
           }
         }
       }
@@ -16601,22 +16601,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosenwasser"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rosewater"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "玫瑰露"
+            "value" : "Agua de rosas"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "玫瑰露"
+            "value" : "Eau de rose"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מי ורדים"
           }
         },
         "ja" : {
@@ -16631,24 +16643,6 @@
             "value" : "장미수"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rosenwasser"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eau de rose"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agua de rosas"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16661,10 +16655,16 @@
             "value" : "Nước hoa hồng"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מי ורדים"
+            "value" : "玫瑰露"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玫瑰露"
           }
         }
       }
@@ -16673,22 +16673,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sand"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sand"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "细沙"
+            "value" : "Arena"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "細沙"
+            "value" : "Sable"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חול"
           }
         },
         "ja" : {
@@ -16703,24 +16715,6 @@
             "value" : "모래"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sand"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sable"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arena"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16733,10 +16727,16 @@
             "value" : "Cát"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חול"
+            "value" : "细沙"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "細沙"
           }
         }
       }
@@ -16745,22 +16745,34 @@
       "comment" : "Button that collapses the backdrop grid",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show less"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起"
+            "value" : "Ver menos"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起"
+            "value" : "Moins"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצג פחות"
           }
         },
         "ja" : {
@@ -16775,24 +16787,6 @@
             "value" : "접기"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weniger"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moins"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver menos"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16805,10 +16799,16 @@
             "value" : "Thu gọn"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הצג פחות"
+            "value" : "收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
           }
         }
       }
@@ -16817,22 +16817,34 @@
       "comment" : "Button that expands the backdrop grid",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show more"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示更多"
+            "value" : "Ver más"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示更多"
+            "value" : "Plus"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצג עוד"
           }
         },
         "ja" : {
@@ -16847,24 +16859,6 @@
             "value" : "더 보기"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehr"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver más"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16877,10 +16871,16 @@
             "value" : "Xem thêm"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הצג עוד"
+            "value" : "显示更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示更多"
           }
         }
       }
@@ -16889,22 +16889,34 @@
       "comment" : "Background source segment: generated gradients",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gradient"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "渐变"
+            "value" : "Degradado"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "漸層"
+            "value" : "Dégradé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מעבר צבע"
           }
         },
         "ja" : {
@@ -16919,24 +16931,6 @@
             "value" : "그라데이션"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verlauf"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dégradé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Degradado"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -16949,10 +16943,16 @@
             "value" : "Chuyển màu"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מעבר צבע"
+            "value" : "渐变"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "漸層"
           }
         }
       }
@@ -16961,22 +16961,34 @@
       "comment" : "Background source segment: a single solid color",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfarbig"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solid"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "纯色"
+            "value" : "Sólido"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "純色"
+            "value" : "Uni"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אחיד"
           }
         },
         "ja" : {
@@ -16991,24 +17003,6 @@
             "value" : "단색"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einfarbig"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uni"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sólido"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17021,10 +17015,16 @@
             "value" : "Đơn sắc"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אחיד"
+            "value" : "纯色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "純色"
           }
         }
       }
@@ -17033,22 +17033,34 @@
       "comment" : "Background source segment: wallpaper images",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundbild"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wallpaper"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "壁纸"
+            "value" : "Fondo de pantalla"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "桌布"
+            "value" : "Fond d’écran"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טפט"
           }
         },
         "ja" : {
@@ -17063,24 +17075,6 @@
             "value" : "배경화면"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hintergrundbild"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fond d’écran"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fondo de pantalla"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17093,10 +17087,16 @@
             "value" : "Hình nền"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "טפט"
+            "value" : "壁纸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌布"
           }
         }
       }
@@ -17105,22 +17105,34 @@
       "comment" : "Backdrop preset name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonnenaufgang"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sunrise"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日出"
+            "value" : "Amanecer"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日出"
+            "value" : "Aube"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זריחה"
           }
         },
         "ja" : {
@@ -17135,24 +17147,6 @@
             "value" : "일출"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sonnenaufgang"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aube"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amanecer"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17165,10 +17159,16 @@
             "value" : "Bình minh"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "זריחה"
+            "value" : "日出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日出"
           }
         }
       }
@@ -18949,6 +18949,38 @@
         }
       }
     },
+    "annotate.curvedLeft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curved Left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向左弯曲"
+          }
+        }
+      }
+    },
+    "annotate.curvedRight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curved Right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向右弯曲"
+          }
+        }
+      }
+    },
     "annotate.cut-out" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19577,7 +19609,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "带注释的图像"
+            "value" : "已标注图片"
           }
         },
         "zh-Hant" : {
@@ -20287,7 +20319,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将其拖动到另一个应用程序以共享带注释的图像"
+            "value" : "拖动已标注图片到其他应用"
           }
         },
         "zh-Hant" : {
@@ -25329,6 +25361,22 @@
         }
       }
     },
+    "annotate.rotate-custom-angle-help" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Rotation Angle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义旋转角度"
+          }
+        }
+      }
+    },
     "annotate.rotate-left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25396,6 +25444,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "向左旋轉 90°"
+          }
+        }
+      }
+    },
+    "annotate.rotate-ninety-help" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate 90° Clockwise"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顺时针旋转 90°"
           }
         }
       }
@@ -32611,16 +32675,16 @@
       "comment" : "Annotate action that detects text on the image and places a translation over it",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto Translate"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatisch übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto Translate"
           }
         },
         "es" : {
@@ -32683,16 +32747,16 @@
       "comment" : "Auto Translate found that all text is already in the target language",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The text is already in the target language."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Text ist bereits in der Zielsprache."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text is already in the target language."
           }
         },
         "es" : {
@@ -32755,16 +32819,16 @@
       "comment" : "Menu item and shortcut name: drag over part of the image to translate only that text",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Translate Area…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bereich übersetzen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate Area…"
           }
         },
         "es" : {
@@ -32827,16 +32891,16 @@
       "comment" : "Shortcut settings description for Annotate Translate Area",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drag over part of the image to translate only the text there"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Über einen Bildbereich ziehen, um nur den Text dort zu übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag over part of the image to translate only the text there"
           }
         },
         "es" : {
@@ -32899,16 +32963,16 @@
       "comment" : "Hint shown while waiting for the user to drag the area to translate; argument is the target language",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drag over the text to translate into %@"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Über den Text ziehen, um ihn ins %@ zu übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag over the text to translate into %@"
           }
         },
         "es" : {
@@ -32971,16 +33035,16 @@
       "comment" : "Toggle bold text for a translation",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bold"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bold"
           }
         },
         "es" : {
@@ -33043,16 +33107,16 @@
       "comment" : "Menu item that leaves Translate Area without translating",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel Area Selection"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bereichsauswahl abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Area Selection"
           }
         },
         "es" : {
@@ -33115,16 +33179,16 @@
       "comment" : "Hint under the Auto Translate status telling the user how to cancel",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esc to cancel"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esc zum Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc to cancel"
           }
         },
         "es" : {
@@ -33187,16 +33251,16 @@
       "comment" : "How the original text under a translation is hidden",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cover"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abdeckung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover"
           }
         },
         "es" : {
@@ -33259,16 +33323,16 @@
       "comment" : "Color of the cover behind a translation",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cover"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abdeckung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover"
           }
         },
         "es" : {
@@ -33331,16 +33395,16 @@
       "comment" : "Cover style: blurred background",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frosted"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Milchglas"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frosted"
           }
         },
         "es" : {
@@ -33403,16 +33467,16 @@
       "comment" : "Cover style: no cover",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
           }
         },
         "es" : {
@@ -33475,16 +33539,16 @@
       "comment" : "Cover style: flat color",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solid"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deckend"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solid"
           }
         },
         "es" : {
@@ -33691,16 +33755,16 @@
       "comment" : "Button that opens the editor for the selected translation",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit Translation"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übersetzung bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Translation"
           }
         },
         "es" : {
@@ -33835,16 +33899,16 @@
       "comment" : "Auto Translate menu: current engine is Apple Translation",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Translation, on this Mac"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Übersetzen, auf diesem Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Translation, on this Mac"
           }
         },
         "es" : {
@@ -33907,16 +33971,16 @@
       "comment" : "Auto Translate menu: current engine is a custom endpoint",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (text is sent to this endpoint)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (Text wird an diesen Endpunkt gesendet)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (text is sent to this endpoint)"
           }
         },
         "es" : {
@@ -33979,16 +34043,16 @@
       "comment" : "Button that re-fits the translation's text size to its box",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fit Text"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text einpassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit Text"
           }
         },
         "es" : {
@@ -34051,16 +34115,16 @@
       "comment" : "Auto Translate could not read the image",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The image can’t be read for translation."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Bild kann für die Übersetzung nicht gelesen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image can’t be read for translation."
           }
         },
         "es" : {
@@ -34123,16 +34187,16 @@
       "comment" : "Toggle: whether translations are drawn into saved, copied and shared images",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Include Translations in Export"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übersetzungen beim Export einbeziehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include Translations in Export"
           }
         },
         "es" : {
@@ -34195,16 +34259,16 @@
       "comment" : "Increase a translation's text size",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Larger Text"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Größerer Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larger Text"
           }
         },
         "es" : {
@@ -34267,16 +34331,16 @@
       "comment" : "Settings note explaining how Annotate Auto Translate uses the translation settings",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto Translate in Annotate (⌘⇧T) uses these settings. It always finds text positions on this Mac, even when OCR uses a custom endpoint."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatisch übersetzen in Annotate (⌘⇧T) verwendet diese Einstellungen. Textpositionen werden immer auf diesem Mac ermittelt, auch wenn OCR einen eigenen Endpunkt nutzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto Translate in Annotate (⌘⇧T) uses these settings. It always finds text positions on this Mac, even when OCR uses a custom endpoint."
           }
         },
         "es" : {
@@ -34339,16 +34403,16 @@
       "comment" : "Auto Translate found no translatable text",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No text to translate was found on this image."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auf diesem Bild wurde kein zu übersetzender Text gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No text to translate was found on this image."
           }
         },
         "es" : {
@@ -34411,16 +34475,16 @@
       "comment" : "Badge shown when translations are excluded from exported images",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not in export"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht im Export"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in export"
           }
         },
         "es" : {
@@ -34555,13 +34619,13 @@
       "comment" : "Label above the source text in the translation editor",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Original"
           }
         },
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Original"
@@ -34627,16 +34691,16 @@
       "comment" : "Hint telling the user to hold Option to temporarily hide translations",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold ⌥ to see the original"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥ gedrückt halten, um das Original zu sehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold ⌥ to see the original"
           }
         },
         "es" : {
@@ -34699,16 +34763,16 @@
       "comment" : "Auto Translate status while text is being detected on the image",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading text…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text wird gelesen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading text…"
           }
         },
         "es" : {
@@ -34771,16 +34835,16 @@
       "comment" : "Menu item that removes all Auto Translate overlays",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Translations"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übersetzungen entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Translations"
           }
         },
         "es" : {
@@ -34843,16 +34907,16 @@
       "comment" : "Shortcut settings description for Annotate Auto Translate",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detect text on the image and place a translation over it"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text im Bild erkennen und die Übersetzung darüberlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detect text on the image and place a translation over it"
           }
         },
         "es" : {
@@ -34915,16 +34979,16 @@
       "comment" : "Press-and-hold button that temporarily hides translations",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Original"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Original zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Original"
           }
         },
         "es" : {
@@ -34987,16 +35051,16 @@
       "comment" : "Decrease a translation's text size",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Smaller Text"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kleinerer Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller Text"
           }
         },
         "es" : {
@@ -35059,16 +35123,16 @@
       "comment" : "Auto Translate result: number of translated text blocks and the target language",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Translated %d blocks into %@"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%d Blöcke ins %@ übersetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translated %d blocks into %@"
           }
         },
         "es" : {
@@ -35131,13 +35195,13 @@
       "comment" : "Color of the translated text",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text"
           }
         },
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text"
@@ -35203,16 +35267,16 @@
       "comment" : "Quick properties group and editor title for a selected translation",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Translation"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übersetzung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translation"
           }
         },
         "es" : {
@@ -35275,16 +35339,16 @@
       "comment" : "Button in the Translate Area hint that translates the whole image instead",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whole Image"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ganzes Bild"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole Image"
           }
         },
         "es" : {
@@ -35347,16 +35411,16 @@
       "comment" : "Menu item: detect and translate all text on the image",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Translate Whole Image"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ganzes Bild übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate Whole Image"
           }
         },
         "es" : {

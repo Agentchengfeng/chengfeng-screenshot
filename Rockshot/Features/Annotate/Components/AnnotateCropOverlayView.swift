@@ -335,11 +335,11 @@ struct CropDimensionLabel: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      Text("\(width)")
+      Text(verbatim: "\(width)")
         .fontWeight(.medium)
       Text("×")
         .foregroundColor(.secondary)
-      Text("\(height)")
+      Text(verbatim: "\(height)")
         .fontWeight(.medium)
     }
     .font(.system(size: 11, weight: .regular, design: .monospaced))

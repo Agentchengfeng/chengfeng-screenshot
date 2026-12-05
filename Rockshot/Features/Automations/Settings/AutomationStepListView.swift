@@ -211,11 +211,10 @@ private struct AutomationStepRow: View {
   var body: some View {
     HStack(spacing: 6) {
       if isInSkipRange {
-        // Bracket: this step only runs when the condition above holds.
-        Capsule()
-          .fill(Color.accentColor.opacity(0.6))
-          .frame(width: 3)
-          .padding(.vertical, 2)
+        Circle()
+          .fill(Color.accentColor.opacity(0.65))
+          .frame(width: 5, height: 5)
+          .padding(.leading, 4)
           .accessibilityHidden(true)
       }
       content

@@ -63,7 +63,7 @@ struct ClipboardSettingsView: View {
         SettingRow(title: L10n.ClipboardLibrary.prefsOCR, description: L10n.ClipboardLibrary.prefsOCRHint) {
           Toggle("", isOn: $recognizeText).labelsHidden()
         }
-        SettingRow(title: L10n.ClipboardLibrary.prefsIncludeCaptures, description: L10n.ClipboardLibrary.openActionDescription) {
+        SettingRow(title: L10n.ClipboardLibrary.prefsIncludeCaptures, description: nil) {
           Toggle("", isOn: $includeCaptures).labelsHidden()
         }
       }

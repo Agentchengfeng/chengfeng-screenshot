@@ -44,6 +44,17 @@ final class CaptureHistoryStore: ObservableObject {
     startObservation()
   }
 
+  init(databasePoolProvider: () throws -> DatabasePool) {
+    do {
+      dbPool = try databasePoolProvider()
+    } catch {
+      dbPool = nil
+      logger.error("Capture history disabled; database unavailable: \(error.localizedDescription)")
+      DiagnosticLogger.shared.logError(.history, error, "Capture history database unavailable")
+    }
+    startObservation()
+  }
+
   // MARK: - Reactive Observation
 
   /// Observe all records ordered by capturedAt desc.
@@ -227,6 +238,7 @@ final class CaptureHistoryStore: ObservableObject {
       }
 
       if count > 0 {
+        refreshRecords()
         logger.info("Removed history record for file: \(filePath)")
         DiagnosticLogger.shared.log(
           .info,
@@ -262,6 +274,7 @@ final class CaptureHistoryStore: ObservableObject {
       try dbPool.write { db in
         _ = try CaptureHistoryRecord.deleteAll(db)
       }
+      refreshRecords()
 
       // Clean up thumbnail files
       for path in thumbnailPaths {
@@ -485,12 +498,24 @@ final class CaptureHistoryStore: ObservableObject {
     let cutoff = Date().addingTimeInterval(-TimeInterval(days * 24 * 60 * 60))
 
     do {
-      let count = try dbPool.write { db in
-        try CaptureHistoryRecord
+      let count = try dbPool.write { db -> Int in
+        if try db.tableExists("captureFavorite") {
+          try db.execute(
+            sql: """
+              DELETE FROM captureHistoryRecord
+              WHERE capturedAt < ?
+                AND id NOT IN (SELECT captureID FROM captureFavorite)
+              """,
+            arguments: [cutoff]
+          )
+          return db.changesCount
+        }
+        return try CaptureHistoryRecord
           .filter(Column("capturedAt") < cutoff)
           .deleteAll(db)
       }
       if count > 0 {
+        refreshRecords()
         logger.info("Removed \(count) record(s) older than \(days) days")
         DiagnosticLogger.shared.log(
           .info,
@@ -525,7 +550,20 @@ final class CaptureHistoryStore: ObservableObject {
       let excess = total - maxCount
 
       let idsToDelete: [UUID] = try dbPool.read { db in
-        try CaptureHistoryRecord
+        if try db.tableExists("captureFavorite") {
+          let rows = try CaptureHistoryRecord.fetchAll(
+            db,
+            sql: """
+              SELECT * FROM captureHistoryRecord
+              WHERE id NOT IN (SELECT captureID FROM captureFavorite)
+              ORDER BY capturedAt ASC
+              LIMIT ?
+              """,
+            arguments: [excess]
+          )
+          return rows.map(\.id)
+        }
+        return try CaptureHistoryRecord
           .order(Column("capturedAt").asc)
           .limit(excess)
           .fetchAll(db)
@@ -536,6 +574,9 @@ final class CaptureHistoryStore: ObservableObject {
         for id in idsToDelete {
           _ = try CaptureHistoryRecord.deleteOne(db, id: id)
         }
+      }
+      if !idsToDelete.isEmpty {
+        refreshRecords()
       }
 
       logger.info("Trimmed \(idsToDelete.count) oldest record(s) to stay within max count \(maxCount)")

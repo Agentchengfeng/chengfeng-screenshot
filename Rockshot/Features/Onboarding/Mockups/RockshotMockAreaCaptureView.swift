@@ -125,7 +125,7 @@ struct RockshotMockAreaCaptureView: View {
 
   private var dimensionBadge: some View {
     HStack(spacing: 2) {
-      Text("\(Int(Self.selectionSize.width * max(0.1, selectionProgress))) × \(Int(Self.selectionSize.height * max(0.1, selectionProgress)))")
+      Text(verbatim: "\(Int(Self.selectionSize.width * max(0.1, selectionProgress))) × \(Int(Self.selectionSize.height * max(0.1, selectionProgress)))")
         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
         .lineLimit(1)
 

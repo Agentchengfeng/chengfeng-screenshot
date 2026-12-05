@@ -194,7 +194,7 @@ enum QuickAccessActionKind: String, CaseIterable, Codable, Hashable, Identifiabl
     case .pinToScreen:
       return "pin"
     case .optimize:
-      return "wand.and.stars"
+      return "lucide.sliders-horizontal"
     case .collapseToEdge:
       return "arrow.right.to.line"
     case .beautify:

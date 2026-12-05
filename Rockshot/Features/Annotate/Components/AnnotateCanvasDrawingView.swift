@@ -108,7 +108,13 @@ final class CanvasInteractionProxyNSView: NSView {
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
-    interactionTarget(at: point) == nil ? nil : self
+    if interactionTarget(at: point) != nil {
+      return self
+    }
+    if bridge?.drawingCanvas?.hasDismissableCanvasFocus == true {
+      return self
+    }
+    return nil
   }
 
   override func updateTrackingAreas() {
@@ -127,7 +133,10 @@ final class CanvasInteractionProxyNSView: NSView {
   }
 
   override func mouseDown(with event: NSEvent) {
-    guard let target = interactionTarget(at: convert(event.locationInWindow, from: nil)) else {
+    let localPoint = convert(event.locationInWindow, from: nil)
+    guard let target = interactionTarget(at: localPoint) else {
+      dragTarget = nil
+      bridge?.drawingCanvas?.handleOutsideCanvasClick()
       return
     }
     dragTarget = target
@@ -145,8 +154,11 @@ final class CanvasInteractionProxyNSView: NSView {
 
   override func menu(for event: NSEvent) -> NSMenu? {
     // Right-click acts on what is under the pointer, like Finder and Keynote.
+    let localPoint = convert(event.locationInWindow, from: nil)
     let canvas = bridge?.drawingCanvas
-    canvas?.selectAnnotationForContextMenu(event)
+    if interactionTarget(at: localPoint) === canvas {
+      canvas?.selectAnnotationForContextMenu(event)
+    }
 
     // The proxy becomes the AppKit hit view, but the SwiftUI context menu is
     // installed on an ancestor. Preserve the normal responder-chain lookup
@@ -1213,10 +1225,36 @@ final class DrawingCanvasNSView: NSView {
 
   // MARK: - Mouse Events
 
+  var hasDismissableCanvasFocus: Bool {
+    state.editingTextAnnotationId != nil || state.hasSelectedAnnotations || state.translationEditorID != nil
+  }
+
+  func handleOutsideCanvasClick() {
+    let wasEditingText = state.editingTextAnnotationId != nil
+    window?.makeFirstResponder(self)
+    state.endExternalCombineDrop()
+    if wasEditingText {
+      state.commitTextEditing(selectsCommittedText: true)
+    } else {
+      state.deselectAnnotation()
+      state.translationEditorID = nil
+    }
+    invalidateDrawing()
+  }
+
   override func mouseDown(with event: NSEvent) {
+    let wasEditingText = state.editingTextAnnotationId != nil
     window?.makeFirstResponder(self)
     // Safety net: no drop or drag is in flight on a fresh press.
     state.endExternalCombineDrop()
+    if wasEditingText {
+      // Capture `wasEditingText` before `makeFirstResponder(self)` resigns the inline NSTextView
+      // (which synchronously clears `editingTextAnnotationId` in `textDidEndEditing`), so the
+      // committed text stays selected in move/scale/rotate mode instead of falling through to `.draw`.
+      state.commitTextEditing(selectsCommittedText: true)
+      invalidateDrawing()
+      return
+    }
     state.beginCanvasGesture()
     state.isCanvasPointerActive = true
     let displayPoint = convert(event.locationInWindow, from: nil)
@@ -1382,6 +1420,7 @@ final class DrawingCanvasNSView: NSView {
     }
 
     // Start drawing for other tools (in image coordinates)
+    state.onToolActivated?(state.selectedTool)
     isDrawing = true
     measureHoverItem = nil
     magnifierHoverItem = nil

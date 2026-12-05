@@ -1007,9 +1007,8 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
 
     context.interpolationQuality = .medium
 
-    if exactSideTracker.exactLeadingWidth > 0 || exactSideTracker.exactTrailingWidth > 0,
-       let merged = mergedImage() {
-      context.draw(merged, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
+    if let cachedMergedImage {
+      context.draw(cachedMergedImage, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
       return context.makeImage()
     }
 
@@ -1041,7 +1040,87 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       destinationRow += slice.rowCount
     }
 
+    // 侧边栏直接按目标缩略尺寸在轻量 CGContext 内覆绘，避免每帧分配数百 MB 的全尺寸 mergedImage。
+    if outputHeight > baseRaster.height {
+      let last = lastRaster ?? baseRaster
+      let leading = exactSideTracker.exactLeadingWidth
+      let trailing = exactSideTracker.exactTrailingWidth
+      if leading > 0 {
+        drawPreviewStaticSidebarBand(
+          in: context,
+          baseRaster: baseRaster,
+          lastRaster: last,
+          xStart: 0,
+          xEnd: leading,
+          targetWidth: targetWidth,
+          targetHeight: targetHeight
+        )
+      }
+      if trailing > 0 {
+        drawPreviewStaticSidebarBand(
+          in: context,
+          baseRaster: baseRaster,
+          lastRaster: last,
+          xStart: max(0, baseRaster.width - trailing),
+          xEnd: baseRaster.width,
+          targetWidth: targetWidth,
+          targetHeight: targetHeight
+        )
+      }
+    }
+
     return context.makeImage()
+  }
+
+  private func drawPreviewStaticSidebarBand(
+    in context: CGContext,
+    baseRaster: RasterImage,
+    lastRaster: RasterImage,
+    xStart: Int,
+    xEnd: Int,
+    targetWidth: Int,
+    targetHeight: Int
+  ) {
+    guard xEnd > xStart, baseRaster.width > 0, outputHeight > 0 else { return }
+    let xMinFrac = CGFloat(xStart) / CGFloat(baseRaster.width)
+    let xMaxFrac = CGFloat(xEnd) / CGFloat(baseRaster.width)
+    let dstX = CGFloat(targetWidth) * xMinFrac
+    let dstW = max(1, CGFloat(targetWidth) * (xMaxFrac - xMinFrac))
+
+    let topRows = max(0, min(baseRaster.height - footerHeight, outputHeight))
+    let bottomRows = max(0, min(footerHeight, lastRaster.height))
+
+    // 中间延伸纯色背景填充
+    let ySample = min(max(headerHeight, 0), max(0, baseRaster.height - 1))
+    let xSample = min(max(xStart + (xEnd - xStart) / 2, 0), max(0, baseRaster.width - 1))
+    let sampleIdx = ySample * baseRaster.bytesPerRow + xSample * 4
+    if sampleIdx + 3 < baseRaster.pixels.count {
+      let r = CGFloat(baseRaster.pixels[sampleIdx]) / 255.0
+      let g = CGFloat(baseRaster.pixels[sampleIdx + 1]) / 255.0
+      let b = CGFloat(baseRaster.pixels[sampleIdx + 2]) / 255.0
+      let a = CGFloat(baseRaster.pixels[sampleIdx + 3]) / 255.0
+      context.setFillColor(red: r, green: g, blue: b, alpha: a)
+      context.fill(CGRect(x: dstX, y: 0, width: dstW, height: CGFloat(targetHeight)))
+    }
+
+    if topRows > 0,
+       let topImage = baseRaster.makeCroppedCGImage(xStart: xStart, xEnd: xEnd, startRow: 0, rowCount: topRows) {
+      let topBottomFrac = CGFloat(topRows) / CGFloat(outputHeight)
+      let dstY = CGFloat(targetHeight) * (1 - topBottomFrac)
+      let dstH = max(1, CGFloat(targetHeight) - dstY)
+      context.draw(topImage, in: CGRect(x: dstX, y: dstY, width: dstW, height: dstH))
+    }
+
+    if bottomRows > 0,
+       let bottomImage = lastRaster.makeCroppedCGImage(
+         xStart: xStart,
+         xEnd: xEnd,
+         startRow: lastRaster.height - bottomRows,
+         rowCount: bottomRows
+       ) {
+      let bottomH = max(1, CGFloat(targetHeight) * (CGFloat(bottomRows) / CGFloat(outputHeight)))
+      context.draw(bottomImage, in: CGRect(x: dstX, y: 0, width: dstW, height: bottomH))
+    }
   }
 
   private func currentUpdate(

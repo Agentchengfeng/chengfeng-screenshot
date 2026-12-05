@@ -51,7 +51,7 @@ struct BackdropSwatchButton: View {
       AnnotateBackdropView(spec: spec)
         .overlay(alignment: .bottomTrailing) {
           if preset == .auto {
-            Image(systemName: "sparkles")
+            Image(systemName: "sun.max")
               .font(.system(size: 9, weight: .semibold))
               .foregroundStyle(.white)
               .padding(3)

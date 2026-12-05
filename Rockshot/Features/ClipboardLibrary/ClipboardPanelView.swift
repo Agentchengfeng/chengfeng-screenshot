@@ -705,6 +705,9 @@ private struct ClipItemContextMenu: View {
     }
     if case .clip(let record) = item {
       Button(L10n.ClipboardLibrary.editTags) { viewModel.tagEditorItem = item }
+      if record.kind == .image {
+        Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
+      }
       if record.kind == .link {
         Button(L10n.ClipboardLibrary.openLink) { viewModel.openLink(item) }
       }

@@ -145,7 +145,7 @@ struct VideoEditorToolbarView: View {
       ) {
         state.toggleVideoInfoSidebar()
       }
-      .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut("i", modifiers: []) : nil)
+      .keyboardShortcut("i", modifiers: [.command])
       .tip(state.isVideoInfoSidebarVisible ? L10n.VideoEditor.hideVideoInfoHint : L10n.VideoEditor.showVideoInfoHint)
       .popover(isPresented: $state.isVideoInfoSidebarVisible, arrowEdge: .bottom) {
         VideoDetailsSidebarView(state: state)

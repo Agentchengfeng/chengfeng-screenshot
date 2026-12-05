@@ -26,15 +26,11 @@ struct AnnotateSidebarSnapshot: Equatable {
   let isBlurredBackgroundEnabled: Bool
   let blurredBackgroundEffect: BlurredBackgroundEffect
   let padding: CGFloat
-  let previewPadding: CGFloat?
   let inset: CGFloat
-  let previewInset: CGFloat?
   let autoBalance: Bool
   let frameStyle: CanvasFrameStyle
   let shadowIntensity: CGFloat
-  let previewShadowIntensity: CGFloat?
   let cornerRadius: CGFloat
-  let previewCornerRadius: CGFloat?
   let outerCornerRadius: CGFloat?
   let resolvedOuterCornerRadius: CGFloat
   let imageAlignment: ImageAlignment
@@ -61,17 +57,19 @@ struct AnnotateSidebarSnapshot: Equatable {
     isBlurredBackgroundEnabled = state.isBlurredBackgroundEnabled
     blurredBackgroundEffect = state.blurredBackgroundEffect
     padding = state.padding
-    previewPadding = state.previewPadding
     inset = state.inset
-    previewInset = state.previewInset
     autoBalance = state.autoBalance
     frameStyle = state.frameStyle
     shadowIntensity = state.shadowIntensity
-    previewShadowIntensity = state.previewShadowIntensity
     cornerRadius = state.cornerRadius
-    previewCornerRadius = state.previewCornerRadius
     outerCornerRadius = state.outerCornerRadius
-    resolvedOuterCornerRadius = state.resolvedOuterCornerRadius
+    resolvedOuterCornerRadius = (state.backgroundStyle != .none && !state.isCombineMode)
+      ? AnnotateOuterCorner.resolved(
+          manual: state.outerCornerRadius,
+          innerRadius: state.cornerRadius,
+          padding: state.padding
+        )
+      : 0
     imageAlignment = state.imageAlignment
     aspectRatio = state.aspectRatio
     aspectRatioOrientation = state.aspectRatioOrientation

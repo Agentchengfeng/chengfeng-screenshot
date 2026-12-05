@@ -650,7 +650,6 @@ struct AnnotateQuickPropertiesBar: View {
         Circle()
           .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
       )
-      .tip(title)
       .accessibilityLabel(title)
   }
 }
@@ -1437,8 +1436,7 @@ private struct QuickTextFontSizeControl: View {
   var body: some View {
     QuickPropertiesGroup(title: L10n.Common.size, spacing: groupSpacing) {
       HStack(spacing: 6) {
-        Image(systemName: "textformat.size")
-          .font(.system(size: 10))
+        GlyphView(name: "lucide.type", pointSize: 11, weight: .medium)
           .foregroundColor(.secondary)
 
         Slider(value: $value.stepped(by: 1, in: 12 ... 72), in: 12 ... 72)

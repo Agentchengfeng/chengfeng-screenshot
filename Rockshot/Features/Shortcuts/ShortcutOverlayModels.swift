@@ -108,7 +108,7 @@ enum ShortcutOverlayContentBuilder {
           let shortcut = videoEditor.shortcut(for: kind)
           return ShortcutOverlayItem(
             id: "video-editor-action-\(kind.rawValue)",
-            icon: "sparkles",
+            icon: "cpu",
             title: kind.displayName,
             subtitle: L10n.ShortcutOverlay.insideVideoEditor,
             isEnabled: videoEditor.isActionShortcutEnabled(for: kind),
@@ -268,7 +268,7 @@ enum ShortcutOverlayContentBuilder {
     case .translateArea:
       return (L10n.AnnotateTranslate.translateArea, "text.viewfinder")
     case .aiPrompt:
-      return (L10n.AnnotateAI.askHelp, "sparkles")
+      return (L10n.AnnotateAI.askHelp, "cpu")
     }
   }
 

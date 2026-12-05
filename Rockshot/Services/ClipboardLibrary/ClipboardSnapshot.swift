@@ -11,6 +11,7 @@
 
 import AppKit
 import CryptoKit
+import ImageIO
 import UniformTypeIdentifiers
 
 // ============================================================
@@ -131,7 +132,14 @@ enum ClipboardSnapshotReader {
     let hasImageData = !allTypes.isDisjoint(with: imageTypes)
 
     var imageSize: CGSize?
-    if hasImageData,
+    if let firstFile = fileURLs.first,
+       UTType(filenameExtension: firstFile.pathExtension)?.conforms(to: .image) == true,
+       let source = CGImageSourceCreateWithURL(firstFile as CFURL, nil),
+       let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+       let width = props[kCGImagePropertyPixelWidth] as? CGFloat,
+       let height = props[kCGImagePropertyPixelHeight] as? CGFloat {
+      imageSize = CGSize(width: width, height: height)
+    } else if hasImageData,
        let rep = items.first?.first(where: { imageTypes.contains($0.type) }),
        let image = NSBitmapImageRep(data: rep.data) {
       imageSize = CGSize(width: image.pixelsWide, height: image.pixelsHigh)

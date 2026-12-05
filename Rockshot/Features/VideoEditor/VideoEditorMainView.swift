@@ -156,7 +156,7 @@ struct VideoEditorMainView: View {
       // The AI prompt shortcut (configurable, default ⌘K) is matched by VideoEditorWindow.
       editingShortcuts
         .disabled(isAuthoringLocked)
-        .disabled(!aiChrome.allowsPlainKeyShortcuts)
+        .disabled(!allowsPlainKeyEditingShortcuts)
     }
     .disabled(state.isExporting)
     .overlay {
@@ -237,6 +237,10 @@ struct VideoEditorMainView: View {
         withTransaction(instant) { parksAIPanel = true }
       }
     }
+  }
+
+  private var allowsPlainKeyEditingShortcuts: Bool {
+    aiChrome.allowsPlainKeyShortcuts && !state.isRenamingFile
   }
 
   /// Plain-key editing shortcuts (Z for video zoom, S split, Delete, I, O, ⌘=, ⌘-, ⌘0).

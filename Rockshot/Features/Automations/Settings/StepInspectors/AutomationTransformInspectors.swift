@@ -140,7 +140,7 @@ struct GIFInspector: View {
       }
       Picker(L10n.Automations.gifWidthLabel, selection: $config.maxWidth) {
         ForEach(AutomationGIFConfig.widthOptions, id: \.self) { width in
-          Text("\(width) px").tag(width)
+          Text(verbatim: "\(width) px").tag(width)
         }
       }
     }

@@ -142,17 +142,8 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
   // MARK: - NSWindowDelegate
 
   func windowWillClose(_ notification: Notification) {
-    // Check if any visible normal windows remain
-    let visibleWindows = NSApp.windows.filter { win in
-      win.isVisible &&
-      win !== self.window &&
-      win.className != "NSStatusBarWindow" &&
-      win.level == .normal
-    }
-
-    // If no normal windows remain, revert back to accessory (menu bar only) mode
-    if visibleWindows.isEmpty && didElevateActivationPolicy {
-      NSApp.setActivationPolicy(.accessory)
+    NSApp.revertActivationPolicyToAccessoryIfNeeded(excluding: self.window)
+    if NSApp.activationPolicy() == .accessory {
       didElevateActivationPolicy = false
       DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored to accessory after preferences closed")
     }

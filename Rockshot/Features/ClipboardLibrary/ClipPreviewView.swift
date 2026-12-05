@@ -9,6 +9,8 @@
 //
 
 import AppKit
+import AVFoundation
+import AVKit
 import SwiftUI
 
 // ============================================================
@@ -99,7 +101,9 @@ struct ClipPreviewView: View {
   private var content: some View {
     switch item {
     case .capture(let record, _, _):
-      if let image = NSImage(contentsOf: record.fileURL) {
+      if record.captureType == .video, record.fileExists {
+        ClipInlineVideoPreview(url: record.fileURL)
+      } else if let image = NSImage(contentsOf: record.fileURL) {
         fittedImage(image)
       }
     case .clip(let record):
@@ -176,6 +180,31 @@ struct ClipPreviewView: View {
         .keyboardShortcut(.defaultAction)
     }
     .controlSize(.small)
+  }
+}
+
+private struct ClipInlineVideoPreview: View {
+  let url: URL
+  @State private var player: AVPlayer?
+
+  var body: some View {
+    Group {
+      if let player {
+        VideoPlayer(player: player)
+      } else {
+        Color.black.opacity(0.15)
+      }
+    }
+    .frame(maxWidth: .infinity, minHeight: 240, maxHeight: 320)
+    .clipShape(Radius.rect(Radius.card))
+    .onAppear {
+      if player == nil {
+        player = AVPlayer(url: url)
+      }
+    }
+    .onDisappear {
+      player?.pause()
+    }
   }
 }
 

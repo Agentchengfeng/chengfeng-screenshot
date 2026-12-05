@@ -129,6 +129,11 @@ final class HistoryFloatingPanel: NSPanel {
 
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
+    if (event.keyCode == 12 || event.keyCode == 13) && flags == .command {
+      HistoryFloatingManager.shared.hide()
+      return true
+    }
+
     if event.keyCode == 8 && flags == .command {
       if isTextInputActive {
         return super.performKeyEquivalent(with: event)

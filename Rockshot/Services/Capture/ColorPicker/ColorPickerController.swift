@@ -47,9 +47,7 @@ final class ColorPickerController {
     setsCursorHidden: Bool = true
   ) {
     let copy = copyToPasteboard ?? { value in
-      let pasteboard = NSPasteboard.general
-      pasteboard.clearContents()
-      pasteboard.setString(value, forType: .string)
+      ClipboardHelper.copyText(value)
     }
     self.makeCapture = makeCapture ?? { ColorPickerScreenCapture() }
     self.copyToPasteboard = copy

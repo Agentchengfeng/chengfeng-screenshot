@@ -2,7 +2,10 @@
 //  TextEditOverlay.swift
 //  Rockshot
 //
-//  SwiftUI overlay for inline text annotation editing
+//  [INPUT]: 依赖 AnnotateState、CanvasInteractionBridge 与 AppKit NSTextView
+//  [OUTPUT]: 提供 TextEditOverlay（画布行内文本输入层，失焦或 ⌘Return 提交后默认保持文本选中）
+//  [POS]: 标注画布的即时文字编辑浮层，与 DrawingCanvasNSView 共享焦点与提交契约
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -130,7 +133,7 @@ struct TextEditOverlay: View {
   private func commitEdit(id: UUID) {
     if state.editingTextAnnotationId == id {
       state.updateAnnotationText(id: id, text: editingText)
-      state.commitTextEditing()
+      state.commitTextEditing(selectsCommittedText: true)
     }
   }
 
@@ -382,6 +385,9 @@ private struct InlineAnnotationTextEditor: NSViewRepresentable {
       let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       if (event.keyCode == 36 || event.keyCode == 76), flags == .command {
         onCommit?()
+        if let canvas = interactionBridge?.drawingCanvas {
+          window?.makeFirstResponder(canvas)
+        }
         return
       }
       if event.keyCode == 53 {

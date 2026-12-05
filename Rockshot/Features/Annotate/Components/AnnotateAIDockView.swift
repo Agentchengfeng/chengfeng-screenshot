@@ -937,7 +937,7 @@ enum AnnotateAIDockProviderMenu {
     menu.addItem(.separator())
 
     var choices: [(title: String, symbol: String, logo: String?, value: AgentProviderSelection)] = [
-      (L10n.AnnotateAI.automatic, "sparkles", nil, .automatic),
+      (L10n.AnnotateAI.automatic, "cpu", nil, .automatic),
     ]
     if showsAppleIntelligence ?? AnnotateAgentAppleIntelligence.isAvailable || selection == .appleIntelligence {
       choices.append(("Apple Intelligence", "apple.intelligence", nil, .appleIntelligence))

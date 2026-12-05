@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import GRDB
 import XCTest
 @testable import Rockshot
 
@@ -272,6 +273,40 @@ final class CaptureHistoryStoreTests: XCTestCase {
     XCTAssertTrue(ids.contains(r2.id))
     XCTAssertTrue(ids.contains(r3.id))
     XCTAssertFalse(ids.contains(r1.id))
+  }
+
+  func testRemoveOlderThanAndTrimToMaxCount_protectFavoritedCapturesInCaptureHistoryRecordTable() throws {
+    let dbPool = try DatabaseManager.shared().dbPool
+    let favOld = makeRecord(capturedAt: Date().addingTimeInterval(-86400 * 10))
+    let unfavOld = makeRecord(capturedAt: Date().addingTimeInterval(-86400 * 10))
+    let recent = makeRecord(capturedAt: Date())
+
+    CaptureHistoryStore.shared.add(favOld)
+    CaptureHistoryStore.shared.add(unfavOld)
+    CaptureHistoryStore.shared.add(recent)
+    CaptureHistoryStore.shared.refreshRecords()
+
+    try dbPool.write { db in
+      try db.execute(
+        sql: "INSERT OR REPLACE INTO captureFavorite (captureID, createdAt) VALUES (?, ?)",
+        arguments: [favOld.id, Date()]
+      )
+    }
+    defer {
+      try? dbPool.write { db in
+        try db.execute(sql: "DELETE FROM captureFavorite WHERE captureID = ?", arguments: [favOld.id])
+      }
+    }
+
+    CaptureHistoryStore.shared.removeOlderThan(days: 7)
+    var remainingIDs = Set(CaptureHistoryStore.shared.records.map(\.id))
+    XCTAssertTrue(remainingIDs.contains(favOld.id))
+    XCTAssertFalse(remainingIDs.contains(unfavOld.id))
+    XCTAssertTrue(remainingIDs.contains(recent.id))
+
+    CaptureHistoryStore.shared.trimToMaxCount(1)
+    remainingIDs = Set(CaptureHistoryStore.shared.records.map(\.id))
+    XCTAssertTrue(remainingIDs.contains(favOld.id), "Favorited old capture should remain protected by captureFavorite")
   }
 
   // MARK: - addCapture

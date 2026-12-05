@@ -2081,7 +2081,7 @@ private struct InlineAreaPropertiesBar: View {
           if state.quickPropertiesSupportsTextFontSize {
             InlineAreaSliderControl(
               title: L10n.Common.size,
-              icon: "textformat.size",
+              icon: "lucide.type",
               value: state.quickTextFontSizeBinding,
               range: 12 ... 72,
               step: 1,

@@ -18,9 +18,12 @@ final class ClipboardPanelViewModelTests: XCTestCase {
   // Retain ObservableObjects for process lifetime to avoid macOS 15+ back-deployed XCTest deinit crash.
   private static var retainedViewModels: [ClipboardPanelViewModel] = []
   private static var retainedStores: [ClipLibraryStore] = []
+  private static var retainedCaptureStores: [CaptureHistoryStore] = []
 
   private var directory: URL!
+  private var dbManager: DatabaseManager!
   private var store: ClipLibraryStore!
+  private var captures: CaptureHistoryStore!
   private var viewModel: ClipboardPanelViewModel!
   private var originalIncludeCaptures: Any?
 
@@ -32,14 +35,18 @@ final class ClipboardPanelViewModelTests: XCTestCase {
       .appendingPathComponent("RockshotTests-ClipVM-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-    let dbManager = try DatabaseManager.openDatabase(at: directory.appendingPathComponent("test.db"))
+    dbManager = try DatabaseManager.openDatabase(at: directory.appendingPathComponent("test.db"))
     store = ClipLibraryStore(
       dbPool: dbManager.dbPool,
       payloads: ClipPayloadStore(rootURL: directory.appendingPathComponent("payloads", isDirectory: true))
     )
+    captures = CaptureHistoryStore(databasePoolProvider: { [dbPool = dbManager.dbPool] in dbPool })
+    captures.userDefaults = UserDefaults(suiteName: "RockshotTests-ClipVM-\(UUID().uuidString)") ?? .standard
+    captures.userDefaults.set(true, forKey: PreferencesKeys.historyEnabled)
     Self.retainedStores.append(store)
+    Self.retainedCaptureStores.append(captures)
 
-    viewModel = ClipboardPanelViewModel(store: store, monitor: .shared)
+    viewModel = ClipboardPanelViewModel(store: store, captures: captures, monitor: .shared)
     Self.retainedViewModels.append(viewModel)
   }
 
@@ -273,5 +280,183 @@ final class ClipboardPanelViewModelTests: XCTestCase {
     // Card body center MUST trigger primaryTap
     try click(at: NSPoint(x: 120, y: 80))
     XCTAssertEqual(primaryTapCount, 1, "Clicking card surface should trigger primaryTap")
+  }
+
+  func testToggleSelectionSelectsOnlyClickedItemAndImageClipCanMaterializeForEditor() throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("RockshotTests-ClipEditor-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    let dbManager = try DatabaseManager.openDatabase(at: tempDir.appendingPathComponent("test.db"))
+    let payloads = ClipPayloadStore(rootURL: tempDir.appendingPathComponent("payloads", isDirectory: true))
+    let store = ClipLibraryStore(dbPool: dbManager.dbPool, payloads: payloads)
+    let captures = CaptureHistoryStore(databasePoolProvider: { dbManager.dbPool })
+    Self.retainedCaptureStores.append(captures)
+    let vm = ClipboardPanelViewModel(store: store, captures: captures, monitor: ClipboardMonitor.shared)
+    Self.retainedStores.append(store)
+    Self.retainedViewModels.append(vm)
+
+    let now = Date()
+    _ = store.ingest(
+      ClipboardSnapshot(
+        items: [[ClipRepresentation(type: NSPasteboard.PasteboardType.string.rawValue, data: Data("One".utf8))]],
+        plainText: "One",
+        fileURLs: [],
+        hasImageData: false,
+        hasRichText: false,
+        imageSize: nil,
+        sourceAppBundleID: nil,
+        sourceAppName: nil
+      ),
+      now: now
+    )
+    let rep = try XCTUnwrap(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: 32,
+        pixelsHigh: 24,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+      )
+    )
+    let pngData = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+    let imgClip = try XCTUnwrap(
+      store.ingest(
+        ClipboardSnapshot(
+          items: [[ClipRepresentation(type: NSPasteboard.PasteboardType.png.rawValue, data: pngData)]],
+          plainText: nil,
+          fileURLs: [],
+          hasImageData: true,
+          hasRichText: false,
+          imageSize: CGSize(width: 32, height: 24),
+          sourceAppBundleID: nil,
+          sourceAppName: nil
+        ),
+        now: now.addingTimeInterval(2)
+      )
+    )
+
+    RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+    XCTAssertEqual(vm.flatItems.count, 2)
+    vm.focusedID = vm.flatItems[0].id
+
+    // 点击第二张卡片的复选框时只应选中第二张，不应连带把第一张默认焦点项勾进多选
+    vm.toggleSelection(vm.flatItems[1])
+    XCTAssertEqual(vm.selectedIDs, [vm.flatItems[1].id])
+
+    // 外部复制的图片 Clip 支持打开编辑器并物化 PNG
+    XCTAssertTrue(vm.canOpenInEditor(.clip(imgClip)))
+    let editorURL = try XCTUnwrap(payloads.materializeEditorImageURL(id: imgClip.id, fallbackFileURL: nil))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: editorURL.path))
+  }
+
+  func testDeleteImmediatelyUpdatesSidebarCategoryCountsForClipsAndCaptures() async throws {
+    let shotURL = directory.appendingPathComponent("shot.png")
+    try Data("png".utf8).write(to: shotURL)
+    let capture = CaptureHistoryRecord(
+      id: UUID(),
+      filePath: shotURL.path,
+      fileName: shotURL.lastPathComponent,
+      captureType: .screenshot,
+      fileSize: 3,
+      capturedAt: Date().addingTimeInterval(2),
+      width: 100,
+      height: 100,
+      duration: nil,
+      thumbnailPath: nil,
+      isDeleted: false
+    )
+    captures.add(capture)
+    captures.refreshRecords()
+
+    let textClip = try XCTUnwrap(store.ingest(makeTextSnapshot("Note-\(UUID().uuidString)"), now: Date()))
+    await waitForFeedCount(2)
+
+    XCTAssertEqual(viewModel.categoryCounts[.all], 2)
+    XCTAssertEqual(viewModel.categoryCounts[.captures], 1)
+    XCTAssertEqual(viewModel.categoryCounts[.image], 1)
+    XCTAssertEqual(viewModel.categoryCounts[.text], 1)
+
+    let textItem = try XCTUnwrap(viewModel.flatItems.first { $0.id == textClip.id })
+    viewModel.requestDelete(textItem)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    XCTAssertEqual(viewModel.categoryCounts[.all], 1)
+    XCTAssertNil(viewModel.categoryCounts[.text])
+    XCTAssertEqual(viewModel.categoryCounts[.captures], 1)
+
+    let captureItem = try XCTUnwrap(viewModel.flatItems.first { $0.id == capture.id })
+    viewModel.requestDelete(captureItem)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    XCTAssertNil(viewModel.categoryCounts[.all])
+    XCTAssertNil(viewModel.categoryCounts[.captures])
+    XCTAssertNil(viewModel.categoryCounts[.image])
+  }
+
+  func testReconcileDeletedFilesRemovesMissingDiskItemsAndPreservesInAppPayloads() async throws {
+    let existingFileURL = directory.appendingPathComponent("kept.txt")
+    let missingFileURL = directory.appendingPathComponent("deleted.mp4")
+    let existingShotURL = directory.appendingPathComponent("kept-shot.png")
+    let missingShotURL = directory.appendingPathComponent("deleted-shot.png")
+    try Data("kept".utf8).write(to: existingFileURL)
+    try Data("video".utf8).write(to: missingFileURL)
+    try Data("img".utf8).write(to: existingShotURL)
+    try Data("img".utf8).write(to: missingShotURL)
+
+    let fileSnap: (URL) -> ClipboardSnapshot = { url in
+      ClipboardSnapshot(
+        items: [[ClipRepresentation(type: NSPasteboard.PasteboardType.fileURL.rawValue, data: Data(url.absoluteString.utf8))]],
+        plainText: nil,
+        fileURLs: [url],
+        hasImageData: false,
+        hasRichText: false,
+        imageSize: nil,
+        sourceAppBundleID: "com.apple.finder",
+        sourceAppName: "Finder"
+      )
+    }
+
+    let keptFileClip = try XCTUnwrap(store.ingest(fileSnap(existingFileURL), now: Date()))
+    let deletedFileClip = try XCTUnwrap(store.ingest(fileSnap(missingFileURL), now: Date().addingTimeInterval(1)))
+    let textClip = try XCTUnwrap(store.ingest(makeTextSnapshot("Always kept text-\(UUID().uuidString)"), now: Date().addingTimeInterval(2)))
+
+    let keptCapture = CaptureHistoryRecord(
+      id: UUID(), filePath: existingShotURL.path, fileName: existingShotURL.lastPathComponent,
+      captureType: .screenshot, fileSize: 3, capturedAt: Date().addingTimeInterval(3),
+      width: 10, height: 10, duration: nil, thumbnailPath: nil, isDeleted: false
+    )
+    let missingCapture = CaptureHistoryRecord(
+      id: UUID(), filePath: missingShotURL.path, fileName: missingShotURL.lastPathComponent,
+      captureType: .screenshot, fileSize: 3, capturedAt: Date().addingTimeInterval(4),
+      width: 10, height: 10, duration: nil, thumbnailPath: nil, isDeleted: false
+    )
+    captures.add(keptCapture)
+    captures.add(missingCapture)
+    captures.refreshRecords()
+    await waitForFeedCount(5)
+    XCTAssertEqual(viewModel.categoryCounts[.all], 5)
+
+    // Delete one capture and one file directly from disk
+    try FileManager.default.removeItem(at: missingShotURL)
+    try FileManager.default.removeItem(at: missingFileURL)
+
+    viewModel.reconcileDeletedFiles()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+    XCTAssertEqual(viewModel.categoryCounts[.all], 3)
+    XCTAssertEqual(viewModel.categoryCounts[.captures], 1)
+    XCTAssertEqual(viewModel.categoryCounts[.file], 1)
+    XCTAssertEqual(viewModel.categoryCounts[.text], 1)
+    XCTAssertNil(viewModel.categoryCounts[.video])
+    XCTAssertTrue(viewModel.flatItems.contains { $0.id == keptFileClip.id })
+    XCTAssertTrue(viewModel.flatItems.contains { $0.id == textClip.id })
+    XCTAssertTrue(viewModel.flatItems.contains { $0.id == keptCapture.id })
+    XCTAssertFalse(try store.fetchRecords().contains { $0.id == deletedFileClip.id })
+    XCTAssertFalse(captures.records.contains { $0.id == missingCapture.id })
   }
 }

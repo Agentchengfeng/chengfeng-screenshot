@@ -142,7 +142,7 @@ struct AnnotateImageToolbarMenuButton: View {
     let item = ClosureMenuItem(title: L10n.PreferencesCapture.removeBackground, keyEquivalent: "") { [weak state] in
       state?.toggleBackgroundCutout()
     }
-    item.image = NSImage.glyph(state.isCutoutProcessing ? "lucide.hourglass" : "lucide.wand-sparkles")
+    item.image = NSImage.glyph(state.isCutoutProcessing ? "lucide.hourglass" : "lucide.scissors-line-dashed")
     item.state = state.isCutoutApplied ? .on : .off
     item.isEnabled = state.canUseBackgroundCutout && state.hasImage && !state.isCutoutProcessing
     if !state.canUseBackgroundCutout {

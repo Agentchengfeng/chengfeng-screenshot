@@ -174,7 +174,7 @@ extension AutomationStepKind {
     case .runAutomation: "arrow.turn.down.right"
     case .ask: "list.bullet.rectangle"
     case .redact: "eye.slash.circle"
-    case .aiAnnotate: "sparkles"
+    case .aiAnnotate: "cpu"
     }
   }
 }

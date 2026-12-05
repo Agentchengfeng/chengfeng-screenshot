@@ -54,9 +54,7 @@ final class ScreenRulerController {
     buildRaster: (@MainActor (CGImage) async -> ScreenRulerRaster?)? = nil
   ) {
     self.copyToPasteboard = copyToPasteboard ?? { value in
-      let pasteboard = NSPasteboard.general
-      pasteboard.clearContents()
-      pasteboard.setString(value, forType: .string)
+      ClipboardHelper.copyText(value)
     }
     self.showToast = showToast ?? { message, style in
       AppToastManager.shared.show(message: message, style: style, duration: 1.5, variant: .compact)

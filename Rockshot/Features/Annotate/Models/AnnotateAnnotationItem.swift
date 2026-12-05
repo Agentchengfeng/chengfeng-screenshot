@@ -48,7 +48,7 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
     case .pixelated: "square.grid.3x3"
     case .gaussian: "drop.halffull"
     case .hexagonal: "hexagon"
-    case .crystallized: "sparkles"
+    case .crystallized: "diamond"
     case .pointillism: "circle.grid.3x3.fill"
     case .halftone: "checkerboard.rectangle"
     case .tape: "bandage"
@@ -99,7 +99,7 @@ nonisolated enum TextPresentation: String, CaseIterable, Identifiable, Equatable
 
   var icon: String {
     switch self {
-    case .plain: "textformat"
+    case .plain: "lucide.type"
     case .label: "rectangle.fill"
     case .callout: "text.bubble.fill"
     }

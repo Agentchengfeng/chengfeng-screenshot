@@ -156,15 +156,20 @@ struct ClipImageThumbnail: View {
   /// 原图与卡片边的间距。列表行的小缩略图用 2。
   var inset: CGFloat = 6
 
+  @State private var asyncThumbnail: NSImage?
+  @State private var asyncBackdrop: NSImage?
+
   /// 整图显示时宽度至少占框宽的比例，低于它就改为顶部铺满。
   static let minimumFitWidthFraction: CGFloat = 0.55
 
   var body: some View {
+    let currentThumb = ClipThumbnailCache.shared.thumbnail(for: item) ?? asyncThumbnail
+    let currentBackdrop = ClipThumbnailCache.shared.backdrop(for: item) ?? asyncBackdrop
     // 每层各挂一个 overlay：overlay 只按 Color.clear 的尺寸提议，
     // fill 的底图再大也撑不破外框，也不会把上层的 fit 图一起拉大（ZStack 会）。
     Color.clear
       .overlay {
-        if let backdrop = ClipThumbnailCache.shared.backdrop(for: item) {
+        if let backdrop = currentBackdrop {
           Image(nsImage: backdrop)
             .resizable()
             .interpolation(.medium)
@@ -176,7 +181,7 @@ struct ClipImageThumbnail: View {
         }
       }
       .overlay {
-        if let image = ClipThumbnailCache.shared.thumbnail(for: item) {
+        if let image = currentThumb {
           GeometryReader { proxy in
             foreground(image, in: proxy.size)
           }
@@ -185,6 +190,12 @@ struct ClipImageThumbnail: View {
             .font(.system(size: 22, weight: .light))
             .foregroundStyle(.secondary)
         }
+      }
+      .task(id: item.id) {
+        guard currentThumb == nil else { return }
+        let loaded = await ClipThumbnailCache.shared.loadThumbnailIfNeeded(for: item)
+        asyncThumbnail = loaded.thumbnail
+        asyncBackdrop = loaded.backdrop
       }
       .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(

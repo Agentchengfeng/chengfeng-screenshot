@@ -307,4 +307,37 @@ final class AnnotateTextScaleTests: XCTestCase {
     XCTAssertLessThan(nearBottomRight.maxX, 780)
     XCTAssertGreaterThan(nearBottomRight.minY, 10)
   }
+
+  func testOutsideCanvasClickCommitsTextKeepingSelectionThenDeselects() throws {
+    let (state, _) = try makeIsolatedState()
+    state.sourceImage = NSImage(size: CGSize(width: 800, height: 600))
+    let item = makeText("Committed Text")
+    state.annotations = [item]
+    state.selectedTool = .counter
+    state.beginTextEditing(id: item.id)
+
+    let canvas = DrawingCanvasNSView(state: state)
+    canvas.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
+    canvas.displayScale = 0.5
+    canvas.canvasBounds = CGRect(x: 0, y: 0, width: 800, height: 600)
+
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 450),
+      styleMask: [.borderless],
+      backing: .buffered,
+      defer: false
+    )
+    window.contentView = canvas
+    defer { window.orderOut(nil) }
+
+    // 第一次点击画布外部：提交文字并保持该文本框选中，且不误触发序号工具新增标号
+    canvas.handleOutsideCanvasClick()
+    XCTAssertNil(state.editingTextAnnotationId)
+    XCTAssertEqual(state.selectedAnnotationIds, [item.id])
+    XCTAssertEqual(state.annotations.count, 1)
+
+    // 第二次点击画布外部：取消选中态
+    canvas.handleOutsideCanvasClick()
+    XCTAssertTrue(state.selectedAnnotationIds.isEmpty)
+  }
 }

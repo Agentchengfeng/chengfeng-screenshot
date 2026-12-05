@@ -278,13 +278,11 @@ struct VideoControlsView: View {
       cutButton(icon: "scissors", isDisabled: !state.canSplitAtPlayhead) {
         state.splitAtPlayhead()
       }
-      .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut("s", modifiers: []) : nil)
       .tip(L10n.VideoEditor.splitAtPlayheadHint)
 
       cutButton(icon: "trash", isDisabled: !state.canDeleteSelectedClip) {
         state.deleteSelectedClip()
       }
-      .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut(.delete, modifiers: []) : nil)
       .tip(L10n.VideoEditor.deleteClipHint)
 
       if !state.isGIF {

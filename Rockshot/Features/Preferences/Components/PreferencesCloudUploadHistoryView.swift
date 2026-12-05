@@ -180,7 +180,7 @@ private final class CloudUploadHistoryPanel: NSPanel {
     }
 
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-    if event.keyCode == 13 && flags == .command {
+    if (event.keyCode == 12 || event.keyCode == 13) && flags == .command {
       CloudUploadHistoryWindowController.shared.closeWindow()
       return true
     }

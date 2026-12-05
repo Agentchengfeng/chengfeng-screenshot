@@ -2740,9 +2740,7 @@ final class AnnotateState: ObservableObject {
           return
         }
 
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        ClipboardHelper.copyText(text)
         DiagnosticLogger.shared.log(.info, .ocr, "Annotate OCR text copied to clipboard", context: [
           "chars": "\(text.count)"
         ])

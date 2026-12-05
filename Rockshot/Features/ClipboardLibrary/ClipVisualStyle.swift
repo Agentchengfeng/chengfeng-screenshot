@@ -188,6 +188,7 @@ final class ClipThumbnailCache {
 
   private init() {
     images.countLimit = 300
+    images.totalCostLimit = 64 * 1024 * 1024
     backdrops.countLimit = 300
     icons.countLimit = 120
     fileChangeObserver = NotificationCenter.default.addObserver(
@@ -218,12 +219,40 @@ final class ClipThumbnailCache {
     if let cached = images.object(forKey: key) { return cached }
     let url: URL?
     switch item {
-    case .clip(let r): url = ClipLibraryStore.shared.payloads.thumbnailURL(for: r.id)
-    case .capture(let r, _, _): url = r.thumbnailURL ?? (r.captureType == .screenshot && r.fileExists ? r.fileURL : nil)
+    case .clip(let r):
+      url = ClipLibraryStore.shared.payloads.thumbnailURL(for: r.id)
+    case .capture(let r, _, _):
+      // 仅同步读取已生成的轻量缩略图；未生成时走异步 HistoryThumbnailGenerator，绝不在主线程同步解码 5K 原图。
+      url = r.thumbnailURL
     }
     guard let url, let image = NSImage(contentsOf: url) else { return nil }
-    images.setObject(image, forKey: key)
+    let cost = max(Int(image.size.width * image.size.height * 4), 1)
+    images.setObject(image, forKey: key, cost: cost)
     return image
+  }
+
+  /// 异步补齐截图 / GIF / 录屏缩略图与 20px 模糊底图，主线程零大图解码阻塞。
+  func loadThumbnailIfNeeded(for item: ClipFeedItem) async -> (thumbnail: NSImage?, backdrop: NSImage?) {
+    let key = item.id.uuidString as NSString
+    if let cached = images.object(forKey: key) {
+      return (cached, backdrop(for: item))
+    }
+    let resolvedImage: NSImage?
+    switch item {
+    case .clip(let record):
+      let url = ClipLibraryStore.shared.payloads.thumbnailURL(for: record.id)
+      resolvedImage = await Task.detached(priority: .utility) {
+        guard let url else { return nil }
+        return NSImage(contentsOf: url)
+      }.value
+    case .capture(let record, _, _):
+      resolvedImage = await HistoryThumbnailGenerator.shared.loadThumbnailImage(for: record)
+    }
+    guard let resolvedImage else { return (nil, nil) }
+    let cost = max(Int(resolvedImage.size.width * resolvedImage.size.height * 4), 1)
+    images.setObject(resolvedImage, forKey: key, cost: cost)
+    let resolvedBackdrop = backdrop(for: item)
+    return (resolvedImage, resolvedBackdrop)
   }
 
   /// 缩略图缩到约 20px 的版本，作卡片的模糊底。

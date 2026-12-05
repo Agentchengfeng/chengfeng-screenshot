@@ -5,7 +5,8 @@
 //  [INPUT]: ClipLibraryStore（剪贴 + 截图文字 + 截图收藏）、CaptureHistoryStore（截图）、ClipboardMonitor（暂停）、
 //           ClipSearchQuery、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
 //  [OUTPUT]: ClipboardPanelViewModel、ClipDaySection、ClipFacet
-//  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed，按分类、标签、来源与搜索过滤、按天分组，
+//  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed（过滤已删除或磁盘失效文件，提供 reconcileDeletedFiles 同步清理），
+//         按分类、标签、来源与搜索过滤、按天分组，
 //         持有焦点、多选模式（isSelectionMode / selectedIDs）、快捷键循环状态（isHotkeyCycling）、
 //         面板内确认弹框（pendingDeletion / isConfirmingClear）、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；
 //         键盘事件由 ClipboardPanel 转成这里的方法调用。
@@ -159,16 +160,55 @@ final class ClipboardPanelViewModel: ObservableObject {
   // MARK: - Feed
   // ============================================================
 
+  static func isAvailableClip(_ record: ClipRecord) -> Bool {
+    guard record.kind == .file else { return true }
+    let urls = record.fileURLs
+    guard !urls.isEmpty else { return true }
+    if urls.contains(where: { $0.path.hasPrefix("/Volumes/") }) {
+      return true
+    }
+    return urls.contains { FileManager.default.fileExists(atPath: $0.path) }
+  }
+
+  func reconcileDeletedFiles() {
+    let missingCaptureIDs = captures.records
+      .filter { !$0.isDeleted && !$0.fileExists }
+      .map(\.id)
+    if !missingCaptureIDs.isEmpty {
+      captures.remove(ids: missingCaptureIDs)
+      for id in missingCaptureIDs {
+        store.setCaptureFavorite(false, id: id)
+        store.clearCaptureText(for: id)
+      }
+    }
+
+    let missingClipIDs = store.records
+      .filter { !Self.isAvailableClip($0) }
+      .map(\.id)
+    if !missingClipIDs.isEmpty {
+      store.delete(ids: missingClipIDs)
+    }
+
+    rebuildFeed(
+      clips: store.records,
+      captureRecords: captures.records,
+      texts: store.captureTexts,
+      favoriteCaptureIDs: store.favoriteCaptureIDs
+    )
+  }
+
   private func rebuildFeed(
     clips: [ClipRecord],
     captureRecords: [CaptureHistoryRecord],
     texts: [UUID: String],
     favoriteCaptureIDs: Set<UUID>
   ) {
-    var items = clips.map(ClipFeedItem.clip)
+    var items = clips
+      .filter(Self.isAvailableClip)
+      .map(ClipFeedItem.clip)
     if ClipboardLibraryPreferences.includeCaptures() {
       items += captureRecords
-        .filter { !$0.isDeleted }
+        .filter { !$0.isDeleted && $0.fileExists }
         .map {
           ClipFeedItem.capture(
             $0,
@@ -412,10 +452,6 @@ final class ClipboardPanelViewModel: ObservableObject {
     if selectedIDs.contains(item.id) {
       selectedIDs.remove(item.id)
     } else {
-      if !isSelectionMode, selectedIDs.isEmpty, let focused = focusedID, focused != item.id,
-         NSEvent.modifierFlags.contains(.command) {
-        selectedIDs.insert(focused)
-      }
       selectedIDs.insert(item.id)
     }
     selectionAnchorID = item.id
@@ -600,10 +636,30 @@ final class ClipboardPanelViewModel: ObservableObject {
     }
   }
 
+  func canOpenInEditor(_ item: ClipFeedItem) -> Bool {
+    switch item {
+    case .capture:
+      return true
+    case .clip(let record):
+      return record.kind == .image
+    }
+  }
+
   func openInEditor(_ item: ClipFeedItem) {
-    guard case .capture(let record, _, _) = item else { return }
-    closeRequests.send()
-    HistoryWindowController.shared.openItem(record)
+    switch item {
+    case .capture(let record, _, _):
+      closeRequests.send()
+      HistoryWindowController.shared.openItem(record)
+    case .clip(let record) where record.kind == .image:
+      guard let url = store.payloads.materializeEditorImageURL(
+        id: record.id,
+        fallbackFileURL: record.fileURLs.first
+      ) else { return }
+      closeRequests.send()
+      AnnotateManager.shared.openAnnotation(url: url)
+    default:
+      break
+    }
   }
 
   func openLink(_ item: ClipFeedItem) {

@@ -262,7 +262,7 @@ struct AnnotateAgentGlyph: View {
   static let symbolName: String = {
     NSImage(systemSymbolName: "apple.intelligence", accessibilityDescription: nil) != nil
       ? "apple.intelligence"
-      : "sparkles"
+      : "cpu"
   }()
 
   /// Ask's glyph: the Apple Intelligence mark with a pen (Writing Tools), so it reads as

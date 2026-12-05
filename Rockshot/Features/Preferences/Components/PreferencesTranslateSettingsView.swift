@@ -670,7 +670,7 @@ private struct TranslateAgentCLIDetailCard: View {
               Divider()
               ForEach(items) { Text(verbatim: $0.name).tag($0.id) }
             } else {
-              PrefSection(group) {
+              Section(group) {
                 ForEach(items) { Text(verbatim: $0.name).tag($0.id) }
               }
             }
@@ -759,7 +759,7 @@ private struct TranslateAgentCLIDetailCard: View {
       Button {
         runTest()
       } label: {
-        Label(L10n.Translate.settingsCLITest, systemImage: "sparkles")
+        Label(L10n.Translate.settingsCLITest, systemImage: "play.fill")
       }
       .buttonStyle(.liquidGlass())
       .controlSize(.small)

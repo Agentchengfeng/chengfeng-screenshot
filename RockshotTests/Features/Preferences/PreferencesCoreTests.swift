@@ -102,6 +102,60 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .text)
   }
 
+  func testRecommendedDefaultsBootstrap_setsIdealDefaultsOnFreshUserDefaults() throws {
+    let defaults = try makeDefaults()
+
+    let didMigrate = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    XCTAssertFalse(didMigrate)
+    XCTAssertEqual(
+      defaults.integer(forKey: PreferencesKeys.recommendedDefaultsProfileVersion),
+      RockshotRecommendedDefaults.currentProfileVersion
+    )
+    XCTAssertTrue(AnnotateToolPreference.remembersLastTool(userDefaults: defaults))
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .rectangle)
+    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .rectangle)
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.recordingGIFQuality),
+      GIFQualityPreset.wechat.rawValue
+    )
+    XCTAssertTrue(defaults.bool(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor))
+  }
+
+  func testRecommendedDefaultsBootstrap_upgradesLegacySelectionFactoryDefaultsOnceAndIsIdempotent() throws {
+    let defaults = try makeDefaults()
+    defaults.set(false, forKey: PreferencesKeys.annotateRememberLastTool)
+    defaults.set(AnnotationToolType.selection.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
+
+    let didMigrate = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    XCTAssertTrue(didMigrate)
+    XCTAssertTrue(AnnotateToolPreference.remembersLastTool(userDefaults: defaults))
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .rectangle)
+    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .rectangle)
+
+    // Subsequent tool use persists even after briefly returning to Selection.
+    AnnotateToolPreference.remember(.arrow, userDefaults: defaults)
+    AnnotateToolPreference.remember(.selection, userDefaults: defaults)
+    XCTAssertEqual(AnnotateToolPreference.initialTool(userDefaults: defaults), .arrow)
+
+    // Re-running bootstrap after user customization is idempotent and respects user changes.
+    defaults.set(false, forKey: PreferencesKeys.annotateRememberLastTool)
+    defaults.set(AnnotationToolType.selection.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
+    XCTAssertFalse(RockshotRecommendedDefaults.bootstrap(userDefaults: defaults))
+    XCTAssertFalse(AnnotateToolPreference.remembersLastTool(userDefaults: defaults))
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .selection)
+  }
+
+  func testRecommendedDefaultsBootstrap_preservesExplicitCustomDefaultTool() throws {
+    let defaults = try makeDefaults()
+    defaults.set(false, forKey: PreferencesKeys.annotateRememberLastTool)
+    defaults.set(AnnotationToolType.arrow.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
+
+    let didMigrate = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    XCTAssertFalse(didMigrate)
+    XCTAssertFalse(AnnotateToolPreference.remembersLastTool(userDefaults: defaults))
+    XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .arrow)
+  }
+
   func testAnnotateToolPreference_rejectsUnsupportedAndInvalidValues() throws {
     let defaults = try makeDefaults()
     defaults.set(AnnotationToolType.crop.rawValue, forKey: PreferencesKeys.annotateDefaultTool)

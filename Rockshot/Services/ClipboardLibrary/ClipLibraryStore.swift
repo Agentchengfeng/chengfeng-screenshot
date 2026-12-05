@@ -4,7 +4,7 @@
 //
 //  [INPUT]: DatabaseManager 的 dbPool（clipRecord / captureTextIndex / captureFavorite 表）；ClipPayloadStore；
 //           ClipClassifier；ClipboardLibraryPreferences；DiagnosticLogger
-//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、保留策略）
+//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、同步刷新 refreshRecords、保留策略）
 //  [POS]: ClipboardLibrary 服务的唯一写入口。ClipboardMonitor 调 ingest，
 //         面板经由它改收藏/标签/删除，ClipOCRIndexer 经由它回写识别文字。
 //         与 CaptureHistoryStore 并列：同库不同表，互不写对方的表。
@@ -104,6 +104,11 @@ final class ClipLibraryStore: ObservableObject {
   func fetchRecords() throws -> [ClipRecord] {
     guard let dbPool else { return [] }
     return try dbPool.read { db in try ClipRecord.order(Column("createdAt").desc).fetchAll(db) }
+  }
+
+  func refreshRecords() {
+    guard let fetched = try? fetchRecords() else { return }
+    records = fetched
   }
 
   // ============================================================
@@ -233,6 +238,21 @@ final class ClipLibraryStore: ObservableObject {
     }
   }
 
+  func clearCaptureText(for captureID: UUID) {
+    captureTexts.removeValue(forKey: captureID)
+    guard let dbPool else { return }
+    do {
+      try dbPool.write { db in
+        try db.execute(
+          sql: "DELETE FROM captureTextIndex WHERE captureID = ?",
+          arguments: [captureID]
+        )
+      }
+    } catch {
+      logger.error("Capture text clear failed: \(error.localizedDescription)")
+    }
+  }
+
   private func update(id: UUID, _ mutate: (inout ClipRecord) -> Void) {
     guard let dbPool else { return }
     do {
@@ -254,6 +274,7 @@ final class ClipLibraryStore: ObservableObject {
         try ClipRecord.deleteAll(db, ids: ids)
       }
       ids.forEach(payloads.delete)
+      refreshRecords()
     } catch {
       logger.error("Clip delete failed: \(error.localizedDescription)")
       DiagnosticLogger.shared.logError(.clipboard, error, "Clip delete failed")
@@ -271,6 +292,7 @@ final class ClipLibraryStore: ObservableObject {
         return ids
       }
       removed.forEach(payloads.delete)
+      refreshRecords()
     } catch {
       logger.error("Clip clear failed: \(error.localizedDescription)")
     }

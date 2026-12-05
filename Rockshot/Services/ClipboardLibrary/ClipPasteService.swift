@@ -33,9 +33,9 @@ enum ClipPasteService {
     case .capture(let record, _, _):
       guard record.fileExists else { return false }
       switch record.captureType {
-      case .screenshot, .gif:
+      case .screenshot:
         ClipboardHelper.copyImage(from: record.fileURL, skipClipboardLibrary: true)
-      case .video:
+      case .gif, .video:
         ClipboardHelper.copyMediaFile(from: record.fileURL, skipClipboardLibrary: true)
       }
       return true

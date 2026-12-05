@@ -46,6 +46,18 @@ final class ClipOCRIndexer {
       .sink { [weak self] id in self?.enqueue(.clip(id)) }
       .store(in: &cancellables)
 
+    // 截图被原地标注/打码保存后，立即清空旧识别文本并重新识别，杜绝已打码敏感词残留在索引中。
+    NotificationCenter.default.publisher(for: .captureHistoryFileDidChange)
+      .compactMap { $0.userInfo?["recordIDs"] as? [UUID] }
+      .sink { [weak self] ids in
+        guard let self else { return }
+        for id in ids {
+          self.store.clearCaptureText(for: id)
+          self.enqueue(.capture(id))
+        }
+      }
+      .store(in: &cancellables)
+
     // 截图历史变化（含启动后首次发布）时，补齐尚未识别的截图。
     captures.$records
       .debounce(for: .seconds(1.5), scheduler: RunLoop.main)
@@ -81,6 +93,7 @@ final class ClipOCRIndexer {
     isRunning = true
     let job = queue.removeFirst()
     Task { @MainActor in
+      defer { self.queued.remove(job) }
       await self.run(job)
       self.isRunning = false
       self.drain()

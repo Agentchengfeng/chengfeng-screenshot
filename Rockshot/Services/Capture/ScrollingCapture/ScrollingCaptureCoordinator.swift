@@ -905,10 +905,14 @@ final class ScrollingCaptureCoordinator {
 
       let stitchStartedAt = CFAbsoluteTimeGetCurrent()
       let shouldRenderMergedImage = !(sessionModel.isUsingLivePreview && sessionModel.livePreviewImage != nil)
-      let (update, processedStitcher) = await stitchCapturedImage(
+      let previewMaxWidth = Int((ScrollingCapturePreviewLayout.previewWidth * previewRenderScale).rounded())
+      let previewMaxHeight = Int((ScrollingCapturePreviewLayout.maxPreviewHeight * previewRenderScale).rounded())
+      let (update, processedStitcher, renderedPreviewImage) = await stitchCapturedImage(
         capturedImage,
         expectedSignedDeltaPixels: expectedSignedDeltaPixels,
-        renderMergedImage: shouldRenderMergedImage
+        renderMergedImage: shouldRenderMergedImage,
+        previewMaxPixelWidth: previewMaxWidth,
+        previewMaxPixelHeight: previewMaxHeight
       )
       let stitchDurationMs = Self.elapsedMilliseconds(since: stitchStartedAt)
       guard generation == sessionGeneration, let sessionModel = self.sessionModel else { return nil }
@@ -948,9 +952,9 @@ final class ScrollingCaptureCoordinator {
       if let mergedImage = update.mergedImage {
         latestImage = mergedImage
       }
-      if let processedStitcher {
+      if processedStitcher != nil {
         sessionModel.previewImage =
-          makePreviewImage(from: processedStitcher)
+          renderedPreviewImage
           ?? update.mergedImage
           ?? sessionModel.previewImage
       }
@@ -1594,8 +1598,10 @@ final class ScrollingCaptureCoordinator {
   private func stitchCapturedImage(
     _ capturedImage: CGImage,
     expectedSignedDeltaPixels: Int?,
-    renderMergedImage: Bool
-  ) async -> (ScrollingCaptureStitchUpdate?, ScrollingCaptureStitcher?) {
+    renderMergedImage: Bool,
+    previewMaxPixelWidth: Int,
+    previewMaxPixelHeight: Int
+  ) async -> (ScrollingCaptureStitchUpdate?, ScrollingCaptureStitcher?, CGImage?) {
     let currentStitcher = stitcher
     let maxOutputHeight = maxOutputHeight
     let requiresExpectedTravel = autoScrollController.activeStep != nil && unlockedManualTravelPixels != 0
@@ -1614,11 +1620,23 @@ final class ScrollingCaptureCoordinator {
               allowsSettledPartialStep: allowsSettledPartialStep,
               requiresExpectedTravel: requiresExpectedTravel
             )
-            continuation.resume(returning: (update, currentStitcher))
+            let preview = update != nil
+              ? currentStitcher.previewImage(
+                  maxPixelWidth: previewMaxPixelWidth,
+                  maxPixelHeight: previewMaxPixelHeight
+                )
+              : nil
+            continuation.resume(returning: (update, currentStitcher, preview))
           } else {
             let newStitcher = ScrollingCaptureStitcher()
             let update = newStitcher.start(with: capturedImage)
-            continuation.resume(returning: (update, newStitcher))
+            let preview = update != nil
+              ? newStitcher.previewImage(
+                  maxPixelWidth: previewMaxPixelWidth,
+                  maxPixelHeight: previewMaxPixelHeight
+                )
+              : nil
+            continuation.resume(returning: (update, newStitcher, preview))
           }
         }
       }

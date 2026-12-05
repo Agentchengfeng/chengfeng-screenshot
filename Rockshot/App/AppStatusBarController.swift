@@ -571,7 +571,7 @@ final class AppStatusBarController: ObservableObject {
         keyEquivalent: ""
       )
       whatsNewItem.target = self
-      whatsNewItem.image = MenuBarItemImage.symbol("sparkles")
+      whatsNewItem.image = MenuBarItemImage.symbol("bell.badge")
       whatsNewItem.isEnabled = true
       menu?.addItem(whatsNewItem)
     }
@@ -1189,19 +1189,26 @@ final class AppStatusBarController: ObservableObject {
       NSApp.setActivationPolicy(.regular)
       didElevateForSettings = true
       DiagnosticLogger.shared.log(.debug, .ui, "Activation policy elevated for preferences window")
-
-      // Observe when Settings window closes to revert policy
-      NotificationCenter.default.addObserver(
-        self,
-        selector: #selector(windowDidClose(_:)),
-        name: NSWindow.willCloseNotification,
-        object: nil
-      )
     }
 
     PreferencesWindowController.shared.show(tab: tab)
 
     if let window = PreferencesWindowController.shared.window {
+      if trackedPreferencesWindow !== window {
+        if let previous = trackedPreferencesWindow {
+          NotificationCenter.default.removeObserver(
+            self,
+            name: NSWindow.willCloseNotification,
+            object: previous
+          )
+        }
+        NotificationCenter.default.addObserver(
+          self,
+          selector: #selector(windowDidClose(_:)),
+          name: NSWindow.willCloseNotification,
+          object: window
+        )
+      }
       trackedPreferencesWindow = window
       syncTrackedPreferencesWindowExclusion()
     }
@@ -1315,28 +1322,19 @@ final class AppStatusBarController: ObservableObject {
     let closingWindow = notification.object as? NSWindow
     if let window = closingWindow, trackedPreferencesWindow === window {
       DiagnosticLogger.shared.log(.debug, .preferences, "Tracked preferences window closed")
+      NotificationCenter.default.removeObserver(
+        self,
+        name: NSWindow.willCloseNotification,
+        object: window
+      )
       trackedPreferencesWindow = nil
       removeTrackedPreferencesWindowExclusion()
     }
 
-    // Check if any visible windows remain (excluding status bar popover and the closing window)
-    let visibleWindows = NSApp.windows.filter { window in
-      window.isVisible &&
-      window !== closingWindow &&
-      window.className != "NSStatusBarWindow" &&
-      window.level == .normal
-    }
-
-    // If no visible windows, revert to accessory (menu bar only) mode
-    if visibleWindows.isEmpty && didElevateForSettings {
-      NSApp.setActivationPolicy(.accessory)
+    NSApp.revertActivationPolicyToAccessoryIfNeeded(excluding: closingWindow)
+    if NSApp.activationPolicy() == .accessory && didElevateForSettings {
       didElevateForSettings = false
       DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored after preferences closed")
-      NotificationCenter.default.removeObserver(
-        self,
-        name: NSWindow.willCloseNotification,
-        object: nil
-      )
     }
   }
 

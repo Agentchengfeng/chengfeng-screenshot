@@ -179,6 +179,20 @@ nonisolated enum QuickAccessImageOptimizer {
       return WebPEncoderService.encode(image, quality: quality ?? webpQuality)
     }
 
+    if ext == "png" {
+      return ImageEncoderSupport.encodePNG(
+        image,
+        properties: destinationProperties(fileExtension: ext, scale: scale, quality: quality)
+      )
+    }
+
+    let exportImage: CGImage
+    if ext == "jpg" || ext == "jpeg" {
+      exportImage = ImageEncoderSupport.flattenedOnWhite(image)
+    } else {
+      exportImage = image
+    }
+
     guard let type = ImageEncoderSupport.typeIdentifier(forExtension: ext),
           ImageEncoderSupport.canEncode(typeIdentifier: type) else {
       return nil
@@ -191,7 +205,7 @@ nonisolated enum QuickAccessImageOptimizer {
     }
     CGImageDestinationAddImage(
       destination,
-      image,
+      exportImage,
       destinationProperties(fileExtension: ext, scale: scale, quality: quality)
     )
     guard CGImageDestinationFinalize(destination) else { return nil }

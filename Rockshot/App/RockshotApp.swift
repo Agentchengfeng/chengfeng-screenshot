@@ -36,6 +36,11 @@ struct RockshotApp: App {
         .preferredColorScheme(themeManager.systemAppearance)
     }
     .commands {
+      CommandGroup(replacing: .appInfo) {
+        Button(L10n.Preferences.aboutTab) {
+          AppStatusBarController.shared.openPreferencesWindow(tab: .about)
+        }
+      }
       CommandGroup(replacing: .appSettings) {
         Button(L10n.Menu.preferences) {
           AppStatusBarController.shared.openPreferencesWindow()
@@ -145,13 +150,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     guard didFinishLaunching else { return true }
-    let showsMenuBarIcon = UserDefaults.standard.object(forKey: PreferencesKeys.showMenuBarIcon) as? Bool ?? true
-    // An enabled icon can still be hidden behind the notch on a crowded menu bar (issue #587).
-    let isIconObscured = showsMenuBarIcon && AppStatusBarController.shared.isMenuBarIconObscured
-    guard !showsMenuBarIcon || isIconObscured else { return true }
-
-    if isIconObscured {
-      DiagnosticLogger.shared.log(.info, .ui, "Opening Settings on reopen because the menu bar icon is hidden")
+    let hasOpenRegularWindows = sender.windows.contains { $0.isVisible && NSApplication.isRegularAppWindow($0) }
+    if hasOpenRegularWindows {
+      sender.activate(ignoringOtherApps: true)
+      return true
     }
     AppStatusBarController.shared.openPreferencesWindow(tab: .general)
     return false

@@ -247,7 +247,7 @@ struct AnnotateTranslateAreaSelectionView: View {
             .offset(x: area.minX, y: area.minY)
 
           if let draft = state.translateAreaDraft {
-            Text("\(Int(draft.width.rounded())) × \(Int(draft.height.rounded()))")
+            Text(verbatim: "\(Int(draft.width.rounded())) × \(Int(draft.height.rounded()))")
               .font(.system(size: 10, weight: .semibold).monospacedDigit())
               .foregroundStyle(.white)
               .padding(.horizontal, 6)

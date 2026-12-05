@@ -49,51 +49,19 @@ final class AppCoordinator {
     #endif
 
     let defaults = UserDefaults.standard
-    if defaults.object(forKey: PreferencesKeys.diagnosticsRetentionDays) == nil {
-      defaults.set(LogCleanupScheduler.defaultRetentionDays, forKey: PreferencesKeys.diagnosticsRetentionDays)
-    }
-
-    if defaults.object(forKey: PreferencesKeys.urlSchemeEnabled) == nil {
-      defaults.set(true, forKey: PreferencesKeys.urlSchemeEnabled)
-    }
-
-    if defaults.object(forKey: PreferencesKeys.cliEnabled) == nil {
-      defaults.set(true, forKey: PreferencesKeys.cliEnabled)
-    }
-
-    // History defaults
-    if defaults.object(forKey: PreferencesKeys.historyEnabled) == nil {
-      defaults.set(true, forKey: PreferencesKeys.historyEnabled)
-    }
-    if defaults.object(forKey: PreferencesKeys.historyRetentionDays) == nil {
-      defaults.set(30, forKey: PreferencesKeys.historyRetentionDays)
-    }
-    if defaults.object(forKey: PreferencesKeys.historyMaxCount) == nil {
-      defaults.set(500, forKey: PreferencesKeys.historyMaxCount)
-    }
-    if defaults.object(forKey: PreferencesKeys.historyOpenOnLaunch) == nil {
-      defaults.set(false, forKey: PreferencesKeys.historyOpenOnLaunch)
-    }
-
-    // Floating history panel defaults
-    if defaults.object(forKey: "history.floating.enabled") == nil {
-      defaults.set(true, forKey: "history.floating.enabled")
-    }
-    if defaults.object(forKey: "history.floating.position") == nil {
-      defaults.set("topCenter", forKey: "history.floating.position")
-    }
-    if defaults.object(forKey: "history.floating.maxDisplayedItems") == nil {
-      defaults.set(10, forKey: "history.floating.maxDisplayedItems")
-    }
+    RockshotRecommendedDefaults.registerDefaults(defaults)
 
     let configurationAutoImportResult = applyUserConfigurationIfNeeded()
-    startConfigurationSync(after: configurationAutoImportResult)
+    let didMigrateRecommendedDefaults = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    startConfigurationSync(
+      after: configurationAutoImportResult,
+      forceSync: didMigrateRecommendedDefaults
+    )
 
     LogCleanupScheduler.shared.start()
     RecordingMetadataCleanupScheduler.shared.start()
     CaptureHistoryRetentionService.shared.start()
-    // 剪贴板历史：注册默认值 → 清理过期项 → 开始监听 → 为图片补齐识别文字
-    ClipboardLibraryPreferences.registerDefaults(defaults)
+    // 剪贴板历史：清理过期项 → 开始监听 → 为图片补齐识别文字
     ClipLibraryStore.shared.startRetentionSchedule()
     ClipboardMonitor.shared.startIfEnabled()
     ClipOCRIndexer.shared.start()
@@ -223,12 +191,15 @@ final class AppCoordinator {
     return result
   }
 
-  private func startConfigurationSync(after autoImportResult: RockshotConfigurationAutoImportResult) {
+  private func startConfigurationSync(
+    after autoImportResult: RockshotConfigurationAutoImportResult,
+    forceSync: Bool = false
+  ) {
     let coordinator = RockshotConfigurationSyncCoordinator.shared
     coordinator.start()
 
-    guard autoImportResult.status != .applied else { return }
-    coordinator.scheduleSync(reason: .appLaunch)
+    guard forceSync || autoImportResult.status != .applied else { return }
+    coordinator.scheduleSync(reason: forceSync ? .defaultsChanged : .appLaunch)
   }
 
   private func flushConfigurationSyncBeforeTermination() {
@@ -261,16 +232,7 @@ final class AppCoordinator {
     }
 
     SplashWindowController.shared.show()
-    
-    // Automatically show the new feature intro once
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-      // Cleanup legacy key
-      UserDefaults.standard.removeObject(forKey: "hasSeenSmartElementIntro")
-      
-      if let campaign = FeatureIntroManager.shared.getPendingCampaign() {
-        FeatureIntroManager.shared.showCampaign(campaign)
-      }
-    }
+    UserDefaults.standard.removeObject(forKey: "hasSeenSmartElementIntro")
   }
 
   private static var wasLaunchedByCLI: Bool {

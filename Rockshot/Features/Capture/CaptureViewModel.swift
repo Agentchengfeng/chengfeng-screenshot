@@ -2953,8 +2953,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
                 }
                 return
               }
-              pasteboard.clearContents()
-              pasteboard.setString(clipboardText, forType: .string)
+              ClipboardHelper.copyText(clipboardText)
 
               var successContext = performanceContext
               successContext["chars"] = "\(clipboardText.count)"

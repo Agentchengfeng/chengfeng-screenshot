@@ -620,9 +620,7 @@ final class AreaSelectionMagnifier {
           let keyCapText = hintKeyCapTextLayer,
           let hintText = hintTextLayer else { return false }
 
-    let pasteboard = NSPasteboard.general
-    pasteboard.clearContents()
-    pasteboard.setString(hex, forType: .string)
+    ClipboardHelper.copyText(hex)
 
     copiedFeedbackWorkItem?.cancel()
 

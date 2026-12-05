@@ -4756,7 +4756,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "为兼容的注释工具使用同一组默认值。关闭后，每个工具的颜色、描边、圆角、文字大小和水印值会分开保存"
+            "value" : "在各个标注工具之间同步描边粗细与颜色"
           }
         },
         "zh-Hant" : {
@@ -24977,7 +24977,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览需要恢复"
+            "value" : "画面变化过大，请轻轻滚回刚才位置继续"
           }
         },
         "zh-Hant" : {
