@@ -107,16 +107,20 @@ class LiveAutomationRunEnvironment: AutomationRunEnvironment {
   }
 
   func copyImages(_ urls: [URL]) -> Int {
+    let skipClipboardLibrary = ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
     if urls.count == 1, let url = urls.first {
-      ClipboardHelper.copyImage(from: url)
+      ClipboardHelper.copyImage(from: url, skipClipboardLibrary: skipClipboardLibrary)
     } else {
-      ClipboardHelper.copyFileURLs(urls)
+      ClipboardHelper.copyFileURLs(urls, skipClipboardLibrary: skipClipboardLibrary)
     }
     return NSPasteboard.general.changeCount
   }
 
   func copyMedia(_ url: URL) -> Int {
-    ClipboardHelper.copyMediaFile(from: url)
+    ClipboardHelper.copyMediaFile(
+      from: url,
+      skipClipboardLibrary: ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
+    )
     return NSPasteboard.general.changeCount
   }
 

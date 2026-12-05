@@ -79,6 +79,14 @@ extension L10n {
     static let clearFilters = string("clipboard-library.filter.clear", defaultValue: "Clear Filters", comment: "Button")
     static let selectAll = string("clipboard-library.selection.select-all", defaultValue: "Select All", comment: "Button")
     static let deselect = string("clipboard-library.selection.deselect", defaultValue: "Deselect", comment: "Button")
+    static let deselectAll = string("clipboard-library.selection.deselect-all", defaultValue: "Deselect All", comment: "Button")
+    static let multiSelect = string("clipboard-library.selection.multi-select", defaultValue: "Multi-select", comment: "Toolbar button tooltip")
+    static let exitMultiSelect = string("clipboard-library.selection.exit-multi-select", defaultValue: "Exit Multi-select", comment: "Toolbar button tooltip")
+    static let done = string("clipboard-library.selection.done", defaultValue: "Done", comment: "Button")
+    static let select = string("clipboard-library.selection.select", defaultValue: "Select", comment: "Context menu")
+    static let selectDay = string("clipboard-library.selection.select-day", defaultValue: "Select Day", comment: "Section header button")
+    static let deselectDay = string("clipboard-library.selection.deselect-day", defaultValue: "Deselect Day", comment: "Section header button")
+    static let selectionHint = string("clipboard-library.selection.hint", defaultValue: "Click cards to select · ⇧-click for range", comment: "Selection bar hint when zero selected")
     static let deleteSelectionMessage = string("clipboard-library.selection.delete-message", defaultValue: "This can’t be undone. Screenshot files stay on disk.", comment: "Alert message")
     static let viewLarge = string("clipboard-library.action.view-large", defaultValue: "View Large", comment: "Button")
     static let zoomFit = string("clipboard-library.lightbox.fit", defaultValue: "Fit", comment: "Button")
@@ -86,6 +94,9 @@ extension L10n {
     static let close = string("clipboard-library.common.close", defaultValue: "Close", comment: "Button")
     static func selectionCount(_ value: Int) -> String {
       format("clipboard-library.selection.count", defaultValue: "%d selected", comment: "Selection count", value)
+    }
+    static func deleteCount(_ value: Int) -> String {
+      format("clipboard-library.selection.delete-count", defaultValue: "Delete (%d)", comment: "Batch delete button title", value)
     }
     static func deleteSelectionTitle(_ value: Int) -> String {
       format("clipboard-library.selection.delete-title", defaultValue: "Delete %d items?", comment: "Alert title", value)

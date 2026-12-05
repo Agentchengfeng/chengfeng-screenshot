@@ -1464,6 +1464,8 @@ final class ScreenCaptureManager: ObservableObject {
 
     // Move file I/O to background thread to avoid blocking main thread
     let isWebP = fileExtension == "webp"
+    let isPNG: Bool = if case .png = format { true } else { false }
+    let isJPEG: Bool = if case .jpeg = format { true } else { false }
     let destinationProperties = Self.imageDestinationProperties(for: format, scaleFactor: scaleFactor)
     let fileURL = CaptureOutputNaming.makeUniqueFileURL(
       in: scopedDirectory,
@@ -1486,8 +1488,17 @@ final class ScreenCaptureManager: ObservableObject {
         guard WebPEncoderService.write(image, to: fileURL) else {
           return .failure(.saveFailed(L10n.ScreenCapture.webpEncodingFailed))
         }
+      } else if isPNG {
+        guard let pngData = ImageEncoderSupport.encodePNG(image, properties: destinationProperties) else {
+          return .failure(.saveFailed(L10n.ScreenCapture.failedToWriteImageToDisk))
+        }
+        do {
+          try pngData.write(to: fileURL, options: .atomic)
+        } catch {
+          return .failure(.saveFailed(L10n.ScreenCapture.failedToWriteImageToDisk))
+        }
       } else {
-        // PNG/JPEG/HEIC/AVIF: use CGImageDestination
+        // JPEG/HEIC/AVIF: use CGImageDestination
         guard
           let destination = CGImageDestinationCreateWithURL(
             fileURL as CFURL,
@@ -1499,7 +1510,8 @@ final class ScreenCaptureManager: ObservableObject {
           return .failure(.saveFailed(L10n.ScreenCapture.couldNotCreateImageDestination))
         }
 
-        CGImageDestinationAddImage(destination, image, destinationProperties)
+        let encodedImage = isJPEG ? ImageEncoderSupport.flattenedOnWhite(image) : image
+        CGImageDestinationAddImage(destination, encodedImage, destinationProperties)
 
         guard CGImageDestinationFinalize(destination) else {
           return .failure(.saveFailed(L10n.ScreenCapture.failedToWriteImageToDisk))

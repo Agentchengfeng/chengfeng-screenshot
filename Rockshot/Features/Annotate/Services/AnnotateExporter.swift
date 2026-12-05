@@ -235,41 +235,22 @@ final class AnnotateExporter {
       utType = ImageEncoderSupport.pngType as CFString
     }
 
+    let properties = imageDestinationProperties(for: ext, scaleFactor: scale)
+    if utType as String == ImageEncoderSupport.pngType {
+      return ImageEncoderSupport.encodePNG(cgImage, properties: properties)
+    }
+
     let data = NSMutableData()
     guard let destination = CGImageDestinationCreateWithData(data, utType, 1, nil) else {
       return nil
     }
     // JPEG has no alpha: rounded backdrop corners would turn black. Lay them on white.
-    let encodedImage = (ext == "jpg" || ext == "jpeg") ? flattenedOnWhite(cgImage) : cgImage
-    CGImageDestinationAddImage(destination, encodedImage, imageDestinationProperties(for: ext, scaleFactor: scale))
+    let encodedImage = (ext == "jpg" || ext == "jpeg") ? ImageEncoderSupport.flattenedOnWhite(cgImage) : cgImage
+    CGImageDestinationAddImage(destination, encodedImage, properties)
     guard CGImageDestinationFinalize(destination) else {
       return nil
     }
     return data as Data
-  }
-
-  /// Opaque copy of `image` composited over white. Returns `image` when it has no alpha.
-  nonisolated private static func flattenedOnWhite(_ image: CGImage) -> CGImage {
-    switch image.alphaInfo {
-    case .none, .noneSkipFirst, .noneSkipLast:
-      return image
-    default:
-      break
-    }
-    guard let context = CGContext(
-      data: nil,
-      width: image.width,
-      height: image.height,
-      bitsPerComponent: 8,
-      bytesPerRow: 0,
-      space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-    ) else { return image }
-    let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-    context.setFillColor(CGColor(gray: 1, alpha: 1))
-    context.fill(rect)
-    context.draw(image, in: rect)
-    return context.makeImage() ?? image
   }
 
   nonisolated private static func imageDestinationProperties(

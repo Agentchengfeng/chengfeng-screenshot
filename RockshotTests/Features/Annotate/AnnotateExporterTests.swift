@@ -316,6 +316,88 @@ final class AnnotateExporterTests: XCTestCase {
     XCTAssertLessThan(alongOriginalBar[0], 200)
   }
 
+  func testImageEncoderSupport_hasTransparentPixelsAndFlattenedOnWhite() throws {
+    let opaqueCG = try XCTUnwrap(makeRGBACGImage(width: 24, height: 24) { cg in
+      cg.setFillColor(NSColor.systemBlue.cgColor)
+      cg.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+    })
+    XCTAssertFalse(ImageEncoderSupport.hasTransparentPixels(opaqueCG))
+
+    let cornerTransparentCG = try XCTUnwrap(makeRGBACGImage(width: 24, height: 24) { cg in
+      cg.addPath(CGPath(
+        roundedRect: CGRect(x: 0, y: 0, width: 24, height: 24),
+        cornerWidth: 8,
+        cornerHeight: 8,
+        transform: nil
+      ))
+      cg.clip()
+      cg.setFillColor(NSColor.systemBlue.cgColor)
+      cg.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+    })
+    XCTAssertTrue(ImageEncoderSupport.hasTransparentPixels(cornerTransparentCG))
+
+    let interiorCutoutCG = try XCTUnwrap(makeRGBACGImage(width: 24, height: 24) { cg in
+      cg.setFillColor(NSColor.systemBlue.cgColor)
+      cg.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+      cg.clear(CGRect(x: 8, y: 8, width: 8, height: 8))
+    })
+    XCTAssertTrue(ImageEncoderSupport.hasTransparentPixels(interiorCutoutCG))
+
+    let flattened = ImageEncoderSupport.flattenedOnWhite(cornerTransparentCG)
+    XCTAssertFalse(ImageEncoderSupport.hasAlphaChannel(flattened))
+    let flattenedBytes = try rgbaBytes(from: flattened)
+    XCTAssertEqual(rgbaPixel(in: flattenedBytes, x: 0, y: 0, width: flattened.width), [255, 255, 255, 255])
+  }
+
+  func testImageEncoderSupport_encodePNG_writesWhiteHiddenRGBAndBKGDChunk() throws {
+    let cornerTransparentCG = try XCTUnwrap(makeRGBACGImage(width: 40, height: 40) { cg in
+      cg.addPath(CGPath(
+        roundedRect: CGRect(x: 0, y: 0, width: 40, height: 40),
+        cornerWidth: 12,
+        cornerHeight: 12,
+        transform: nil
+      ))
+      cg.clip()
+      cg.setFillColor(CGColor(srgbRed: 0, green: 0.5, blue: 1, alpha: 1))
+      cg.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+    })
+
+    let pngData = try XCTUnwrap(ImageEncoderSupport.encodePNG(cornerTransparentCG))
+    let source = try XCTUnwrap(CGImageSourceCreateWithData(pngData as CFData, nil))
+    let decoded = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    XCTAssertEqual(decoded.alphaInfo, .last)
+
+    let rawBytes = try XCTUnwrap(decoded.dataProvider?.data as Data?)
+    let bpp = decoded.bitsPerPixel / 8
+    XCTAssertEqual(bpp, 4)
+    // Corner pixel is transparent with white hidden RGB.
+    XCTAssertEqual(Array(rawBytes[0..<4]), [255, 255, 255, 0])
+    // Center pixel remains opaque blue.
+    let centerOffset = (20 * decoded.bytesPerRow) + (20 * 4)
+    XCTAssertEqual(rawBytes[centerOffset + 3], 255)
+    XCTAssertGreaterThan(rawBytes[centerOffset + 2], 200)
+
+    // Verify white bKGD chunk exists before first IDAT.
+    let bkgdPayload = Data([0x62, 0x4B, 0x47, 0x44, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF])
+    let bkgdRange = try XCTUnwrap(pngData.range(of: bkgdPayload))
+    let idatRange = try XCTUnwrap(pngData.range(of: Data("IDAT".utf8)))
+    XCTAssertLessThan(bkgdRange.lowerBound, idatRange.lowerBound)
+  }
+
+  private func makeRGBACGImage(width: Int, height: Int, draw: (CGContext) -> Void) -> CGImage? {
+    guard let context = CGContext(
+      data: nil,
+      width: width,
+      height: height,
+      bitsPerComponent: 8,
+      bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+    ) else { return nil }
+    draw(context)
+    return context.makeImage()
+  }
+
   private func makeSolidImage(
     width: Int,
     height: Int,

@@ -277,6 +277,13 @@ final class ScrollingCaptureCoordinator {
     guard autoScrollTask == nil else { return }
 
     sessionModel.isAutoScrolling = true
+    sessionModel.setStatus(
+      L10n.ScrollingCaptureStatus.sessionActive(
+        sessionModel.acceptedFrameCount,
+        sessionModel.stitchedPixelHeight
+      ),
+      guidance: .autoScrolling
+    )
     pendingRefreshTask?.cancel()
     pendingRefreshTask = nil
     commitScheduler?.discardPendingRequest()
@@ -357,7 +364,7 @@ final class ScrollingCaptureCoordinator {
               sessionModel.acceptedFrameCount,
               sessionModel.stitchedPixelHeight
             ),
-            guidance: .scrollDownSteadily
+            guidance: .autoScrolling
           )
         }
 
@@ -1000,7 +1007,7 @@ final class ScrollingCaptureCoordinator {
         sessionModel.previewCaption = L10n.ScrollingCapture.captionFirstFrameLocked
         sessionModel.setStatus(
           L10n.ScrollingCaptureStatus.firstFrameLocked,
-          guidance: .holdSteady
+          guidance: .scrollDownSteadily
         )
       case .appended(let deltaY):
         lastAcceptedDeltaPixels = deltaY
@@ -1008,7 +1015,7 @@ final class ScrollingCaptureCoordinator {
         sessionModel.previewCaption = L10n.ScrollingCapture.framesStitchedDelta(update.acceptedFrameCount, deltaY)
         sessionModel.setStatus(
           L10n.ScrollingCaptureStatus.sessionActive(update.acceptedFrameCount, update.outputHeight),
-          guidance: .scrollDownSteadily
+          guidance: sessionModel.isAutoScrolling ? .autoScrolling : .scrollDownSteadily
         )
       case .ignoredNoMovement:
         sessionModel.runtimeState = previewRuntimeState()

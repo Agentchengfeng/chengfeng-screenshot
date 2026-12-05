@@ -127,10 +127,20 @@ final class AnnotateBeautifyStyleTests: XCTestCase {
       cornerRadius: 8
     )
     let rendered = try XCTUnwrap(AnnotateExporter.renderCanvasEffects(sourceImage: source, effects: effects))
-    let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(AnnotateExporter.imageData(from: rendered, for: "png"))))
+    let pngData = try XCTUnwrap(AnnotateExporter.imageData(from: rendered, for: "png"))
+    let png = try XCTUnwrap(NSBitmapImageRep(data: pngData))
     XCTAssertEqual(png.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
     let center = try XCTUnwrap(png.colorAt(x: png.pixelsWide / 2, y: 8))
     XCTAssertEqual(center.alphaComponent, 1, accuracy: 0.01)
+
+    // Straight RGBA bytes at (0, 0) must carry white hidden RGB + white bKGD chunk before IDAT.
+    let sourceRef = try XCTUnwrap(CGImageSourceCreateWithData(pngData as CFData, nil))
+    let decodedCG = try XCTUnwrap(CGImageSourceCreateImageAtIndex(sourceRef, 0, nil))
+    let rawBytes = try XCTUnwrap(decodedCG.dataProvider?.data as Data?)
+    XCTAssertEqual(Array(rawBytes.prefix(4)), [255, 255, 255, 0])
+    let bkgdRange = try XCTUnwrap(pngData.range(of: Data("bKGD".utf8)))
+    let idatRange = try XCTUnwrap(pngData.range(of: Data("IDAT".utf8)))
+    XCTAssertLessThan(bkgdRange.lowerBound, idatRange.lowerBound)
 
     let jpeg = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(AnnotateExporter.imageData(from: rendered, for: "jpg"))))
     let corner = try XCTUnwrap(jpeg.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))

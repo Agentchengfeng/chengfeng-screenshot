@@ -19,7 +19,7 @@ final class HistoryThumbnailGenerator {
 
   static let shared = HistoryThumbnailGenerator()
 
-  private let cacheVersion = "preview-v2"
+  private let cacheVersion = "preview-v3"
   private let maxDimension: CGFloat = 208
   private let compressionFactor: CGFloat = 0.58
   private let workerQueue = DispatchQueue(
@@ -133,7 +133,7 @@ final class HistoryThumbnailGenerator {
           return
         }
 
-        continuation.resume(returning: preferredURL ?? identity.thumbnailURL)
+        continuation.resume(returning: preferredURL ?? self.existingThumbnailURL(for: record, identity: identity))
       }
     }
   }
@@ -308,15 +308,16 @@ final class HistoryThumbnailGenerator {
   }
 
   private func existingThumbnailURL(for record: CaptureHistoryRecord, identity: ThumbnailCacheIdentity) -> URL? {
-    let currentURL = identity.thumbnailURL
-
-    if FileManager.default.fileExists(atPath: currentURL.path) {
-      return currentURL
+    if FileManager.default.fileExists(atPath: identity.pngURL.path) {
+      return identity.pngURL
+    }
+    if FileManager.default.fileExists(atPath: identity.jpegURL.path) {
+      return identity.jpegURL
     }
 
     guard
       let storedURL = record.thumbnailURL,
-      storedURL.lastPathComponent == currentURL.lastPathComponent,
+      storedURL.deletingPathExtension().lastPathComponent == identity.cacheKey,
       FileManager.default.fileExists(atPath: storedURL.path)
     else {
       return nil
@@ -332,7 +333,8 @@ final class HistoryThumbnailGenerator {
     return ThumbnailCacheIdentity(
       recordId: record.id,
       cacheKey: cacheKey,
-      thumbnailURL: thumbnailsDirectory.appendingPathComponent("\(cacheKey).jpg")
+      jpegURL: thumbnailsDirectory.appendingPathComponent("\(cacheKey).jpg"),
+      pngURL: thumbnailsDirectory.appendingPathComponent("\(cacheKey).png")
     )
   }
 
@@ -424,38 +426,58 @@ final class HistoryThumbnailGenerator {
   }
 
   private func saveThumbnail(_ image: CGImage, identity: ThumbnailCacheIdentity) -> GeneratedThumbnail? {
-    let url = identity.thumbnailURL
+    let hasTransparency = ImageEncoderSupport.hasTransparentPixels(image)
+    let url = identity.url(hasTransparency: hasTransparency)
 
-    guard let destination = CGImageDestinationCreateWithURL(
-      url as CFURL,
-      UTType.jpeg.identifier as CFString,
-      1,
-      nil
-    ) else {
-      logger.warning("Failed to create thumbnail destination for \(identity.recordId)")
-      DiagnosticLogger.shared.log(
-        .warning,
-        .history,
-        "History thumbnail destination creation failed",
-        context: ["recordId": identity.recordId.uuidString]
-      )
-      return nil
-    }
+    if hasTransparency {
+      guard let pngData = ImageEncoderSupport.encodePNG(image) else {
+        logger.warning("Failed to encode thumbnail as PNG for \(identity.recordId)")
+        DiagnosticLogger.shared.log(
+          .warning,
+          .history,
+          "History thumbnail PNG encode failed",
+          context: ["recordId": identity.recordId.uuidString]
+        )
+        return nil
+      }
+      do {
+        try pngData.write(to: url, options: .atomic)
+      } catch {
+        logger.warning("Failed to write PNG thumbnail for \(identity.recordId): \(error.localizedDescription)")
+        return nil
+      }
+    } else {
+      guard let destination = CGImageDestinationCreateWithURL(
+        url as CFURL,
+        UTType.jpeg.identifier as CFString,
+        1,
+        nil
+      ) else {
+        logger.warning("Failed to create thumbnail destination for \(identity.recordId)")
+        DiagnosticLogger.shared.log(
+          .warning,
+          .history,
+          "History thumbnail destination creation failed",
+          context: ["recordId": identity.recordId.uuidString]
+        )
+        return nil
+      }
 
-    let properties: [CFString: Any] = [
-      kCGImageDestinationLossyCompressionQuality: compressionFactor
-    ]
-    CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+      let properties: [CFString: Any] = [
+        kCGImageDestinationLossyCompressionQuality: compressionFactor
+      ]
+      CGImageDestinationAddImage(destination, image, properties as CFDictionary)
 
-    guard CGImageDestinationFinalize(destination) else {
-      logger.warning("Failed to encode thumbnail as JPEG for \(identity.recordId)")
-      DiagnosticLogger.shared.log(
-        .warning,
-        .history,
-        "History thumbnail JPEG encode failed",
-        context: ["recordId": identity.recordId.uuidString]
-      )
-      return nil
+      guard CGImageDestinationFinalize(destination) else {
+        logger.warning("Failed to encode thumbnail as JPEG for \(identity.recordId)")
+        DiagnosticLogger.shared.log(
+          .warning,
+          .history,
+          "History thumbnail JPEG encode failed",
+          context: ["recordId": identity.recordId.uuidString]
+        )
+        return nil
+      }
     }
 
     deleteThumbnailFiles(for: identity.recordId, keeping: url)
@@ -486,7 +508,12 @@ final class HistoryThumbnailGenerator {
 private struct ThumbnailCacheIdentity {
   let recordId: UUID
   let cacheKey: String
-  let thumbnailURL: URL
+  let jpegURL: URL
+  let pngURL: URL
+
+  func url(hasTransparency: Bool) -> URL {
+    hasTransparency ? pngURL : jpegURL
+  }
 }
 
 private struct GeneratedThumbnail {

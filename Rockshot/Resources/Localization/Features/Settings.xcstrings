@@ -13815,6 +13815,54 @@
         }
       }
     },
+    "preferences-history.enable-description" : {
+      "comment" : "History settings description for recording capture history",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save screenshots and recordings to History and show them in the Clipboard panel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将截图和录屏保存到历史记录，并在剪贴板面板中显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將截圖和錄影儲存到歷史記錄，並在剪貼簿面板中顯示。"
+          }
+        }
+      }
+    },
+    "preferences-history.enable-title" : {
+      "comment" : "History settings toggle for recording screenshots and recordings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record capture history"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录截图与录屏历史"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記錄截圖與錄影歷史"
+          }
+        }
+      }
+    },
     "preferences-history.floating-panel-title" : {
       "extractionState" : "stale",
       "localizations" : {

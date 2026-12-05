@@ -136,7 +136,59 @@ final class HistoryThumbnailGeneratorTests: XCTestCase {
     // because NSCache may evict, but in this tight loop it should be cached.
   }
 
+  func testGenerate_transparentPNGPreservesAlphaAndOpaqueUsesJPEG() async throws {
+    let opaqueURL = try createTestImage(width: 100, height: 100)
+    let opaqueRecord = makeRecord(filePath: opaqueURL.path, captureType: .screenshot)
+    let maybeOpaqueThumbURL = await generator.generate(for: opaqueRecord)
+    let opaqueThumbURL = try XCTUnwrap(maybeOpaqueThumbURL)
+    XCTAssertEqual(opaqueThumbURL.pathExtension.lowercased(), "jpg")
+
+    let transparentURL = try createRoundedTransparentImage(width: 100, height: 100, cornerRadius: 24)
+    let transparentRecord = makeRecord(filePath: transparentURL.path, captureType: .screenshot)
+    let maybeTransparentThumbURL = await generator.generate(for: transparentRecord)
+    let transparentThumbURL = try XCTUnwrap(maybeTransparentThumbURL)
+    XCTAssertEqual(transparentThumbURL.pathExtension.lowercased(), "png")
+
+    let thumbRep = try XCTUnwrap(NSBitmapImageRep(data: try Data(contentsOf: transparentThumbURL)))
+    XCTAssertEqual(thumbRep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+    XCTAssertEqual(thumbRep.colorAt(x: thumbRep.pixelsWide / 2, y: thumbRep.pixelsHigh / 2)?.alphaComponent ?? 0, 1, accuracy: 0.01)
+  }
+
   // MARK: - Helpers
+
+  private func createRoundedTransparentImage(width: Int, height: Int, cornerRadius: CGFloat) throws -> URL {
+    let rep = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width,
+      pixelsHigh: height,
+      bitsPerSample: 8,
+      samplesPerPixel: 4,
+      hasAlpha: true,
+      isPlanar: false,
+      colorSpaceName: .deviceRGB,
+      bytesPerRow: 0,
+      bitsPerPixel: 0
+    ))
+    let graphicsContext = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: rep))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = graphicsContext
+    let cg = graphicsContext.cgContext
+    cg.addPath(CGPath(
+      roundedRect: CGRect(x: 0, y: 0, width: width, height: height),
+      cornerWidth: cornerRadius,
+      cornerHeight: cornerRadius,
+      transform: nil
+    ))
+    cg.clip()
+    cg.setFillColor(NSColor.systemBlue.cgColor)
+    cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    NSGraphicsContext.restoreGraphicsState()
+
+    let url = testDirectory.appendingPathComponent("\(UUID().uuidString).png")
+    let pngData = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+    try pngData.write(to: url)
+    return url
+  }
 
   private func makeRecord(filePath: String, captureType: CaptureHistoryType = .screenshot) -> CaptureHistoryRecord {
     CaptureHistoryRecord(

@@ -38,6 +38,7 @@ nonisolated enum ScrollingCaptureStitchSafety: Equatable {
 
 nonisolated enum ScrollingCaptureAlignmentPath: String {
   case initialFrame = "initial-frame"
+  case globalFFT = "global-fft"
   case fastGuided = "fast-guided"
   case guidedVision = "guided-vision"
   case recoveryVision = "recovery-vision"
@@ -375,6 +376,9 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
   private var stickyVotes = ScrollingCaptureStickyEdgeAccumulator()
   /// Votes on which side columns stay put, cast column by column.
   private var sideVotes = ScrollingCaptureStickyEdgeAccumulator()
+  /// Column-exact tracker used during final compositing so static sidebars
+  /// never repeat down the output.
+  private var exactSideTracker = ScrollingCaptureExactSideTracker()
   /// Rounds after which the chrome estimate is frozen for the capture.
   private static let settledStickyRounds = 8
   /// Rows of movement needed before a frame pair can vote on chrome.
@@ -444,6 +448,7 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
     lastLuma = nil
     stickyVotes = ScrollingCaptureStickyEdgeAccumulator()
     sideVotes = ScrollingCaptureStickyEdgeAccumulator()
+    exactSideTracker = ScrollingCaptureExactSideTracker()
     measuredDimmedDepth = nil
     dimmingMeasurementCount = 0
     consecutiveBlankRows = 0
@@ -503,40 +508,17 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       )
     let inferredLeadingStaticWidth = max(leadingStaticWidth, pairStaticSides.leading)
     let inferredTrailingStaticWidth = max(trailingStaticWidth, pairStaticSides.trailing)
-    // Chrome comes from votes only. A single frame pair is a poor witness: on a
-    // page with large flat areas it reports bands hundreds of pixels deep that
-    // are not there, which shrinks the searchable content area until a long
-    // scroll has no overlap left to match.
-    let inferredHeaderHeight = headerHeight
-    let inferredFooterHeight = footerHeight
-    let verification = makeOffsetVerification(
-      previousLuma: previousLuma,
-      currentLuma: currentLuma,
-      headerHeight: inferredHeaderHeight,
-      footerHeight: inferredFooterHeight,
-      leadingStaticWidth: inferredLeadingStaticWidth,
-      trailingStaticWidth: inferredTrailingStaticWidth
-    )
-    let visionAlignmentEstimate = estimateVisionAlignment(
-      previous: lastRaster,
-      current: raster,
-      headerHeight: inferredHeaderHeight,
-      footerHeight: inferredFooterHeight,
-      leadingStaticWidth: inferredLeadingStaticWidth,
-      trailingStaticWidth: inferredTrailingStaticWidth
-    )
-    // A wheel request is an upper bound at the end of a scroll area. Only a
-    // viewport independently verified as settled may use a smaller visual prior.
-    let matchingExpectedDelta: Int?
-    if allowsSettledPartialStep,
-       let expectedDeltaPixels,
-       let estimate = visionAlignmentEstimate,
-       estimate.agreementCount >= 2,
-       estimate.deltaY > 0, estimate.deltaY < expectedDeltaPixels {
-      matchingExpectedDelta = estimate.deltaY * ((expectedSignedDeltaPixels ?? 0) < 0 ? -1 : 1)
-    } else {
-      matchingExpectedDelta = expectedSignedDeltaPixels
-    }
+    let pairStickyEdges = chromeHasSettled
+      ? ScrollingCaptureStickyEdges.none
+      : ScrollingCaptureStickyEdgeDetector.detect(
+        previous: previousLuma,
+        current: currentLuma,
+        columnStart: inferredLeadingStaticWidth,
+        columnEnd: raster.width - inferredTrailingStaticWidth
+      )
+    let inferredHeaderHeight = max(headerHeight, pairStickyEdges.top)
+    let inferredFooterHeight = max(footerHeight, pairStickyEdges.bottom)
+
     let frameDifference = contentDifference(
       previous: lastRaster,
       current: raster,
@@ -545,75 +527,110 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       leadingStaticWidth: inferredLeadingStaticWidth,
       trailingStaticWidth: inferredTrailingStaticWidth
     )
-    let fastGuidedMatch = bestMatch(
-      previous: lastRaster,
-      current: raster,
-      verification: verification,
-      requiresExpectedTravel: requiresExpectedTravel,
-      headerHeight: inferredHeaderHeight,
-      footerHeight: inferredFooterHeight,
-      leadingStaticWidth: inferredLeadingStaticWidth,
-      trailingStaticWidth: inferredTrailingStaticWidth,
-      expectedSignedDeltaPixels: matchingExpectedDelta,
-      requestedDeltaPixels: expectedDeltaPixels,
-      visionAlignmentEstimate: nil,
-      searchMode: .guided
-    )
-    let strongVisionMovement = hasStrongVisionMovement(visionAlignmentEstimate)
 
-    if
-      frameDifference < 8.5,
-      !strongVisionMovement,
-      fastGuidedMatch == nil
-    {
-      return currentUpdate(
-        outcome: .ignoredNoMovement,
-        includeMergedImage: renderMergedImage,
-        likelyReachedBoundary: true,
-        alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
-          path: .duplicateBoundary,
-          usedVisionEstimate: visionAlignmentEstimate != nil,
-          confidence: 1,
-          pixelScore: nil,
-          totalScore: nil,
-          appendDeltaY: nil,
-          visionAgreementCount: 0
-        )
-      )
-    }
+    let contentColumns = matchingColumnBounds(
+      width: raster.width,
+      leadingStaticWidth: inferredLeadingStaticWidth,
+      trailingStaticWidth: inferredTrailingStaticWidth
+    )
+    let contentHeight = raster.height - inferredHeaderHeight - inferredFooterHeight
 
     var alignmentPath: ScrollingCaptureAlignmentPath = .fastGuided
-    var match = fastGuidedMatch
+    var match: Match?
+    var visionAlignmentEstimate: VisionAlignmentEstimate?
 
-    if shouldValidateFastGuidedMatch(match, visionAlignmentEstimate: visionAlignmentEstimate) {
-      let guidedVisionMatch = bestMatch(
-        previous: lastRaster,
-        current: raster,
-        verification: verification,
-        requiresExpectedTravel: requiresExpectedTravel,
-        headerHeight: inferredHeaderHeight,
-        footerHeight: inferredFooterHeight,
-        leadingStaticWidth: inferredLeadingStaticWidth,
-        trailingStaticWidth: inferredTrailingStaticWidth,
-        expectedSignedDeltaPixels: matchingExpectedDelta,
-        requestedDeltaPixels: expectedDeltaPixels,
-        visionAlignmentEstimate: visionAlignmentEstimate,
-        searchMode: .guided
-      )
+    // Primary matcher: Multi-strip FFT ZNCC global search + dense full-overlap verification.
+    // Finds the true offset across repeating card grids without relying on noisy CGEvent deltas.
+    if (mergeDirection == .unresolved || mergeDirection == .appendFromBottom),
+       let (colStart, colEnd) = contentColumns,
+       contentHeight >= 64 {
+      let minDelta = max(12, min(Self.minimumConfirmedDelta, (expectedDeltaPixels ?? Self.minimumConfirmedDelta) / 2))
+      let maxDelta = max(minDelta, contentHeight - max(48, Int(Double(contentHeight) * 0.12)))
+      if minDelta <= maxDelta,
+         let global = ScrollingCaptureGlobalMatcher.findBestDownwardOffset(
+           previous: previousLuma,
+           current: currentLuma,
+           headerHeight: inferredHeaderHeight,
+           footerHeight: inferredFooterHeight,
+           columnStart: colStart,
+           columnEnd: colEnd,
+           minDelta: minDelta,
+           maxDelta: maxDelta,
+           extraCandidates: [expectedDeltaPixels, lastMatch?.deltaY].compactMap { $0 }
+         ),
+         global.isUniqueLock,
+         global.deltaY >= Self.minimumConfirmedDelta {
+        let globalPassesTravel: Bool = {
+          if requiresExpectedTravel {
+            return fitsAnyExpectation(global.deltaY, expectations: [expectedDeltaPixels].compactMap { $0 })
+          }
+          if let expectedDeltaPixels, expectedDeltaPixels > 0, global.deltaY > expectedDeltaPixels * 2 {
+            let exceedsViewportLeapCap = global.deltaY > Int(Double(contentHeight) * 0.58)
+            let hasPeriodicCompetingPeak = (global.runnerUpNCC ?? 0) >= 0.55
+            if exceedsViewportLeapCap || hasPeriodicCompetingPeak {
+              return false
+            }
+          }
+          return true
+        }()
 
-      if let guidedVisionMatch {
-        match = guidedVisionMatch
-        alignmentPath = .guidedVision
-      } else if match == nil || !fastGuidedMatchDisagreesWithVision(match, visionAlignmentEstimate: visionAlignmentEstimate) {
-        match = fastGuidedMatch
-        alignmentPath = .fastGuided
-      } else {
-        match = nil
+        if globalPassesTravel,
+           let metrics = overlapMetrics(
+             previous: lastRaster,
+             current: raster,
+             direction: .appendFromBottom,
+             deltaY: global.deltaY,
+             headerHeight: inferredHeaderHeight,
+             footerHeight: inferredFooterHeight,
+             leadingStaticWidth: inferredLeadingStaticWidth,
+             trailingStaticWidth: inferredTrailingStaticWidth
+           ) {
+          match = Match(
+            direction: .appendFromBottom,
+            deltaY: global.deltaY,
+            pixelScore: metrics.averageDifference,
+            totalScore: metrics.averageDifference,
+            strongBandCount: metrics.strongBandCount,
+            bandCount: metrics.bandCount,
+            worstBandScore: metrics.worstDifference,
+            bandVariance: metrics.variance,
+            confirmedByFrames: true
+          )
+          alignmentPath = .globalFFT
+        }
       }
     }
 
     if match == nil {
-      match = bestMatch(
+      let verification = makeOffsetVerification(
+        previousLuma: previousLuma,
+        currentLuma: currentLuma,
+        headerHeight: inferredHeaderHeight,
+        footerHeight: inferredFooterHeight,
+        leadingStaticWidth: inferredLeadingStaticWidth,
+        trailingStaticWidth: inferredTrailingStaticWidth
+      )
+      visionAlignmentEstimate = estimateVisionAlignment(
+        previous: lastRaster,
+        current: raster,
+        headerHeight: inferredHeaderHeight,
+        footerHeight: inferredFooterHeight,
+        leadingStaticWidth: inferredLeadingStaticWidth,
+        trailingStaticWidth: inferredTrailingStaticWidth
+      )
+      // A wheel request is an upper bound at the end of a scroll area. Only a
+      // viewport independently verified as settled may use a smaller visual prior.
+      let matchingExpectedDelta: Int?
+      if allowsSettledPartialStep,
+         let expectedDeltaPixels,
+         let estimate = visionAlignmentEstimate,
+         estimate.agreementCount >= 2,
+         estimate.deltaY > 0, estimate.deltaY < expectedDeltaPixels {
+        matchingExpectedDelta = estimate.deltaY * ((expectedSignedDeltaPixels ?? 0) < 0 ? -1 : 1)
+      } else {
+        matchingExpectedDelta = expectedSignedDeltaPixels
+      }
+      let fastGuidedMatch = bestMatch(
         previous: lastRaster,
         current: raster,
         verification: verification,
@@ -624,65 +641,133 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
         trailingStaticWidth: inferredTrailingStaticWidth,
         expectedSignedDeltaPixels: matchingExpectedDelta,
         requestedDeltaPixels: expectedDeltaPixels,
-        visionAlignmentEstimate: visionAlignmentEstimate,
-        searchMode: .recovery
+        visionAlignmentEstimate: nil,
+        searchMode: .guided
       )
-      alignmentPath = .recoveryVision
-    }
+      let strongVisionMovement = hasStrongVisionMovement(visionAlignmentEstimate)
 
-    if
-      let expectedDeltaPixels,
-      expectedDeltaPixels > 0,
-      let candidate = match,
-      // The frames confirmed this offset across the whole overlap, which beats
-      // any expectation about how far the page should have travelled: a page
-      // often moves less than it was asked to, and a short move that the frames
-      // confirm is real content, not a mid-scroll frame.
-      !candidate.confirmedByFrames,
-      !isVerifiedSettledPartialMatch(candidate, expectedDeltaPixels: expectedDeltaPixels,
-        visionAlignmentEstimate: visionAlignmentEstimate, allowed: allowsSettledPartialStep),
-      stronglyContradictsKnownStep(
-        candidate,
+      if
+        frameDifference < 8.5,
+        !strongVisionMovement,
+        fastGuidedMatch == nil
+      {
+        return currentUpdate(
+          outcome: .ignoredNoMovement,
+          includeMergedImage: renderMergedImage,
+          likelyReachedBoundary: true,
+          alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
+            path: .duplicateBoundary,
+            usedVisionEstimate: visionAlignmentEstimate != nil,
+            confidence: 1,
+            pixelScore: nil,
+            totalScore: nil,
+            appendDeltaY: nil,
+            visionAgreementCount: 0
+          )
+        )
+      }
+
+      match = fastGuidedMatch
+
+      if shouldValidateFastGuidedMatch(match, visionAlignmentEstimate: visionAlignmentEstimate) {
+        let guidedVisionMatch = bestMatch(
+          previous: lastRaster,
+          current: raster,
+          verification: verification,
+          requiresExpectedTravel: requiresExpectedTravel,
+          headerHeight: inferredHeaderHeight,
+          footerHeight: inferredFooterHeight,
+          leadingStaticWidth: inferredLeadingStaticWidth,
+          trailingStaticWidth: inferredTrailingStaticWidth,
+          expectedSignedDeltaPixels: matchingExpectedDelta,
+          requestedDeltaPixels: expectedDeltaPixels,
+          visionAlignmentEstimate: visionAlignmentEstimate,
+          searchMode: .guided
+        )
+
+        if let guidedVisionMatch {
+          match = guidedVisionMatch
+          alignmentPath = .guidedVision
+        } else if match == nil || !fastGuidedMatchDisagreesWithVision(match, visionAlignmentEstimate: visionAlignmentEstimate) {
+          match = fastGuidedMatch
+          alignmentPath = .fastGuided
+        } else {
+          match = nil
+        }
+      }
+
+      if match == nil {
+        match = bestMatch(
+          previous: lastRaster,
+          current: raster,
+          verification: verification,
+          requiresExpectedTravel: requiresExpectedTravel,
+          headerHeight: inferredHeaderHeight,
+          footerHeight: inferredFooterHeight,
+          leadingStaticWidth: inferredLeadingStaticWidth,
+          trailingStaticWidth: inferredTrailingStaticWidth,
+          expectedSignedDeltaPixels: matchingExpectedDelta,
+          requestedDeltaPixels: expectedDeltaPixels,
+          visionAlignmentEstimate: visionAlignmentEstimate,
+          searchMode: .recovery
+        )
+        alignmentPath = .recoveryVision
+      }
+
+      if
+        let expectedDeltaPixels,
+        expectedDeltaPixels > 0,
+        let candidate = match,
+        // The frames confirmed this offset across the whole overlap, which beats
+        // any expectation about how far the page should have travelled: a page
+        // often moves less than it was asked to, and a short move that the frames
+        // confirm is real content, not a mid-scroll frame.
+        !candidate.confirmedByFrames,
+        !isVerifiedSettledPartialMatch(candidate, expectedDeltaPixels: expectedDeltaPixels,
+          visionAlignmentEstimate: visionAlignmentEstimate, allowed: allowsSettledPartialStep),
+        stronglyContradictsKnownStep(
+          candidate,
+          expectedDeltaPixels: expectedDeltaPixels,
+          visionAlignmentEstimate: visionAlignmentEstimate
+        )
+      {
+        matchNotFoundCount += 1
+        return currentUpdate(
+          outcome: .ignoredAlignmentFailed,
+          includeMergedImage: renderMergedImage,
+          alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
+            path: .alignmentFailed,
+            usedVisionEstimate: visionAlignmentEstimate != nil,
+            confidence: matcherConfidence(for: candidate),
+            pixelScore: candidate.pixelScore,
+            totalScore: candidate.totalScore,
+            appendDeltaY: candidate.deltaY,
+            visionAgreementCount: visionAlignmentEstimate?.agreementCount ?? 0
+          )
+        )
+      }
+
+      if isLikelyDuplicateBoundary(
+        frameDifference: frameDifference,
+        match: match,
         expectedDeltaPixels: expectedDeltaPixels,
         visionAlignmentEstimate: visionAlignmentEstimate
-      )
-    {
-      matchNotFoundCount += 1
-      return currentUpdate(
-        outcome: .ignoredAlignmentFailed,
-        includeMergedImage: renderMergedImage,
-        alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
-          path: .alignmentFailed,
-          usedVisionEstimate: visionAlignmentEstimate != nil,
-          confidence: matcherConfidence(for: candidate),
-          pixelScore: candidate.pixelScore,
-          totalScore: candidate.totalScore,
-          appendDeltaY: candidate.deltaY,
-          visionAgreementCount: visionAlignmentEstimate?.agreementCount ?? 0
+      ) {
+        return currentUpdate(
+          outcome: .ignoredNoMovement,
+          includeMergedImage: renderMergedImage,
+          likelyReachedBoundary: true,
+          alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
+            path: .duplicateBoundary,
+            usedVisionEstimate: visionAlignmentEstimate != nil,
+            confidence: match.map { matcherConfidence(for: $0) } ?? 1,
+            pixelScore: match?.pixelScore,
+            totalScore: match?.totalScore,
+            appendDeltaY: nil,
+            visionAgreementCount: visionAlignmentEstimate?.agreementCount ?? 0
+          )
         )
-      )
-    }
-
-    if isLikelyDuplicateBoundary(
-      frameDifference: frameDifference,
-      match: match,
-      expectedDeltaPixels: expectedDeltaPixels,
-      visionAlignmentEstimate: visionAlignmentEstimate
-    ) {
-      return currentUpdate(
-        outcome: .ignoredNoMovement,
-        includeMergedImage: renderMergedImage,
-        likelyReachedBoundary: true,
-        alignmentDebug: ScrollingCaptureAlignmentDebugInfo(
-          path: .duplicateBoundary,
-          usedVisionEstimate: visionAlignmentEstimate != nil,
-          confidence: match.map { matcherConfidence(for: $0) } ?? 1,
-          pixelScore: match?.pixelScore,
-          totalScore: match?.totalScore,
-          appendDeltaY: nil,
-          visionAgreementCount: visionAlignmentEstimate?.agreementCount ?? 0
-        )
-      )
+      }
     }
 
     guard let match else {
@@ -743,14 +828,22 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       trailingStaticWidth: inferredTrailingStaticWidth
     )
 
-    // Side columns only steer matching, never where strips are cut, so they can
-    // keep growing with the votes.
+    // Side columns steer matching and exactSideTracker tracks the exact static
+    // sidebar width for final output compositing.
+    let effectiveRowStart = max(inferredHeaderHeight, votedStickyEdges.top)
+    let effectiveRowEnd = raster.height - max(inferredFooterHeight, votedStickyEdges.bottom)
     let votedStaticSides = voteOnStaticSidesIfNeeded(
       previous: previousLuma,
       current: currentLuma,
       deltaY: match.deltaY,
-      rowStart: max(inferredHeaderHeight, votedStickyEdges.top),
-      rowEnd: raster.height - max(inferredFooterHeight, votedStickyEdges.bottom)
+      rowStart: effectiveRowStart,
+      rowEnd: effectiveRowEnd
+    )
+    exactSideTracker.observe(
+      previous: previousLuma,
+      current: currentLuma,
+      rowStart: effectiveRowStart,
+      rowEnd: effectiveRowEnd
     )
 
     if mergeDirection == .unresolved {
@@ -801,7 +894,13 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       )
     }
 
-    advanceTail(from: lastRaster, to: raster, deltaY: match.deltaY, acceptedDelta: acceptedDelta)
+    advanceTail(
+      from: lastRaster,
+      to: raster,
+      deltaY: match.deltaY,
+      acceptedDelta: acceptedDelta,
+      effectiveHeaderHeight: max(headerHeight, pairStickyEdges.top)
+    )
     self.lastRaster = raster
     self.lastLuma = currentLuma
     self.lastMatch = Match(
@@ -860,6 +959,13 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       destinationRow += slice.rowCount
     }
 
+    compositeStaticSidebars(
+      into: &mergedPixels,
+      baseRaster: baseRaster,
+      lastRaster: lastRaster ?? baseRaster,
+      outputHeight: height
+    )
+
     cachedMergedImage = RasterImage.makeCGImage(
       width: width,
       height: height,
@@ -900,6 +1006,12 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
     }
 
     context.interpolationQuality = .medium
+
+    if exactSideTracker.exactLeadingWidth > 0 || exactSideTracker.exactTrailingWidth > 0,
+       let merged = mergedImage() {
+      context.draw(merged, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
+      return context.makeImage()
+    }
 
     var destinationRow = 0
     for slice in renderedSlices {
@@ -1126,7 +1238,8 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
     from previous: RasterImage,
     to current: RasterImage,
     deltaY: Int,
-    acceptedDelta: Int
+    acceptedDelta: Int,
+    effectiveHeaderHeight: Int
   ) {
     let previousContentBottom = previous.height - footerHeight
     let contentBottom = current.height - footerHeight
@@ -1134,7 +1247,7 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
 
     // Tail rows that scroll under the header in `current` can only come from
     // `previous`.
-    let hiddenEnd = min(headerHeight + deltaY, previousContentBottom)
+    let hiddenEnd = min(max(headerHeight, effectiveHeaderHeight) + deltaY, previousContentBottom)
     if hiddenEnd > tailStart {
       commitRows(from: previous, startRow: tailStart, rowCount: hiddenEnd - tailStart)
       tailStart = hiddenEnd
@@ -1166,6 +1279,161 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
     contentSlices.append(
       ContentSlice(raster: raster.rows(startRow: startRow, rowCount: rowCount), startRow: 0, rowCount: rowCount)
     )
+  }
+
+  /// Replaces static sidebar columns across the stitched canvas so sidebars
+  /// appear once from the base frame and extend cleanly with their background
+  /// and split-view border hairline instead of repeating down the output.
+  private func compositeStaticSidebars(
+    into pixels: inout [UInt8],
+    baseRaster: RasterImage,
+    lastRaster: RasterImage,
+    outputHeight: Int
+  ) {
+    let leading = exactSideTracker.exactLeadingWidth
+    let trailing = exactSideTracker.exactTrailingWidth
+    guard outputHeight > baseRaster.height, leading > 0 || trailing > 0 else { return }
+    let bytesPerRow = baseRaster.bytesPerRow
+    let baseWidth = baseRaster.width
+
+    func copyColumnBand(
+      from source: RasterImage,
+      sourceRow: Int,
+      toDestinationRow destRow: Int,
+      xStart: Int,
+      xEnd: Int
+    ) {
+      let srcOffset = sourceRow * source.bytesPerRow + xStart * 4
+      let dstOffset = destRow * bytesPerRow + xStart * 4
+      let byteCount = (xEnd - xStart) * 4
+      pixels[dstOffset..<(dstOffset + byteCount)] = source.pixels[srcOffset..<(srcOffset + byteCount)]
+    }
+
+    func dominantBackgroundColor(xStart: Int, xEnd: Int, borderColumn: Int?) -> (UInt8, UInt8, UInt8, UInt8) {
+      let insetStart = borderColumn == xStart ? min(xEnd, xStart + 2) : xStart
+      let insetEnd = borderColumn == (xEnd - 1) ? max(insetStart + 1, xEnd - 2) : xEnd
+      let yStart = min(baseRaster.height - 1, headerHeight)
+      let yEnd = max(yStart + 1, baseRaster.height - footerHeight)
+      let yStep = max(1, (yEnd - yStart) / 64)
+      let xStep = max(1, (insetEnd - insetStart) / 32)
+
+      var counts: [Int: Int] = [:]
+      var sumR: [Int: Int] = [:]
+      var sumG: [Int: Int] = [:]
+      var sumB: [Int: Int] = [:]
+      var sumA: [Int: Int] = [:]
+
+      for y in stride(from: yStart, to: yEnd, by: yStep) {
+        let rowOffset = y * baseRaster.bytesPerRow
+        for x in stride(from: insetStart, to: insetEnd, by: xStep) {
+          let idx = rowOffset + x * 4
+          let r = Int(baseRaster.pixels[idx])
+          let g = Int(baseRaster.pixels[idx + 1])
+          let b = Int(baseRaster.pixels[idx + 2])
+          let a = Int(baseRaster.pixels[idx + 3])
+          let key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2)
+          counts[key, default: 0] += 1
+          sumR[key, default: 0] += r
+          sumG[key, default: 0] += g
+          sumB[key, default: 0] += b
+          sumA[key, default: 0] += a
+        }
+      }
+
+      guard let bestBucket = counts.max(by: { $0.value < $1.value }), bestBucket.value > 0 else {
+        return (248, 248, 248, 255)
+      }
+      let key = bestBucket.key
+      let count = bestBucket.value
+      return (
+        UInt8(sumR[key, default: 0] / count),
+        UInt8(sumG[key, default: 0] / count),
+        UInt8(sumB[key, default: 0] / count),
+        UInt8(sumA[key, default: 0] / count)
+      )
+    }
+
+    func uniformBorderColor(at column: Int) -> (UInt8, UInt8, UInt8, UInt8)? {
+      guard column >= 0, column < baseWidth else { return nil }
+      let yStart = min(baseRaster.height - 1, headerHeight)
+      let yEnd = max(yStart + 1, baseRaster.height - footerHeight)
+      let yStep = max(1, (yEnd - yStart) / 48)
+
+      var samples: [(r: Int, g: Int, b: Int, a: Int, luma: Int)] = []
+      var minLuma = 255
+      var maxLuma = 0
+      for y in stride(from: yStart, to: yEnd, by: yStep) {
+        let idx = y * baseRaster.bytesPerRow + column * 4
+        let r = Int(baseRaster.pixels[idx])
+        let g = Int(baseRaster.pixels[idx + 1])
+        let b = Int(baseRaster.pixels[idx + 2])
+        let a = Int(baseRaster.pixels[idx + 3])
+        let luma = (r * 299 + g * 587 + b * 114) / 1000
+        minLuma = min(minLuma, luma)
+        maxLuma = max(maxLuma, luma)
+        samples.append((r, g, b, a, luma))
+      }
+      guard !samples.isEmpty, maxLuma - minLuma <= 12 else { return nil }
+      let sorted = samples.sorted { $0.luma < $1.luma }
+      let median = sorted[sorted.count / 2]
+      return (UInt8(median.r), UInt8(median.g), UInt8(median.b), UInt8(median.a))
+    }
+
+    func paintStaticBand(xStart: Int, xEnd: Int, borderColumn: Int?) {
+      guard xEnd > xStart else { return }
+      let topContentRows = max(0, min(baseRaster.height - footerHeight, outputHeight))
+      for y in 0..<topContentRows {
+        copyColumnBand(from: baseRaster, sourceRow: y, toDestinationRow: y, xStart: xStart, xEnd: xEnd)
+      }
+
+      if footerHeight > 0 {
+        for f in 0..<footerHeight {
+          let srcRow = lastRaster.height - footerHeight + f
+          let dstRow = outputHeight - footerHeight + f
+          copyColumnBand(from: lastRaster, sourceRow: srcRow, toDestinationRow: dstRow, xStart: xStart, xEnd: xEnd)
+        }
+      }
+
+      let extendStart = topContentRows
+      let extendEnd = max(extendStart, outputHeight - footerHeight)
+      guard extendEnd > extendStart else { return }
+
+      let (bgR, bgG, bgB, bgA) = dominantBackgroundColor(xStart: xStart, xEnd: xEnd, borderColumn: borderColumn)
+      for y in extendStart..<extendEnd {
+        let rowOffset = y * bytesPerRow
+        for x in xStart..<xEnd {
+          let idx = rowOffset + x * 4
+          pixels[idx] = bgR
+          pixels[idx + 1] = bgG
+          pixels[idx + 2] = bgB
+          pixels[idx + 3] = bgA
+        }
+      }
+
+      if let borderColumn {
+        let candidates = borderColumn == (xEnd - 1)
+          ? [borderColumn, borderColumn - 1]
+          : [borderColumn, borderColumn + 1]
+        for col in candidates where col >= xStart && col < xEnd {
+          if let (br, bg, bb, ba) = uniformBorderColor(at: col) {
+            for y in extendStart..<extendEnd {
+              let idx = y * bytesPerRow + col * 4
+              pixels[idx] = br
+              pixels[idx + 1] = bg
+              pixels[idx + 2] = bb
+              pixels[idx + 3] = ba
+            }
+          }
+        }
+      }
+    }
+
+    if leading > 0 {
+      paintStaticBand(xStart: 0, xEnd: leading, borderColumn: leading - 1)
+    }
+    if trailing > 0 {
+      paintStaticBand(xStart: baseWidth - trailing, xEnd: baseWidth, borderColumn: baseWidth - trailing)
+    }
   }
 
   private func makeOffsetVerification(

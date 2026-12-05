@@ -2,7 +2,7 @@
 //  ClipPasteService.swift
 //  Rockshot
 //
-//  [INPUT]: ClipPayloadStore（原样写回）；HistoryWindowController（截图复制）；ClipboardHelper（纯文本）；
+//  [INPUT]: ClipPayloadStore（原样写回）；ClipboardHelper（截图/媒体/纯文本写剪贴板）；
 //           ClipLibraryStore（使用计数）；CoreGraphics 的 CGEvent（模拟 ⌘V）；AXIsProcessTrusted
 //  [OUTPUT]: ClipPasteService（copy / copyPlainText / copyTransformed / paste）
 //  [POS]: 面板里“复制 / 粘贴”动作的唯一出口。面板只描述意图，写剪贴板与模拟按键都在这里。
@@ -30,9 +30,14 @@ enum ClipPasteService {
       guard ClipLibraryStore.shared.payloads.write(id: record.id) else { return false }
       ClipLibraryStore.shared.markUsed(id: record.id)
       return true
-    case .capture(let record, _):
+    case .capture(let record, _, _):
       guard record.fileExists else { return false }
-      HistoryWindowController.shared.copyToClipboard([record])
+      switch record.captureType {
+      case .screenshot, .gif:
+        ClipboardHelper.copyImage(from: record.fileURL, skipClipboardLibrary: true)
+      case .video:
+        ClipboardHelper.copyMediaFile(from: record.fileURL, skipClipboardLibrary: true)
+      }
       return true
     }
   }
@@ -41,7 +46,7 @@ enum ClipPasteService {
   @discardableResult
   static func copyPlainText(_ item: ClipFeedItem) -> Bool {
     guard let text = plainText(of: item), !text.isEmpty else { return false }
-    ClipboardHelper.copyText(text)
+    ClipboardHelper.copyText(text, skipClipboardLibrary: true)
     if case .clip(let record) = item { ClipLibraryStore.shared.markUsed(id: record.id) }
     return true
   }
@@ -49,7 +54,7 @@ enum ClipPasteService {
   @discardableResult
   static func copyTransformed(_ item: ClipFeedItem, transform: ClipTextTransform) -> Bool {
     guard let text = plainText(of: item), let result = transform.apply(text) else { return false }
-    ClipboardHelper.copyText(result)
+    ClipboardHelper.copyText(result, skipClipboardLibrary: true)
     return true
   }
 
@@ -57,7 +62,7 @@ enum ClipPasteService {
     switch item {
     case .clip(let record):
       return record.plainText ?? record.ocrText ?? record.filePaths
-    case .capture(_, let text):
+    case .capture(_, let text, _):
       return text
     }
   }

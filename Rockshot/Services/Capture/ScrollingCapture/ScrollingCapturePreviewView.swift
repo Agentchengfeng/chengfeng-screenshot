@@ -87,7 +87,7 @@ struct ScrollingCapturePreviewView: View {
             Image(systemName: "photo")
               .font(.system(size: 22, weight: .medium))
               .foregroundStyle(LiquidGlassTokens.inkMuted)
-            Text(L10n.ScrollingCapture.captionStartCaptureToLockFirstFrame + ".")
+            Text(L10n.ScrollingCapture.captionStartCaptureToLockFirstFrame)
               .font(.system(size: 11))
               .foregroundStyle(LiquidGlassTokens.inkMuted)
               .multilineTextAlignment(.center)

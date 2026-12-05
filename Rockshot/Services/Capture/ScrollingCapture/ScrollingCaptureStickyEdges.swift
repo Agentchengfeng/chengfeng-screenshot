@@ -300,3 +300,140 @@ nonisolated struct ScrollingCaptureStickyEdgeAccumulator {
     return (top, bottom)
   }
 }
+
+/// Column-exact tracker for static sidebars along the leading and trailing edges.
+/// Unlike `ScrollingCaptureStickyEdgeAccumulator` (which pads inward for safe matching),
+/// this measures the exact pixel boundary where stationary sidebar columns give way to
+/// scrolling content, while ignoring blank white page margins.
+nonisolated struct ScrollingCaptureExactSideTracker {
+  private var width = 0
+  private var movedRounds: [Int] = []
+  private var verticalContrastRounds: [Int] = []
+  private var rightContrastRounds: [Int] = []
+  private var leftContrastRounds: [Int] = []
+  private(set) var rounds = 0
+
+  mutating func observe(
+    previous: ScrollingCaptureLumaPlane,
+    current: ScrollingCaptureLumaPlane,
+    rowStart: Int,
+    rowEnd: Int
+  ) {
+    guard previous.width == current.width, previous.height == current.height else { return }
+    let spanRows = rowEnd - rowStart
+    guard spanRows >= 24, previous.width > 0 else { return }
+
+    if width != previous.width {
+      width = previous.width
+      movedRounds = [Int](repeating: 0, count: width)
+      verticalContrastRounds = [Int](repeating: 0, count: width)
+      rightContrastRounds = [Int](repeating: 0, count: width)
+      leftContrastRounds = [Int](repeating: 0, count: width)
+      rounds = 0
+    }
+
+    rounds += 1
+    let rowStep = max(1, spanRows / 96)
+    let sampledRows = max(1, (spanRows + rowStep - 1) / rowStep)
+    let movedThreshold = max(3, sampledRows / 20)
+
+    for x in 0..<width {
+      var changed = 0
+      var vContrasty = 0
+      var rContrasty = 0
+      var lContrasty = 0
+      let rightX = min(width - 1, x + 1)
+      let leftX = max(0, x - 1)
+
+      for row in stride(from: rowStart, to: rowEnd, by: rowStep) {
+        let curr = current.value(x: x, y: row)
+        let prev = previous.value(x: x, y: row)
+        if abs(curr - prev) > 8 {
+          changed += 1
+        }
+        let belowRow = min(rowEnd - 1, row + rowStep)
+        if abs(curr - current.value(x: x, y: belowRow)) >= 12 {
+          vContrasty += 1
+        }
+        if abs(curr - current.value(x: rightX, y: row)) >= 6 {
+          rContrasty += 1
+        }
+        if abs(curr - current.value(x: leftX, y: row)) >= 6 {
+          lContrasty += 1
+        }
+      }
+
+      if changed >= movedThreshold { movedRounds[x] += 1 }
+      if vContrasty >= 4 { verticalContrastRounds[x] += 1 }
+      if rContrasty >= 4 { rightContrastRounds[x] += 1 }
+      if lContrasty >= 4 { leftContrastRounds[x] += 1 }
+    }
+  }
+
+  var exactLeadingWidth: Int {
+    computedSides.leading
+  }
+
+  var exactTrailingWidth: Int {
+    computedSides.trailing
+  }
+
+  private var computedSides: (leading: Int, trailing: Int) {
+    guard rounds >= 1, width >= 120 else { return (0, 0) }
+    let maxSide = Int(Double(width) * ScrollingCaptureStickyEdgeDetector.maximumSideFraction)
+
+    var rawLeading = 0
+    for x in 0..<maxSide {
+      if movedRounds[x] >= 1 {
+        rawLeading = x
+        break
+      }
+    }
+    func isLeadingContrast(_ x: Int, rawLeading: Int) -> Bool {
+      if verticalContrastRounds[x] > 0 { return true }
+      return x < rawLeading - 1 ? rightContrastRounds[x] > 0 : leftContrastRounds[x] > 0
+    }
+    var leading = 0
+    if rawLeading >= 40,
+       let lastContrastX = (0..<rawLeading).last(where: { isLeadingContrast($0, rawLeading: rawLeading) }) {
+      let trimmed = lastContrastX + 1
+      let contrastCount = (0..<trimmed).reduce(into: 0) { count, x in
+        if isLeadingContrast(x, rawLeading: rawLeading) { count += 1 }
+      }
+      if trimmed >= 40 && contrastCount >= max(4, trimmed / 16) {
+        leading = trimmed
+      }
+    }
+
+    var rawTrailing = 0
+    for offset in 0..<maxSide {
+      let x = width - 1 - offset
+      if movedRounds[x] >= 1 {
+        rawTrailing = offset
+        break
+      }
+    }
+    func isTrailingContrast(_ x: Int, rawStart: Int) -> Bool {
+      if verticalContrastRounds[x] > 0 { return true }
+      return x > rawStart ? leftContrastRounds[x] > 0 : rightContrastRounds[x] > 0
+    }
+    var trailing = 0
+    if rawTrailing >= 40 {
+      let rawStart = width - rawTrailing
+      if let firstContrastX = (rawStart..<width).first(where: { isTrailingContrast($0, rawStart: rawStart) }) {
+        let trimmed = width - firstContrastX
+        let contrastCount = (firstContrastX..<width).reduce(into: 0) { count, x in
+          if isTrailingContrast(x, rawStart: rawStart) { count += 1 }
+        }
+        if trimmed >= 40 && contrastCount >= max(4, trimmed / 16) {
+          trailing = trimmed
+        }
+      }
+    }
+
+    if leading + trailing >= Int(Double(width) * 0.65) {
+      return (0, 0)
+    }
+    return (leading, trailing)
+  }
+}

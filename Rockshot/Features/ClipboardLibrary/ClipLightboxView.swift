@@ -153,7 +153,7 @@ struct ClipLightboxView: View {
 
   private static func loadFullImage(for item: ClipFeedItem) async -> NSImage? {
     switch item {
-    case .capture(let record, _):
+    case .capture(let record, _, _):
       let url = record.fileURL
       return await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
     case .clip(let record):

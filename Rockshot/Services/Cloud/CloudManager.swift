@@ -1001,10 +1001,12 @@ final class CloudManager: ObservableObject {
 
     let thumbImage = NSImage(size: newSize)
     thumbImage.lockFocus()
+    NSColor.white.setFill()
+    NSRect(origin: .zero, size: newSize).fill()
     image.draw(
       in: NSRect(origin: .zero, size: newSize),
       from: NSRect(origin: .zero, size: size),
-      operation: .copy,
+      operation: .sourceOver,
       fraction: 1.0
     )
     thumbImage.unlockFocus()

@@ -93,7 +93,14 @@ nonisolated enum HeadlessCapturePostProcessor {
       guard WebPEncoderService.write(image, to: temporary) else {
         throw HeadlessCaptureError.captureFailed("Could not encode the downscaled WebP")
       }
-    case .png, .jpeg, .heic, .avif:
+    case .png:
+      let dpi = scale * 72
+      let properties: [CFString: Any] = [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi]
+      guard let pngData = ImageEncoderSupport.encodePNG(image, properties: properties as CFDictionary) else {
+        throw HeadlessCaptureError.captureFailed("Could not write the downscaled image")
+      }
+      try pngData.write(to: temporary, options: .atomic)
+    case .jpeg, .heic, .avif:
       let typeIdentifier: String
       let dpi = scale * 72
       var properties: [CFString: Any] = [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi]
@@ -115,7 +122,13 @@ nonisolated enum HeadlessCapturePostProcessor {
       else {
         throw HeadlessCaptureError.captureFailed("Could not create the downscaled image")
       }
-      CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+      let encodedImage: CGImage
+      if case .jpeg = format {
+        encodedImage = ImageEncoderSupport.flattenedOnWhite(image)
+      } else {
+        encodedImage = image
+      }
+      CGImageDestinationAddImage(destination, encodedImage, properties as CFDictionary)
       guard CGImageDestinationFinalize(destination) else {
         throw HeadlessCaptureError.captureFailed("Could not write the downscaled image")
       }

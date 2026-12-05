@@ -29,14 +29,20 @@ private nonisolated let logger = Logger(subsystem: "Rockshot", category: "Clipbo
 enum ClipboardHelper {
   // MARK: - Text
 
+  /// `true` when the captured file is already preserved in Capture History and shown
+  /// in the Clipboard panel via the unified feed, so `ClipboardMonitor` skips duplicating it.
+  static var shouldSkipClipboardLibraryForCapturedFile: Bool {
+    UserDefaults.standard.rockshotHistoryEnabled && ClipboardLibraryPreferences.includeCaptures()
+  }
+
   /// The one writer for links and text (Cloud links, translations, automations).
   /// Returns the pasteboard change count after the write.
   @discardableResult
-  static func copyText(_ text: String) -> Int {
+  static func copyText(_ text: String, skipClipboardLibrary: Bool = false) -> Int {
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
     pasteboard.setString(text, forType: .string)
-    RockshotPasteboardWrites.record(pasteboard)
+    RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
     return pasteboard.changeCount
   }
 
@@ -59,11 +65,9 @@ enum ClipboardHelper {
       return (pasteboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage])?.first
     }()
     guard let image,
-          let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+          let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+          let data = ImageEncoderSupport.encodePNG(cgImage)
     else { return nil }
-
-    let bitmap = NSBitmapImageRep(cgImage: cgImage)
-    guard let data = bitmap.representation(using: .png, properties: [:]) else { return nil }
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let formatter = DateFormatter()
@@ -88,13 +92,13 @@ enum ClipboardHelper {
   ///
   /// Used for non-image captures and multi-selection where Finder-style file copy
   /// semantics are more appropriate than rendering image pixel data.
-  static func copyFileURLs(_ urls: [URL]) {
+  static func copyFileURLs(_ urls: [URL], skipClipboardLibrary: Bool = false) {
     guard !urls.isEmpty else { return }
 
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
     let didWrite = pasteboard.writeObjects(urls.map { $0 as NSURL })
-    RockshotPasteboardWrites.record(pasteboard)
+    RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
     if didWrite {
       PasteboardReferenceTracker.record(urls: urls, changeCount: pasteboard.changeCount)
     } else {
@@ -122,7 +126,7 @@ enum ClipboardHelper {
   /// the security-scoped handoff receivers need for sandboxed file reads.
   /// The extra URL/string representations live on the same pasteboard item and
   /// help Electron/WebView targets that inspect item-level fallback flavors.
-  static func copyMediaFile(from url: URL) {
+  static func copyMediaFile(from url: URL, skipClipboardLibrary: Bool = false) {
     DiagnosticLogger.shared.log(.info, .clipboard, "Copy media file", context: ["file": url.lastPathComponent])
     let fileAccess = SandboxFileAccessManager.shared.beginAccessingURL(url)
     defer { fileAccess.stop() }
@@ -137,7 +141,7 @@ enum ClipboardHelper {
     pasteboard.clearContents()
     let didWrite = pasteboard.writeObjects([url as NSURL])
     addFileURLFallbackRepresentations(to: pasteboard, fileURL: url)
-    RockshotPasteboardWrites.record(pasteboard)
+    RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
     if didWrite {
       PasteboardReferenceTracker.record(urls: [url], changeCount: pasteboard.changeCount)
     }
@@ -167,7 +171,11 @@ enum ClipboardHelper {
   ///   needs it to exist at paste time.
   ///
   /// - Parameter content: overrides the user's clipboard content preference; `nil` uses it.
-  static func copyImage(from url: URL, content: ClipboardImageContentOption? = nil) {
+  static func copyImage(
+    from url: URL,
+    content: ClipboardImageContentOption? = nil,
+    skipClipboardLibrary: Bool = false
+  ) {
     DiagnosticLogger.shared.log(.info, .clipboard, "Copy image from file", context: ["file": url.lastPathComponent])
     let fileAccess = SandboxFileAccessManager.shared.beginAccessingURL(url)
     defer { fileAccess.stop() }
@@ -181,21 +189,23 @@ enum ClipboardHelper {
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
 
-    let image = NSImage(contentsOf: url)
     let encodedData = try? Data(contentsOf: url)
     let encodedType = pasteboardImageType(for: url.pathExtension)
+    let isValidPNG = encodedType == .png && encodedData != nil
+    let image = isValidPNG ? nil : NSImage(contentsOf: url)
+    let tiffData = isValidPNG ? nil : image?.tiffRepresentation
 
     writeSingleImageItem(
       to: pasteboard,
       fileURL: url,
-      image: image,
-      tiffData: image?.tiffRepresentation,
+      tiffData: tiffData,
       encodedData: encodedData,
       encodedType: encodedType,
-      content: content
+      content: content,
+      skipClipboardLibrary: skipClipboardLibrary
     )
 
-    if image == nil {
+    if !isValidPNG && image == nil {
       // Fallback: file exists but NSImage can't decode it (e.g. WebP on macOS 13).
       // The pasteboard item still exposes the file URL and original encoded data.
       logger.warning("ClipboardHelper: could not decode image, file/data-only clipboard for \(url.lastPathComponent)")
@@ -216,7 +226,7 @@ enum ClipboardHelper {
   /// write hops to main. Capture files live inside the app container, so no
   /// security scope is needed for the read — the scoped-access token is acquired
   /// on main for parity with the main-thread variant.
-  nonisolated static func copyImageOffMain(from url: URL) async {
+  nonisolated static func copyImageOffMain(from url: URL, skipClipboardLibrary: Bool = false) async {
     DiagnosticLogger.shared.log(
       .info,
       .clipboard,
@@ -231,10 +241,11 @@ enum ClipboardHelper {
     }
 
     // Heavy work off-main
-    let image = NSImage(contentsOf: url)
-    let tiffData = image?.tiffRepresentation
     let encodedData = try? Data(contentsOf: url)
     let encodedType = pasteboardImageType(for: url.pathExtension)
+    let isValidPNG = encodedType == .png && encodedData != nil
+    let image = isValidPNG ? nil : NSImage(contentsOf: url)
+    let tiffData = isValidPNG ? nil : image?.tiffRepresentation
 
     await MainActor.run {
       let fileAccess = SandboxFileAccessManager.shared.beginAccessingURL(url)
@@ -245,13 +256,13 @@ enum ClipboardHelper {
       writeSingleImageItem(
         to: pasteboard,
         fileURL: url,
-        image: image,
         tiffData: tiffData,
         encodedData: encodedData,
-        encodedType: encodedType
+        encodedType: encodedType,
+        skipClipboardLibrary: skipClipboardLibrary
       )
 
-      if image == nil {
+      if !isValidPNG && image == nil {
         logger.warning("ClipboardHelper: could not decode image, file/data-only clipboard for \(url.lastPathComponent)")
         DiagnosticLogger.shared.log(
           .warning,
@@ -275,7 +286,8 @@ enum ClipboardHelper {
   static func copyImage(
     _ image: NSImage,
     format: ImageFormatOption? = nil,
-    content: ClipboardImageContentOption? = nil
+    content: ClipboardImageContentOption? = nil,
+    skipClipboardLibrary: Bool = false
   ) {
     DiagnosticLogger.shared.log(
       .info,
@@ -298,8 +310,21 @@ enum ClipboardHelper {
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()
       pasteboard.writeObjects([image])
-      RockshotPasteboardWrites.record(pasteboard)
+      RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
       return
+    }
+
+    let encodedType = pasteboardImageType(for: ext)
+    let tiffData: Data?
+    if encodedType == .png {
+      // Omit explicit premultiplied TIFF for PNG so apps pick straight-alpha sRGB PNG;
+      // NSPasteboard still synthesizes straight-alpha TIFF on demand for legacy readers.
+      tiffData = nil
+    } else if !ImageEncoderSupport.supportsAlpha(fileExtension: ext) {
+      // JPEG is flattened on white; ensure fallback TIFF is flattened too.
+      tiffData = NSImage(data: data)?.tiffRepresentation ?? image.tiffRepresentation
+    } else {
+      tiffData = image.tiffRepresentation
     }
 
     // Image-only mode needs no file reference, so skip the temp file entirely.
@@ -309,9 +334,10 @@ enum ClipboardHelper {
       if writeImageOnlyItem(
         to: pasteboard,
         sourceName: "rendered.\(ext)",
-        tiffData: image.tiffRepresentation,
+        tiffData: tiffData,
         encodedData: data,
-        encodedType: pasteboardImageType(for: ext)
+        encodedType: encodedType,
+        skipClipboardLibrary: skipClipboardLibrary
       ) {
         logger.info("Clipboard: copied rendered image as \(ext), image data only")
         return
@@ -333,7 +359,7 @@ enum ClipboardHelper {
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()
       pasteboard.writeObjects([image])
-      RockshotPasteboardWrites.record(pasteboard)
+      RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
       return
     }
 
@@ -342,10 +368,10 @@ enum ClipboardHelper {
     writeSingleImageItem(
       to: pasteboard,
       fileURL: tempURL,
-      image: image,
-      tiffData: image.tiffRepresentation,
+      tiffData: tiffData,
       encodedData: data,
-      encodedType: pasteboardImageType(for: ext)
+      encodedType: encodedType,
+      skipClipboardLibrary: skipClipboardLibrary
     )
 
     logger.info("Clipboard: copied rendered image as \(ext) via temp file")
@@ -356,20 +382,21 @@ enum ClipboardHelper {
   private static func writeSingleImageItem(
     to pasteboard: NSPasteboard,
     fileURL: URL,
-    image: NSImage?,
     tiffData: Data?,
     encodedData: Data?,
     encodedType: NSPasteboard.PasteboardType?,
-    content: ClipboardImageContentOption? = nil
+    content: ClipboardImageContentOption? = nil,
+    skipClipboardLibrary: Bool = false
   ) {
-    defer { RockshotPasteboardWrites.record(pasteboard) }
+    defer { RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary) }
     if (content ?? ClipboardImageContentOption.current()) == .imageOnly,
        writeImageOnlyItem(
          to: pasteboard,
          sourceName: fileURL.lastPathComponent,
          tiffData: tiffData,
          encodedData: encodedData,
-         encodedType: encodedType
+         encodedType: encodedType,
+         skipClipboardLibrary: skipClipboardLibrary
        ) {
       return
     }
@@ -387,7 +414,7 @@ enum ClipboardHelper {
     if let encodedType {
       extraTypes.append(encodedType)
     }
-    if image != nil {
+    if tiffData != nil, encodedType != .tiff {
       extraTypes.append(.tiff)
     }
 
@@ -401,7 +428,7 @@ enum ClipboardHelper {
       if let encodedData, let encodedType {
         didWriteRepresentations = pasteboard.setData(encodedData, forType: encodedType) && didWriteRepresentations
       }
-      if let tiffData {
+      if let tiffData, encodedType != .tiff {
         didWriteRepresentations = pasteboard.setData(tiffData, forType: .tiff) && didWriteRepresentations
       }
     }
@@ -443,9 +470,10 @@ enum ClipboardHelper {
     sourceName: String,
     tiffData: Data?,
     encodedData: Data?,
-    encodedType: NSPasteboard.PasteboardType?
+    encodedType: NSPasteboard.PasteboardType?,
+    skipClipboardLibrary: Bool = false
   ) -> Bool {
-    guard let tiffData else {
+    guard (encodedType == .png && encodedData != nil) || tiffData != nil else {
       logger.warning("Clipboard: image-only copy needs decodable image, keeping file reference for \(sourceName)")
       DiagnosticLogger.shared.log(
         .warning,
@@ -461,11 +489,11 @@ enum ClipboardHelper {
     if let encodedData, let encodedType {
       didSetData = item.setData(encodedData, forType: encodedType) && didSetData
     }
-    if encodedType != .tiff {
+    if let tiffData, encodedType != .tiff {
       didSetData = item.setData(tiffData, forType: .tiff) && didSetData
     }
     let didWrite = pasteboard.writeObjects([item])
-    RockshotPasteboardWrites.record(pasteboard)
+    RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: skipClipboardLibrary)
 
     DiagnosticLogger.shared.log(
       didWrite && didSetData ? .info : .warning,
@@ -562,16 +590,17 @@ enum ClipboardHelper {
 }
 
 /// The general pasteboard's change count after Rockshot's last write, so the
-/// "image copied" automation trigger never fires on Rockshot's own copies.
+/// "image copied" automation trigger never fires on Rockshot's own copies, and
+/// `ClipboardMonitor` can skip only redundant re-copies / history-backed captures.
 nonisolated enum RockshotPasteboardWrites {
   private static let lock = NSLock()
-  private static var lastChangeCount: Int?
+  private static var lastWrite: (changeCount: Int, skipClipboardLibrary: Bool)?
 
-  static func record(_ pasteboard: NSPasteboard) {
+  static func record(_ pasteboard: NSPasteboard, skipClipboardLibrary: Bool = false) {
     guard pasteboard.name == .general else { return }
     let count = pasteboard.changeCount
     lock.lock()
-    lastChangeCount = count
+    lastWrite = (count, skipClipboardLibrary)
     lock.unlock()
   }
 
@@ -579,6 +608,20 @@ nonisolated enum RockshotPasteboardWrites {
   static func isOwned(changeCount: Int) -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    return lastChangeCount == changeCount
+    return lastWrite?.changeCount == changeCount
+  }
+
+  /// True when `ClipboardMonitor` should ignore this Rockshot write (panel re-copy or
+  /// capture already surfaced through Capture History).
+  static func shouldSkipClipboardLibrary(changeCount: Int) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return lastWrite?.changeCount == changeCount && lastWrite?.skipClipboardLibrary == true
+  }
+
+  static func reset() {
+    lock.lock()
+    lastWrite = nil
+    lock.unlock()
   }
 }

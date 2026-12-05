@@ -9,6 +9,7 @@ import SwiftUI
 
 struct HistorySettingsView: View {
   @ObservedObject private var manager = HistoryFloatingManager.shared
+  @AppStorage(PreferencesKeys.historyEnabled) private var historyEnabled = true
   @AppStorage(PreferencesKeys.historyRetentionDays) private var historyRetentionDays = 30
   @AppStorage(PreferencesKeys.historyMaxCount) private var historyMaxCount = 500
   @AppStorage(PreferencesKeys.historyBackgroundStyle) private var historyBackgroundStyle: HistoryBackgroundStyle = .defaultStyle
@@ -17,6 +18,16 @@ struct HistorySettingsView: View {
 
   var body: some View {
     PrefForm {
+      PrefSection {
+        SettingRow(
+          title: L10n.PreferencesHistory.enableTitle,
+          description: L10n.PreferencesHistory.enableDescription
+        ) {
+          Toggle("", isOn: $historyEnabled)
+            .labelsHidden()
+        }
+      }
+
       PrefSection(L10n.PreferencesHistory.floatingPanelSection) {
         SettingRow(
           title: L10n.PreferencesHistory.floatingPanelTitle,

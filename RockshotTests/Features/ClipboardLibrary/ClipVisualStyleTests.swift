@@ -38,6 +38,25 @@ final class ClipVisualStyleTests: XCTestCase {
     XCTAssertEqual(ClipVisualStyle.typeTitle(for: clip(kind: .image)), ClipVisualStyle.title(for: .image))
     XCTAssertTrue(ClipVisualStyle.isImage(clip(kind: .image)))
     XCTAssertFalse(ClipVisualStyle.isImage(clip(kind: .code)))
+
+    let screenshot = ClipFeedItem.capture(
+      CaptureHistoryRecord(
+        id: UUID(), filePath: "/tmp/a.png", fileName: "a.png",
+        captureType: .screenshot, fileSize: 100, capturedAt: Date(),
+        width: 100, height: 100, duration: nil, thumbnailPath: nil, isDeleted: false
+      ),
+      recognizedText: nil
+    )
+    let video = ClipFeedItem.capture(
+      CaptureHistoryRecord(
+        id: UUID(), filePath: "/tmp/a.mov", fileName: "a.mov",
+        captureType: .video, fileSize: 100, capturedAt: Date(),
+        width: 100, height: 100, duration: 5, thumbnailPath: nil, isDeleted: false
+      ),
+      recognizedText: nil
+    )
+    XCTAssertTrue(ClipVisualStyle.isImage(screenshot))
+    XCTAssertFalse(ClipVisualStyle.isImage(video))
   }
 }
 

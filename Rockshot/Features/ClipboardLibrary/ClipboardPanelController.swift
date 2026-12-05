@@ -7,7 +7,7 @@
 //           ClipboardHotkeyCycleState、Notification.Name.clipboardPanelWillShow / clipboardPanelDidShow
 //  [POS]: 剪贴板面板的窗口层。窗口层级设为最高可用浮层（.popUpMenu - 2 / 置顶 -1），始终盖住截图标注编辑窗、
 //         钉图窗与各类状态浮窗，并在唤出时通知选区行内标注让出 .screenSaver 层级，同时保持右键菜单与工具提示在最上层。
-//         支持类 Maccy 的按住/连按/方向键循环选定并松开修饰键即复制。键盘路由分三态：确认框（全放行）、灯箱（左右换图）、主视图；
+//         支持类 Maccy 的按住/连按/方向键循环选定并松开修饰键即复制。键盘路由分三态：确认框（Esc 取消 / 回车确认 / 其余吞掉）、灯箱（左右换图）、主视图（多选态下 Esc 退出多选、空搜索词时单按 Delete 删除）；
 //         ⌘ 组合键在 performKeyEquivalent 里先过路由，否则 ⌘A 被主菜单的「全选」吃掉。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -152,6 +152,8 @@ final class ClipboardPanelController {
     viewModel.lightboxItem = nil
     viewModel.tagEditorItem = nil
     viewModel.pendingDeletion = nil
+    viewModel.isConfirmingClear = false
+    viewModel.clearSelection()
     panel?.orderOut(nil)
   }
 
@@ -451,8 +453,23 @@ final class ClipboardPanel: NSPanel {
 
     let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
     let queryEmpty = vm.queryText.isEmpty
-    // 确认框打开时按键交给它。
-    if vm.pendingDeletion != nil { return false }
+    // 自定义确认框打开时：Esc 取消，回车确认，吞掉其余按键。
+    if vm.pendingDeletion != nil || vm.isConfirmingClear {
+      switch Int(event.keyCode) {
+      case kVK_Escape:
+        vm.pendingDeletion = nil
+        vm.isConfirmingClear = false
+      case kVK_Return, kVK_ANSI_KeypadEnter:
+        if vm.pendingDeletion != nil {
+          vm.confirmPendingDeletion()
+        } else if vm.isConfirmingClear {
+          vm.clearHistory()
+        }
+      default:
+        break
+      }
+      return true
+    }
     if vm.lightboxItem != nil { return handleLightboxKey(event, flags: flags, vm: vm) }
 
     if vm.isHotkeyCycling || (isHotkeySessionActive?() == true) {
@@ -487,7 +504,7 @@ final class ClipboardPanel: NSPanel {
       onUserInteraction?()
       if vm.previewItem != nil {
         vm.previewItem = nil
-      } else if !vm.selectedIDs.isEmpty {
+      } else if vm.isSelectionActive {
         vm.clearSelection()
       } else if vm.hasActiveFilter {
         vm.clearFilters()
@@ -524,6 +541,10 @@ final class ClipboardPanel: NSPanel {
       vm.layout = vm.layout == .grid ? .list : .grid; return true
 
     case kVK_Delete where flags == .command, kVK_ForwardDelete where flags == .command:
+      vm.requestDelete(); return true
+
+    case kVK_Delete where flags.isEmpty && queryEmpty && vm.isSelectionActive && !vm.selectedIDs.isEmpty,
+         kVK_ForwardDelete where flags.isEmpty && queryEmpty && vm.isSelectionActive && !vm.selectedIDs.isEmpty:
       vm.requestDelete(); return true
 
     default:

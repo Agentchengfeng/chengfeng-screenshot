@@ -2,13 +2,14 @@
 //  ClipboardLibraryTests.swift
 //  RockshotTests
 //
-//  [INPUT]: Rockshot 的 ClipboardLibrary 服务（分类、搜索、变换、存储、存盘）
-//  [OUTPUT]: ClipClassifierTests / ClipSearchQueryTests / ClipTextTransformTests / ClipLibraryStoreTests
+//  [INPUT]: Rockshot 的 ClipboardLibrary 服务（分类、搜索、变换、存储、存盘、监听采集）
+//  [OUTPUT]: ClipClassifierTests / ClipSearchQueryTests / ClipTextTransformTests / ClipLibraryStoreTests / ClipboardMonitorCaptureTests
 //  [POS]: 剪贴板历史的单元与集成测试。存储测试使用独立的临时数据库和目录，不碰用户数据。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
+import GRDB
 import XCTest
 @testable import Rockshot
 
@@ -169,6 +170,44 @@ final class ClipSearchQueryTests: XCTestCase {
     XCTAssertFalse(ClipFeedCategory.document.contains(pdf))
     XCTAssertTrue(ClipSearchQuery("type:excel").matches(fileRecord(["/a/b.xlsx"])))
   }
+
+  func testCaptureCategoriesIncludeImageAndVideo() {
+    let screenshot = ClipFeedItem.capture(
+      CaptureHistoryRecord(
+        id: UUID(), filePath: "/tmp/shot.png", fileName: "shot.png",
+        captureType: .screenshot, fileSize: 100, capturedAt: Date(),
+        width: 100, height: 100, duration: nil, thumbnailPath: nil, isDeleted: false
+      ),
+      recognizedText: nil,
+      isFavorite: true
+    )
+    XCTAssertEqual(
+      ClipFeedCategory.memberships(of: screenshot),
+      [.all, .captures, .image, .favorites]
+    )
+
+    let gif = ClipFeedItem.capture(
+      CaptureHistoryRecord(
+        id: UUID(), filePath: "/tmp/anim.gif", fileName: "anim.gif",
+        captureType: .gif, fileSize: 100, capturedAt: Date(),
+        width: 100, height: 100, duration: nil, thumbnailPath: nil, isDeleted: false
+      ),
+      recognizedText: nil,
+      isFavorite: false
+    )
+    XCTAssertEqual(ClipFeedCategory.memberships(of: gif), [.all, .captures, .image])
+
+    let video = ClipFeedItem.capture(
+      CaptureHistoryRecord(
+        id: UUID(), filePath: "/tmp/rec.mov", fileName: "rec.mov",
+        captureType: .video, fileSize: 100, capturedAt: Date(),
+        width: 100, height: 100, duration: 2, thumbnailPath: nil, isDeleted: false
+      ),
+      recognizedText: nil,
+      isFavorite: false
+    )
+    XCTAssertEqual(ClipFeedCategory.memberships(of: video), [.all, .captures, .video])
+  }
 }
 
 // ============================================================
@@ -267,5 +306,240 @@ final class ClipLibraryStoreTests: XCTestCase {
     XCTAssertTrue(store.payloads.write(id: record.id, to: pasteboard))
     XCTAssertEqual(pasteboard.string(forType: .string), "bold")
     XCTAssertEqual(pasteboard.data(forType: .rtf), rtf.data)
+  }
+
+  func testPayloadStoreThumbnailPreservesTransparencyAndUsesJPEGWhenOpaque() throws {
+    let transparentPNG = try makePNGData(width: 80, height: 80, roundedCorner: 20)
+    let transparentRep = ClipRepresentation(type: NSPasteboard.PasteboardType.png.rawValue, data: transparentPNG)
+    let transparentSnapshot = ClipboardSnapshot(
+      items: [[transparentRep]],
+      plainText: nil,
+      fileURLs: [],
+      hasImageData: true,
+      hasRichText: false,
+      imageSize: CGSize(width: 80, height: 80),
+      sourceAppBundleID: nil,
+      sourceAppName: nil
+    )
+    let transparentRecord = try XCTUnwrap(store.ingest(transparentSnapshot))
+    let transparentThumbURL = try XCTUnwrap(store.payloads.thumbnailURL(for: transparentRecord.id))
+    XCTAssertEqual(transparentThumbURL.lastPathComponent, "thumb.png")
+    let transparentThumbRep = try XCTUnwrap(NSBitmapImageRep(data: try Data(contentsOf: transparentThumbURL)))
+    XCTAssertEqual(transparentThumbRep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+
+    let opaquePNG = try makePNGData(width: 80, height: 80, roundedCorner: 0)
+    let opaqueRep = ClipRepresentation(type: NSPasteboard.PasteboardType.png.rawValue, data: opaquePNG)
+    let opaqueSnapshot = ClipboardSnapshot(
+      items: [[opaqueRep]],
+      plainText: nil,
+      fileURLs: [],
+      hasImageData: true,
+      hasRichText: false,
+      imageSize: CGSize(width: 80, height: 80),
+      sourceAppBundleID: nil,
+      sourceAppName: nil
+    )
+    let opaqueRecord = try XCTUnwrap(store.ingest(opaqueSnapshot))
+    let opaqueThumbURL = try XCTUnwrap(store.payloads.thumbnailURL(for: opaqueRecord.id))
+    XCTAssertEqual(opaqueThumbURL.lastPathComponent, "thumb.jpg")
+  }
+
+  func testPayloadWriteOmitsRedundantTIFFWhenPNGPresent() throws {
+    let pngData = try makePNGData(width: 40, height: 40, roundedCorner: 12)
+    let fakeTIFF = Data([0x4D, 0x4D, 0x00, 0x2A])
+    let snapshot = ClipboardSnapshot(
+      items: [[
+        ClipRepresentation(type: NSPasteboard.PasteboardType.png.rawValue, data: pngData),
+        ClipRepresentation(type: NSPasteboard.PasteboardType.tiff.rawValue, data: fakeTIFF),
+      ]],
+      plainText: nil,
+      fileURLs: [],
+      hasImageData: true,
+      hasRichText: false,
+      imageSize: CGSize(width: 40, height: 40),
+      sourceAppBundleID: nil,
+      sourceAppName: nil
+    )
+    let record = try XCTUnwrap(store.ingest(snapshot))
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("RockshotTests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+
+    XCTAssertTrue(store.payloads.write(id: record.id, to: pasteboard))
+    let item = try XCTUnwrap(pasteboard.pasteboardItems?.first)
+    XCTAssertTrue(item.types.contains(.png))
+    XCTAssertFalse(item.types.contains(.tiff))
+    XCTAssertNotNil(pasteboard.data(forType: .tiff))
+  }
+
+  func testCaptureFavoritesPersistAndSweepOrphans() throws {
+    let dbURL = directory.appendingPathComponent("fav.db")
+    let db = try DatabaseManager.openDatabase(at: dbURL)
+    let payloads = ClipPayloadStore(rootURL: directory.appendingPathComponent("fav-payloads", isDirectory: true))
+    let localStore = ClipLibraryStore(dbPool: db.dbPool, payloads: payloads)
+    let validID = UUID()
+    let orphanID = UUID()
+    let capture = CaptureHistoryRecord(
+      id: validID, filePath: "/tmp/a.png", fileName: "a.png",
+      captureType: .screenshot, fileSize: 10, capturedAt: Date(),
+      width: 10, height: 10, duration: nil, thumbnailPath: nil, isDeleted: false
+    )
+    try db.dbPool.write { dbConn in
+      try capture.insert(dbConn)
+    }
+
+    localStore.toggleCaptureFavorite(id: validID)
+    XCTAssertTrue(localStore.favoriteCaptureIDs.contains(validID))
+
+    localStore.setCaptureFavorite(true, id: orphanID)
+    XCTAssertTrue(localStore.favoriteCaptureIDs.contains(orphanID))
+
+    // Verify a fresh store reads persisted favorites from SQLite
+    let reloaded = ClipLibraryStore(dbPool: db.dbPool, payloads: payloads)
+    XCTAssertTrue(reloaded.favoriteCaptureIDs.contains(validID))
+    XCTAssertTrue(reloaded.favoriteCaptureIDs.contains(orphanID))
+
+    localStore.sweep()
+    XCTAssertTrue(localStore.favoriteCaptureIDs.contains(validID))
+    XCTAssertFalse(localStore.favoriteCaptureIDs.contains(orphanID))
+
+    localStore.toggleCaptureFavorite(id: validID)
+    XCTAssertFalse(localStore.favoriteCaptureIDs.contains(validID))
+  }
+
+  func testSnapshotReaderReadsImageSizeEvenWhenFileURLPresent() throws {
+    let pngData = try makePNGData(width: 40, height: 30, roundedCorner: 0)
+    let fileURL = directory.appendingPathComponent("shot.png")
+    try pngData.write(to: fileURL)
+
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("RockshotTests.\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+    pasteboard.clearContents()
+    pasteboard.writeObjects([fileURL as NSURL])
+    pasteboard.addTypes([.png], owner: nil)
+    pasteboard.setData(pngData, forType: .png)
+
+    let snap = try XCTUnwrap(ClipboardSnapshotReader.read(from: pasteboard, sourceApp: nil))
+    XCTAssertEqual(snap.fileURLs.count, 1)
+    XCTAssertEqual(snap.imageSize, CGSize(width: 40, height: 30))
+  }
+
+  private func makePNGData(width: Int, height: Int, roundedCorner: CGFloat) throws -> Data {
+    let rep = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width,
+      pixelsHigh: height,
+      bitsPerSample: 8,
+      samplesPerPixel: 4,
+      hasAlpha: true,
+      isPlanar: false,
+      colorSpaceName: .deviceRGB,
+      bytesPerRow: 0,
+      bitsPerPixel: 0
+    ))
+    let graphicsContext = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: rep))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = graphicsContext
+    let cg = graphicsContext.cgContext
+    if roundedCorner > 0 {
+      cg.addPath(CGPath(
+        roundedRect: CGRect(x: 0, y: 0, width: width, height: height),
+        cornerWidth: roundedCorner,
+        cornerHeight: roundedCorner,
+        transform: nil
+      ))
+      cg.clip()
+    }
+    cg.setFillColor(NSColor.systemBlue.cgColor)
+    cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    NSGraphicsContext.restoreGraphicsState()
+    return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+  }
+}
+
+// ============================================================
+// MARK: - Monitor & self-write separation
+// ============================================================
+
+@MainActor
+final class ClipboardMonitorCaptureTests: XCTestCase {
+  private static var retainedStores: [ClipLibraryStore] = []
+  private static var retainedMonitors: [ClipboardMonitor] = []
+  private var directory: URL!
+  private var store: ClipLibraryStore!
+  private var pasteboard: NSPasteboard!
+
+  override func setUpWithError() throws {
+    directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("RockshotTests_ClipMonitor_\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let manager = try DatabaseManager.openDatabase(at: directory.appendingPathComponent("test.db"))
+    store = ClipLibraryStore(
+      dbPool: manager.dbPool,
+      payloads: ClipPayloadStore(rootURL: directory.appendingPathComponent("payloads", isDirectory: true))
+    )
+    pasteboard = NSPasteboard(name: NSPasteboard.Name("RockshotTests.Monitor.\(UUID().uuidString)"))
+    Self.retainedStores.append(store)
+  }
+
+  override func tearDownWithError() throws {
+    pasteboard?.releaseGlobally()
+    pasteboard = nil
+    try? FileManager.default.removeItem(at: directory)
+  }
+
+  func testRockshotActiveImageCopyIsIngestedWhilePanelRewriteIsSkipped() throws {
+    let rep = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: 24, pixelsHigh: 18,
+      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    let pngData = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+    let fileURL = directory.appendingPathComponent("capture-\(UUID().uuidString).png")
+    try pngData.write(to: fileURL)
+
+    var ownedChangeCount: Int?
+    var skipChangeCount: Int?
+    let monitor = ClipboardMonitor(
+      pasteboard: pasteboard,
+      store: store,
+      isOwnedWrite: { $0 == ownedChangeCount },
+      shouldSkipWrite: { $0 == skipChangeCount }
+    )
+    Self.retainedMonitors.append(monitor)
+
+    // 1. Active Rockshot copy (skipClipboardLibrary: false) MUST be ingested
+    pasteboard.clearContents()
+    pasteboard.writeObjects([fileURL as NSURL])
+    pasteboard.addTypes([.png], owner: nil)
+    pasteboard.setData(pngData, forType: .png)
+    ownedChangeCount = pasteboard.changeCount
+
+    monitor.poll()
+    let recordsAfterActive = try store.fetchRecords()
+    XCTAssertEqual(recordsAfterActive.count, 1)
+    XCTAssertEqual(recordsAfterActive.first?.kind, .image)
+    XCTAssertEqual(recordsAfterActive.first?.imageWidth, 24)
+    XCTAssertEqual(recordsAfterActive.first?.imageHeight, 18)
+
+    // 2. History-backed copy / panel rewrite (shouldSkipWrite: true) must NOT create a duplicate clipRecord
+    let fileURL2 = directory.appendingPathComponent("capture2-\(UUID().uuidString).png")
+    try pngData.write(to: fileURL2)
+    pasteboard.clearContents()
+    pasteboard.writeObjects([fileURL2 as NSURL])
+    pasteboard.addTypes([.png], owner: nil)
+    pasteboard.setData(pngData, forType: .png)
+    ownedChangeCount = pasteboard.changeCount
+    skipChangeCount = pasteboard.changeCount
+
+    monitor.poll()
+    XCTAssertEqual(try store.fetchRecords().count, 1)
+
+    // 3. Panel re-write (ClipPayloadStore.write) marks skipChangeCount when polled
+    let id = try XCTUnwrap(recordsAfterActive.first?.id)
+    XCTAssertTrue(store.payloads.write(id: id, to: pasteboard))
+    ownedChangeCount = pasteboard.changeCount
+    skipChangeCount = pasteboard.changeCount
+    monitor.poll()
+    XCTAssertEqual(try store.fetchRecords().count, 1)
   }
 }

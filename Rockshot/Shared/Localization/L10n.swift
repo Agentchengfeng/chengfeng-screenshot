@@ -8892,6 +8892,16 @@ nonisolated enum L10n {
       defaultValue: "Move the pointer back into the selection to continue auto-scrolling",
       comment: "Selection guidance detail shown when auto-scroll pauses because the pointer left the capture region"
     )
+    static let guidanceAutoScrolling = string(
+      "scrolling-capture.guidance-auto-scrolling",
+      defaultValue: "Auto-scrolling",
+      comment: "Selection guidance title shown while Auto Scroll is running"
+    )
+    static let guidanceAutoScrollingDetail = string(
+      "scrolling-capture.guidance-auto-scrolling-detail",
+      defaultValue: "Keep pointer inside to continue; move out to pause",
+      comment: "Selection guidance detail shown while Auto Scroll is running"
+    )
     static let guidanceFrameOnlyScrollingContent = string(
       "scrolling-capture.guidance-frame-only-scrolling-content",
       defaultValue: "Frame only the scrolling content",
@@ -11132,6 +11142,16 @@ nonisolated enum L10n {
   }
 
   enum PreferencesHistory {
+    static let enableTitle = string(
+      "preferences-history.enable-title",
+      defaultValue: "Record capture history",
+      comment: "History settings toggle for recording screenshots and recordings"
+    )
+    static let enableDescription = string(
+      "preferences-history.enable-description",
+      defaultValue: "Save screenshots and recordings to History and show them in the Clipboard panel.",
+      comment: "History settings description for recording capture history"
+    )
     static let fileMissing = string(
       "preferences-history.file-missing",
       defaultValue: "File missing",

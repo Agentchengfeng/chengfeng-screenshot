@@ -4987,40 +4987,16 @@
       "comment" : "Annotate preferences editor interface",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the AI orb for translation and AI annotation at the bottom of the canvas"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在画布底部显示用于翻译和 AI 标注的 AI 圆钮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在畫布底部顯示用於翻譯和 AI 標註的 AI 圓鈕"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャンバス下部に翻訳と AI 注釈用の AI ボタンを表示します"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "캔버스 하단에 번역과 AI 주석용 AI 버튼을 표시합니다"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeigt unten auf der Leinwand die KI-Taste für Übersetzung und KI-Anmerkungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the AI orb for translation and AI annotation at the bottom of the canvas"
           }
         },
         "es" : {
@@ -5035,6 +5011,24 @@
             "value" : "Affiche en bas du canevas le bouton IA pour la traduction et l’annotation par IA"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מציג בתחתית הקנבס את כפתור ה-AI לתרגום ולהערות AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンバス下部に翻訳と AI 注釈用の AI ボタンを表示します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캔버스 하단에 번역과 AI 주석용 AI 버튼을 표시합니다"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5047,10 +5041,16 @@
             "value" : "Hiện nút AI để dịch và chú thích bằng AI ở cuối khung vẽ"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מציג בתחתית הקנבס את כפתור ה-AI לתרגום ולהערות AI"
+            "value" : "在画布底部显示用于翻译和 AI 标注的 AI 圆钮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在畫布底部顯示用於翻譯和 AI 標註的 AI 圓鈕"
           }
         }
       }
@@ -5059,40 +5059,16 @@
       "comment" : "Annotate preferences editor interface",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show AI Button"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示 AI 按钮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示 AI 按鈕"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI ボタンを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 버튼 표시"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Taste anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show AI Button"
           }
         },
         "es" : {
@@ -5107,6 +5083,24 @@
             "value" : "Afficher le bouton IA"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצגת כפתור AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI ボタンを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 버튼 표시"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5119,10 +5113,16 @@
             "value" : "Hiện nút AI"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הצגת כפתור AI"
+            "value" : "显示 AI 按钮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 AI 按鈕"
           }
         }
       }
@@ -5131,40 +5131,16 @@
       "comment" : "Annotate preferences editor interface",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the Annotate, 3D and Preview switcher in the bottom bar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在底栏显示「标注 / 3D / 预览」切换"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在底欄顯示「標註 / 3D / 預覽」切換"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下部バーに「注釈 / 3D / プレビュー」の切り替えを表示します"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하단 막대에 주석 / 3D / 미리보기 전환을 표시합니다"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeigt in der unteren Leiste den Umschalter Anmerken / 3D / Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Annotate, 3D and Preview switcher in the bottom bar"
           }
         },
         "es" : {
@@ -5179,6 +5155,24 @@
             "value" : "Affiche le sélecteur Annoter / 3D / Aperçu dans la barre inférieure"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מציג בסרגל התחתון את המחליף הערות / 3D / תצוגה מקדימה"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下部バーに「注釈 / 3D / プレビュー」の切り替えを表示します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하단 막대에 주석 / 3D / 미리보기 전환을 표시합니다"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5191,10 +5185,16 @@
             "value" : "Hiện bộ chuyển Chú thích / 3D / Xem trước ở thanh dưới"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מציג בסרגל התחתון את המחליף הערות / 3D / תצוגה מקדימה"
+            "value" : "在底栏显示「标注 / 3D / 预览」切换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在底欄顯示「標註 / 3D / 預覽」切換"
           }
         }
       }
@@ -5203,40 +5203,16 @@
       "comment" : "Annotate preferences editor interface",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show Mode Switcher"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示模式切换"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示模式切換"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モード切り替えを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모드 전환 표시"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modusumschalter anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Mode Switcher"
           }
         },
         "es" : {
@@ -5251,6 +5227,24 @@
             "value" : "Afficher le sélecteur de mode"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצגת מחליף המצבים"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モード切り替えを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모드 전환 표시"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5263,10 +5257,16 @@
             "value" : "Hiện bộ chuyển chế độ"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הצגת מחליף המצבים"
+            "value" : "显示模式切换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示模式切換"
           }
         }
       }
@@ -6198,34 +6198,34 @@
       "comment" : "Annotate preferences toggle description for combine save-as-edit behavior",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Zusammenfügen von Bildern im Editor aktualisiert das Speichern den aktuellen Screenshot, statt den Export eines neuen kombinierten Bildes abzufragen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "When stitching images in the editor, saving updates the current screenshot instead of asking to export a new combined image."
           }
         },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khi ghép ảnh trong trình chỉnh sửa, lưu sẽ cập nhật ảnh chụp hiện tại thay vì hỏi xuất ảnh ghép mới."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在编辑器中拼接图片时，保存会更新当前截图，而不是询问导出新的拼接图片。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在編輯器中拼接圖片時，儲存會更新目前截圖，而不是詢問匯出新的拼接圖片。"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al unir imágenes en el editor, guardar actualiza la captura actual en lugar de preguntar si exportar una nueva imagen combinada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de l'assemblage d'images dans l'éditeur, l'enregistrement met à jour la capture actuelle au lieu de proposer d'exporter une nouvelle image combinée."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בעת חיבור תמונות בעורך, השמירה מעדכנת את צילום המסך הנוכחי במקום לבקש לייצא תמונה משולבת חדשה."
           }
         },
         "ja" : {
@@ -6246,22 +6246,22 @@
             "value" : "При склейке изображений в редакторе сохранение обновляет текущий снимок вместо запроса на экспорт нового объединённого изображения."
           }
         },
-        "fr" : {
+        "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lors de l'assemblage d'images dans l'éditeur, l'enregistrement met à jour la capture actuelle au lieu de proposer d'exporter une nouvelle image combinée."
+            "value" : "Khi ghép ảnh trong trình chỉnh sửa, lưu sẽ cập nhật ảnh chụp hiện tại thay vì hỏi xuất ảnh ghép mới."
           }
         },
-        "de" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Zusammenfügen von Bildern im Editor aktualisiert das Speichern den aktuellen Screenshot, statt den Export eines neuen kombinierten Bildes abzufragen."
+            "value" : "在编辑器中拼接图片时，保存会更新当前截图，而不是询问导出新的拼接图片。"
           }
         },
-        "he" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "בעת חיבור תמונות בעורך, השמירה מעדכנת את צילום המסך הנוכחי במקום לבקש לייצא תמונה משולבת חדשה."
+            "value" : "在編輯器中拼接圖片時，儲存會更新目前截圖，而不是詢問匯出新的拼接圖片。"
           }
         }
       }
@@ -6270,34 +6270,34 @@
       "comment" : "Annotate preferences toggle title for saving stitched images silently into the current edit",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kombiniertes Ergebnis als Teil der aktuellen Bearbeitung speichern"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save combined result as part of current edit"
           }
         },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lưu kết quả ghép như một phần của phiên chỉnh sửa"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将拼接结果保存为当前编辑的一部分"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將拼接結果儲存為目前編輯的一部分"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar el resultado combinado como parte de la edición actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le résultat combiné dans la modification en cours"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שמירת התוצאה המשולבת כחלק מהעריכה הנוכחית"
           }
         },
         "ja" : {
@@ -6318,22 +6318,22 @@
             "value" : "Сохранять объединённый результат как часть текущего редактирования"
           }
         },
-        "fr" : {
+        "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer le résultat combiné dans la modification en cours"
+            "value" : "Lưu kết quả ghép như một phần của phiên chỉnh sửa"
           }
         },
-        "de" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kombiniertes Ergebnis als Teil der aktuellen Bearbeitung speichern"
+            "value" : "将拼接结果保存为当前编辑的一部分"
           }
         },
-        "he" : {
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמירת התוצאה המשולבת כחלק מהעריכה הנוכחית"
+            "value" : "將拼接結果儲存為目前編輯的一部分"
           }
         }
       }
@@ -6412,22 +6412,34 @@
       "comment" : "Default preset menu item: apply the backdrop last used in the editor to every screenshot",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt verwendeter Hintergrund"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recent Backdrop"
           }
         },
-        "zh-Hans" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最近使用的背景"
+            "value" : "Último fondo usado"
           }
         },
-        "zh-Hant" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最近使用的背景"
+            "value" : "Dernier arrière-plan"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרקע האחרון"
           }
         },
         "ja" : {
@@ -6442,24 +6454,6 @@
             "value" : "최근 사용한 배경"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuletzt verwendeter Hintergrund"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier arrière-plan"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último fondo usado"
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6472,10 +6466,16 @@
             "value" : "Nền dùng gần đây"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הרקע האחרון"
+            "value" : "最近使用的背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近使用的背景"
           }
         }
       }
@@ -7327,6 +7327,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "凍結螢幕"
+          }
+        }
+      }
+    },
+    "preferences-capture.gif-quality-title" : {
+      "comment" : "Capture preferences GIF recording quality preset picker title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF Quality"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF 录制质量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF 錄製畫質"
           }
         }
       }
@@ -14368,7 +14392,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最好的结果来自于仅选择移动内容，然后以稳定的速度向一个方向滚动。"
+            "value" : "框选需要滚动的区域（含侧边栏也会自动识别），单向匀速滚动或使用自动滚动即可拼接长图。"
           }
         },
         "zh-Hant" : {
@@ -14596,40 +14620,16 @@
       "comment" : "Annotate preferences editor interface",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor Interface"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑器界面"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯器介面"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エディタのインターフェイス"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "편집기 인터페이스"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editor-Oberfläche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor Interface"
           }
         },
         "es" : {
@@ -14644,6 +14644,24 @@
             "value" : "Interface de l’éditeur"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ממשק העורך"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エディタのインターフェイス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집기 인터페이스"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14656,10 +14674,16 @@
             "value" : "Giao diện trình sửa"
           }
         },
-        "he" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ממשק העורך"
+            "value" : "编辑器界面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯器介面"
           }
         }
       }
@@ -19551,7 +19575,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "调整选区，使仅滚动的内容留在框内，然后点按「开始截取」。按 Esc 取消。"
+            "value" : "框选要滚动的区域，点按「开始截取」即可开始。按 Esc 取消。"
           }
         },
         "zh-Hant" : {
@@ -19622,7 +19646,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在截取并对齐最新可见内容…"
+            "value" : "正在拼接最新内容…"
           }
         },
         "zh-Hant" : {
@@ -19693,7 +19717,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对齐暂停。放慢速度并保持一个方向，以便 Rockshot 能够恢复。"
+            "value" : "对齐已暂停，请放慢速度并保持单向滚动。"
           }
         },
         "zh-Hant" : {
@@ -19764,7 +19788,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自动滚动需要辅助功能权限。请在系统设置 > 隐私与安全性 > 辅助功能中启用 Rockshot。"
+            "value" : "自动滚动需要辅助功能权限，请在「系统设置 › 隐私与安全性 › 辅助功能」中开启 Rockshot。"
           }
         },
         "zh-Hant" : {
@@ -19835,7 +19859,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自动滚动已暂停。将指针移回所选区域内以继续。"
+            "value" : "自动滚动已暂停，将鼠标移回框内即可继续。"
           }
         },
         "zh-Hant" : {
@@ -19906,7 +19930,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在截取第一帧。随后请以稳定的速度向下滚动。"
+            "value" : "正在锁定首帧，请稍候…"
           }
         },
         "zh-Hant" : {
@@ -19977,7 +20001,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法对齐该框架。保持相同的方向和更稳定的步伐。"
+            "value" : "本帧未能对齐，请放慢速度并保持同一方向滚动。"
           }
         },
         "zh-Hant" : {
@@ -20048,7 +20072,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法截取最后一帧。Rockshot 将保存当前拼接结果。"
+            "value" : "未能截取最后一帧，将保存当前已拼接的长图。"
           }
         },
         "zh-Hant" : {
@@ -20119,7 +20143,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法刷新最后一帧。 Rockshot 将保存当前的拼接结果。"
+            "value" : "未能刷新最后一帧，将保存当前已拼接的长图。"
           }
         },
         "zh-Hant" : {
@@ -20190,7 +20214,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "方向改变了。继续以相同方式滚动或重新启动会话。"
+            "value" : "检测到反向滚动，请保持同一方向继续滚动。"
           }
         },
         "zh-Hant" : {
@@ -20261,7 +20285,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未检测到新内容。您可能位于可滚动内容的末尾。按“完成”保存。"
+            "value" : "已到达页面底部，点按「完成」即可保存。"
           }
         },
         "zh-Hant" : {
@@ -20332,7 +20356,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法干净地对齐最后一帧。 Rockshot 将保存当前的拼接结果。"
+            "value" : "最后一帧未能对齐，将保存当前已拼接结果。"
           }
         },
         "zh-Hant" : {
@@ -20403,7 +20427,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在完成本次截取，保存前 Rockshot 会锁定最新拼接结果。"
+            "value" : "正在整理拼接结果，请稍候…"
           }
         },
         "zh-Hant" : {
@@ -20474,7 +20498,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在完成本次截取，保存前 Rockshot 正在处理 %d 帧拼接结果。"
+            "value" : "正在整理 %d 帧拼接结果，请稍候…"
           }
         },
         "zh-Hant" : {
@@ -20545,7 +20569,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "达到高度限制。 Rockshot 正在保存当前的拼接结果。"
+            "value" : "已达到最大高度上限，正在保存当前长图。"
           }
         },
         "zh-Hant" : {
@@ -20616,7 +20640,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有检测到新内容。 Rockshot 正在保存当前的拼接结果。"
+            "value" : "已滚动到底部，正在保存当前长图。"
           }
         },
         "zh-Hant" : {
@@ -20687,7 +20711,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "第一帧已锁定。将指针保持在突出显示的区域上并稳定向下滚动。"
+            "value" : "首帧已锁定。将鼠标放在框内匀速向下滚动，或点按「自动滚动」。"
           }
         },
         "zh-Hant" : {
@@ -20758,7 +20782,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已达到 %d px 输出限制。按完成保存当前结果。"
+            "value" : "已达到 %d px 高度上限，请点按「完成」保存。"
           }
         },
         "zh-Hant" : {
@@ -20829,7 +20853,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "检测到混合滚动方向。保持一个方向，以便 Rockshot 可以对齐。"
+            "value" : "请勿来回滚动，保持单一方向以便准确拼接。"
           }
         },
         "zh-Hant" : {
@@ -20900,7 +20924,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "混合滚动方向后最终确定当前缝合结果。"
+            "value" : "正在完成当前已拼接的长图。"
           }
         },
         "zh-Hant" : {
@@ -20971,7 +20995,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚无可以保存的拼接图像，可继续截取、再次尝试「完成」或「取消」。"
+            "value" : "暂无可保存的长图，请继续滚动，或点按「完成」/「取消」。"
           }
         },
         "zh-Hant" : {
@@ -21042,7 +21066,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览刷新失败。您可以取消并重试。"
+            "value" : "预览刷新失败，可取消后重试。"
           }
         },
         "zh-Hant" : {
@@ -21113,7 +21137,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只框选滚动内容，点按「开始截取」，再以稳定速度沿一个方向滚动。"
+            "value" : "框选滚动区域后点「开始截取」，可手动下滑或点「自动滚动」。"
           }
         },
         "zh-Hant" : {
@@ -21184,7 +21208,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "区域已更新。仅保留会滚动的内容，然后点按「开始截取」。按 Esc 取消。"
+            "value" : "选区已更新，点按「开始截取」开始长截图。按 Esc 取消。"
           }
         },
         "zh-Hant" : {
@@ -21255,7 +21279,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "释放以锁定更新的滚动区域。"
+            "value" : "松手即可确认选区。"
           }
         },
         "zh-Hant" : {
@@ -21326,7 +21350,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存失败。缝合结果已冻结，因此您可以再次尝试“完成”或“取消”。"
+            "value" : "保存失败，长图结果仍在，可再次点按「完成」重试。"
           }
         },
         "zh-Hant" : {
@@ -21397,7 +21421,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存拼接的长图像。"
+            "value" : "正在保存长截图…"
           }
         },
         "zh-Hant" : {
@@ -21468,7 +21492,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会话进行中。已将 %d 帧拼接为 %d 像素。"
+            "value" : "正在拼接 · 已完成 %d 帧（%d px）"
           }
         },
         "zh-Hant" : {
@@ -21610,7 +21634,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法渲染拼接预览。"
+            "value" : "无法生成拼接预览。"
           }
         },
         "zh-Hant" : {
@@ -21681,7 +21705,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等待新内容。保持卷轴朝一个方向移动。"
+            "value" : "等待新内容，请继续向下滚动。"
           }
         },
         "zh-Hant" : {
@@ -21823,7 +21847,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已截取"
+            "value" : "已拼接"
           }
         },
         "zh-Hant" : {
@@ -21894,7 +21918,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整理"
+            "value" : "收尾中"
           }
         },
         "zh-Hant" : {
@@ -21965,7 +21989,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直播"
+            "value" : "实时"
           }
         },
         "zh-Hant" : {
@@ -22036,7 +22060,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂停"
+            "value" : "已暂停"
           }
         },
         "zh-Hant" : {
@@ -22107,7 +22131,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "保存中"
           }
         },
         "zh-Hant" : {
@@ -22178,7 +22202,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同步"
+            "value" : "对齐中"
           }
         },
         "zh-Hant" : {
@@ -22249,7 +22273,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最终帧已锁定 • %d 帧 • +%d px"
+            "value" : "尾帧已锁定 · %d 帧 · +%d px"
           }
         },
         "zh-Hant" : {
@@ -22320,7 +22344,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "确定当前拼接结果 • 跳过最后一帧"
+            "value" : "正在完成拼接 · 已跳过尾帧"
           }
         },
         "zh-Hant" : {
@@ -22391,7 +22415,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "确定当前结果 • 无新内容"
+            "value" : "正在完成拼接 · 已到底部"
           }
         },
         "zh-Hant" : {
@@ -22462,7 +22486,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在完成拼接结果 • %d 帧已锁定"
+            "value" : "正在完成拼接 · 共 %d 帧"
           }
         },
         "zh-Hant" : {
@@ -22533,7 +22557,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在完成缝合结果..."
+            "value" : "正在整理长截图…"
           }
         },
         "zh-Hant" : {
@@ -22604,7 +22628,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "第一帧已锁定"
+            "value" : "首帧已锁定，请向下滚动或点「自动滚动」"
           }
         },
         "zh-Hant" : {
@@ -22675,7 +22699,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已缝合 %d 帧 • +%d px"
+            "value" : "已拼接 %d 帧 · +%d px"
           }
         },
         "zh-Hant" : {
@@ -22746,7 +22770,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已缝合 %d 帧 • 已达到高度限制"
+            "value" : "已拼接 %d 帧 · 已达高度上限"
           }
         },
         "zh-Hant" : {
@@ -22817,7 +22841,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已拼接 %d 帧 • 无新内容"
+            "value" : "已拼接 %d 帧 · 已到底部"
           }
         },
         "zh-Hant" : {
@@ -22888,7 +22912,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rockshot 锁定缝合帧时运行实时预览。"
+            "value" : "实时预览中，正在后台对齐拼接"
           }
         },
         "zh-Hant" : {
@@ -22959,7 +22983,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未准备好可保存的缝合结果"
+            "value" : "暂无可保存的拼接结果"
           }
         },
         "zh-Hant" : {
@@ -23030,7 +23054,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存失败 • 拼接结果仍准备就绪"
+            "value" : "保存失败 · 拼接结果仍可重试保存"
           }
         },
         "zh-Hant" : {
@@ -23101,7 +23125,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存缝合结果..."
+            "value" : "正在保存长截图…"
           }
         },
         "zh-Hant" : {
@@ -23172,7 +23196,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开始截取以锁定第一帧"
+            "value" : "点「开始截取」锁定首帧"
           }
         },
         "zh-Hant" : {
@@ -23243,13 +23267,49 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新区域"
+            "value" : "选区已更新"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新區域"
+          }
+        }
+      }
+    },
+    "scrolling-capture.guidance-auto-scrolling" : {
+      "comment" : "Selection guidance title shown while Auto Scroll is running",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-scrolling"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在自动滚动"
+          }
+        }
+      }
+    },
+    "scrolling-capture.guidance-auto-scrolling-detail" : {
+      "comment" : "Selection guidance detail shown while Auto Scroll is running",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep pointer inside to continue; move out to pause"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鼠标保持在框内，移出暂停，滚到底自动完成"
           }
         }
       }
@@ -23314,7 +23374,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "手动继续"
+            "value" : "请手动向下滚动"
           }
         },
         "zh-Hant" : {
@@ -23385,7 +23445,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前结果仍已准备好"
+            "value" : "当前拼接结果仍在"
           }
         },
         "zh-Hant" : {
@@ -23456,7 +23516,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前拼接结果已准备好"
+            "value" : "当前长截图已就绪"
           }
         },
         "zh-Hant" : {
@@ -23527,7 +23587,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅框架滚动内容"
+            "value" : "框选滚动区域"
           }
         },
         "zh-Hant" : {
@@ -23598,7 +23658,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "达到高度限制"
+            "value" : "已达高度上限"
           }
         },
         "zh-Hant" : {
@@ -23669,7 +23729,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持稳定"
+            "value" : "正在锁定首帧"
           }
         },
         "zh-Hant" : {
@@ -23740,7 +23800,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "继续截取"
+            "value" : "继续滚动截取"
           }
         },
         "zh-Hant" : {
@@ -23811,7 +23871,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持一个方向"
+            "value" : "请保持单向滚动"
           }
         },
         "zh-Hant" : {
@@ -23882,7 +23942,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持一个方向以获得干净的针迹"
+            "value" : "匀速下滑，滚完点「完成」"
           }
         },
         "zh-Hant" : {
@@ -23953,7 +24013,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持一个方向或重新开始"
+            "value" : "保持单向滚动或取消重试"
           }
         },
         "zh-Hant" : {
@@ -24024,7 +24084,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持一个方向，以便 Rockshot 可以重新对齐"
+            "value" : "保持同一方向慢速滚动以重新对齐"
           }
         },
         "zh-Hant" : {
@@ -24095,7 +24155,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只保留滚动内容"
+            "value" : "可拖动边角调整范围，支持自动识别侧边栏"
           }
         },
         "zh-Hant" : {
@@ -24237,7 +24297,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持更稳定的步伐"
+            "value" : "本帧未对齐，请放慢滚动"
           }
         },
         "zh-Hant" : {
@@ -24308,7 +24368,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "锁定本次截取"
+            "value" : "正在完成拼接"
           }
         },
         "zh-Hant" : {
@@ -24379,7 +24439,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未检测到新内容"
+            "value" : "已到达页面底部"
           }
         },
         "zh-Hant" : {
@@ -24450,7 +24510,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一个方向，稳健步伐"
+            "value" : "保持单向匀速，完成后点「完成」"
           }
         },
         "zh-Hant" : {
@@ -24521,7 +24581,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将鼠标放在捕捉区域内"
+            "value" : "自动滚动已暂停"
           }
         },
         "zh-Hant" : {
@@ -24663,7 +24723,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按“完成”保存"
+            "value" : "点「完成」保存长截图"
           }
         },
         "zh-Hant" : {
@@ -24734,7 +24794,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备好后按“完成”"
+            "value" : "滚动完成后点「完成」保存"
           }
         },
         "zh-Hant" : {
@@ -24876,7 +24936,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "释放锁定区域"
+            "value" : "松手确认选区"
           }
         },
         "zh-Hant" : {
@@ -24947,7 +25007,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将指针移回所选区域内以继续自动滚动"
+            "value" : "将鼠标移回框内即可继续自动滚动"
           }
         },
         "zh-Hant" : {
@@ -25018,7 +25078,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "反向滚动可能会断线"
+            "value" : "来回滚动会影响拼接准确度"
           }
         },
         "zh-Hant" : {
@@ -25089,7 +25149,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rockshot 正在锁定第一帧"
+            "value" : "请稍候，马上可以开始滚动"
           }
         },
         "zh-Hant" : {
@@ -25160,7 +25220,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rockshot 正在密封缝合结果"
+            "value" : "正在整理最终长截图"
           }
         },
         "zh-Hant" : {
@@ -25231,7 +25291,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存当前结果"
+            "value" : "正在保存当前结果"
           }
         },
         "zh-Hant" : {
@@ -25302,7 +25362,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存长截图"
+            "value" : "正在保存长截图"
           }
         },
         "zh-Hant" : {
@@ -25373,7 +25433,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "稳步向下滚动"
+            "value" : "向下滚动，或点「自动滚动」"
           }
         },
         "zh-Hant" : {
@@ -25444,7 +25504,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请放慢滚动"
+            "value" : "滚动过快，请放慢速度"
           }
         },
         "zh-Hant" : {
@@ -25515,7 +25575,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保持一个方向"
+            "value" : "保持同一方向匀速滚动"
           }
         },
         "zh-Hant" : {
@@ -25586,7 +25646,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "然后点按「开始截取」"
+            "value" : "点「开始截取」后，下滑页面或点「自动滚动」"
           }
         },
         "zh-Hant" : {
@@ -25657,7 +25717,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "然后再次尝试完成"
+            "value" : "随后再次点按「完成」"
           }
         },
         "zh-Hant" : {
@@ -25728,7 +25788,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再次尝试完成"
+            "value" : "请重试点按「完成」"
           }
         },
         "zh-Hant" : {
@@ -25799,7 +25859,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成 — 保存本次截取结果"
+            "value" : "正在收尾并保存长截图"
           }
         },
         "zh-Hant" : {
@@ -25870,7 +25930,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览与拼接结果一致。"
+            "value" : "预览与最终拼接结果一致"
           }
         },
         "zh-Hant" : {
@@ -25941,7 +26001,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览已暂停 - 缓慢滚动，以便 Rockshot 可以重新对齐。"
+            "value" : "已暂停对齐，请缓慢滚动恢复"
           }
         },
         "zh-Hant" : {
@@ -26012,7 +26072,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按「开始截取」以开始"
+            "value" : "点「开始截取」开始长截图"
           }
         },
         "zh-Hant" : {
@@ -26083,7 +26143,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在保存本次截取…"
+            "value" : "正在保存长截图…"
           }
         },
         "zh-Hant" : {
@@ -26154,7 +26214,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在显示最新的拼接截取结果"
+            "value" : "正在显示最新拼接结果"
           }
         },
         "zh-Hant" : {
@@ -26225,7 +26285,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示最新的拼接结果，同时 Rockshot 锁定更新的内容。"
+            "value" : "正在对齐并合并最新滚动内容"
           }
         },
         "zh-Hant" : {
@@ -26367,7 +26427,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整理"
+            "value" : "收尾中"
           }
         },
         "zh-Hant" : {
@@ -26438,7 +26498,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直播"
+            "value" : "实时"
           }
         },
         "zh-Hant" : {
@@ -26509,7 +26569,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂停"
+            "value" : "已暂停"
           }
         },
         "zh-Hant" : {
@@ -26580,7 +26640,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加工"
+            "value" : "拼接中"
           }
         },
         "zh-Hant" : {
@@ -26722,7 +26782,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "保存中"
           }
         },
         "zh-Hant" : {
@@ -26935,7 +26995,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "缝合框架尚未准备好。"
+            "value" : "尚未生成可保存的长截图。"
           }
         },
         "zh-Hant" : {
@@ -27006,7 +27066,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "滚动截屏已保存拼接图像。"
+            "value" : "长截图已保存。"
           }
         },
         "zh-Hant" : {
@@ -27077,7 +27137,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "滚动截屏会话已在进行中。"
+            "value" : "已有一个滚动截屏正在进行中。"
           }
         },
         "zh-Hant" : {
@@ -30972,30 +31032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字將傳送到此端點。"
-          }
-        }
-      }
-    },
-    "preferences-capture.gif-quality-title" : {
-      "comment" : "Capture preferences GIF recording quality preset picker title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GIF Quality"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GIF 录制质量"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GIF 錄製畫質"
           }
         }
       }

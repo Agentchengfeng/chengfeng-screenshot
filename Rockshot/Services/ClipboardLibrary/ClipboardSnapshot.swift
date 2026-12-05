@@ -131,7 +131,7 @@ enum ClipboardSnapshotReader {
     let hasImageData = !allTypes.isDisjoint(with: imageTypes)
 
     var imageSize: CGSize?
-    if hasImageData, fileURLs.isEmpty,
+    if hasImageData,
        let rep = items.first?.first(where: { imageTypes.contains($0.type) }),
        let image = NSBitmapImageRep(data: rep.data) {
       imageSize = CGSize(width: image.pixelsWide, height: image.pixelsHigh)

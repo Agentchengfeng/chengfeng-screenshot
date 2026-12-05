@@ -134,7 +134,10 @@ final class PostCaptureActionHandler {
     }
 
     if preferences.isActionEnabled(.copyFile, for: .screenshot) {
-      ClipboardHelper.copyFileURLs(validURLs)
+      ClipboardHelper.copyFileURLs(
+        validURLs,
+        skipClipboardLibrary: ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
+      )
       DiagnosticLogger.shared.log(
         .info,
         .clipboard,
@@ -315,10 +318,11 @@ final class PostCaptureActionHandler {
     if captureType == .recording {
       copyToClipboard(url: url, isVideo: true)
     } else {
+      let skipClipboardLibrary = ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
       let previous = editedClipboardTask
       editedClipboardTask = Task.detached(priority: .userInitiated) {
         await previous?.value
-        await ClipboardHelper.copyImageOffMain(from: url)
+        await ClipboardHelper.copyImageOffMain(from: url, skipClipboardLibrary: skipClipboardLibrary)
       }
     }
 
@@ -539,8 +543,9 @@ final class PostCaptureActionHandler {
 
   /// Copy file to clipboard (format-aware image data for screenshots, file URL for videos)
   private func copyToClipboard(url: URL, isVideo: Bool) {
+    let skipClipboardLibrary = ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
     if isVideo {
-      ClipboardHelper.copyMediaFile(from: url)
+      ClipboardHelper.copyMediaFile(from: url, skipClipboardLibrary: skipClipboardLibrary)
       DiagnosticLogger.shared.log(
         .debug,
         .clipboard,
@@ -548,7 +553,7 @@ final class PostCaptureActionHandler {
         context: ["fileName": url.lastPathComponent, "kind": "video"]
       )
     } else {
-      ClipboardHelper.copyImage(from: url)
+      ClipboardHelper.copyImage(from: url, skipClipboardLibrary: skipClipboardLibrary)
       DiagnosticLogger.shared.log(
         .debug,
         .clipboard,

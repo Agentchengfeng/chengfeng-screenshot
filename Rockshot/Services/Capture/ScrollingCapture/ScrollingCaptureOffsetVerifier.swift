@@ -43,7 +43,7 @@ nonisolated enum ScrollingCaptureOffsetVerifier {
   static let minimumInformativeRows = 4
   /// Share of those rows that must agree. Not all of them, because a capture
   /// region can hold fixed chrome that no offset makes agree.
-  static let minimumMatchingRowFraction = 0.5
+  static let minimumMatchingRowFraction = 0.68
 
   /// Rows sampled down the overlap, and samples taken along each row. A sparse
   /// grid cannot separate neighbouring offsets on a page of text: both the

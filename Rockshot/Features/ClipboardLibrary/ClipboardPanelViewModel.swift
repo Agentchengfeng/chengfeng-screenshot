@@ -2,11 +2,12 @@
 //  ClipboardPanelViewModel.swift
 //  Rockshot
 //
-//  [INPUT]: ClipLibraryStore（剪贴 + 截图文字）、CaptureHistoryStore（截图）、ClipboardMonitor（暂停）、
+//  [INPUT]: ClipLibraryStore（剪贴 + 截图文字 + 截图收藏）、CaptureHistoryStore（截图）、ClipboardMonitor（暂停）、
 //           ClipSearchQuery、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
 //  [OUTPUT]: ClipboardPanelViewModel、ClipDaySection、ClipFacet
 //  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed，按分类、标签、来源与搜索过滤、按天分组，
-//         持有焦点、多选、快捷键循环状态（isHotkeyCycling）、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；
+//         持有焦点、多选模式（isSelectionMode / selectedIDs）、快捷键循环状态（isHotkeyCycling）、
+//         面板内确认弹框（pendingDeletion / isConfirmingClear）、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；
 //         键盘事件由 ClipboardPanel 转成这里的方法调用。
 //         数据变化时为每个条目建一次索引（分类集合 + 折叠后的全文），每次按键只做集合查找与子串匹配。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -59,12 +60,20 @@ final class ClipboardPanelViewModel: ObservableObject {
   @Published var isPinned = false
   /// 网格当前列数。视图按内容区宽度写入（ClipboardPanelGeometry.columns），上下键按它跳行。
   @Published var gridColumns = 3
-  /// 多选集合。⌘ 点击切换、⇧ 点击连选、⌘A 全选；非空时底部出现批量操作栏。
+  /// 多选集合。⌘ 点击切换、⇧ 点击连选、⌘A 全选、多选模式下普通单击切换；非空或开启多选模式时底部出现操作栏。
   @Published var selectedIDs: Set<UUID> = []
-  /// 等待确认的批量删除。非 nil 时视图弹确认框。
+  /// 显式多选模式（顶栏切换或已选条目）。开启时单击卡片直接勾选而不触发复制。
+  @Published var isSelectionMode = false
+  /// 等待确认的批量删除。非 nil 时视图弹面板内确认框。
   @Published var pendingDeletion: [ClipFeedItem]?
+  /// 等待确认的清空历史。为 true 时视图弹面板内确认框。
+  @Published var isConfirmingClear = false
   /// 快捷键按住/连按循环选中态（松开修饰键即复制并关闭，Esc 取消）。
   @Published var isHotkeyCycling = false
+
+  var isSelectionActive: Bool {
+    isSelectionMode || !selectedIDs.isEmpty
+  }
 
   // ------------------------------------------------------------
   // 派生状态
@@ -90,6 +99,7 @@ final class ClipboardPanelViewModel: ObservableObject {
   private var selectionAnchorID: UUID?
   private var cancellables: Set<AnyCancellable> = []
   private var copiedResetTask: Task<Void, Never>?
+  private var lastIncludeCaptures = ClipboardLibraryPreferences.includeCaptures()
 
   init(store: ClipLibraryStore? = nil, captures: CaptureHistoryStore? = nil, monitor: ClipboardMonitor? = nil) {
     self.store = store ?? .shared
@@ -101,9 +111,31 @@ final class ClipboardPanelViewModel: ObservableObject {
   }
 
   private func bind() {
-    Publishers.CombineLatest3(store.$records, captures.$records, store.$captureTexts)
-      .sink { [weak self] clips, captureRecords, texts in
-        self?.rebuildFeed(clips: clips, captureRecords: captureRecords, texts: texts)
+    Publishers.CombineLatest4(store.$records, captures.$records, store.$captureTexts, store.$favoriteCaptureIDs)
+      .sink { [weak self] clips, captureRecords, texts, favoriteCaptureIDs in
+        self?.rebuildFeed(
+          clips: clips,
+          captureRecords: captureRecords,
+          texts: texts,
+          favoriteCaptureIDs: favoriteCaptureIDs
+        )
+      }
+      .store(in: &cancellables)
+
+    NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+      .sink { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          let includeCaptures = ClipboardLibraryPreferences.includeCaptures()
+          guard includeCaptures != self.lastIncludeCaptures else { return }
+          self.lastIncludeCaptures = includeCaptures
+          self.rebuildFeed(
+            clips: self.store.records,
+            captureRecords: self.captures.records,
+            texts: self.store.captureTexts,
+            favoriteCaptureIDs: self.store.favoriteCaptureIDs
+          )
+        }
       }
       .store(in: &cancellables)
 
@@ -127,12 +159,23 @@ final class ClipboardPanelViewModel: ObservableObject {
   // MARK: - Feed
   // ============================================================
 
-  private func rebuildFeed(clips: [ClipRecord], captureRecords: [CaptureHistoryRecord], texts: [UUID: String]) {
+  private func rebuildFeed(
+    clips: [ClipRecord],
+    captureRecords: [CaptureHistoryRecord],
+    texts: [UUID: String],
+    favoriteCaptureIDs: Set<UUID>
+  ) {
     var items = clips.map(ClipFeedItem.clip)
     if ClipboardLibraryPreferences.includeCaptures() {
       items += captureRecords
         .filter { !$0.isDeleted }
-        .map { ClipFeedItem.capture($0, recognizedText: texts[$0.id]) }
+        .map {
+          ClipFeedItem.capture(
+            $0,
+            recognizedText: texts[$0.id],
+            isFavorite: favoriteCaptureIDs.contains($0.id)
+          )
+        }
     }
     entries = items
       .sorted { $0.date > $1.date }
@@ -342,22 +385,74 @@ final class ClipboardPanelViewModel: ObservableObject {
   // MARK: - Selection
   // ============================================================
 
-  /// 卡片点击。⌘ 切换多选，⇧ 连选，普通点击清空多选、选中并复制。
+  /// 卡片点击。⇧ 区间连选，⌘ 切换选中；处于多选模式时普通单击也直接切换选中，否则选中并复制。
   func click(_ item: ClipFeedItem, modifiers: NSEvent.ModifierFlags) {
-    if modifiers.contains(.command) {
-      if selectedIDs.isEmpty, let focused = focusedID, focused != item.id { selectedIDs.insert(focused) }
-      if selectedIDs.contains(item.id) { selectedIDs.remove(item.id) } else { selectedIDs.insert(item.id) }
-      selectionAnchorID = item.id
-      focusedID = item.id
-    } else if modifiers.contains(.shift) {
+    if modifiers.contains(.shift) {
       if selectionAnchorID == nil { selectionAnchorID = focusedID ?? item.id }
       if let target = flatItems.firstIndex(where: { $0.id == item.id }) { selectRange(to: target) }
       focusedID = item.id
+    } else if modifiers.contains(.command) || isSelectionActive {
+      toggleSelection(item, extend: false)
     } else {
       selectedIDs.removeAll()
       selectionAnchorID = item.id
       focusedID = item.id
       copy(item)
+    }
+  }
+
+  /// 直接点击卡片/行复选框时调用，绝不触发复制。
+  func toggleSelection(_ item: ClipFeedItem, extend: Bool = false) {
+    if extend {
+      if selectionAnchorID == nil { selectionAnchorID = focusedID ?? item.id }
+      if let target = flatItems.firstIndex(where: { $0.id == item.id }) { selectRange(to: target) }
+      focusedID = item.id
+      return
+    }
+    if selectedIDs.contains(item.id) {
+      selectedIDs.remove(item.id)
+    } else {
+      if !isSelectionMode, selectedIDs.isEmpty, let focused = focusedID, focused != item.id,
+         NSEvent.modifierFlags.contains(.command) {
+        selectedIDs.insert(focused)
+      }
+      selectedIDs.insert(item.id)
+    }
+    selectionAnchorID = item.id
+    focusedID = item.id
+  }
+
+  func toggleSelectionMode() {
+    if isSelectionMode {
+      clearSelection()
+    } else {
+      isSelectionMode = true
+    }
+  }
+
+  func toggleSectionSelection(_ section: ClipDaySection) {
+    let ids = section.items.map(\.id)
+    guard !ids.isEmpty else { return }
+    let allSelected = ids.allSatisfy { selectedIDs.contains($0) }
+    if allSelected {
+      selectedIDs.subtract(ids)
+    } else {
+      isSelectionMode = true
+      selectedIDs.formUnion(ids)
+      selectionAnchorID = ids.first
+    }
+  }
+
+  func isSectionFullySelected(_ section: ClipDaySection) -> Bool {
+    !section.items.isEmpty && section.items.allSatisfy { selectedIDs.contains($0.id) }
+  }
+
+  func toggleSelectAll() {
+    if !flatItems.isEmpty, selectedIDs.count == flatItems.count {
+      selectedIDs.removeAll()
+      selectionAnchorID = nil
+    } else {
+      selectAll()
     }
   }
 
@@ -374,20 +469,27 @@ final class ClipboardPanelViewModel: ObservableObject {
 
   func clearSelection() {
     selectedIDs.removeAll()
+    selectionAnchorID = nil
+    isSelectionMode = false
   }
 
   var selectedItems: [ClipFeedItem] {
     flatItems.filter { selectedIDs.contains($0.id) }
   }
 
-  /// 批量收藏：只要有一条没收藏，就全部收藏；否则全部取消。
+  /// 批量收藏：只要有一条没收藏，就全部收藏；否则全部取消。支持剪贴与截图条目。
   func toggleFavoriteSelection() {
-    let clips = selectedItems.compactMap { item -> ClipRecord? in
-      if case .clip(let record) = item { return record }
-      return nil
+    let targets = selectedItems
+    guard !targets.isEmpty else { return }
+    let targetState = targets.contains { !$0.isFavorite }
+    for item in targets where item.isFavorite != targetState {
+      switch item {
+      case .clip(let record):
+        store.toggleFavorite(id: record.id)
+      case .capture(let record, _, _):
+        store.setCaptureFavorite(targetState, id: record.id)
+      }
     }
-    let target = clips.contains { !$0.isFavorite }
-    for record in clips where record.isFavorite != target { store.toggleFavorite(id: record.id) }
   }
 
   // ============================================================
@@ -425,8 +527,13 @@ final class ClipboardPanelViewModel: ObservableObject {
 
   func toggleFavorite(_ item: ClipFeedItem? = nil) {
     if item == nil, !selectedIDs.isEmpty { toggleFavoriteSelection(); return }
-    guard case .clip(let record)? = item ?? focusedItem else { return }
-    store.toggleFavorite(id: record.id)
+    guard let target = item ?? focusedItem else { return }
+    switch target {
+    case .clip(let record):
+      store.toggleFavorite(id: record.id)
+    case .capture(let record, _, _):
+      store.toggleCaptureFavorite(id: record.id)
+    }
   }
 
   func setTags(_ tags: [String], for item: ClipFeedItem) {
@@ -470,11 +577,14 @@ final class ClipboardPanelViewModel: ObservableObject {
     for item in targets {
       switch item {
       case .clip(let record): clipIDs.append(record.id)
-      case .capture(let record, _): captureIDs.append(record.id)
+      case .capture(let record, _, _): captureIDs.append(record.id)
       }
     }
     if !clipIDs.isEmpty { store.delete(ids: clipIDs) }
-    if !captureIDs.isEmpty { captures.remove(ids: captureIDs) }
+    if !captureIDs.isEmpty {
+      captures.remove(ids: captureIDs)
+      captureIDs.forEach { store.setCaptureFavorite(false, id: $0) }
+    }
     selectedIDs.subtract(ids)
     if let preview = previewItem, ids.contains(preview.id) { previewItem = nil }
     if let lightbox = lightboxItem, ids.contains(lightbox.id) { lightboxItem = nil }
@@ -485,13 +595,13 @@ final class ClipboardPanelViewModel: ObservableObject {
     case .clip(let record):
       let urls = record.fileURLs.filter { FileManager.default.fileExists(atPath: $0.path) }
       if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
-    case .capture(let record, _):
+    case .capture(let record, _, _):
       if record.fileExists { NSWorkspace.shared.activateFileViewerSelecting([record.fileURL]) }
     }
   }
 
   func openInEditor(_ item: ClipFeedItem) {
-    guard case .capture(let record, _) = item else { return }
+    guard case .capture(let record, _, _) = item else { return }
     closeRequests.send()
     HistoryWindowController.shared.openItem(record)
   }
@@ -512,6 +622,11 @@ final class ClipboardPanelViewModel: ObservableObject {
 
   func clearHistory() {
     store.clearAll(keepFavorites: true)
+    isConfirmingClear = false
+  }
+
+  func requestClearHistory() {
+    isConfirmingClear = true
   }
 
   /// 反馈画在被复制的卡片上，不弹全局 Toast：视线本来就在那张卡片上。

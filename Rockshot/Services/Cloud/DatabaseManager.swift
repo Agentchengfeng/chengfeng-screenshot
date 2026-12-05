@@ -274,6 +274,14 @@ final class DatabaseManager: @unchecked Sendable {
       }
     }
 
+    // 截图收藏状态：与 captureTextIndex 同构，不破坏 captureHistoryRecord 表结构。
+    migrator.registerMigration("v5_createCaptureFavorites") { db in
+      try db.create(table: "captureFavorite") { t in
+        t.column("captureID", .text).primaryKey()
+        t.column("createdAt", .datetime).notNull()
+      }
+    }
+
     return migrator
   }
 

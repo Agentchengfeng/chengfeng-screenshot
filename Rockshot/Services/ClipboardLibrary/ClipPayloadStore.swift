@@ -20,7 +20,7 @@ private let logger = Logger(subsystem: "Rockshot", category: "ClipPayloadStore")
 /// ```
 /// ClipboardLibrary/<uuid>/manifest.json   [[{"type":…,"file":…}]]
 /// ClipboardLibrary/<uuid>/0-0.bin …        各表示的原始字节
-/// ClipboardLibrary/<uuid>/thumb.jpg        图片类的缩略图
+/// ClipboardLibrary/<uuid>/thumb.png | thumb.jpg   图片类的缩略图（含透明像素用 PNG）
 /// ```
 final class ClipPayloadStore: @unchecked Sendable {
   static let shared = ClipPayloadStore()
@@ -51,8 +51,11 @@ final class ClipPayloadStore: @unchecked Sendable {
   }
 
   func thumbnailURL(for id: UUID) -> URL? {
-    let url = directory(for: id).appendingPathComponent("thumb.jpg")
-    return fileManager.fileExists(atPath: url.path) ? url : nil
+    let dir = directory(for: id)
+    let pngURL = dir.appendingPathComponent("thumb.png")
+    if fileManager.fileExists(atPath: pngURL.path) { return pngURL }
+    let jpgURL = dir.appendingPathComponent("thumb.jpg")
+    return fileManager.fileExists(atPath: jpgURL.path) ? jpgURL : nil
   }
 
   // ============================================================
@@ -77,7 +80,7 @@ final class ClipPayloadStore: @unchecked Sendable {
     try manifestData.write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
 
     if let source = thumbnailSource(for: snapshot) {
-      writeThumbnail(from: source, to: dir.appendingPathComponent("thumb.jpg"))
+      writeThumbnail(from: source, in: dir)
     }
   }
 
@@ -93,17 +96,33 @@ final class ClipPayloadStore: @unchecked Sendable {
     return nil
   }
 
-  private func writeThumbnail(from source: CGImageSource, to url: URL) {
+  private func writeThumbnail(from source: CGImageSource, in dir: URL) {
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,
       kCGImageSourceThumbnailMaxPixelSize: Self.thumbnailMaxPixel,
     ]
-    guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-          let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-    else { return }
-    CGImageDestinationAddImage(dest, thumb, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
-    CGImageDestinationFinalize(dest)
+    guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+      return
+    }
+    let hasTransparency = ImageEncoderSupport.hasTransparentPixels(thumb)
+    let targetURL = dir.appendingPathComponent(hasTransparency ? "thumb.png" : "thumb.jpg")
+    let staleURL = dir.appendingPathComponent(hasTransparency ? "thumb.jpg" : "thumb.png")
+    if hasTransparency {
+      guard let pngData = ImageEncoderSupport.encodePNG(thumb) else { return }
+      do {
+        try pngData.write(to: targetURL, options: .atomic)
+      } catch {
+        return
+      }
+    } else {
+      guard let dest = CGImageDestinationCreateWithURL(targetURL as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+        return
+      }
+      CGImageDestinationAddImage(dest, thumb, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+      guard CGImageDestinationFinalize(dest) else { return }
+    }
+    try? fileManager.removeItem(at: staleURL)
   }
 
   // ============================================================
@@ -148,13 +167,17 @@ final class ClipPayloadStore: @unchecked Sendable {
     pasteboard.clearContents()
     let pbItems: [NSPasteboardItem] = items.map { reps in
       let item = NSPasteboardItem()
+      let hasPNG = reps.contains { $0.type == NSPasteboard.PasteboardType.png.rawValue }
       for rep in reps {
+        if hasPNG && rep.type == NSPasteboard.PasteboardType.tiff.rawValue {
+          continue
+        }
         item.setData(rep.data, forType: NSPasteboard.PasteboardType(rep.type))
       }
       return item
     }
     let ok = pasteboard.writeObjects(pbItems)
-    RockshotPasteboardWrites.record(pasteboard)
+    RockshotPasteboardWrites.record(pasteboard, skipClipboardLibrary: true)
     return ok
   }
 

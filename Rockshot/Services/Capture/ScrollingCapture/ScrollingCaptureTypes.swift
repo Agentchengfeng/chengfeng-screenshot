@@ -114,6 +114,7 @@ enum ScrollingCaptureSelectionGuidanceKind {
   case previewNeedsRecovery
   case keepScrollingDown
   case scrollDownSteadily
+  case autoScrolling
   case savingCurrentResult
   case lockingCurrentCapture
   case savingLongScreenshot
@@ -220,6 +221,12 @@ enum ScrollingCaptureSelectionGuidanceKind {
       return ScrollingCaptureSelectionGuidance(
         title: L10n.ScrollingCapture.guidanceScrollDownSteadily,
         detail: L10n.ScrollingCapture.guidanceKeepOneDirectionForCleanStitch,
+        tone: .progress
+      )
+    case .autoScrolling:
+      return ScrollingCaptureSelectionGuidance(
+        title: L10n.ScrollingCapture.guidanceAutoScrolling,
+        detail: L10n.ScrollingCapture.guidanceAutoScrollingDetail,
         tone: .progress
       )
     case .savingCurrentResult:

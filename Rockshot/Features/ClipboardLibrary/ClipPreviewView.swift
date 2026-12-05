@@ -83,7 +83,7 @@ struct ClipPreviewView: View {
       if let size = ClipVisualStyle.pixelSize(of: item) { return size }
       if let text = r.plainText { return L10n.ClipboardLibrary.charCount(text.count) }
       return ByteCountFormatter.string(fromByteCount: r.byteSize, countStyle: .file)
-    case .capture(let r, _):
+    case .capture(let r, _, _):
       return ClipVisualStyle.pixelSize(of: item) ?? r.formattedFileSize
     }
   }
@@ -91,14 +91,14 @@ struct ClipPreviewView: View {
   private var recognizedText: String? {
     switch item {
     case .clip(let r): return r.ocrText
-    case .capture(_, let text): return text
+    case .capture(_, let text, _): return text
     }
   }
 
   @ViewBuilder
   private var content: some View {
     switch item {
-    case .capture(let record, _):
+    case .capture(let record, _, _):
       if let image = NSImage(contentsOf: record.fileURL) {
         fittedImage(image)
       }

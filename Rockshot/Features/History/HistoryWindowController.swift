@@ -104,15 +104,16 @@ final class HistoryWindowController {
       return
     }
 
+    let skipClipboardLibrary = ClipboardHelper.shouldSkipClipboardLibraryForCapturedFile
     if existingRecords.count == 1, let record = existingRecords.first {
       switch record.captureType {
       case .screenshot, .gif:
-        ClipboardHelper.copyImage(from: record.fileURL)
+        ClipboardHelper.copyImage(from: record.fileURL, skipClipboardLibrary: skipClipboardLibrary)
       case .video:
-        ClipboardHelper.copyMediaFile(from: record.fileURL)
+        ClipboardHelper.copyMediaFile(from: record.fileURL, skipClipboardLibrary: skipClipboardLibrary)
       }
     } else {
-      ClipboardHelper.copyFileURLs(existingRecords.map(\.fileURL))
+      ClipboardHelper.copyFileURLs(existingRecords.map(\.fileURL), skipClipboardLibrary: skipClipboardLibrary)
     }
 
     AppToastManager.shared.show(

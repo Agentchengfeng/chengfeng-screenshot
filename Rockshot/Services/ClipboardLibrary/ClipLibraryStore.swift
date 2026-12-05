@@ -2,9 +2,9 @@
 //  ClipLibraryStore.swift
 //  Rockshot
 //
-//  [INPUT]: DatabaseManager 的 dbPool（clipRecord / captureTextIndex 表）；ClipPayloadStore；
+//  [INPUT]: DatabaseManager 的 dbPool（clipRecord / captureTextIndex / captureFavorite 表）；ClipPayloadStore；
 //           ClipClassifier；ClipboardLibraryPreferences；DiagnosticLogger
-//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts，入库、去重、收藏、标签、删除、保留策略）
+//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、保留策略）
 //  [POS]: ClipboardLibrary 服务的唯一写入口。ClipboardMonitor 调 ingest，
 //         面板经由它改收藏/标签/删除，ClipOCRIndexer 经由它回写识别文字。
 //         与 CaptureHistoryStore 并列：同库不同表，互不写对方的表。
@@ -30,11 +30,14 @@ final class ClipLibraryStore: ObservableObject {
   @Published private(set) var records: [ClipRecord] = []
   /// 截图 id → 识别文字。
   @Published private(set) var captureTexts: [UUID: String] = [:]
+  /// 已收藏的截图 id 集合。
+  @Published private(set) var favoriteCaptureIDs: Set<UUID> = []
 
   let payloads: ClipPayloadStore
   private var dbPool: DatabasePool?
   private var recordsCancellable: AnyDatabaseCancellable?
   private var textsCancellable: AnyDatabaseCancellable?
+  private var favoritesCancellable: AnyDatabaseCancellable?
 
   init(dbPool: DatabasePool? = nil, payloads: ClipPayloadStore? = nil) {
     self.payloads = payloads ?? .shared
@@ -81,6 +84,20 @@ final class ClipLibraryStore: ObservableObject {
         logger.error("Capture text observation error: \(error.localizedDescription)")
       }, onChange: { [weak self] map in
         MainActor.assumeIsolated { self?.captureTexts = map }
+      })
+
+    favoritesCancellable = ValueObservation
+      .tracking { db in
+        var ids: Set<UUID> = []
+        for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
+          if let id: UUID = row["captureID"] { ids.insert(id) }
+        }
+        return ids
+      }
+      .start(in: dbPool, scheduling: scheduling, onError: { error in
+        logger.error("Capture favorite observation error: \(error.localizedDescription)")
+      }, onChange: { [weak self] ids in
+        MainActor.assumeIsolated { self?.favoriteCaptureIDs = ids }
       })
   }
 
@@ -161,6 +178,37 @@ final class ClipLibraryStore: ObservableObject {
 
   func toggleFavorite(id: UUID) {
     update(id: id) { $0.isFavorite.toggle() }
+  }
+
+  func toggleCaptureFavorite(id: UUID, now: Date = Date()) {
+    setCaptureFavorite(!favoriteCaptureIDs.contains(id), id: id, now: now)
+  }
+
+  func setCaptureFavorite(_ isFavorite: Bool, id: UUID, now: Date = Date()) {
+    guard let dbPool else { return }
+    do {
+      try dbPool.write { db in
+        if isFavorite {
+          try db.execute(
+            sql: "INSERT OR REPLACE INTO captureFavorite (captureID, createdAt) VALUES (?, ?)",
+            arguments: [id, now]
+          )
+        } else {
+          try db.execute(
+            sql: "DELETE FROM captureFavorite WHERE captureID = ?",
+            arguments: [id]
+          )
+        }
+      }
+      if isFavorite {
+        favoriteCaptureIDs.insert(id)
+      } else {
+        favoriteCaptureIDs.remove(id)
+      }
+    } catch {
+      logger.error("Capture favorite update failed: \(error.localizedDescription)")
+      DiagnosticLogger.shared.logError(.clipboard, error, "Capture favorite update failed")
+    }
   }
 
   func setTags(_ tags: [String], for id: UUID) {
@@ -290,6 +338,17 @@ final class ClipLibraryStore: ObservableObject {
           DELETE FROM captureTextIndex
           WHERE captureID NOT IN (SELECT id FROM captureHistoryRecord)
           """)
+        try db.execute(sql: """
+          DELETE FROM captureFavorite
+          WHERE captureID NOT IN (SELECT id FROM captureHistoryRecord)
+          """)
+      }
+      favoriteCaptureIDs = try dbPool.read { db in
+        var ids: Set<UUID> = []
+        for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
+          if let id: UUID = row["captureID"] { ids.insert(id) }
+        }
+        return ids
       }
     } catch {
       logger.error("Clip retention sweep failed: \(error.localizedDescription)")

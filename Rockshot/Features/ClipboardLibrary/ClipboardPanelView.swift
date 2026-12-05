@@ -5,11 +5,12 @@
 //  [INPUT]: ClipboardPanelViewModel；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView；
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
-//  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 工具按钮）、左侧分组分类与标签、
-//         按天分组的网格或列表、底部多选操作栏与快捷键循环提示、预览 / 灯箱 / 标签编辑浮层。
+//  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 工具按钮）、左侧分组分类与标签、
+//         按天分组（含全选当天）的网格或列表、底部多选操作栏与快捷键循环提示、
+//         预览 / 灯箱 / 标签编辑 / 自定义确认弹窗浮层。
 //         收藏、标签、来源都靠点选筛选，界面不提示搜索语法。
 //         键盘事件不在这里处理，由 ClipboardPanel 统一转发给视图模型。
-//         尺寸跟随窗口：顶栏空白处是拖动区（双击复位），网格列数按内容区宽度计算。
+//         卡片/行的主单击与拖拽在各自内部兄弟层处理，不在容器外包 onTapGesture / onDrag。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -20,7 +21,6 @@ import SwiftUI
 struct ClipboardPanelView: View {
   @ObservedObject var viewModel: ClipboardPanelViewModel
   @FocusState private var searchFocused: Bool
-  @State private var confirmClear = false
   @ObservedObject private var monitor = ClipboardMonitor.shared
 
   var body: some View {
@@ -36,7 +36,7 @@ struct ClipboardPanelView: View {
         Divider().opacity(0.4)
         content
           .overlay(alignment: .bottom) { bottomOverlayBar }
-          .animation(.easeOut(duration: 0.16), value: viewModel.selectedIDs.isEmpty)
+          .animation(.easeOut(duration: 0.16), value: viewModel.isSelectionActive)
           .animation(.easeOut(duration: 0.14), value: viewModel.isHotkeyCycling)
       }
     }
@@ -53,24 +53,6 @@ struct ClipboardPanelView: View {
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       monitor.refreshReadAccess()
-    }
-    .alert(L10n.ClipboardLibrary.clearConfirmTitle, isPresented: $confirmClear) {
-      Button(L10n.ClipboardLibrary.clearConfirm, role: .destructive) { viewModel.clearHistory() }
-      Button(L10n.ClipboardLibrary.cancel, role: .cancel) {}
-    } message: {
-      Text(L10n.ClipboardLibrary.clearConfirmMessage)
-    }
-    .alert(
-      L10n.ClipboardLibrary.deleteSelectionTitle(viewModel.pendingDeletion?.count ?? 0),
-      isPresented: Binding(
-        get: { viewModel.pendingDeletion != nil },
-        set: { if !$0 { viewModel.pendingDeletion = nil } }
-      )
-    ) {
-      Button(L10n.ClipboardLibrary.delete, role: .destructive) { viewModel.confirmPendingDeletion() }
-      Button(L10n.ClipboardLibrary.cancel, role: .cancel) { viewModel.pendingDeletion = nil }
-    } message: {
-      Text(L10n.ClipboardLibrary.deleteSelectionMessage)
     }
   }
 
@@ -111,6 +93,11 @@ struct ClipboardPanelView: View {
           .foregroundStyle(.orange)
       }
       toolbarButton(
+        "checklist",
+        help: viewModel.isSelectionActive ? L10n.ClipboardLibrary.exitMultiSelect : L10n.ClipboardLibrary.multiSelect,
+        isOn: viewModel.isSelectionActive
+      ) { viewModel.toggleSelectionMode() }
+      toolbarButton(
         viewModel.isPaused ? "play.fill" : "pause.fill",
         help: viewModel.isPaused ? L10n.ClipboardLibrary.resume : L10n.ClipboardLibrary.pause,
         isOn: viewModel.isPaused
@@ -132,7 +119,7 @@ struct ClipboardPanelView: View {
           PreferencesWindowController.shared.show(tab: .clipboard)
         }
         Divider()
-        Button(L10n.ClipboardLibrary.clearHistory, role: .destructive) { confirmClear = true }
+        Button(L10n.ClipboardLibrary.clearHistory, role: .destructive) { viewModel.requestClearHistory() }
       } label: {
         Image(systemName: "gearshape.fill").font(.system(size: 13.5))
       }
@@ -258,19 +245,13 @@ struct ClipboardPanelView: View {
               Section {
                 sectionBody(section)
               } header: {
-                Text(section.title)
-                  .font(.system(size: 12.5, weight: .semibold))
-                  .foregroundStyle(.secondary)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .padding(.horizontal, 6)
-                  .padding(.vertical, 4)
-                  .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
+                ClipSectionHeader(section: section, viewModel: viewModel)
               }
             }
           }
           .padding(12)
           // 多选栏或循环提示浮在底部，留出位置，最后一行不被盖住。
-          .padding(.bottom, (viewModel.selectedIDs.isEmpty && !viewModel.isHotkeyCycling) ? 0 : 52)
+          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 0)
         }
         .onChange(of: viewModel.focusedID) { id in
           guard let id else { return }
@@ -306,17 +287,13 @@ struct ClipboardPanelView: View {
             item: item,
             isFocused: viewModel.focusedID == item.id,
             isSelected: viewModel.selectedIDs.contains(item.id),
+            isSelectionActive: viewModel.isSelectionActive,
             isJustCopied: viewModel.lastCopiedID == item.id,
             shortcutIndex: shortcutIndex(of: item),
-            actions: ClipCardActions(
-              copy: { viewModel.copy(item) },
-              favorite: { viewModel.toggleFavorite(item) },
-              delete: { viewModel.requestDelete(item) },
-              enlarge: { viewModel.openLightbox(item) }
-            )
+            actions: itemActions(for: item)
           )
           .id(item.id)
-          .modifier(ClipItemInteractions(item: item, viewModel: viewModel))
+          .contextMenu { ClipItemContextMenu(item: item, viewModel: viewModel) }
         }
       }
     case .list:
@@ -326,14 +303,35 @@ struct ClipboardPanelView: View {
             item: item,
             isFocused: viewModel.focusedID == item.id,
             isSelected: viewModel.selectedIDs.contains(item.id),
+            isSelectionActive: viewModel.isSelectionActive,
             isJustCopied: viewModel.lastCopiedID == item.id,
-            shortcutIndex: shortcutIndex(of: item)
+            shortcutIndex: shortcutIndex(of: item),
+            actions: itemActions(for: item)
           )
           .id(item.id)
-          .modifier(ClipItemInteractions(item: item, viewModel: viewModel))
+          .contextMenu { ClipItemContextMenu(item: item, viewModel: viewModel) }
         }
       }
     }
+  }
+
+  private func itemActions(for item: ClipFeedItem) -> ClipCardActions {
+    ClipCardActions(
+      primaryTap: { modifiers, clickCount in
+        if clickCount == 2, modifiers.isEmpty, !viewModel.isSelectionActive {
+          viewModel.activate(item)
+        } else {
+          viewModel.click(item, modifiers: modifiers)
+        }
+      },
+      toggleSelect: { extend in
+        viewModel.toggleSelection(item, extend: extend)
+      },
+      copy: { viewModel.copy(item) },
+      favorite: { viewModel.toggleFavorite(item) },
+      delete: { viewModel.requestDelete(item) },
+      enlarge: { viewModel.openLightbox(item) }
+    )
   }
 
   private func shortcutIndex(of item: ClipFeedItem) -> Int? {
@@ -473,30 +471,47 @@ struct ClipboardPanelView: View {
 
   @ViewBuilder
   private var bottomOverlayBar: some View {
-    if !viewModel.selectedIDs.isEmpty {
+    if viewModel.isSelectionActive {
       selectionBar
     } else if viewModel.isHotkeyCycling {
       hotkeyCyclingBar
     }
   }
 
-  /// 多选时浮在内容区底部：数量、全选、收藏、删除、取消。
+  /// 多选时浮在内容区底部：引导或数量、全选/取消全选、收藏、删除、完成。
   private var selectionBar: some View {
-    HStack(spacing: 8) {
-      Text(L10n.ClipboardLibrary.selectionCount(viewModel.selectedIDs.count))
-        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-        .padding(.leading, 4)
+    let allSelected = !viewModel.flatItems.isEmpty && viewModel.selectedIDs.count == viewModel.flatItems.count
+    let count = viewModel.selectedIDs.count
+    return HStack(spacing: 8) {
+      if count == 0 {
+        Label(L10n.ClipboardLibrary.selectionHint, systemImage: "checklist")
+          .font(.system(size: 12.5, weight: .medium))
+          .foregroundStyle(.secondary)
+          .padding(.leading, 4)
+      } else {
+        Text(L10n.ClipboardLibrary.selectionCount(count))
+          .font(.system(size: 13, weight: .semibold).monospacedDigit())
+          .padding(.leading, 4)
+      }
       Spacer(minLength: 12)
-      Button(L10n.ClipboardLibrary.selectAll) { viewModel.selectAll() }
-        .disabled(viewModel.selectedIDs.count == viewModel.flatItems.count)
+      Button(allSelected ? L10n.ClipboardLibrary.deselectAll : L10n.ClipboardLibrary.selectAll) {
+        viewModel.toggleSelectAll()
+      }
+      .disabled(viewModel.flatItems.isEmpty)
       Button { viewModel.toggleFavoriteSelection() } label: {
         Label(L10n.ClipboardLibrary.favorite, systemImage: "star")
       }
+      .disabled(count == 0)
       Button(role: .destructive) { viewModel.requestDelete() } label: {
-        Label(L10n.ClipboardLibrary.delete, systemImage: "trash")
+        Label(
+          count == 0 ? L10n.ClipboardLibrary.delete : L10n.ClipboardLibrary.deleteCount(count),
+          systemImage: "trash"
+        )
       }
       .tint(.red)
-      Button(L10n.ClipboardLibrary.deselect) { viewModel.clearSelection() }
+      .disabled(count == 0)
+      Button(L10n.ClipboardLibrary.done) { viewModel.clearSelection() }
+        .buttonStyle(.borderedProminent)
     }
     .controlSize(.small)
     .padding(.horizontal, 10)
@@ -548,39 +563,124 @@ struct ClipboardPanelView: View {
         ClipTagEditorView(item: item, viewModel: viewModel)
       }
     }
+    if let targets = viewModel.pendingDeletion {
+      ClipConfirmDialog(
+        title: L10n.ClipboardLibrary.deleteSelectionTitle(targets.count),
+        message: L10n.ClipboardLibrary.deleteSelectionMessage,
+        confirmTitle: L10n.ClipboardLibrary.delete,
+        onConfirm: { viewModel.confirmPendingDeletion() },
+        onCancel: { viewModel.pendingDeletion = nil }
+      )
+    } else if viewModel.isConfirmingClear {
+      ClipConfirmDialog(
+        title: L10n.ClipboardLibrary.clearConfirmTitle,
+        message: L10n.ClipboardLibrary.clearConfirmMessage,
+        confirmTitle: L10n.ClipboardLibrary.clearConfirm,
+        onConfirm: { viewModel.clearHistory() },
+        onCancel: { viewModel.isConfirmingClear = false }
+      )
+    }
   }
 }
 
 // ============================================================
-// MARK: - Item interactions
+// MARK: - Section header & confirm dialog
 // ============================================================
 
-/// 单击选中并复制、⌘/⇧ 单击多选、双击粘贴、右键菜单、拖出。网格与列表共用。
-private struct ClipItemInteractions: ViewModifier {
+private struct ClipSectionHeader: View {
+  let section: ClipDaySection
+  @ObservedObject var viewModel: ClipboardPanelViewModel
+  @State private var isHovering = false
+
+  var body: some View {
+    let allSelected = viewModel.isSectionFullySelected(section)
+    HStack(spacing: 8) {
+      Text(section.title)
+        .font(.system(size: 12.5, weight: .semibold))
+        .foregroundStyle(.secondary)
+      Spacer(minLength: 0)
+      if viewModel.isSelectionActive || isHovering {
+        Button {
+          viewModel.toggleSectionSelection(section)
+        } label: {
+          Text(allSelected ? L10n.ClipboardLibrary.deselectDay : L10n.ClipboardLibrary.selectDay)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(allSelected ? Color.accentColor : Color.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(
+              Capsule()
+                .fill(allSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
+            )
+        }
+        .buttonStyle(ClipPressStyle())
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 6)
+    .padding(.vertical, 4)
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
+    .onHover { isHovering = $0 }
+  }
+}
+
+/// 面板内自定义确认弹窗，替代原生 `.alert`，确保高窗口层级浮层内交互一致。
+private struct ClipConfirmDialog: View {
+  let title: String
+  let message: String
+  let confirmTitle: String
+  let onConfirm: () -> Void
+  let onCancel: () -> Void
+
+  var body: some View {
+    ZStack {
+      Color.black.opacity(0.28)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onCancel)
+
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 8) {
+          Image(systemName: "trash.circle.fill")
+            .font(.system(size: 20))
+            .foregroundStyle(.red)
+          Text(title)
+            .font(.system(size: 14.5, weight: .semibold))
+        }
+        Text(message)
+          .font(.system(size: 12.5))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+          Spacer()
+          Button(L10n.ClipboardLibrary.cancel, action: onCancel)
+          Button(confirmTitle, role: .destructive, action: onConfirm)
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+        }
+        .controlSize(.small)
+      }
+      .padding(16)
+      .frame(width: 320)
+      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.12)))
+      .shadow(color: .black.opacity(0.28), radius: 18, y: 6)
+    }
+    .transition(.opacity)
+  }
+}
+
+// ============================================================
+// MARK: - Context menu
+// ============================================================
+
+private struct ClipItemContextMenu: View {
   let item: ClipFeedItem
   @ObservedObject var viewModel: ClipboardPanelViewModel
 
-  func body(content: Content) -> some View {
-    content
-      // 不用 onTapGesture(count: 2)：它会让卡片里的按钮先等完系统双击间隔才触发。
-      // 单击手势按 AppKit 的 clickCount 区分单双击，按修饰键区分多选。
-      // 必须是普通 onTapGesture，不能是 simultaneousGesture：后者让卡片里的
-      // 复制、收藏、删除按钮在执行自身动作的同时，也触发「选中并复制」。
-      .onTapGesture {
-        let event = NSApp.currentEvent
-        let modifiers = event?.modifierFlags.intersection([.command, .shift]) ?? []
-        if event?.clickCount == 2, modifiers.isEmpty {
-          viewModel.activate(item)
-        } else {
-          viewModel.click(item, modifiers: modifiers)
-        }
-      }
-      .onDrag { ClipDragProvider.provider(for: item) }
-      .contextMenu { menu }
-  }
+  var body: some View {
+    let isSelected = viewModel.selectedIDs.contains(item.id)
+    let batchDeleteCount = (isSelected && viewModel.selectedIDs.count > 1) ? viewModel.selectedIDs.count : nil
 
-  @ViewBuilder
-  private var menu: some View {
     Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
     if ClipVisualStyle.isImage(item) {
       Button(L10n.ClipboardLibrary.viewLarge) { viewModel.openLightbox(item) }
@@ -597,10 +697,13 @@ private struct ClipItemInteractions: ViewModifier {
       }
     }
     Divider()
+    Button(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select) {
+      viewModel.toggleSelection(item)
+    }
+    Button(item.isFavorite ? L10n.ClipboardLibrary.unfavorite : L10n.ClipboardLibrary.favorite) {
+      viewModel.toggleFavorite(item)
+    }
     if case .clip(let record) = item {
-      Button(item.isFavorite ? L10n.ClipboardLibrary.unfavorite : L10n.ClipboardLibrary.favorite) {
-        viewModel.toggleFavorite(item)
-      }
       Button(L10n.ClipboardLibrary.editTags) { viewModel.tagEditorItem = item }
       if record.kind == .link {
         Button(L10n.ClipboardLibrary.openLink) { viewModel.openLink(item) }
@@ -615,7 +718,12 @@ private struct ClipItemInteractions: ViewModifier {
     }
     Divider()
     // 右键落在多选内时删整组（同 Finder），先确认。
-    Button(L10n.ClipboardLibrary.delete, role: .destructive) { viewModel.requestDelete(item) }
+    Button(
+      batchDeleteCount.map(L10n.ClipboardLibrary.deleteCount) ?? L10n.ClipboardLibrary.delete,
+      role: .destructive
+    ) {
+      viewModel.requestDelete(item)
+    }
   }
 }
 

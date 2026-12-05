@@ -64,9 +64,12 @@ final class ClipboardHelperTests: XCTestCase {
     // Core Sandbox Compatibility: writeObjects([NSURL]) registers the file URL type
     XCTAssertTrue(item.types.contains(.fileURL))
     
-    // Image Augmentation
+    // Image Augmentation: PNG omits explicit TIFF on the item so straight-alpha PNG is preferred,
+    // while NSPasteboard still synthesizes TIFF on demand for legacy readers.
     XCTAssertTrue(item.types.contains(.png))
-    XCTAssertTrue(item.types.contains(.tiff))
+    XCTAssertFalse(item.types.contains(.tiff))
+    XCTAssertTrue(pasteboard.types?.contains(.tiff) == true)
+    XCTAssertNotNil(pasteboard.data(forType: .tiff))
     XCTAssertEqual((pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL])?.count, 1)
     XCTAssertEqual((pasteboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage])?.count, 1)
   }
@@ -84,7 +87,9 @@ final class ClipboardHelperTests: XCTestCase {
     XCTAssertEqual(pasteboard.pasteboardItems?.count, 1)
     XCTAssertTrue(item.types.contains(.fileURL))
     XCTAssertTrue(item.types.contains(.png))
-    XCTAssertTrue(item.types.contains(.tiff))
+    XCTAssertFalse(item.types.contains(.tiff))
+    XCTAssertTrue(pasteboard.types?.contains(.tiff) == true)
+    XCTAssertNotNil(pasteboard.data(forType: .tiff))
     XCTAssertEqual((pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL])?.count, 1)
     XCTAssertEqual((pasteboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage])?.count, 1)
   }
@@ -218,7 +223,9 @@ final class ClipboardHelperTests: XCTestCase {
     XCTAssertEqual(pasteboard.pasteboardItems?.count, 1)
     XCTAssertFalse(item.types.contains(.fileURL))
     XCTAssertTrue(item.types.contains(.png))
-    XCTAssertTrue(item.types.contains(.tiff))
+    XCTAssertFalse(item.types.contains(.tiff))
+    XCTAssertTrue(pasteboard.types?.contains(.tiff) == true)
+    XCTAssertNotNil(pasteboard.data(forType: .tiff))
     XCTAssertEqual(item.data(forType: .png), data)
     XCTAssertTrue((pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL])?.isEmpty ?? true)
     XCTAssertEqual((pasteboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage])?.count, 1)
@@ -254,5 +261,107 @@ final class ClipboardHelperTests: XCTestCase {
     let item = try XCTUnwrap(NSPasteboard.general.pasteboardItems?.first)
     XCTAssertEqual(NSPasteboard.general.pasteboardItems?.count, 1)
     XCTAssertTrue(item.types.contains(.fileURL))
+  }
+
+  func testCopyRenderedImage_transparentPNG_preservesAlphaInPNGAndSynthesizedTIFF() throws {
+    let transparentImage = makeRoundedTransparentImage(width: 60, height: 60, cornerRadius: 16)
+    ClipboardHelper.copyImage(transparentImage, format: .png, content: .imageOnly)
+
+    let pasteboard = NSPasteboard.general
+    let item = try XCTUnwrap(pasteboard.pasteboardItems?.first)
+    XCTAssertTrue(item.types.contains(.png))
+    XCTAssertFalse(item.types.contains(.tiff))
+
+    let pngData = try XCTUnwrap(item.data(forType: .png))
+    let pngRep = try XCTUnwrap(NSBitmapImageRep(data: pngData))
+    XCTAssertEqual(pngRep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+    XCTAssertEqual(pngRep.colorAt(x: 30, y: 30)?.alphaComponent ?? 0, 1, accuracy: 0.01)
+
+    let pngSource = try XCTUnwrap(CGImageSourceCreateWithData(pngData as CFData, nil))
+    let pngCG = try XCTUnwrap(CGImageSourceCreateImageAtIndex(pngSource, 0, nil))
+    let pngBytes = try XCTUnwrap(pngCG.dataProvider?.data as Data?)
+    XCTAssertEqual(Array(pngBytes.prefix(4)), [255, 255, 255, 0])
+
+    let tiffData = try XCTUnwrap(pasteboard.data(forType: .tiff))
+    let tiffRep = try XCTUnwrap(NSBitmapImageRep(data: tiffData))
+    XCTAssertEqual(tiffRep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+    XCTAssertEqual(tiffRep.colorAt(x: 30, y: 30)?.alphaComponent ?? 0, 1, accuracy: 0.01)
+
+    let tiffSource = try XCTUnwrap(CGImageSourceCreateWithData(tiffData as CFData, nil))
+    let tiffCG = try XCTUnwrap(CGImageSourceCreateImageAtIndex(tiffSource, 0, nil))
+    let tiffBytes = try XCTUnwrap(tiffCG.dataProvider?.data as Data?)
+    XCTAssertEqual(Array(tiffBytes.prefix(4)), [255, 255, 255, 0])
+  }
+
+  func testCopyRenderedImage_transparentJPEG_flattensBothJPEGAndTIFFOnWhite() throws {
+    let transparentImage = makeRoundedTransparentImage(width: 60, height: 60, cornerRadius: 16)
+    ClipboardHelper.copyImage(transparentImage, format: .jpeg, content: .imageOnly)
+
+    let pasteboard = NSPasteboard.general
+    let item = try XCTUnwrap(pasteboard.pasteboardItems?.first)
+    let jpegType = NSPasteboard.PasteboardType("public.jpeg")
+    XCTAssertTrue(item.types.contains(jpegType))
+    XCTAssertTrue(item.types.contains(.tiff))
+
+    let jpegRep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(item.data(forType: jpegType))))
+    let jpegCorner = try XCTUnwrap(jpegRep.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+    XCTAssertGreaterThan(jpegCorner.redComponent, 0.9)
+    XCTAssertGreaterThan(jpegCorner.greenComponent, 0.9)
+    XCTAssertGreaterThan(jpegCorner.blueComponent, 0.9)
+    XCTAssertEqual(jpegCorner.alphaComponent, 1, accuracy: 0.01)
+
+    let tiffRep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(item.data(forType: .tiff))))
+    let tiffCorner = try XCTUnwrap(tiffRep.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+    XCTAssertGreaterThan(tiffCorner.redComponent, 0.9)
+    XCTAssertGreaterThan(tiffCorner.greenComponent, 0.9)
+    XCTAssertGreaterThan(tiffCorner.blueComponent, 0.9)
+    XCTAssertEqual(tiffCorner.alphaComponent, 1, accuracy: 0.01)
+  }
+
+  func testRockshotPasteboardWritesDistinguishesOwnedFromSkipped() throws {
+    RockshotPasteboardWrites.reset()
+    defer { RockshotPasteboardWrites.reset() }
+
+    let activeCount = ClipboardHelper.copyText("active-copy", skipClipboardLibrary: false)
+    XCTAssertTrue(RockshotPasteboardWrites.isOwned(changeCount: activeCount))
+    XCTAssertFalse(RockshotPasteboardWrites.shouldSkipClipboardLibrary(changeCount: activeCount))
+
+    let skippedCount = ClipboardHelper.copyText("skipped-copy", skipClipboardLibrary: true)
+    XCTAssertTrue(RockshotPasteboardWrites.isOwned(changeCount: skippedCount))
+    XCTAssertTrue(RockshotPasteboardWrites.shouldSkipClipboardLibrary(changeCount: skippedCount))
+  }
+
+  private func makeRoundedTransparentImage(width: Int, height: Int, cornerRadius: CGFloat) -> NSImage {
+    let rep = NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width,
+      pixelsHigh: height,
+      bitsPerSample: 8,
+      samplesPerPixel: 4,
+      hasAlpha: true,
+      isPlanar: false,
+      colorSpaceName: .deviceRGB,
+      bytesPerRow: 0,
+      bitsPerPixel: 0
+    )!
+    rep.size = NSSize(width: width, height: height)
+    let graphicsContext = NSGraphicsContext(bitmapImageRep: rep)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = graphicsContext
+    let cg = graphicsContext.cgContext
+    cg.addPath(CGPath(
+      roundedRect: CGRect(x: 0, y: 0, width: width, height: height),
+      cornerWidth: cornerRadius,
+      cornerHeight: cornerRadius,
+      transform: nil
+    ))
+    cg.clip()
+    cg.setFillColor(NSColor.systemBlue.cgColor)
+    cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    NSGraphicsContext.restoreGraphicsState()
+
+    let image = NSImage(size: NSSize(width: width, height: height))
+    image.addRepresentation(rep)
+    return image
   }
 }
