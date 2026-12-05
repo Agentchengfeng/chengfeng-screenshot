@@ -2,8 +2,12 @@
 //  VideoEditorToolbarView.swift
 //  Rockshot
 //
-//  Top toolbar for video editor with undo/redo, filename, and save actions
-//
+/**
+ * [INPUT]: 依赖 SwiftUI，以及 VideoEditorState、VideoEditorAgentController、VideoEditorStudioPolishButton 与 ToolbarControls。
+ * [OUTPUT]: 提供 VideoEditorToolbarView（视频编辑器顶部玻璃工具栏：撤销/重做、侧栏切换、文件重命名、一键大片精修与 AI 助手入口）。
+ * [POS]: VideoEditor/Components 的窗口顶部导航与全局动作栏。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import SwiftUI
 
@@ -232,6 +236,9 @@ struct VideoEditorToolbarView: View {
   // Hidden while the panel is open: the panel's own close button takes its place on this line.
   private var rightSection: some View {
     HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {
+      if !state.isGIF {
+        VideoEditorStudioPolishButton(state: state).disabled(isAuthoringLocked)
+      }
       if aiLayout == .sidebar, !state.isGIF, !aiChrome.isPromptPresented, agent.isAvailable || aiChrome.isRunning {
         aiPanelToggleButton
       }

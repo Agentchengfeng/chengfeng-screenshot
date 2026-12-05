@@ -19601,6 +19601,219 @@
         }
       }
     },
+    "video-editor.studio-polish.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme wird für Studio-Feinschliff analysiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing recording for Studio Polish…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando grabación para Pulido de estudio…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse de l'enregistrement pour Finition Studio…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנתח הקלטה עבור ליטוש סטודיו…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ仕上げのために録画を解析中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 보정을 위해 녹화 분석 중…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Анализ записи для студийной доводки…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang phân tích bản ghi cho Tinh chỉnh Studio…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在智能分析画面与节奏，执行大片精修…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在智慧分析畫面與節奏，執行大片精修…"
+          }
+        }
+      }
+    },
+    "video-editor.studio-polish.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio-Feinschliff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio Polish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido Studio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finition Studio"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ליטוש סטודיו"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ仕上げ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 보정"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Студийный лоск"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinh chỉnh Studio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键大片精修"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一鍵大片精修"
+          }
+        }
+      }
+    },
+    "video-editor.studio-polish.tooltip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio-Feinschliff — Smart-Zoom, sanfter Mauszeiger, 3× Leerlauf-Zeitraffer & Seidenhintergrund mit einem Klick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio Polish — One-click smart zoom, smooth cursor glide, 3× idle speedup & silk backdrop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido Studio — Zoom inteligente, cursor fluido, inactividad 3× y fondo de seda en un clic"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finition Studio — Zoom intelligent, curseur fluide, inactivité 3× et fond soie en un clic"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ליטוש סטודיו — זום חכם, סמן חלק, האצת המתנה ×3 ורקע משי בלחיצה אחת"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ仕上げ — スマートズーム・滑らかなカーソル・待機3倍速・シルク背景をワンクリック適用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 보정 — 스마트 줌, 부드러운 커서, 유휴 구간 3배속, 실크 배경을 원클릭 적용"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Студийный лоск — умный зум, плавный курсор, ускорение простоев 3× и шёлковый фон в один клик"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinh chỉnh Studio — Zoom thông minh, con trỏ mượt, tăng tốc chờ 3× & nền lụa chỉ với một cú nhấp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键大片精修：智能动作运镜、丝滑光标与闲置隐藏、长停顿 3× 加速及同心圆角丝绸背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一鍵大片精修：智慧動作運鏡、絲滑游標與閒置隱藏、長停頓 3× 加速及同心圓角絲綢背景"
+          }
+        }
+      }
+    },
     "video-editor.supports-video-formats" : {
       "extractionState" : "stale",
       "localizations" : {

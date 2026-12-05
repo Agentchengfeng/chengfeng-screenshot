@@ -2,11 +2,12 @@
 //  VideoEditorMotionBlurEngine.swift
 //  Rockshot
 //
-//  True physical shutter-angle motion blur powered by a single-pass Metal compute
-//  `CIImageProcessorKernel` (temporal sub-frame accumulation along the exact camera
-//  zoom/pan/arc trajectory with raised-cosine shutter weighting).
-//  Also provides zero-flicker analytical preview parameters and curved cursor shutter taps.
-//
+/**
+ * [INPUT]: 依赖 CoreGraphics、CoreImage、Metal、simd，以及 ZoomSegment、VideoEditorAutoFocusEngine、VideoEditorSpringKinematics 与 VideoEditorCursorResolver。
+ * [OUTPUT]: 提供 VideoEditorMotionBlurEngine（瞬时平移+缩放速度耦合的物理快门角动态模糊规划、预览有界采样预算与单通道 Metal 核渲染）。
+ * [POS]: VideoEditor/Services 的动态模糊核心引擎，服务于实时 Retina Metal 预览与离线导出合成器。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import CoreImage
@@ -26,6 +27,17 @@ nonisolated enum VideoEditorMotionBlurEngine {
     let weight: Float
   }
 
+  /// Shutter tap budget: interactive preview stays strictly bounded for 60fps Retina playback;
+  /// offline export unlocks dense cinema sub-frame accumulation.
+  enum ShutterBudget: Equatable, Sendable {
+    case interactive
+    case export
+
+    var minTaps: Int { self == .interactive ? 7 : 9 }
+    var maxTaps: Int { self == .interactive ? 15 : 35 }
+    var pixelsPerTap: CGFloat { self == .interactive ? 2.4 : 1.35 }
+  }
+
   /// Complete physical shutter integration plan for one rendered frame.
   struct ShutterPlan: Equatable, Sendable {
     static let inactive = ShutterPlan(
@@ -34,7 +46,8 @@ nonisolated enum VideoEditorMotionBlurEngine {
       panVelocityPx: .zero,
       panAngleRadians: 0,
       zoomDeltaRatio: 0,
-      zoomCenterNormalized: CGPoint(x: 0.5, y: 0.5)
+      zoomCenterNormalized: CGPoint(x: 0.5, y: 0.5),
+      signedZoomVelocity: 0
     )
 
     let taps: [ShutterTap]
@@ -42,8 +55,28 @@ nonisolated enum VideoEditorMotionBlurEngine {
     let panVelocityPx: CGVector
     let panAngleRadians: CGFloat
     let zoomDeltaRatio: CGFloat
-    /// Top-left normalized optical focus point inside the rendered viewport.
+    /// Top-left normalized Focus-of-Expansion optical center inside the rendered viewport.
     let zoomCenterNormalized: CGPoint
+    /// Signed logarithmic zoom rate d(ln Z)/dt in s⁻¹ (> 0 push-in, < 0 pull-out).
+    let signedZoomVelocity: CGFloat
+
+    init(
+      taps: [ShutterTap],
+      maxCornerTravelPx: CGFloat,
+      panVelocityPx: CGVector,
+      panAngleRadians: CGFloat,
+      zoomDeltaRatio: CGFloat,
+      zoomCenterNormalized: CGPoint,
+      signedZoomVelocity: CGFloat = 0
+    ) {
+      self.taps = taps
+      self.maxCornerTravelPx = maxCornerTravelPx
+      self.panVelocityPx = panVelocityPx
+      self.panAngleRadians = panAngleRadians
+      self.zoomDeltaRatio = zoomDeltaRatio
+      self.zoomCenterNormalized = zoomCenterNormalized
+      self.signedZoomVelocity = signedZoomVelocity
+    }
 
     var isActive: Bool {
       taps.count > 1 && maxCornerTravelPx >= 1.8
@@ -100,13 +133,11 @@ nonisolated enum VideoEditorMotionBlurEngine {
   private static let minCornerTravelPx: CGFloat = 1.8
   private static let cursorDeadZonePx: CGFloat = 2.2
   private static let referenceDimension: CGFloat = 1080.0
-  private static let maxShutterTaps = 35
 
   // MARK: - True Physical Shutter Plan
 
-  /// Samples the continuous camera trajectory across the physical shutter window
-  /// `[time - shutterHalf ... time + shutterHalf]` to compute exact sub-frame UV viewports
-  /// and raised-cosine shutter weights.
+  /// Samples the continuous spring camera trajectory across `[time - shutterHalf ... time + shutterHalf]`
+  /// and couples analytical instantaneous pan + zoom scale velocities into sub-frame UV viewports.
   static func shutterPlan(
     at time: TimeInterval,
     frameDuration: TimeInterval,
@@ -114,7 +145,8 @@ nonisolated enum VideoEditorMotionBlurEngine {
     segments: [ZoomSegment],
     autoFocusPaths: [UUID: [AutoFocusCameraSample]],
     transitionDuration: TimeInterval,
-    settings: VideoEditorMotionBlurSettings
+    settings: VideoEditorMotionBlurSettings,
+    budget: ShutterBudget = .interactive
   ) -> ShutterPlan {
     let strength = settings.effectiveCameraStrength
     guard strength > 0.001,
@@ -126,68 +158,67 @@ nonisolated enum VideoEditorMotionBlurEngine {
     }
 
     let dt = min(max(frameDuration, 1.0 / 120.0), 1.0 / 15.0)
-    // 0.25*dt (90° crisp) → 0.58*dt (210° silky cinema) → 0.90*dt (324° liquid shutter).
     let shutterHalf = dt * (0.25 + 0.65 * strength)
-
     let tPrev = max(0, time - shutterHalf)
     let tNext = time + shutterHalf
+    let exposureSpan = max(tNext - tPrev, 1e-4)
 
     let prevState = VideoEditorAutoFocusEngine.resolvedCameraState(
-      at: tPrev,
-      segments: segments,
-      autoFocusPaths: autoFocusPaths,
-      transitionDuration: transitionDuration
+      at: tPrev, segments: segments, autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration
     )
-    let nowState = VideoEditorAutoFocusEngine.resolvedCameraState(
-      at: time,
-      segments: segments,
-      autoFocusPaths: autoFocusPaths,
-      transitionDuration: transitionDuration
+    let kinematics = VideoEditorAutoFocusEngine.resolvedCameraKinematics(
+      at: time, segments: segments, autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration
     )
+    let nowState = kinematics.cameraState
     let nextState = VideoEditorAutoFocusEngine.resolvedCameraState(
-      at: tNext,
-      segments: segments,
-      autoFocusPaths: autoFocusPaths,
-      transitionDuration: transitionDuration
+      at: tNext, segments: segments, autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration
     )
 
     if prevState.zoomLevel <= 1.0001, nowState.zoomLevel <= 1.0001, nextState.zoomLevel <= 1.0001 {
       return .inactive
     }
 
-    let cropPrev = ZoomCalculator.calculateCropRect(
-      center: prevState.center,
-      zoomLevel: prevState.zoomLevel,
-      frameSize: frameSize
-    )
-    let cropNow = ZoomCalculator.calculateCropRect(
-      center: nowState.center,
-      zoomLevel: nowState.zoomLevel,
-      frameSize: frameSize
-    )
-    let cropNext = ZoomCalculator.calculateCropRect(
-      center: nextState.center,
-      zoomLevel: nextState.zoomLevel,
-      frameSize: frameSize
-    )
+    let cropPrev = ZoomCalculator.calculateCropRect(center: prevState.center, zoomLevel: prevState.zoomLevel, frameSize: frameSize)
+    let cropNow = ZoomCalculator.calculateCropRect(center: nowState.center, zoomLevel: nowState.zoomLevel, frameSize: frameSize)
+    let cropNext = ZoomCalculator.calculateCropRect(center: nextState.center, zoomLevel: nextState.zoomLevel, frameSize: frameSize)
 
-    // Measure exact maximum corner pixel displacement across the full shutter exposure.
+    // Couple finite shutter displacement with analytical instantaneous pan + zoom velocities.
     let effectiveZoom = max(nowState.zoomLevel, 1.0)
     let dLeft = abs(cropNext.minX - cropPrev.minX) * effectiveZoom
     let dRight = abs(cropNext.maxX - cropPrev.maxX) * effectiveZoom
     let dBottom = abs(cropNext.minY - cropPrev.minY) * effectiveZoom
     let dTop = abs(cropNext.maxY - cropPrev.maxY) * effectiveZoom
-    let maxCornerTravel = max(hypot(dLeft, dBottom), hypot(dRight, dTop), hypot(dLeft, dTop), hypot(dRight, dBottom))
+    let finiteCornerTravel = max(hypot(dLeft, dBottom), hypot(dRight, dTop), hypot(dLeft, dTop), hypot(dRight, dBottom))
 
-    let dxCenter = (cropNext.midX - cropPrev.midX) * effectiveZoom
-    let dyCenter = (cropNext.midY - cropPrev.midY) * effectiveZoom
+    let instDx = kinematics.centerVelocity.dx * frameSize.width * CGFloat(exposureSpan) * effectiveZoom
+    let instDy = -kinematics.centerVelocity.dy * frameSize.height * CGFloat(exposureSpan) * effectiveZoom
+    let finiteDx = (cropNext.midX - cropPrev.midX) * effectiveZoom
+    let finiteDy = (cropNext.midY - cropPrev.midY) * effectiveZoom
+    let dxCenter = abs(finiteDx) >= abs(instDx) ? finiteDx : 0.5 * (finiteDx + instDx)
+    let dyCenter = abs(finiteDy) >= abs(instDy) ? finiteDy : 0.5 * (finiteDy + instDy)
+
     let panAngle = atan2(dyCenter, dxCenter)
-    let zoomRatio = abs(nextState.zoomLevel - prevState.zoomLevel) / max(nowState.zoomLevel, 1.0)
+    let finiteZoomRatio = abs(nextState.zoomLevel - prevState.zoomLevel) / effectiveZoom
+    let instZoomRatio = abs(kinematics.logZoomVelocity) * CGFloat(exposureSpan)
+    let zoomRatio = max(finiteZoomRatio, instZoomRatio)
+    let instCornerTravel = hypot(instDx, instDy) + instZoomRatio * 0.5 * hypot(frameSize.width, frameSize.height)
+    let maxCornerTravel = max(finiteCornerTravel, instCornerTravel)
 
-    let focusSourceX = nowState.center.x * frameSize.width
-    let focusSourceY = (1.0 - nowState.center.y) * frameSize.height
-    let normFocusX = ((focusSourceX - cropNow.minX) / max(cropNow.width, 1)).clampedUnit
-    let normFocusYTopLeft = (1.0 - ((focusSourceY - cropNow.minY) / max(cropNow.height, 1))).clampedUnit
+    // True coupled Pan+Zoom Focus of Expansion (stationary UV point where radial zoom cancels pan).
+    let dWidth = cropPrev.width - cropNext.width
+    let dHeight = cropPrev.height - cropNext.height
+    let normFocusX: CGFloat
+    let normFocusYTopLeft: CGFloat
+    if abs(dWidth) > 0.5 && abs(dHeight) > 0.5 {
+      normFocusX = ((cropNext.minX - cropPrev.minX) / dWidth).clampedUnit
+      let ciY = ((cropNext.minY - cropPrev.minY) / dHeight).clampedUnit
+      normFocusYTopLeft = (1.0 - ciY).clampedUnit
+    } else {
+      let focusSourceX = nowState.center.x * frameSize.width
+      let focusSourceY = (1.0 - nowState.center.y) * frameSize.height
+      normFocusX = ((focusSourceX - cropNow.minX) / max(cropNow.width, 1)).clampedUnit
+      normFocusYTopLeft = (1.0 - ((focusSourceY - cropNow.minY) / max(cropNow.height, 1))).clampedUnit
+    }
 
     let resolutionScale = max(0.5, min(frameSize.width, frameSize.height) / referenceDimension)
     guard maxCornerTravel >= minCornerTravelPx * resolutionScale else {
@@ -197,20 +228,19 @@ nonisolated enum VideoEditorMotionBlurEngine {
         panVelocityPx: CGVector(dx: dxCenter, dy: dyCenter),
         panAngleRadians: panAngle,
         zoomDeltaRatio: zoomRatio,
-        zoomCenterNormalized: CGPoint(x: normFocusX, y: normFocusYTopLeft)
+        zoomCenterNormalized: CGPoint(x: normFocusX, y: normFocusYTopLeft),
+        signedZoomVelocity: kinematics.logZoomVelocity
       )
     }
 
-    // Adaptive odd tap count (9...35): dense continuous shutter sampling eliminates all stepping/ghosting.
-    let rawTaps = Int(ceil(maxCornerTravel / (1.35 * resolutionScale))) | 1
-    let tapCount = min(maxShutterTaps, max(9, rawTaps))
+    let rawTaps = Int(ceil(maxCornerTravel / (budget.pixelsPerTap * resolutionScale))) | 1
+    let tapCount = min(budget.maxTaps, max(budget.minTaps, rawTaps))
 
     var weights: [Float] = []
     weights.reserveCapacity(tapCount)
     var weightSum: Float = 0
     for i in 0 ..< tapCount {
-      let u = (Double(i) / Double(tapCount - 1)) - 0.5 // -0.5 ... +0.5
-      // Smooth raised-cosine shutter profile: liquid motion trails with zero hard step edges.
+      let u = (Double(i) / Double(tapCount - 1)) - 0.5
       let w = Float(0.35 + 0.65 * cos(Double.pi * u))
       weights.append(w)
       weightSum += w
@@ -225,29 +255,15 @@ nonisolated enum VideoEditorMotionBlurEngine {
       let u = (Double(i) / Double(tapCount - 1)) - 0.5
       let sampleTime = max(0, time + u * 2.0 * shutterHalf)
       let state = VideoEditorAutoFocusEngine.resolvedCameraState(
-        at: sampleTime,
-        segments: segments,
-        autoFocusPaths: autoFocusPaths,
-        transitionDuration: transitionDuration
+        at: sampleTime, segments: segments, autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration
       )
-      let crop = ZoomCalculator.calculateCropRect(
-        center: state.center,
-        zoomLevel: state.zoomLevel,
-        frameSize: frameSize
-      )
-
-      // Convert Core Image bottom-left crop rect into Metal top-left normalized UV rect.
-      let uvMinX = Float(crop.minX * invW)
-      let uvSpanX = Float(crop.width * invW)
-      let uvMinY = Float(1.0 - (crop.maxY * invH))
-      let uvSpanY = Float(crop.height * invH)
-
+      let crop = ZoomCalculator.calculateCropRect(center: state.center, zoomLevel: state.zoomLevel, frameSize: frameSize)
       taps.append(
         ShutterTap(
-          uvMinX: uvMinX,
-          uvMinY: uvMinY,
-          uvSpanX: uvSpanX,
-          uvSpanY: uvSpanY,
+          uvMinX: Float(crop.minX * invW),
+          uvMinY: Float(1.0 - (crop.maxY * invH)),
+          uvSpanX: Float(crop.width * invW),
+          uvSpanY: Float(crop.height * invH),
           weight: weights[i] / max(weightSum, 0.0001)
         )
       )
@@ -259,8 +275,24 @@ nonisolated enum VideoEditorMotionBlurEngine {
       panVelocityPx: CGVector(dx: dxCenter, dy: dyCenter),
       panAngleRadians: panAngle,
       zoomDeltaRatio: zoomRatio,
-      zoomCenterNormalized: CGPoint(x: normFocusX, y: normFocusYTopLeft)
+      zoomCenterNormalized: CGPoint(x: normFocusX, y: normFocusYTopLeft),
+      signedZoomVelocity: kinematics.logZoomVelocity
     )
+  }
+
+  /// Evaluates the coupled screen-space pixel displacement vector (directional pan + radial zoom)
+  /// across the shutter window at any normalized top-left screen coordinate `point`.
+  static func coupledOpticalFlowPx(
+    atNormalizedScreenPoint point: CGPoint,
+    frameSize: CGSize,
+    plan: ShutterPlan
+  ) -> CGVector {
+    let panScreenDx = -plan.panVelocityPx.dx
+    let panScreenDy = plan.panVelocityPx.dy
+    let signScale: CGFloat = plan.signedZoomVelocity >= 0 ? 1.0 : -1.0
+    let radialDx = (point.x - 0.5) * frameSize.width * plan.zoomDeltaRatio * signScale
+    let radialDy = (point.y - 0.5) * frameSize.height * plan.zoomDeltaRatio * signScale
+    return CGVector(dx: panScreenDx + radialDx, dy: panScreenDy + radialDy)
   }
 
   /// Renders the zoomed frame WITH true physical shutter-angle temporal accumulation in ONE Metal GPU pass.
@@ -338,13 +370,8 @@ nonisolated enum VideoEditorMotionBlurEngine {
     settings: VideoEditorMotionBlurSettings
   ) -> CameraMotionVector {
     let plan = shutterPlan(
-      at: time,
-      frameDuration: frameDuration,
-      frameSize: frameSize,
-      segments: segments,
-      autoFocusPaths: autoFocusPaths,
-      transitionDuration: transitionDuration,
-      settings: settings
+      at: time, frameDuration: frameDuration, frameSize: frameSize, segments: segments,
+      autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration, settings: settings
     )
     guard plan.isActive else { return .zero }
 
@@ -354,28 +381,21 @@ nonisolated enum VideoEditorMotionBlurEngine {
     let panRadius: CGFloat = panSpeed > 1.2 * resolutionScale
       ? min(24.0 * resolutionScale, (panSpeed - 1.2 * resolutionScale) * 0.45 * CGFloat(strength))
       : 0
-
     let rawZoom = plan.zoomDeltaRatio * min(frameSize.width, frameSize.height) * 0.22 * CGFloat(strength)
     let zoomAmount: CGFloat = rawZoom > 0.75 * resolutionScale
       ? min(16.0 * resolutionScale, rawZoom - 0.75 * resolutionScale)
       : 0
-
     let zoomCenterCI = CGPoint(
       x: plan.zoomCenterNormalized.x * frameSize.width,
       y: (1.0 - plan.zoomCenterNormalized.y) * frameSize.height
     )
-
     return CameraMotionVector(
-      panVelocityPx: plan.panVelocityPx,
-      panRadius: panRadius,
-      panAngleRadians: plan.panAngleRadians,
-      zoomBlurAmount: zoomAmount,
-      zoomCenterCI: zoomCenterCI
+      panVelocityPx: plan.panVelocityPx, panRadius: panRadius, panAngleRadians: plan.panAngleRadians,
+      zoomBlurAmount: zoomAmount, zoomCenterCI: zoomCenterCI
     )
   }
 
-  /// Analytical, 100% flicker-free directional + radial preview motion blur parameters.
-  /// Computed purely from the smooth camera spline `t ± shutterHalf` (never from jittery playback tick deltas!).
+  /// Analytical, flicker-free directional + radial preview motion blur parameters.
   static func previewFilterParams(
     at time: TimeInterval,
     viewSize: CGSize,
@@ -384,33 +404,20 @@ nonisolated enum VideoEditorMotionBlurEngine {
     transitionDuration: TimeInterval,
     settings: VideoEditorMotionBlurSettings
   ) -> PreviewFilterParams {
-    guard settings.effectiveCameraStrength > 0.001,
-          viewSize.width > 1,
-          viewSize.height > 1,
-          !segments.isEmpty
-    else {
+    guard settings.effectiveCameraStrength > 0.001, viewSize.width > 1, viewSize.height > 1, !segments.isEmpty else {
       return .none
     }
-
     let plan = shutterPlan(
-      at: time,
-      frameDuration: 1.0 / 30.0,
-      frameSize: viewSize,
-      segments: segments,
-      autoFocusPaths: autoFocusPaths,
-      transitionDuration: transitionDuration,
-      settings: settings
+      at: time, frameDuration: 1.0 / 30.0, frameSize: viewSize, segments: segments,
+      autoFocusPaths: autoFocusPaths, transitionDuration: transitionDuration, settings: settings, budget: .interactive
     )
     guard plan.isActive else { return .none }
 
     let strength = CGFloat(settings.effectiveCameraStrength)
-    let panSpeed = hypot(plan.panVelocityPx.dx, plan.panVelocityPx.dy)
-    let rawPan = max(0, panSpeed - 1.5) * 0.34 * strength
+    let rawPan = max(0, hypot(plan.panVelocityPx.dx, plan.panVelocityPx.dy) - 1.5) * 0.34 * strength
     let panRadius = 14.0 * CGFloat(tanh(Double(rawPan / 14.0)))
-
     let rawZoom = max(0, plan.zoomDeltaRatio * min(viewSize.width, viewSize.height) * 0.22 * strength - 0.8)
     let zoomAmount = 10.0 * CGFloat(tanh(Double(rawZoom / 10.0)))
-
     return PreviewFilterParams(
       panRadius: panRadius > 0.35 ? panRadius : 0,
       panAngleRadians: plan.panAngleRadians,
@@ -420,35 +427,23 @@ nonisolated enum VideoEditorMotionBlurEngine {
   }
 
   /// Edge-safe Core Image directional + radial blur helper (kept for diagnostics & unit tests).
-  static func applyCameraMotionBlur(
-    to image: CIImage,
-    motion: CameraMotionVector
-  ) -> CIImage {
+  static func applyCameraMotionBlur(to image: CIImage, motion: CameraMotionVector) -> CIImage {
     guard motion.isActive else { return image }
     let extent = image.extent
     guard !extent.isEmpty, !extent.isInfinite else { return image }
 
     var result = image
     if motion.panRadius > 0.01 {
-      result = result
-        .clampedToExtent()
+      result = result.clampedToExtent()
         .applyingFilter("CIMotionBlur", parameters: [
-          kCIInputRadiusKey: motion.panRadius,
-          kCIInputAngleKey: motion.panAngleRadians,
+          kCIInputRadiusKey: motion.panRadius, kCIInputAngleKey: motion.panAngleRadians,
         ])
         .cropped(to: extent)
     }
     if motion.zoomBlurAmount > 0.01 {
-      let center = CIVector(
-        x: extent.minX + motion.zoomCenterCI.x,
-        y: extent.minY + motion.zoomCenterCI.y
-      )
-      result = result
-        .clampedToExtent()
-        .applyingFilter("CIZoomBlur", parameters: [
-          kCIInputCenterKey: center,
-          "inputAmount": motion.zoomBlurAmount,
-        ])
+      let center = CIVector(x: extent.minX + motion.zoomCenterCI.x, y: extent.minY + motion.zoomCenterCI.y)
+      result = result.clampedToExtent()
+        .applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: center, "inputAmount": motion.zoomBlurAmount])
         .cropped(to: extent)
     }
     return result
