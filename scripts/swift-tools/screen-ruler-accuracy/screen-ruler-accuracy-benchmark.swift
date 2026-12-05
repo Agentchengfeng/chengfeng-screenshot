@@ -1,6 +1,6 @@
 //
 //  screen-ruler-accuracy-benchmark.swift
-//  Snapzy
+//  Rockshot
 //
 //  Deterministic accuracy benchmark for the Screen Ruler engine (edge spans and box snapping).
 //  Run from repository root:

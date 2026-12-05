@@ -160,10 +160,10 @@ jobs:
           mkdir -p build
 
           if ! xcodebuild archive \
-            -project Snapzy.xcodeproj \
-            -scheme Snapzy \
+            -project Rockshot.xcodeproj \
+            -scheme Rockshot \
             -configuration Release \
-            -archivePath build/Snapzy.xcarchive \
+            -archivePath build/Rockshot.xcarchive \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
@@ -176,8 +176,8 @@ jobs:
 
           tail -20 build/archive.log
 
-          if [ ! -d "build/Snapzy.xcarchive" ]; then
-            echo "::error::Archive not found at build/Snapzy.xcarchive"
+          if [ ! -d "build/Rockshot.xcarchive" ]; then
+            echo "::error::Archive not found at build/Rockshot.xcarchive"
             exit 1
           fi
 
@@ -186,13 +186,13 @@ jobs:
       - name: Guard Swift runtime imports for deployment target
         run: |
           set -euo pipefail
-          bash scripts/check-runtime-weak-imports.sh build/Snapzy.xcarchive/Products/Applications/Snapzy.app
+          bash scripts/check-runtime-weak-imports.sh build/Rockshot.xcarchive/Products/Applications/Rockshot.app
 
       - name: Upload dSYMs
         uses: actions/upload-artifact@v7
         with:
-          name: Snapzy-v${{ steps.version.outputs.version }}-dSYMs
-          path: build/Snapzy.xcarchive/dSYMs
+          name: Rockshot-v${{ steps.version.outputs.version }}-dSYMs
+          path: build/Rockshot.xcarchive/dSYMs
           if-no-files-found: warn
           retention-days: 90
 
@@ -260,7 +260,7 @@ jobs:
       - name: Export app
         run: |
           set -euo pipefail
-          ARCHIVE_PATH="build/Snapzy.xcarchive"
+          ARCHIVE_PATH="build/Rockshot.xcarchive"
 
           if [ ! -d "$ARCHIVE_PATH" ]; then
             echo "::error::Archive not found at $ARCHIVE_PATH. Check the Build archive step output."
@@ -269,9 +269,9 @@ jobs:
 
           # Always extract from archive manually — xcodebuild -exportArchive
           # with automatic signing doesn't work in headless CI.
-          ditto "$ARCHIVE_PATH/Products/Applications/Snapzy.app" build/Snapzy.app
+          ditto "$ARCHIVE_PATH/Products/Applications/Rockshot.app" build/Rockshot.app
 
-          APP_PATH="build/Snapzy.app"
+          APP_PATH="build/Rockshot.app"
           SPARKLE_FRAMEWORK="$APP_PATH/Contents/Frameworks/Sparkle.framework"
 
           # Determine signing identity and timestamp flag
@@ -281,7 +281,7 @@ jobs:
             TIMESTAMP_FLAG="--timestamp"
             echo "Signing with Developer ID: $SIGN_IDENTITY"
           elif [ "${HAS_SELF_SIGNED_CERT}" = "true" ]; then
-            SIGN_IDENTITY="Snapzy Self-Signed"
+            SIGN_IDENTITY="Rockshot Self-Signed"
             TIMESTAMP_FLAG="--timestamp=none"
             echo "Signing with self-signed certificate: $SIGN_IDENTITY"
           else
@@ -315,10 +315,10 @@ jobs:
               "$SPARKLE_FRAMEWORK"
           fi
 
-          # Sign the embedded `snapzy` command line tool before the app (inside-out)
-          CLI_HELPER="$APP_PATH/Contents/Helpers/snapzy"
+          # Sign the embedded `rockshot` command line tool before the app (inside-out)
+          CLI_HELPER="$APP_PATH/Contents/Helpers/rockshot"
           if [ ! -f "$CLI_HELPER" ]; then
-            echo "::error::snapzy command line tool not found at $CLI_HELPER"
+            echo "::error::rockshot command line tool not found at $CLI_HELPER"
             exit 1
           fi
           codesign --force --sign "$SIGN_IDENTITY" -o runtime $TIMESTAMP_FLAG "$CLI_HELPER"
@@ -326,7 +326,7 @@ jobs:
           # Pre-process entitlements (Xcode variable substitution)
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Contents/Info.plist")
           PROCESSED_ENTITLEMENTS="$RUNNER_TEMP/processed-entitlements.plist"
-          sed "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$BUNDLE_ID/g" Snapzy/Snapzy.entitlements > "$PROCESSED_ENTITLEMENTS"
+          sed "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$BUNDLE_ID/g" Rockshot/Rockshot.entitlements > "$PROCESSED_ENTITLEMENTS"
           echo "Processed entitlements with bundle ID: $BUNDLE_ID"
 
           # Sign main app bundle (with hardened runtime!)
@@ -339,26 +339,26 @@ jobs:
       - name: Verify exported app bundle
         run: |
           set -euo pipefail
-          APP_PATH="build/Snapzy.app"
+          APP_PATH="build/Rockshot.app"
 
           codesign --verify --deep --strict --verbose=4 "$APP_PATH"
           codesign -dv --verbose=4 "$APP_PATH"
           codesign -d --entitlements - "$APP_PATH" > build/exported-app-entitlements.plist
 
           # The embedded CLI must carry the app's Team ID and hardened runtime
-          CLI_HELPER="$APP_PATH/Contents/Helpers/snapzy"
+          CLI_HELPER="$APP_PATH/Contents/Helpers/rockshot"
           codesign --verify --strict --verbose=2 "$CLI_HELPER"
           APP_TEAM=$(codesign -dv "$APP_PATH" 2>&1 | grep "^TeamIdentifier=" || true)
           CLI_TEAM=$(codesign -dv "$CLI_HELPER" 2>&1 | grep "^TeamIdentifier=" || true)
           if [ "$APP_TEAM" != "$CLI_TEAM" ]; then
-            echo "::error::snapzy CLI team ($CLI_TEAM) does not match the app ($APP_TEAM)"
+            echo "::error::rockshot CLI team ($CLI_TEAM) does not match the app ($APP_TEAM)"
             exit 1
           fi
           if ! codesign -dvvv "$CLI_HELPER" 2>&1 | grep "flags=" | grep -q "runtime"; then
             echo "::error::Hardened runtime not enabled on $CLI_HELPER"
             exit 1
           fi
-          echo "snapzy CLI signature verified: $CLI_TEAM"
+          echo "rockshot CLI signature verified: $CLI_TEAM"
 
           if grep -q "com.apple.security.app-sandbox" build/exported-app-entitlements.plist; then
             echo "::warning::App sandbox entitlement found in exported app, but app is configured to be unsandboxed"
@@ -377,7 +377,7 @@ jobs:
       - name: Capture candidate signing metadata
         run: |
           set -euo pipefail
-          APP_PATH="build/Snapzy.app"
+          APP_PATH="build/Rockshot.app"
 
           codesign -dr - "$APP_PATH" 2>&1 | sed -n 's/^designated => //p' > build/candidate-designated-requirement.txt
           codesign -dvv "$APP_PATH" > build/candidate-signature.txt 2>&1 || true
@@ -404,18 +404,18 @@ jobs:
           fi
 
           echo "Comparing candidate app against release: $PREVIOUS_TAG"
-          if ! gh release download "$PREVIOUS_TAG" -p 'Snapzy-v*.dmg' -D build/previous-release; then
+          if ! gh release download "$PREVIOUS_TAG" -p 'Rockshot-v*.dmg' -D build/previous-release; then
             echo "::warning::Failed to download previous release asset. Skipping signing comparison."
             exit 0
           fi
 
-          PREVIOUS_DMG=$(find build/previous-release -name 'Snapzy-v*.dmg' -type f | head -1)
+          PREVIOUS_DMG=$(find build/previous-release -name 'Rockshot-v*.dmg' -type f | head -1)
           if [ -z "$PREVIOUS_DMG" ]; then
-            echo "::warning::Previous release has no Snapzy DMG asset. Skipping signing comparison."
+            echo "::warning::Previous release has no Rockshot DMG asset. Skipping signing comparison."
             exit 0
           fi
 
-          MOUNT_POINT=$(mktemp -d /tmp/snapzy-previous-release.XXXXXX)
+          MOUNT_POINT=$(mktemp -d /tmp/rockshot-previous-release.XXXXXX)
           cleanup() {
             hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true
             rm -rf "$MOUNT_POINT"
@@ -423,15 +423,15 @@ jobs:
           trap cleanup EXIT
 
           hdiutil attach "$PREVIOUS_DMG" -mountpoint "$MOUNT_POINT" -nobrowse -quiet
-          if [ ! -d "$MOUNT_POINT/Snapzy.app" ]; then
-            echo "::warning::Previous release DMG does not contain Snapzy.app at root. Skipping signing comparison."
+          if [ ! -d "$MOUNT_POINT/Rockshot.app" ]; then
+            echo "::warning::Previous release DMG does not contain Rockshot.app at root. Skipping signing comparison."
             exit 0
           fi
 
-          ditto "$MOUNT_POINT/Snapzy.app" build/previous-release/Snapzy.app
+          ditto "$MOUNT_POINT/Rockshot.app" build/previous-release/Rockshot.app
 
-          codesign -dr - build/previous-release/Snapzy.app 2>&1 | sed -n 's/^designated => //p' > build/previous-designated-requirement.txt
-          codesign -dvv build/previous-release/Snapzy.app > build/previous-signature.txt 2>&1 || true
+          codesign -dr - build/previous-release/Rockshot.app 2>&1 | sed -n 's/^designated => //p' > build/previous-designated-requirement.txt
+          codesign -dvv build/previous-release/Rockshot.app > build/previous-signature.txt 2>&1 || true
 
           if [ ! -s build/previous-designated-requirement.txt ]; then
             echo "::warning::Failed to extract previous release designated requirement. Skipping signing comparison."
@@ -460,21 +460,21 @@ jobs:
       - name: Create DMG
         run: |
           set -euo pipefail
-          APP_PATH="build/Snapzy.app"
+          APP_PATH="build/Rockshot.app"
 
           if [ ! -d "$APP_PATH" ]; then
-            echo "::error::Snapzy.app not found at expected path: $APP_PATH"
+            echo "::error::Rockshot.app not found at expected path: $APP_PATH"
             exit 1
           fi
 
-          DMG_NAME="Snapzy-v${{ steps.version.outputs.version }}.dmg"
+          DMG_NAME="Rockshot-v${{ steps.version.outputs.version }}.dmg"
 
           create-dmg \
-            --volname "Snapzy" \
+            --volname "Rockshot" \
             --background "assets/dmg-background.png" \
             --window-size 660 400 \
             --icon-size 120 \
-            --icon "Snapzy.app" 180 170 \
+            --icon "Rockshot.app" 180 170 \
             --app-drop-link 480 170 \
             --no-internet-enable \
             "build/${DMG_NAME}" \
@@ -587,7 +587,7 @@ jobs:
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Snapzy-v${{ steps.version.outputs.version }}
+          name: Rockshot-v${{ steps.version.outputs.version }}
           path: ${{ env.dmg_path }}
 
       # v3 creates a draft release first, uploads assets, then publishes it.
@@ -632,7 +632,7 @@ jobs:
       - name: Extract build number
         id: build
         run: |
-          BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' Snapzy.xcodeproj/project.pbxproj | sed 's/.*= //' | sed 's/;.*//' | tr -d ' ')
+          BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' Rockshot.xcodeproj/project.pbxproj | sed 's/.*= //' | sed 's/;.*//' | tr -d ' ')
           echo "number=$BUILD" >> "$GITHUB_OUTPUT"
           echo "Build number: $BUILD"
 
@@ -805,21 +805,21 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           SHA="${{ steps.sha256.outputs.sha256 }}"
-          sed -i '' "s/version \".*\"/version \"${VERSION}\"/" Casks/snapzy.rb
-          sed -i '' "s/sha256 \".*\"/sha256 \"${SHA}\"/" Casks/snapzy.rb
+          sed -i '' "s/version \".*\"/version \"${VERSION}\"/" Casks/rockshot.rb
+          sed -i '' "s/sha256 \".*\"/sha256 \"${SHA}\"/" Casks/rockshot.rb
 
-          # Link the embedded `snapzy` CLI onto PATH once a stable release ships it.
+          # Link the embedded `rockshot` CLI onto PATH once a stable release ships it.
           # Added here, not by hand, so the cask never names a binary its DMG lacks.
-          if [ -x "build/Snapzy.app/Contents/Helpers/snapzy" ] && ! grep -q '^  binary ' Casks/snapzy.rb; then
-            perl -0pi -e 's/(  app "Snapzy\.app"\n)/$1  binary "#{appdir}\/Snapzy.app\/Contents\/Helpers\/snapzy"\n/' Casks/snapzy.rb
-            grep -q '^  binary ' Casks/snapzy.rb || { echo "::error::Could not add the snapzy binary stanza"; exit 1; }
+          if [ -x "build/Rockshot.app/Contents/Helpers/rockshot" ] && ! grep -q '^  binary ' Casks/rockshot.rb; then
+            perl -0pi -e 's/(  app "Rockshot\.app"\n)/$1  binary "#{appdir}\/Rockshot.app\/Contents\/Helpers\/rockshot"\n/' Casks/rockshot.rb
+            grep -q '^  binary ' Casks/rockshot.rb || { echo "::error::Could not add the rockshot binary stanza"; exit 1; }
           fi
 
       - name: Update README install version
         if: steps.version.outputs.is_beta != 'true'
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          sed -i '' "s|/Snapzy/v[0-9][0-9.]*\/install.sh|/Snapzy/v${VERSION}/install.sh|g" README.md
+          sed -i '' "s|/Rockshot/v[0-9][0-9.]*\/install.sh|/Rockshot/v${VERSION}/install.sh|g" README.md
 
       - name: Update docs version stamps
         run: |
@@ -843,8 +843,8 @@ jobs:
           # may have moved past the merge commit (e.g. a manual re-publish).
           git fetch origin "$TARGET_BRANCH"
           STASHED=false
-          if [ -n "$(git status --porcelain -- appcast.xml Casks/snapzy.rb README.md docs)" ]; then
-            git stash push --include-untracked -- appcast.xml Casks/snapzy.rb README.md docs
+          if [ -n "$(git status --porcelain -- appcast.xml Casks/rockshot.rb README.md docs)" ]; then
+            git stash push --include-untracked -- appcast.xml Casks/rockshot.rb README.md docs
             STASHED=true
           fi
           git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
@@ -855,7 +855,7 @@ jobs:
           if [ "$STASHED" = "true" ]; then
             git stash pop
           fi
-          git add appcast.xml Casks/snapzy.rb README.md docs/*.md
+          git add appcast.xml Casks/rockshot.rb README.md docs/*.md
           if git diff --cached --quiet; then
             echo "No appcast/cask/readme/docs changes to commit"
           else
@@ -875,7 +875,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin master --no-tags
-          METADATA_WORKTREE="$RUNNER_TEMP/snapzy-master-metadata"
+          METADATA_WORKTREE="$RUNNER_TEMP/rockshot-master-metadata"
           cleanup() {
             git worktree remove --force "$METADATA_WORKTREE" >/dev/null 2>&1 || true
           }

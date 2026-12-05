@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "Rockshot benötigt Mikrofonzugriff, um Audio mit Ihren Bildschirmaufnahmen aufzunehmen.";
+"NSCameraUsageDescription" = "Rockshot benötigt Kamerazugriff, um Ihren Bildschirmaufnahmen ein Kamerabild hinzuzufügen.";
+"NSScreenCaptureUsageDescription" = "Rockshot benötigt die Berechtigung zur Bildschirmaufzeichnung, um Screenshots aufzunehmen und Ihren Bildschirm aufzuzeichnen.";
+"NSSpeechRecognitionUsageDescription" = "Rockshot transkribiert deine Aufnahmen auf diesem Mac, wenn du die KI im Video-Editor nach dem Gesprochenen fragst.";

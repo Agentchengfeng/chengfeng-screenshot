@@ -25,17 +25,17 @@ check() {
 }
 
 check "One pasteboard text writer (ClipboardHelper.copyText)" \
-  "$(grep -rn "NSPasteboard.general.setString" Snapzy | grep -v "ClipboardHelper.swift" || true)"
+  "$(grep -rn "NSPasteboard.general.setString" Rockshot | grep -v "ClipboardHelper.swift" || true)"
 
 check "One upload path (CloudShareService)" \
-  "$(grep -rn "CloudManager.shared.upload" Snapzy | grep -v "CloudShareService.swift" || true)"
+  "$(grep -rn "CloudManager.shared.upload" Rockshot | grep -v "CloudShareService.swift" || true)"
 
 check "No upload or pasteboard code in the Quick Access card view" \
-  "$(grep -nE "NSPasteboard|ClipboardHelper|CloudShareService|CloudManager\.shared\.upload" Snapzy/Features/QuickAccess/Components/QuickAccessCardView.swift || true)"
+  "$(grep -nE "NSPasteboard|ClipboardHelper|CloudShareService|CloudManager\.shared\.upload" Rockshot/Features/QuickAccess/Components/QuickAccessCardView.swift || true)"
 
 # GlobalShortcutKind cases as of milestone 1 (12c076b2).
 allowed="fullscreen area repeatArea areaAnnotate activeWindow scrollingCapture recording pauseResumeRecording togglePenRecording restartRecording deleteRecording delayedCapture delayedFullscreen annotate videoEditor cloudUploads shortcutList ocr translate smartElement objectCutout history pickColor measureScreen"
-cases=$(awk '/^enum GlobalShortcutKind/{flag=1; next} flag && /^  var /{flag=0} flag && /^  case /{print $2}' Snapzy/Services/Shortcuts/KeyboardShortcutManager.swift)
+cases=$(awk '/^enum GlobalShortcutKind/{flag=1; next} flag && /^  var /{flag=0} flag && /^  case /{print $2}' Rockshot/Services/Shortcuts/KeyboardShortcutManager.swift)
 unexpected=""
 for kind in $cases; do
   [[ " $allowed " == *" $kind "* ]] || unexpected+="$kind "
@@ -43,6 +43,6 @@ done
 check "No GlobalShortcutKind added for combinations" "$unexpected"
 
 check "Legacy after-capture executor only behind the default automation fallback" \
-  "$(grep -rn "executeActions(" Snapzy | grep -v "PostCaptureActionHandler.swift" || true)"
+  "$(grep -rn "executeActions(" Rockshot | grep -v "PostCaptureActionHandler.swift" || true)"
 
 exit $status

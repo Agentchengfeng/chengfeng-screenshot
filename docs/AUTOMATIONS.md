@@ -1,6 +1,6 @@
 # Automations
 
-An automation is a named pipeline: **trigger → source → ordered steps**. M1 (issue #675) shipped hotkey triggers, screenshot capture sources and five steps. M2 ("Triggers everywhere") adds menu bar, Quick Access, History, URL scheme, CLI and Shortcuts triggers, plus a source that runs on a handed-in file. M3 ("Transform & deliver") makes steps typed and composable (free order, repeats, per-step settings), adds transform and deliver steps, recording / GIF / scrolling / clipboard sources, a two-pane editor, an Activity log, notification actions and run cancellation. M5 ("Context & choice") adds control steps (condition, stop, run automation, ask), a richer run context (app bundle id, window title, capture mode), a run-time picker HUD, Finder's "Run Snapzy Automation…" service and drops on the menu bar icon. M6 ("Unification") turns the after-capture matrix into two editable **default automations**, runs Quick Access Copy / Upload through the same step handlers, adds the unified capture toolbar (#498, since removed: it duplicated Area Markup ⌘⇧7 and Quick Access; a stored `captureToolbar` trigger now decodes as an inert `.unsupported` and round-trips, and old TOML `capture_toolbar` / `[capture.toolbar]` keys are ignored), the `redact` and AI Describe steps, and shareable `.snapzyautomation` recipes with a gallery. M7 ("Event triggers") lets an automation start by itself when a Snapzy capture is saved, another app copies an image, or a file lands in a watched folder (see [Event triggers](#event-triggers-milestone-7)). Every trigger goes through one entry point, `AutomationLauncher`; the capture-bound exception (after-capture default) already holds a capture and calls `AutomationRunner` directly.
+An automation is a named pipeline: **trigger → source → ordered steps**. M1 (issue #675) shipped hotkey triggers, screenshot capture sources and five steps. M2 ("Triggers everywhere") adds menu bar, Quick Access, History, URL scheme, CLI and Shortcuts triggers, plus a source that runs on a handed-in file. M3 ("Transform & deliver") makes steps typed and composable (free order, repeats, per-step settings), adds transform and deliver steps, recording / GIF / scrolling / clipboard sources, a two-pane editor, an Activity log, notification actions and run cancellation. M5 ("Context & choice") adds control steps (condition, stop, run automation, ask), a richer run context (app bundle id, window title, capture mode), a run-time picker HUD, Finder's "Run Rockshot Automation…" service and drops on the menu bar icon. M6 ("Unification") turns the after-capture matrix into two editable **default automations**, runs Quick Access Copy / Upload through the same step handlers, adds the unified capture toolbar (#498, since removed: it duplicated Area Markup ⌘⇧7 and Quick Access; a stored `captureToolbar` trigger now decodes as an inert `.unsupported` and round-trips, and old TOML `capture_toolbar` / `[capture.toolbar]` keys are ignored), the `redact` and AI Describe steps, and shareable `.rockshotautomation` recipes with a gallery. M7 ("Event triggers") lets an automation start by itself when a Rockshot capture is saved, another app copies an image, or a file lands in a watched folder (see [Event triggers](#event-triggers-milestone-7)). Every trigger goes through one entry point, `AutomationLauncher`; the capture-bound exception (after-capture default) already holds a capture and calls `AutomationRunner` directly.
 
 ## Concepts
 
@@ -26,13 +26,13 @@ An automation is a named pipeline: **trigger → source → ordered steps**. M1 
 | Menu bar → Automations submenu | `menuBar` | `AppStatusBarController.runAutomationMenuAction` (dispatched after menu tracking ends) | no | yes (`.input` never listed) | n/a |
 | Quick Access card → Run Automation | `quickAccess` | `AutomationTriggerActions.runFromQuickAccess` | no | skipped (runs on the card's file) | card file |
 | History item → Run Automation | `history` | `AutomationTriggerActions.runFromHistory` | no | skipped | record file |
-| URL scheme `snapzy://automation/run?id=\|name=` | `urlScheme` | `SnapzyDeepLinkHandler.runAutomation` | yes + URL toggle | yes | never (`file=` ignored) |
-| CLI `snapzy automation run` | `cli` | `CLIAutomationBridge.run` (`automation.run`; [CLI.md](CLI.md)) | yes + CLI approval | yes | `--file` (absolute paths) |
+| URL scheme `rockshot://automation/run?id=\|name=` | `urlScheme` | `RockshotDeepLinkHandler.runAutomation` | yes + URL toggle | yes | never (`file=` ignored) |
+| CLI `rockshot automation run` | `cli` | `CLIAutomationBridge.run` (`automation.run`; [CLI.md](CLI.md)) | yes + CLI approval | yes | `--file` (absolute paths) |
 | Shortcuts / Spotlight / Siri | `appIntent` | `RunAutomationIntent` → `AutomationIntentSupport.launch` | yes | yes | `Files` parameter |
-| Finder ▸ Quick Actions / Services ▸ Run Snapzy Automation… (M5) | `finder` | `AutomationServicesProvider.runAutomationService` → `AutomationFileTriggers.run` | no | skipped | selected files |
+| Finder ▸ Quick Actions / Services ▸ Run Rockshot Automation… (M5) | `finder` | `AutomationServicesProvider.runAutomationService` → `AutomationFileTriggers.run` | no | skipped | selected files |
 | Files dropped on the menu bar icon (M5) | `menuBarDrop` | `AutomationStatusItemDropTarget` → `AutomationFileTriggers.run` | no | skipped | dropped files |
 | Default after capture (M6) | `afterCapture` | `PostCaptureActionHandler.runDefaultAutomation` → `AutomationRunner.runDefault` (no launcher: a standard capture already exists) | no | the capture itself | n/a |
-| Snapzy capture saved (M7) | `captureSaved` | `PostCaptureActionHandler` (after the standard default run) → `AutomationEventMonitor.captureSaved` → dispatcher → launcher | no | skipped | the capture files |
+| Rockshot capture saved (M7) | `captureSaved` | `PostCaptureActionHandler` (after the standard default run) → `AutomationEventMonitor.captureSaved` → dispatcher → launcher | no | skipped | the capture files |
 | Image copied by another app (M7) | `clipboardChange` | `AutomationClipboardWatcher` → monitor → dispatcher → launcher | no | skipped | copied image file, or a PNG of the copied pixels |
 | File added to a watched folder (M7) | `folderWatch` | `AutomationFolderWatcher` → monitor → dispatcher → launcher | no | skipped | the new file |
 
@@ -129,7 +129,7 @@ Input runs differ from capture runs: no `prepareScreenshot`, so no default Annot
 | `disabled` | Automation is turned off |
 | `external_not_allowed` | External caller, `externalInvocation` off |
 | `url_scheme_disabled` | URL caller, global toggle off |
-| `unsupported_source` | Source written by a newer Snapzy |
+| `unsupported_source` | Source written by a newer Rockshot |
 | `needs_file` | Source is `input` (or has no capture), no file passed |
 | `unsupported_file` | File is not an image, video or GIF |
 | `no_step_accepts_file` | No enabled step handles that file kind |
@@ -151,7 +151,7 @@ Input runs differ from capture runs: no `prepareScreenshot`, so no default Annot
 
 ### Payload and working directory
 
-`AutomationPayload { files: [AutomationFile(url, kind, original)], text, link, savedFile, savedFolder }`. Transform steps never touch the capture: they write into the run's working directory `Application Support/Snapzy/Captures/AutomationRuns/<runID>/` and swap the payload file (its `original` stays). At the end of the run, working files nothing still shows are deleted (and the folder when empty); files handed to Quick Access, Pin, Annotate or the pasteboard, and the final files of CLI / Shortcuts / URL runs (their reported output), are kept (temp-capture startup cleanup removes them later). History always records the original capture, never a working copy.
+`AutomationPayload { files: [AutomationFile(url, kind, original)], text, link, savedFile, savedFolder }`. Transform steps never touch the capture: they write into the run's working directory `Application Support/Rockshot/Captures/AutomationRuns/<runID>/` and swap the payload file (its `original` stays). At the end of the run, working files nothing still shows are deleted (and the folder when empty); files handed to Quick Access, Pin, Annotate or the pasteboard, and the final files of CLI / Shortcuts / URL runs (their reported output), are kept (temp-capture startup cleanup removes them later). History always records the original capture, never a working copy.
 
 Capture runs still bake the default Annotate canvas preset into fresh screenshots (`prepareScreenshot`) **unless** the automation has an `applyCanvasPreset` step, which then decides.
 
@@ -177,7 +177,7 @@ Capture runs still bake the default Annotate canvas preset into fresh screenshot
 | `openAnnotate` | image | Through its Quick Access item when present |
 | `notify` | any | One notification at the end with the outcome |
 | `webhook(method, url, headers, body, timeout, responseToText, responseLink)` | any (multipart: file) → +text / +link | HTTP request through `environment.send`. URL must be `https://` (or `http://localhost` / `127.0.0.1` / `[::1]`), checked after rendering. Body: `none`, `json` (template rendered with JSON escaping), `form`, `multipart` (fields + the file as `file_field`, streamed from a temp file). URL, headers, JSON and field values allow `{secret:NAME}`. Non-2xx → failure with status + first 200 chars (secrets masked). Optional response → `{text}` (64 KB) and JSON path (`data.url`, `files[0].link`) → `{link}`. Presets: Slack, Discord, generic JSON. Inspector **Test** button (`AutomationWebhookTestRunner`) sends it once through the same `WebhookStepHandler.send` with sample token values (1×1 PNG for multipart) and shows status, masked response (2 KB) and extracted link |
-| `runScript(script, shell, loginShell, timeout, output)` | any → +text / +link / file | `/bin/zsh -f` (or `bash --noprofile --norc`, `sh`; `-l` with login shell) `-c <script> snapzy <file paths…>` via `ProcessRunner` (posix_spawn, own process group, minimal environment, 1 MB output cap, SIGTERM→SIGKILL on timeout / cancel). Values only as environment variables: `SNAPZY_FILE`, `SNAPZY_FILES` (newline-separated), `SNAPZY_LINK`, `SNAPZY_TEXT`, `SNAPZY_AUTOMATION`, `SNAPZY_RUN_ID`, `SNAPZY_WORK_DIR`, `SNAPZY_SAVED_FILE`; never interpolated into the script. cwd = run working directory. Non-zero exit → failure with the stderr tail (512 chars). Output: ignore, text, link (first line, http(s)), file (last line: existing file in the working dir or home) |
+| `runScript(script, shell, loginShell, timeout, output)` | any → +text / +link / file | `/bin/zsh -f` (or `bash --noprofile --norc`, `sh`; `-l` with login shell) `-c <script> rockshot <file paths…>` via `ProcessRunner` (posix_spawn, own process group, minimal environment, 1 MB output cap, SIGTERM→SIGKILL on timeout / cancel). Values only as environment variables: `ROCKSHOT_FILE`, `ROCKSHOT_FILES` (newline-separated), `ROCKSHOT_LINK`, `ROCKSHOT_TEXT`, `ROCKSHOT_AUTOMATION`, `ROCKSHOT_RUN_ID`, `ROCKSHOT_WORK_DIR`, `ROCKSHOT_SAVED_FILE`; never interpolated into the script. cwd = run working directory. Non-zero exit → failure with the stderr tail (512 chars). Output: ignore, text, link (first line, http(s)), file (last line: existing file in the working dir or home) |
 | `runShortcut(name, input, output, timeout)` | file / text / link → +text / file | `/usr/bin/shortcuts run <name> [--input-path …] [--output-path …]` (no Apple Events entitlement). Text / link input is written to a temp file. Not found → "Couldn't find the shortcut". The first run of a shortcut may ask for Shortcuts privacy consent (covered by the timeout). The inspector lists `shortcuts list` (cached 60 s) |
 | `shareSheet(service)` | any | `picker` (`NSSharingServicePicker` anchored to a 1×1 non-activating panel at the mouse), `airdrop`, `messages`, `mail`, or any `NSSharingService.Name` raw value. Files first, else the link, else the text. Waits until the user picks / dismisses (dismissing is not a failure). Unavailable service → failure |
 | `openInApp(appBundleID, appName)` | files / link | `NSWorkspace.open(_:withApplicationAt:configuration:)`; missing app → failure with its name. The opened file is kept after the run |
@@ -205,7 +205,7 @@ Capture runs still bake the default Annotate canvas preset into fresh screenshot
 
 ### Run context (M5)
 
-`AutomationRunContext` carries `appName`, `bundleID`, `windowTitle`, `captureMode` and `invocation`. `CaptureContext` gained `bundleID` (filled by `fromPID` / `fromFrontmostApp`). The runner snapshots the frontmost app (`AutomationAppSnapshot`, Snapzy itself excluded) when a capture run is registered (`begin`), because the capture overlay takes frontmost status; `ScreenCaptureManager` reports the saved capture's `CaptureContext` through `AutomationRunner.noteCaptureContext`, and capture-time facts win (`AutomationAppSnapshot.merged`: another app's capture drops the trigger-time name / title). Input runs have no bundle id or capture mode (`{appName}` is still the frontmost app). The run log diagnostics include `app`.
+`AutomationRunContext` carries `appName`, `bundleID`, `windowTitle`, `captureMode` and `invocation`. `CaptureContext` gained `bundleID` (filled by `fromPID` / `fromFrontmostApp`). The runner snapshots the frontmost app (`AutomationAppSnapshot`, Rockshot itself excluded) when a capture run is registered (`begin`), because the capture overlay takes frontmost status; `ScreenCaptureManager` reports the saved capture's `CaptureContext` through `AutomationRunner.noteCaptureContext`, and capture-time facts win (`AutomationAppSnapshot.merged`: another app's capture drops the trigger-time name / title). Input runs have no bundle id or capture mode (`{appName}` is still the frontmost app). The run log diagnostics include `app`.
 
 ### Predicates (M5)
 
@@ -222,7 +222,7 @@ Capture runs still bake the default Annotate canvas preset into fresh screenshot
 
 ### Picker HUD
 
-`UI/AutomationPickerHUD.swift`: non-activating borderless `NSPanel` (`canBecomeKey`, level `.popUpMenu`, joins all spaces / full-screen apps) next to the cursor, clamped to that screen's visible frame; takes the keyboard without activating Snapzy. Rows: symbol, name, number badge 1–9; ↑/↓ + Return, 1–9, Esc or a click in another app / losing key cancels; more than nine rows add a search field (digits then type into it). `present(title:thumbnail:choices:) async -> AutomationPickerChoice?`; a second call cancels the first. Key handling lives in `AutomationPickerModel` (tested). Used by Ask, Finder and menu bar drops (`environment.pick`).
+`UI/AutomationPickerHUD.swift`: non-activating borderless `NSPanel` (`canBecomeKey`, level `.popUpMenu`, joins all spaces / full-screen apps) next to the cursor, clamped to that screen's visible frame; takes the keyboard without activating Rockshot. Rows: symbol, name, number badge 1–9; ↑/↓ + Return, 1–9, Esc or a click in another app / losing key cancels; more than nine rows add a search field (digits then type into it). `present(title:thumbnail:choices:) async -> AutomationPickerChoice?`; a second call cancels the first. Key handling lives in `AutomationPickerModel` (tested). Used by Ask, Finder and menu bar drops (`environment.pick`).
 
 
 ### Chain validation
@@ -241,7 +241,7 @@ M5 path analysis: the walk tracks a set of kind-sets per position. A condition s
 
 ## Trust, secrets and review (milestone 4)
 
-Least privilege for steps that reach outside Snapzy (`Engine/AutomationTrust.swift`):
+Least privilege for steps that reach outside Rockshot (`Engine/AutomationTrust.swift`):
 
 | Tier | Steps | Allowed when |
 | --- | --- | --- |
@@ -251,13 +251,13 @@ Least privilege for steps that reach outside Snapzy (`Engine/AutomationTrust.swi
 
 - Each handler declares `trust`; `Automation.maxTrust` is the highest among enabled steps. The launcher refuses `code_steps_disabled`; the runner checks again (`environment.allowsCodeSteps`) so a direct run cannot bypass it.
 - **External + code**: URL scheme and Shortcuts runs of an automation with code steps also need `Automation.allowExternalCode` (toggle under Run from Other Apps, shown only with code steps). It is cleared when `externalInvocation` is off and never imported. The CLI does not need it.
-- **Secrets** (`Services/AutomationSecretStore.swift`): name → Keychain item (service `com.trongduong.snapzy.automations`, account = a UUID); UserDefaults `automations.secrets` holds only names and accounts. Templates reference them as `{secret:NAME}`; `AutomationVariables.renderAllowingSecrets` resolves them in the same pass as payload tokens, so a payload value containing `{secret:…}` (OCR text, a file name) stays literal. Allowed in webhook URL / headers / body and custom uploader templates only; never in pasteboard text. Resolved values go into `AutomationRunState.secretValues` and are masked (`••••`) in step errors, the run log, warnings, notifications and diagnostics. A missing secret is a "Needs setup" issue and fails the step. Settings → Automations → **Secrets**: add, replace value (write-only), copy `{secret:NAME}`, delete. Custom uploaders resolve secrets through the same store (`CustomUploaderSecrets.provider`, set at launch).
+- **Secrets** (`Services/AutomationSecretStore.swift`): name → Keychain item (service `ai.qiaomu.rockshot.automations`, account = a UUID); UserDefaults `automations.secrets` holds only names and accounts. Templates reference them as `{secret:NAME}`; `AutomationVariables.renderAllowingSecrets` resolves them in the same pass as payload tokens, so a payload value containing `{secret:…}` (OCR text, a file name) stays literal. Allowed in webhook URL / headers / body and custom uploader templates only; never in pasteboard text. Resolved values go into `AutomationRunState.secretValues` and are masked (`••••`) in step errors, the run log, warnings, notifications and diagnostics. A missing secret is a "Needs setup" issue and fails the step. Settings → Automations → **Secrets**: add, replace value (write-only), copy `{secret:NAME}`, delete. Custom uploaders resolve secrets through the same store (`CustomUploaderSecrets.provider`, set at launch).
 - **Referenced automations (M5)**: `Automation.reachableAutomations(lookup:)` follows Run Automation / Ask targets (each once). The launcher applies the code-step switch, the external-code opt-in and `needs_review` to all of them (`effectiveMaxTrust`), so an automation can't reach a script step through another one. The editor shows the external-code toggle when a referenced automation has code steps. `runAutomation` and `ask` count as review-sensitive on import (they may run the user's own automations from a trigger those don't allow); so does `aiAnnotate` (M6: it sends every capture it runs on to an AI provider).
 - **Review flag**: `Automation.needsReview`. An import (TOML; recipes later) flags an automation whose review-relevant part — webhook, custom-uploader and code steps with their settings, plus `externalInvocation` — differs from the automation **already stored on this Mac** with the same id (or there is none). The file's own `data` JSON is never the baseline. Flagged automations are refused (`needs_review`), show "Imported — review before it can run" with a Review button, and the editor shows a banner; saving from the editor clears the flag. Re-importing what this Mac exported does not flag.
 
 ## Activity log and notification actions
 
-- `AutomationRunLog` (`Engine/AutomationRunLog.swift`): newest-first ring buffer of 100 `AutomationRunRecord`s in `Application Support/Snapzy/automation-runs.json` (debounced write, flushed on quit). Record: run id, automation, invocation, start, duration, outcome (`succeeded`, `partial`, `failed`, `cancelled`), per-step kind / duration / status / error, `detail` (M5: "Condition met / not met", "Skipped by condition", chosen automation, "Choice cancelled") and nested `children` (Run Automation / Ask; shown indented, and counted for the outcome), input paths, link, text (truncated to 200), saved paths, warnings. No image data. Off switch `automations.activityLogEnabled`.
+- `AutomationRunLog` (`Engine/AutomationRunLog.swift`): newest-first ring buffer of 100 `AutomationRunRecord`s in `Application Support/Rockshot/automation-runs.json` (debounced write, flushed on quit). Record: run id, automation, invocation, start, duration, outcome (`succeeded`, `partial`, `failed`, `cancelled`), per-step kind / duration / status / error, `detail` (M5: "Condition met / not met", "Skipped by condition", chosen automation, "Choice cancelled") and nested `children` (Run Automation / Ask; shown indented, and counted for the outcome), input paths, link, text (truncated to 200), saved paths, warnings. No image data. Off switch `automations.activityLogEnabled`.
 - Settings → Automations has an **Automations | Activity** segment (`AutomationSettingsNavigation`); Activity rows expand to steps and offer Show Input, Run Again (input run, `invocation: .retry`), Copy Link, Show Saved File, and Clear Activity.
 - Notifications carry categories registered by `AutomationNotificationRouter.install()` at launch: `automation.failed` (Retry, Open Activity), `automation.succeeded.link` (Open Link), `automation.succeeded.file` (Show in Finder). Retry re-runs the automation on the run's input files (the capture), so an offline Cloud Share can be retried after reconnecting. Clicking the banner does the most useful action for that outcome. The toast fallback has no actions.
 
@@ -287,7 +287,7 @@ The after-capture matrix is stored as two **system automations**, "Default after
 
 | Trigger | Fires when | Run input (`AutomationInput`) |
 | --- | --- | --- |
-| `captureSaved(kinds)` — "When a Snapzy capture is saved" (Screenshots / Recordings / Both) | a **standard** capture finished its default after-capture automation (or the legacy matrix path). Automation-routed captures never fire it | capture files, `isAlreadyInHistory = true` |
+| `captureSaved(kinds)` — "When a Rockshot capture is saved" (Screenshots / Recordings / Both) | a **standard** capture finished its default after-capture automation (or the legacy matrix path). Automation-routed captures never fire it | capture files, `isAlreadyInHistory = true` |
 | `clipboardChange` — "When an image is copied" | the general pasteboard changed to an image another app wrote | the copied image **file** (Finder copy), or the pixels saved as a PNG in the temp capture folder; `isAlreadyInHistory = true` (copying in other apps never fills History) |
 | `folderWatch(folder)` — "When a file is added to a folder" | a new image / video / GIF appears at the folder's top level and its size stopped changing | the new file, `isAlreadyInHistory = true` (arbitrary folders don't fill History) |
 
@@ -305,8 +305,8 @@ flowchart LR
 
 - **Zero cost when unused**: `AutomationEventMonitor` (started in `AppCoordinator.applicationDidFinishLaunching`) follows the store and keeps a clipboard watcher only while an enabled, reviewed automation has `clipboardChange`, and one folder watcher per distinct watched folder (several automations share it). No event trigger → no timer, no descriptor. Automations that reach script / Shortcut steps are not watched for clipboard / folder events at all (the launcher would refuse them), so the clipboard is never read for them. Settings → Automations → Advanced → **Pause event triggers** (`automations.eventTriggersPaused`) stops everything and drops queued runs.
 - **Folder watcher**: `open(O_EVTONLY)` + `DispatchSource` (`write`, `delete`, `rename`, `revoke`) on a utility queue; no polling. Changes are coalesced (0.4 s), the folder is listed (`skipsHiddenFiles`, regular files whose extension is image / movie / GIF) and diffed against what it held; files present when watching starts never fire, a deleted then re-added name fires again. A new file fires once its size is non-zero and unchanged for 0.6 s (downloads, recordings); a file still changing after 10 min, or still empty after 30 s, is given up. Rescans of settling files back off to every 5 s after 10 s. The baseline listing runs on the watcher's queue (never blocks main); `stop()` never waits. The folder moved / deleted → the watcher stops and the monitor retries 5 s later (and on every reconcile). Bookmarks come from `AutomationFolderAccessStore` (same store as Save to Folder).
-- **Clipboard watcher**: macOS has no clipboard notification, so a 1 s `Timer` (50 % tolerance, common run loop modes) reads only `changeCount`. On a change it skips: Snapzy's own writes (`SnapzyPasteboardWrites`, recorded by every `ClipboardHelper` writer), Snapzy frontmost, content marked `org.nspasteboard.ConcealedType` / `TransientType` / `AutoGeneratedType` (password managers), file copies without an image file (a document's icon is not an image), files in Snapzy's temp folder. What is on the clipboard when watching starts never fires. Pixel data is read on main only if the change count still matches the one checked, then converted / written off main.
-- **Loop guard**: `AutomationFileOriginTracker` remembers for 10 min files Snapzy wrote — captures (`PostCaptureActionHandler`, `AutomationRunner.complete`, recordings as soon as `stopRecording` returns — the video and its `.gif` sibling — before GIF conversion / Studio flatten), Save to Folder destinations (marked before the copy) and clipboard PNGs; keys resolve the parent folder (a file marked before it exists still matches through a symlinked folder); folder watches ignore them (checked at scan and again before dispatch). An automation that saves into the folder it watches never re-triggers itself; Snapzy captures saved into a watched export folder fire `captureSaved`, not `folderWatch`.
+- **Clipboard watcher**: macOS has no clipboard notification, so a 1 s `Timer` (50 % tolerance, common run loop modes) reads only `changeCount`. On a change it skips: Rockshot's own writes (`RockshotPasteboardWrites`, recorded by every `ClipboardHelper` writer), Rockshot frontmost, content marked `org.nspasteboard.ConcealedType` / `TransientType` / `AutoGeneratedType` (password managers), file copies without an image file (a document's icon is not an image), files in Rockshot's temp folder. What is on the clipboard when watching starts never fires. Pixel data is read on main only if the change count still matches the one checked, then converted / written off main.
+- **Loop guard**: `AutomationFileOriginTracker` remembers for 10 min files Rockshot wrote — captures (`PostCaptureActionHandler`, `AutomationRunner.complete`, recordings as soon as `stopRecording` returns — the video and its `.gif` sibling — before GIF conversion / Studio flatten), Save to Folder destinations (marked before the copy) and clipboard PNGs; keys resolve the parent folder (a file marked before it exists still matches through a symlinked folder); folder watches ignore them (checked at scan and again before dispatch). An automation that saves into the folder it watches never re-triggers itself; Rockshot captures saved into a watched export folder fire `captureSaved`, not `folderWatch`.
 - **Dispatcher** (`AutomationEventDispatcher`): one run at a time per automation (later files queue, max 20, duplicates collapse, overflow logged once), at most 2 event runs at once overall, one run per file. **Breaker**: more than 30 starts of one automation within 60 s pauses its event triggers (queue dropped, toast "… ran too often…", log `Automation events paused; firing too fast`) until the automation is edited (the monitor compares against the paused snapshot). An automation-level rejection (`disabled`, `needs_review`, `invalid_chain`, `code_steps_disabled`, `event_code_not_allowed`, …) drops the rest of its queue; per-file ones (`file_missing`, …) don't. Only files a step accepts are queued.
 - **Gates**: every run goes through `AutomationLauncher`, so disabled / needs review / invalid chain / code-step switch apply. Event runs need no external opt-in. Clipboard and folder events refuse automations that reach script / Shortcut steps (`event_code_not_allowed`): a download or another app's copy must not feed a script by itself. `captureSaved` (the user's own capture) may.
 - **Sharing**: recipes strip event triggers on export and on import (a shared automation never starts running by itself on another Mac). TOML (the user's own dotfile) keeps them: `capture_event = "off" | "screenshot" | "recording" | "both"`, `clipboard_event = true|false`, `watch_folder = "~/Downloads"` (empty = none; a missing folder is kept as a path hint, inactive, with a warning).
@@ -317,17 +317,17 @@ flowchart LR
 `Steps/AutomationAISteps.swift`, configs in `Models/AutomationAIConfigs.swift`, inspectors in `Settings/StepInspectors/AutomationAIInspectors.swift`.
 
 - **`redact`** (trust local): categories `emails`, `phoneNumbers`, `urls`, `paymentCards`, `credentials`, `faces`, `people` (defaults: emails, phone numbers, payment cards, credentials); style `pixelate` (default), `blur`, `solid`. `AutomationSensitiveDataScanner` runs Vision text recognition and the Annotate sensitive-data detector (`AnnotateSensitiveRedactionService.detectRegions`) for text categories, and face / body detection (`detectVisualRegions`) for `faces` / `people`; `AutomationImageTransforms.redact` draws the regions (pixelate block size scales with the region, blur uses `BlurEffectRenderer`) into a working copy in the source's format. Zero regions, or no categories, is a successful no-op. The run log row keeps only "N areas covered", never the text. Nothing leaves the Mac.
-- **`aiAnnotate`** (shown as **AI Describe**, trust network, review-sensitive on import): the image and a prompt (default "Write concise alt text for this screenshot.", max 2000 chars) go to the user's AI provider; the answer becomes `{text}` (output is text only; drawing on the image is a follow-up). Provider: `settings` (Settings → AI selection), `endpoint:<uuid>` or `cli:<kind>`. It runs through `AgentSession` with a one-tool toolbox (`write_result`); a plain-prose reply also works. Timeout 120 s. **Apple Intelligence cannot look at images**, so a Settings choice of Automatic / Apple Intelligence reports "No AI provider can look at images". A remote provider needs the one-time consent with scope `automation` (`AgentRemoteConsent`, separate from the Annotate and Video Editor consents); a run nobody watches (CLI, Shortcuts, URL scheme) cannot ask and fails until the user agrees once from Snapzy. See [AI.md](AI.md#privacy).
+- **`aiAnnotate`** (shown as **AI Describe**, trust network, review-sensitive on import): the image and a prompt (default "Write concise alt text for this screenshot.", max 2000 chars) go to the user's AI provider; the answer becomes `{text}` (output is text only; drawing on the image is a follow-up). Provider: `settings` (Settings → AI selection), `endpoint:<uuid>` or `cli:<kind>`. It runs through `AgentSession` with a one-tool toolbox (`write_result`); a plain-prose reply also works. Timeout 120 s. **Apple Intelligence cannot look at images**, so a Settings choice of Automatic / Apple Intelligence reports "No AI provider can look at images". A remote provider needs the one-time consent with scope `automation` (`AgentRemoteConsent`, separate from the Annotate and Video Editor consents); a run nobody watches (CLI, Shortcuts, URL scheme) cannot ask and fails until the user agrees once from Rockshot. See [AI.md](AI.md#privacy).
 - Presets: **Safe Share** (area → redact → upload → copy link → notify). TOML tokens `redact` (`categories`, `style`) and `ai_annotate` (`prompt`, `provider`).
 
 ## Sharing and gallery (milestone 6)
 
 `Sharing/AutomationRecipe.swift` (format, import coordinator) and `Sharing/AutomationSharingViews.swift` (gallery, import sheet, export / import panels).
 
-- **Format** `.snapzyautomation` (UTI `com.trongduong.snapzy.automation`, conforms to `public.json`; exported type and document type in `Info.plist`): JSON `{"format":"snapzy-automation","version":1,"exportedBy":"Snapzy <version>","automations":[…Automation JSON…]}`. Newer versions are refused; entries this build cannot decode are skipped.
+- **Format** `.rockshotautomation` (UTI `ai.qiaomu.rockshot.automation`, conforms to `public.json`; exported type and document type in `Info.plist`): JSON `{"format":"rockshot-automation","version":1,"exportedBy":"Rockshot <version>","automations":[…Automation JSON…]}`. Newer versions are refused; entries this build cannot decode are skipped.
 - **Export** strips what belongs to this Mac or its trust decisions: hotkey, `presetID`, `externalInvocation` / `allowExternalCode`, `needsReview`, folder bookmarks (the path stays as a hint in the step). System defaults are never exported. Secret values never live in an automation (only `{secret:NAME}` references).
 - **Import** (`prepareForImport`): new ids for automations and steps, Run Automation / Ask targets re-pointed inside the file, no hotkey or external opt-ins, review flag by the M4 rule (nothing on this Mac to compare with, so every webhook / script / Shortcut / custom-uploader / `aiAnnotate` automation is flagged). The import sheet lists each automation with trust badge, **Needs setup** and **Review** badges; picked ones that still need setup (folder, uploader) are added **off**. Up to the 20-automation cap.
-- **Sources**: Settings → Automations **Import…** (and **Export All…**, which writes the user's list), opening / double-clicking a `.snapzyautomation` file (`AppDelegate.application(_:open:)`), and `snapzy://automation/import?url=https://…` (asks for confirmation showing the host before downloading; https only, at most 256 KB, redirects must stay https, 20 s timeout; URL imports always start disabled; subject to the URL scheme toggle). Files opened from disk are capped at 1 MB. Row menu: **Export…** and **Copy as TOML** (single-automation TOML).
+- **Sources**: Settings → Automations **Import…** (and **Export All…**, which writes the user's list), opening / double-clicking a `.rockshotautomation` file (`AppDelegate.application(_:open:)`), and `rockshot://automation/import?url=https://…` (asks for confirmation showing the host before downloading; https only, at most 256 KB, redirects must stay https, 20 s timeout; URL imports always start disabled; subject to the URL scheme toggle). Files opened from disk are capped at 1 MB. Row menu: **Export…** and **Copy as TOML** (single-automation TOML).
 - **Gallery** (button **Gallery…**, replaces "Restore built-in"): built-in presets grouped by persona (`AutomationRecipePersona`: sharing, docs and design, support, reading, privacy) with description, trust badge, step preview and a "needs setup" note; **Add** creates it (it ships off when it needs a folder first, e.g. Docs Shot, Design Router); a preset already in the list shows "Added". Share Menu's Ask choices point at the presets already in the list.
 
 ## Hotkeys
@@ -337,9 +337,9 @@ flowchart LR
 
 ## Shortcuts action (App Intents)
 
-`Snapzy/Features/Automations/Triggers/AppIntents/AutomationAppIntents.swift`, in-process (no extension, `openAppWhenRun = false`), macOS 13+.
+`Rockshot/Features/Automations/Triggers/AppIntents/AutomationAppIntents.swift`, in-process (no extension, `openAppWhenRun = false`), macOS 13+.
 
-- `RunAutomationIntent` ("Run Snapzy Automation"): parameters `automation` (`AutomationEntity`) and optional `files` (`[IntentFile]`: image, movie, GIF; connects to the previous action's output). Phrases via `SnapzyAppShortcuts`: "Run Snapzy automation", "Run <automation> with Snapzy".
+- `RunAutomationIntent` ("Run Rockshot Automation"): parameters `automation` (`AutomationEntity`) and optional `files` (`[IntentFile]`: image, movie, GIF; connects to the previous action's output). Phrases via `RockshotAppShortcuts`: "Run Rockshot automation", "Run <automation> with Rockshot".
 - `AutomationEntityQuery` (suggested, by id, string match) lists only `AutomationStore.automations(for: .external)`: enabled, supported source, `externalInvocation` on. Input-source automations are listed too; run without files they fail with `needs_file`.
 - The store subscription in `AppCoordinator` calls `AutomationIntentSupport.refreshAppShortcuts()` (`updateAppShortcutParameters`, debounced 1 s) when an automation's id, name, enabled or external flag changes.
 - Files are staged first (`AutomationIntentSupport.stage`): copied into `TempCaptureManager.tempCaptureRootDirectory()` under a unique name, because Shortcuts' copies are short-lived; normal temp-capture cleanup removes them unless History keeps them. Then `launcher.launch(.id, invocation: .appIntent, input: AutomationInput(files:, isAlreadyInHistory: false))`; no files → capture source.
@@ -347,7 +347,7 @@ flowchart LR
 
 ## Settings → Automations
 
-`AutomationsSettingsView` (`Snapzy/Features/Automations/Settings/`): hero, list rows (shortcut recorder with enable toggle, or a plain toggle for input automations; summary; `link` badge when externally invocable; cloud-not-configured warning with link to Cloud; ⋯ menu: edit, duplicate, **Export…**, **Copy as TOML**, delete), drag reorder, New / **Gallery…** / **Import…** (menu: Import…, Export All…) buttons, cap message. M6 puts a **Default after capture** section (the two [default automations](#default-automations-after-capture-milestone-6)) above the list, and the import sheet opens here for recipe files and URLs. Deep link: `snapzy://automations` or `snapzy://settings?tab=automations`.
+`AutomationsSettingsView` (`Rockshot/Features/Automations/Settings/`): hero, list rows (shortcut recorder with enable toggle, or a plain toggle for input automations; summary; `link` badge when externally invocable; cloud-not-configured warning with link to Cloud; ⋯ menu: edit, duplicate, **Export…**, **Copy as TOML**, delete), drag reorder, New / **Gallery…** / **Import…** (menu: Import…, Export All…) buttons, cap message. M6 puts a **Default after capture** section (the two [default automations](#default-automations-after-capture-milestone-6)) above the list, and the import sheet opens here for recipe files and URLs. Deep link: `rockshot://automations` or `rockshot://settings?tab=automations`.
 
 `AutomationEditorSheet` (min 780×560) is two panes:
 
@@ -384,7 +384,7 @@ The window is full bleed (transparent title-less titlebar, `fullSizeContentView`
 
 ## Configuration (TOML)
 
-One keyed table per automation (the parser has no arrays of tables); steps are keyed sub-tables in run order; see `SnapzyConfigurationAutomationsCodec` and `SnapzyConfigurationAutomationStepCodec`.
+One keyed table per automation (the parser has no arrays of tables); steps are keyed sub-tables in run order; see `RockshotConfigurationAutomationsCodec` and `RockshotConfigurationAutomationStepCodec`.
 
 ```toml
 [automations.8f0c2a6e-…]
@@ -401,7 +401,7 @@ shortcut_modifiers = ["control", "shift"]
 menu_bar = false
 quick_access = true
 history = true
-finder = false              # M5: Finder "Run Snapzy Automation…" + menu bar drop
+finder = false              # M5: Finder "Run Rockshot Automation…" + menu bar drop
 capture_event = "off"       # M7: off | screenshot | recording | both
 clipboard_event = false     # M7: run when another app copies an image
 watch_folder = ""           # M7: run on new files in this folder ("" = none)
@@ -451,7 +451,7 @@ timeout = 30
 
 [automations.8f0c2a6e-….steps.04]
 kind = "run_script"
-script = "pngquant --force --output \"$SNAPZY_FILE\" \"$SNAPZY_FILE\""   # newlines as \n
+script = "pngquant --force --output \"$ROCKSHOT_FILE\" \"$ROCKSHOT_FILE\""   # newlines as \n
 shell = "zsh"                           # zsh | bash | sh
 login_shell = true
 timeout = 30
@@ -535,7 +535,7 @@ Secret values are never written (only `{secret:NAME}`). `allow_code_steps` is no
 - **Folders** are device-local bookmarks (`AutomationFolderAccessStore`, UserDefaults `automations.folders`). Export writes the path (`~` abbreviated); import registers a bookmark when the folder exists, otherwise warns ("choose it again") and the step shows "Needs setup".
 - `menu_bar`, `quick_access`, `history`, `finder` are the Show In flags; absent keys keep the value from `data`. Importing `external_invocation = true` is kept and logged.
 
-Each table also carries `data`, the automation's full JSON, so automations or sources made by a newer Snapzy survive a sync. The `[automations]` header is always written, so an empty list clears automations on import; without the section, import leaves them untouched. Invalid entries, unknown steps, modifier-less or duplicate shortcuts produce warnings, not errors. Fn shortcuts are not representable (same as global shortcuts).
+Each table also carries `data`, the automation's full JSON, so automations or sources made by a newer Rockshot survive a sync. The `[automations]` header is always written, so an empty list clears automations on import; without the section, import leaves them untouched. Invalid entries, unknown steps, modifier-less or duplicate shortcuts produce warnings, not errors. Fn shortcuts are not representable (same as global shortcuts).
 
 The store also keeps stored entries it cannot decode and writes them back, so one bad entry never erases the rest.
 
@@ -554,113 +554,113 @@ The store also keeps stored entries it cannot decode and writes them back, so on
 
 | File | Responsibility |
 | --- | --- |
-| `Snapzy/Features/Automations/Models/Automation.swift` | Model, Codable, normalization |
-| `Snapzy/Features/Automations/Models/AutomationJSONValue.swift` | Raw JSON for unknown parts |
-| `Snapzy/Features/Automations/Models/AutomationPreset.swift` | Built-in presets |
-| `Snapzy/Features/Automations/Services/AutomationStore.swift` | Persistence, CRUD, seeding |
-| `Snapzy/Features/Automations/Models/AutomationCanvasLayout.swift` | Canvas node positions + unconnected steps (`Automation.canvas`) |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasGraph.swift` | Node graph: links, run chain, detached chains, connect / insert / remove, skip reconciliation, auto layout |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasEditorModel.swift` | Viewport (pan / zoom / fit), selection, picker, save / dirty state |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasView.swift` | Interactive canvas (gestures, links, nodes, add-step picker, keys) |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasEditorView.swift` | Full-bleed window content: floating name pill, actions, chips, zoom, inspector panel, minimap |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasTheme.swift` | Canvas colors, spring, floating glass surface, round buttons |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasWindowController.swift` | One window per automation, save, close confirmation |
-| `Snapzy/Features/Automations/Canvas/AutomationCanvasEventMonitor.swift` | Scroll / pinch / key monitor scoped to the canvas |
-| `Snapzy/Features/Automations/Canvas/AutomationEditorRouter.swift` | Editor style preference, list ↔ canvas handoff |
-| `Snapzy/Features/Automations/Engine/AutomationLauncher.swift` | Single entry point: resolve, gate, capture or input run, outcome; `AutomationCaptureStarting` seam |
-| `Snapzy/Features/Automations/Engine/AutomationInvocation.swift` | Invocation kinds, `AutomationRef`, file kinds, `AutomationInput`, rejections, run report, trigger slots |
-| `Snapzy/Features/Automations/Engine/AutomationRunner.swift` | Run registry (`begin` / `complete` / `abandon` with `onFinish`), `run(input:)`, execution, fallback, outcome |
-| `Snapzy/Features/Automations/Models/AutomationStepConfigs.swift` | Payload kinds, per-step config structs (tolerant decoding) |
-| `Snapzy/Features/Automations/Engine/AutomationStepHandlers.swift` | Handler protocol (`accepts` / `produces` / trust), registry, run state, M1 handlers |
-| `Snapzy/Features/Automations/Engine/AutomationPayload.swift` | Payload, files with originals, run context + working directory |
-| `Snapzy/Features/Automations/Engine/AutomationVariables.swift` | Template tokens and escaping |
-| `Snapzy/Features/Automations/Engine/AutomationChainValidator.swift` | Static chain validation |
-| `Snapzy/Features/Automations/Engine/AutomationRunLog.swift` | Activity log store + record |
-| `Snapzy/Features/Automations/Engine/AutomationRunHUD.swift` | Run HUD with Cancel |
-| `Snapzy/Features/Automations/Engine/AutomationNotificationRouter.swift` | Notification categories / actions, Settings page navigation |
-| `Snapzy/Features/Automations/Steps/AutomationTransformSteps.swift` | Canvas preset, resize, convert, strip metadata, convert to GIF |
-| `Snapzy/Features/Automations/Steps/AutomationImageTransforms.swift` | Nonisolated file → file image transforms |
-| `Snapzy/Features/Automations/Steps/AutomationDeliverSteps.swift` | Upload, copy link / text, save to folder, reveal, pin |
-| `Snapzy/Features/Automations/Steps/AutomationTextSteps.swift` | OCR, translate, live recognizer / translator |
-| `Snapzy/Features/Automations/Services/AutomationFolderAccessStore.swift` | Folder bookmarks for Save to Folder |
-| `Snapzy/Features/Automations/Services/HeadlessTranslationHost.swift` | Apple Translation without a visible window |
-| `Snapzy/Features/Automations/Engine/AutomationTrust.swift` | Trust tiers, code-step switch, review rule |
-| `Snapzy/Features/Automations/Engine/AutomationIntegrationEnvironment.swift` | Upload destinations, HTTP, processes, share sheet presenter, open in app (live + defaults) |
-| `Snapzy/Features/Automations/Models/AutomationIntegrationConfigs.swift` | Upload / webhook / script / Shortcut / share / open-in-app configs |
-| `Snapzy/Features/Automations/Steps/AutomationIntegrationSteps.swift` | Webhook, script, Shortcut, share, open-in-app handlers; JSON path; multipart body; Shortcuts catalog |
-| `Snapzy/Features/Automations/Services/AutomationSecretStore.swift` | Keychain-backed `{secret:NAME}` store and masking |
-| `Snapzy/Services/Security/KeychainPasswordStore.swift` | Generic-password Keychain wrapper |
-| `Snapzy/Services/Process/ProcessRunner.swift` | posix_spawn runner: process group, timeout, output cap |
-| `Snapzy/Features/Automations/Settings/AutomationAdvancedSection.swift` | Advanced switch and Secrets list |
-| `Snapzy/Features/Automations/Settings/StepInspectors/AutomationIntegrationInspectors.swift` | Inspectors for the integration steps |
-| `Snapzy/Features/Automations/Settings/AutomationStepListView.swift`, `AutomationStepInspector.swift`, `AutomationTriggersInspector.swift`, `StepInspectors/*` | Two-pane editor |
-| `Snapzy/Features/Automations/Settings/AutomationActivitySection.swift` | Activity page |
-| `Snapzy/Services/Configuration/SnapzyConfigurationAutomationStepCodec.swift` | TOML step sub-tables |
-| `Snapzy/Services/FileAccess/FileRevealer.swift` | Reveal in Finder (History, Quick Access, steps) |
-| `Snapzy/Features/Automations/Engine/AutomationRunEnvironment.swift` | Service seam + live implementation |
-| `Snapzy/Features/Automations/Triggers/AutomationTriggerActions.swift` | Quick Access / History "Run Automation" actions, toast on rejection |
-| `Snapzy/Features/Automations/Triggers/AppIntents/AutomationAppIntents.swift` | Entity, query, intent, App Shortcuts provider, file staging |
-| `Snapzy/Features/Automations/Settings/AutomationExternalSection.swift` | Editor "Run from Other Apps" section |
-| `Snapzy/Features/Automations/Settings/AutomationEditorSheet.swift` | Editor container: header, source picker, validation footer |
-| `Snapzy/Services/CommandLine/Handlers/CLIAutomationHandlers.swift` | `automation.list` / `automation.run` bridge ([CLI.md](CLI.md)) |
-| `Snapzy/App/SnapzyDeepLinkHandler.swift` | `snapzy://automation/run` route, toast on rejection |
-| `Snapzy/App/AppStatusBarController.swift` | Menu bar Automations submenu |
-| `Snapzy/Features/Capture/CaptureViewModel.swift` | Hotkey entry, `AutomationCaptureStarting` conformance |
-| `Snapzy/Services/Capture/PostCaptureRouting.swift` | Routing + completion event |
-| `Snapzy/Services/Cloud/CloudShareService.swift` | Upload, link text, pasteboard write (shared with Quick Access) |
-| `Snapzy/Services/Configuration/SnapzyConfigurationAutomationsCodec.swift` | TOML export/import |
-| `Snapzy/Features/Automations/Models/AutomationControlConfigs.swift` | M5 condition / predicate / run automation / ask configs (tolerant coding, tokens) |
-| `Snapzy/Features/Automations/Engine/AutomationControlFlow.swift` | M5 app snapshot, picker choice, condition evaluator, control handler, reachable automations / effective trust |
-| `Snapzy/Features/Automations/UI/AutomationPickerHUD.swift` | M5 picker panel + `AutomationPickerModel` |
-| `Snapzy/Features/Automations/Models/AutomationEventTriggerConfigs.swift` | M7 event trigger configs and limits (`AutomationEventLimits`) |
-| `Snapzy/Features/Automations/Triggers/Events/AutomationEventMonitor.swift` | M7 watcher lifecycle (follows the store, pause switch, breaker snapshots), capture-saved entry, clipboard image read |
-| `Snapzy/Features/Automations/Triggers/Events/AutomationEventDispatcher.swift` | M7 per-automation queue, concurrency cap, breaker |
-| `Snapzy/Features/Automations/Triggers/Events/AutomationFolderWatcher.swift` | M7 vnode folder watcher: baseline, diff, size stability |
-| `Snapzy/Features/Automations/Triggers/Events/AutomationClipboardWatcher.swift` | M7 `changeCount` poll and image / ownership / privacy filtering |
-| `Snapzy/Features/Automations/Triggers/Events/AutomationFileOriginTracker.swift` | M7 files Snapzy wrote (loop guard) |
-| `Snapzy/Features/Automations/Settings/AutomationEventTriggersSection.swift` | M7 editor "Run Automatically" section |
-| `Snapzy/Features/Automations/Triggers/AutomationFileTriggers.swift` | M5 Finder service provider, menu bar drop target, eligible automations, launch |
-| `Snapzy/Features/Automations/Settings/StepInspectors/AutomationControlInspectors.swift` | M5 Condition (predicate rows, app picker, sentence), Run Automation, Ask inspectors |
-| `Snapzy/Features/Automations/Settings/AutomationRouteByAppSheet.swift` | M5 "Route by App…" helper (inserts `condition · steps · stop`) |
-| `Snapzy/Features/Automations/Settings/AutomationConditionText.swift` | M5 readable condition sentences, invocation / file kind names |
-| `Snapzy/Features/Automations/Models/AutomationSystemDefaults.swift` | M6 default after-capture automations: matrix ↔ steps mapping, projection, runtime flags, legacy effects |
-| `Snapzy/Features/Automations/Engine/StandardCaptureRunEnvironment.swift` | M6 environment for a standard capture's default run (Pin / Annotate on the card the run made) |
-| `Snapzy/Features/Automations/Settings/AutomationSystemDefaultViews.swift` | M6 "Default after capture" section, Capture settings "Customize Pipeline…" row, shared editor / reset modifier |
-| `Snapzy/Features/Automations/Steps/AutomationAISteps.swift`, `Models/AutomationAIConfigs.swift`, `Settings/StepInspectors/AutomationAIInspectors.swift` | M6 `redact` and AI Describe (`aiAnnotate`): handlers, scanner, describer + toolbox, configs, inspectors |
-| `Snapzy/Features/Automations/Sharing/AutomationRecipe.swift`, `AutomationSharingViews.swift` | M6 `.snapzyautomation` codec, import coordinator, gallery, import sheet, export / import panels |
-| `Snapzy/Features/QuickAccess/Services/QuickAccessActionPerformer.swift` | M6 Quick Access Copy / Upload through step handlers ([QUICK_ACCESS.md](QUICK_ACCESS.md#actions)) |
-| `Snapzy/Services/Capture/PostCaptureActionHandler.swift` | `.standard` branch runs the default automation; dual-run parity diagnostics |
+| `Rockshot/Features/Automations/Models/Automation.swift` | Model, Codable, normalization |
+| `Rockshot/Features/Automations/Models/AutomationJSONValue.swift` | Raw JSON for unknown parts |
+| `Rockshot/Features/Automations/Models/AutomationPreset.swift` | Built-in presets |
+| `Rockshot/Features/Automations/Services/AutomationStore.swift` | Persistence, CRUD, seeding |
+| `Rockshot/Features/Automations/Models/AutomationCanvasLayout.swift` | Canvas node positions + unconnected steps (`Automation.canvas`) |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasGraph.swift` | Node graph: links, run chain, detached chains, connect / insert / remove, skip reconciliation, auto layout |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasEditorModel.swift` | Viewport (pan / zoom / fit), selection, picker, save / dirty state |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasView.swift` | Interactive canvas (gestures, links, nodes, add-step picker, keys) |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasEditorView.swift` | Full-bleed window content: floating name pill, actions, chips, zoom, inspector panel, minimap |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasTheme.swift` | Canvas colors, spring, floating glass surface, round buttons |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasWindowController.swift` | One window per automation, save, close confirmation |
+| `Rockshot/Features/Automations/Canvas/AutomationCanvasEventMonitor.swift` | Scroll / pinch / key monitor scoped to the canvas |
+| `Rockshot/Features/Automations/Canvas/AutomationEditorRouter.swift` | Editor style preference, list ↔ canvas handoff |
+| `Rockshot/Features/Automations/Engine/AutomationLauncher.swift` | Single entry point: resolve, gate, capture or input run, outcome; `AutomationCaptureStarting` seam |
+| `Rockshot/Features/Automations/Engine/AutomationInvocation.swift` | Invocation kinds, `AutomationRef`, file kinds, `AutomationInput`, rejections, run report, trigger slots |
+| `Rockshot/Features/Automations/Engine/AutomationRunner.swift` | Run registry (`begin` / `complete` / `abandon` with `onFinish`), `run(input:)`, execution, fallback, outcome |
+| `Rockshot/Features/Automations/Models/AutomationStepConfigs.swift` | Payload kinds, per-step config structs (tolerant decoding) |
+| `Rockshot/Features/Automations/Engine/AutomationStepHandlers.swift` | Handler protocol (`accepts` / `produces` / trust), registry, run state, M1 handlers |
+| `Rockshot/Features/Automations/Engine/AutomationPayload.swift` | Payload, files with originals, run context + working directory |
+| `Rockshot/Features/Automations/Engine/AutomationVariables.swift` | Template tokens and escaping |
+| `Rockshot/Features/Automations/Engine/AutomationChainValidator.swift` | Static chain validation |
+| `Rockshot/Features/Automations/Engine/AutomationRunLog.swift` | Activity log store + record |
+| `Rockshot/Features/Automations/Engine/AutomationRunHUD.swift` | Run HUD with Cancel |
+| `Rockshot/Features/Automations/Engine/AutomationNotificationRouter.swift` | Notification categories / actions, Settings page navigation |
+| `Rockshot/Features/Automations/Steps/AutomationTransformSteps.swift` | Canvas preset, resize, convert, strip metadata, convert to GIF |
+| `Rockshot/Features/Automations/Steps/AutomationImageTransforms.swift` | Nonisolated file → file image transforms |
+| `Rockshot/Features/Automations/Steps/AutomationDeliverSteps.swift` | Upload, copy link / text, save to folder, reveal, pin |
+| `Rockshot/Features/Automations/Steps/AutomationTextSteps.swift` | OCR, translate, live recognizer / translator |
+| `Rockshot/Features/Automations/Services/AutomationFolderAccessStore.swift` | Folder bookmarks for Save to Folder |
+| `Rockshot/Features/Automations/Services/HeadlessTranslationHost.swift` | Apple Translation without a visible window |
+| `Rockshot/Features/Automations/Engine/AutomationTrust.swift` | Trust tiers, code-step switch, review rule |
+| `Rockshot/Features/Automations/Engine/AutomationIntegrationEnvironment.swift` | Upload destinations, HTTP, processes, share sheet presenter, open in app (live + defaults) |
+| `Rockshot/Features/Automations/Models/AutomationIntegrationConfigs.swift` | Upload / webhook / script / Shortcut / share / open-in-app configs |
+| `Rockshot/Features/Automations/Steps/AutomationIntegrationSteps.swift` | Webhook, script, Shortcut, share, open-in-app handlers; JSON path; multipart body; Shortcuts catalog |
+| `Rockshot/Features/Automations/Services/AutomationSecretStore.swift` | Keychain-backed `{secret:NAME}` store and masking |
+| `Rockshot/Services/Security/KeychainPasswordStore.swift` | Generic-password Keychain wrapper |
+| `Rockshot/Services/Process/ProcessRunner.swift` | posix_spawn runner: process group, timeout, output cap |
+| `Rockshot/Features/Automations/Settings/AutomationAdvancedSection.swift` | Advanced switch and Secrets list |
+| `Rockshot/Features/Automations/Settings/StepInspectors/AutomationIntegrationInspectors.swift` | Inspectors for the integration steps |
+| `Rockshot/Features/Automations/Settings/AutomationStepListView.swift`, `AutomationStepInspector.swift`, `AutomationTriggersInspector.swift`, `StepInspectors/*` | Two-pane editor |
+| `Rockshot/Features/Automations/Settings/AutomationActivitySection.swift` | Activity page |
+| `Rockshot/Services/Configuration/RockshotConfigurationAutomationStepCodec.swift` | TOML step sub-tables |
+| `Rockshot/Services/FileAccess/FileRevealer.swift` | Reveal in Finder (History, Quick Access, steps) |
+| `Rockshot/Features/Automations/Engine/AutomationRunEnvironment.swift` | Service seam + live implementation |
+| `Rockshot/Features/Automations/Triggers/AutomationTriggerActions.swift` | Quick Access / History "Run Automation" actions, toast on rejection |
+| `Rockshot/Features/Automations/Triggers/AppIntents/AutomationAppIntents.swift` | Entity, query, intent, App Shortcuts provider, file staging |
+| `Rockshot/Features/Automations/Settings/AutomationExternalSection.swift` | Editor "Run from Other Apps" section |
+| `Rockshot/Features/Automations/Settings/AutomationEditorSheet.swift` | Editor container: header, source picker, validation footer |
+| `Rockshot/Services/CommandLine/Handlers/CLIAutomationHandlers.swift` | `automation.list` / `automation.run` bridge ([CLI.md](CLI.md)) |
+| `Rockshot/App/RockshotDeepLinkHandler.swift` | `rockshot://automation/run` route, toast on rejection |
+| `Rockshot/App/AppStatusBarController.swift` | Menu bar Automations submenu |
+| `Rockshot/Features/Capture/CaptureViewModel.swift` | Hotkey entry, `AutomationCaptureStarting` conformance |
+| `Rockshot/Services/Capture/PostCaptureRouting.swift` | Routing + completion event |
+| `Rockshot/Services/Cloud/CloudShareService.swift` | Upload, link text, pasteboard write (shared with Quick Access) |
+| `Rockshot/Services/Configuration/RockshotConfigurationAutomationsCodec.swift` | TOML export/import |
+| `Rockshot/Features/Automations/Models/AutomationControlConfigs.swift` | M5 condition / predicate / run automation / ask configs (tolerant coding, tokens) |
+| `Rockshot/Features/Automations/Engine/AutomationControlFlow.swift` | M5 app snapshot, picker choice, condition evaluator, control handler, reachable automations / effective trust |
+| `Rockshot/Features/Automations/UI/AutomationPickerHUD.swift` | M5 picker panel + `AutomationPickerModel` |
+| `Rockshot/Features/Automations/Models/AutomationEventTriggerConfigs.swift` | M7 event trigger configs and limits (`AutomationEventLimits`) |
+| `Rockshot/Features/Automations/Triggers/Events/AutomationEventMonitor.swift` | M7 watcher lifecycle (follows the store, pause switch, breaker snapshots), capture-saved entry, clipboard image read |
+| `Rockshot/Features/Automations/Triggers/Events/AutomationEventDispatcher.swift` | M7 per-automation queue, concurrency cap, breaker |
+| `Rockshot/Features/Automations/Triggers/Events/AutomationFolderWatcher.swift` | M7 vnode folder watcher: baseline, diff, size stability |
+| `Rockshot/Features/Automations/Triggers/Events/AutomationClipboardWatcher.swift` | M7 `changeCount` poll and image / ownership / privacy filtering |
+| `Rockshot/Features/Automations/Triggers/Events/AutomationFileOriginTracker.swift` | M7 files Rockshot wrote (loop guard) |
+| `Rockshot/Features/Automations/Settings/AutomationEventTriggersSection.swift` | M7 editor "Run Automatically" section |
+| `Rockshot/Features/Automations/Triggers/AutomationFileTriggers.swift` | M5 Finder service provider, menu bar drop target, eligible automations, launch |
+| `Rockshot/Features/Automations/Settings/StepInspectors/AutomationControlInspectors.swift` | M5 Condition (predicate rows, app picker, sentence), Run Automation, Ask inspectors |
+| `Rockshot/Features/Automations/Settings/AutomationRouteByAppSheet.swift` | M5 "Route by App…" helper (inserts `condition · steps · stop`) |
+| `Rockshot/Features/Automations/Settings/AutomationConditionText.swift` | M5 readable condition sentences, invocation / file kind names |
+| `Rockshot/Features/Automations/Models/AutomationSystemDefaults.swift` | M6 default after-capture automations: matrix ↔ steps mapping, projection, runtime flags, legacy effects |
+| `Rockshot/Features/Automations/Engine/StandardCaptureRunEnvironment.swift` | M6 environment for a standard capture's default run (Pin / Annotate on the card the run made) |
+| `Rockshot/Features/Automations/Settings/AutomationSystemDefaultViews.swift` | M6 "Default after capture" section, Capture settings "Customize Pipeline…" row, shared editor / reset modifier |
+| `Rockshot/Features/Automations/Steps/AutomationAISteps.swift`, `Models/AutomationAIConfigs.swift`, `Settings/StepInspectors/AutomationAIInspectors.swift` | M6 `redact` and AI Describe (`aiAnnotate`): handlers, scanner, describer + toolbox, configs, inspectors |
+| `Rockshot/Features/Automations/Sharing/AutomationRecipe.swift`, `AutomationSharingViews.swift` | M6 `.rockshotautomation` codec, import coordinator, gallery, import sheet, export / import panels |
+| `Rockshot/Features/QuickAccess/Services/QuickAccessActionPerformer.swift` | M6 Quick Access Copy / Upload through step handlers ([QUICK_ACCESS.md](QUICK_ACCESS.md#actions)) |
+| `Rockshot/Services/Capture/PostCaptureActionHandler.swift` | `.standard` branch runs the default automation; dual-run parity diagnostics |
 | `scripts/check-automation-signals.sh` | Success-signal greps (one pasteboard writer, one upload path, no upload / pasteboard in the QA card, shortcut kinds, `executeActions` callers) |
-| `Snapzy/Shared/Localization/L10n+Automations.swift` | Strings (`automations.` → `Features/Automations.xcstrings`) |
+| `Rockshot/Shared/Localization/L10n+Automations.swift` | Strings (`automations.` → `Features/Automations.xcstrings`) |
 
 ## Tests
 
 | Area | Tests |
 | --- | --- |
-| Model coding, normalization, triggers, `.input` | `SnapzyTests/Features/Automations/AutomationModelTests.swift` |
-| Store, ref resolution, slot queries | `SnapzyTests/Features/Automations/AutomationStoreTests.swift` |
-| Canvas graph (links, detached chains, skip ranges, layout persistence, viewport) | `SnapzyTests/Features/Automations/AutomationCanvasGraphTests.swift` |
-| Runner (fake environment, input runs, file kinds) | `SnapzyTests/Features/Automations/AutomationRunnerTests.swift` |
-| Launcher gate order, outcomes, intent support | `SnapzyTests/Features/Automations/AutomationLauncherTests.swift` |
-| URL route parsing | `SnapzyTests/App/SnapzyDeepLinkHandlerTests.swift` |
-| CLI bridge and routing | `SnapzyTests/Services/CommandLine/CLIAutomationBridgeTests.swift`, `CLIRequestRouterTests.swift` |
-| TOML (v2 step tables, legacy array, folders) | `SnapzyTests/Services/Configuration/SnapzyConfigurationAutomationsTests.swift` |
-| Schema 2 migration, config round trips, new sources | `SnapzyTests/Features/Automations/AutomationMigrationTests.swift` |
-| M3 steps through the runner (working files, OCR / translate, templates, save to folder, cancel, run record) | `SnapzyTests/Features/Automations/AutomationStepsTests.swift` |
-| Validator, variables, image transforms on real files, folder store, run log, notification routing | `SnapzyTests/Features/Automations/AutomationEngineV2Tests.swift` |
-| M5: context variables and capture-context merge, predicate table, condition skip / stop, run automation (nesting, cycle, depth), ask (choice, continue, stop, cancel, hidden targets), path validation, cycles, trust propagation, picker keys, pasteboard parsing, eligible automations, recipes and seeding, JSON + keyed TOML round trips | `SnapzyTests/Features/Automations/AutomationControlFlowTests.swift` |
-| M6 defaults: matrix ↔ steps projection, parity of every matrix combination × capture type × pin / skip flags against golden legacy effects, runtime flags, store migration / mirror / reset, custom defaults, TOML round trip | `SnapzyTests/Features/Automations/AutomationSystemDefaultTests.swift`, `SnapzyTests/Services/Capture/PostCaptureActionHandlerTests.swift` (automation path + side-by-side legacy parity, recordings with `skipQuickAccess`), `SnapzyTests/Services/Configuration/SnapzyConfigurationAutomationsTests.swift` |
-| M6 Quick Access Copy / Upload on step handlers | `SnapzyTests/Features/QuickAccess/QuickAccessActionPerformerTests.swift` |
-| M6 `redact` (renderer, offline Vision email detection, category filter, no-op, Safe Share, redact-after-upload warning), AI Describe (network trust, review on import, `write_result` toolbox, text hand-off), config JSON / TOML round trips | `SnapzyTests/Features/Automations/AutomationAIStepsTests.swift` |
-| M6 recipes: export strips machine state and leaks no secrets, import re-points references and flags review, system defaults excluded, foreign / newer / empty files rejected, https-only URLs, import selection, gallery covers every preset | `SnapzyTests/Features/Automations/AutomationRecipeTests.swift` |
-| M7 event triggers: JSON shape / round trip / normalization, recipe stripping, TOML tokens, dispatcher (per-automation order, concurrency cap, queue cap, breaker, rejection handling), folder watcher (baseline, stability, hidden / own / empty files, re-add, give-up), clipboard filtering (own writes, private types, Finder copies), `event_code_not_allowed`, monitor watcher lifecycle and capture-saved matching | `SnapzyTests/Features/Automations/AutomationEventTriggerTests.swift` |
-| M4: trust tiers at launch, external code opt-in, review flag (incl. forged `data`), secrets render / mask / store, webhook / script / Shortcut / share / open steps, real-shell no-interpolation, process timeout, TOML round trip of integration steps | `SnapzyTests/Features/Automations/AutomationIntegrationTests.swift` |
+| Model coding, normalization, triggers, `.input` | `RockshotTests/Features/Automations/AutomationModelTests.swift` |
+| Store, ref resolution, slot queries | `RockshotTests/Features/Automations/AutomationStoreTests.swift` |
+| Canvas graph (links, detached chains, skip ranges, layout persistence, viewport) | `RockshotTests/Features/Automations/AutomationCanvasGraphTests.swift` |
+| Runner (fake environment, input runs, file kinds) | `RockshotTests/Features/Automations/AutomationRunnerTests.swift` |
+| Launcher gate order, outcomes, intent support | `RockshotTests/Features/Automations/AutomationLauncherTests.swift` |
+| URL route parsing | `RockshotTests/App/RockshotDeepLinkHandlerTests.swift` |
+| CLI bridge and routing | `RockshotTests/Services/CommandLine/CLIAutomationBridgeTests.swift`, `CLIRequestRouterTests.swift` |
+| TOML (v2 step tables, legacy array, folders) | `RockshotTests/Services/Configuration/RockshotConfigurationAutomationsTests.swift` |
+| Schema 2 migration, config round trips, new sources | `RockshotTests/Features/Automations/AutomationMigrationTests.swift` |
+| M3 steps through the runner (working files, OCR / translate, templates, save to folder, cancel, run record) | `RockshotTests/Features/Automations/AutomationStepsTests.swift` |
+| Validator, variables, image transforms on real files, folder store, run log, notification routing | `RockshotTests/Features/Automations/AutomationEngineV2Tests.swift` |
+| M5: context variables and capture-context merge, predicate table, condition skip / stop, run automation (nesting, cycle, depth), ask (choice, continue, stop, cancel, hidden targets), path validation, cycles, trust propagation, picker keys, pasteboard parsing, eligible automations, recipes and seeding, JSON + keyed TOML round trips | `RockshotTests/Features/Automations/AutomationControlFlowTests.swift` |
+| M6 defaults: matrix ↔ steps projection, parity of every matrix combination × capture type × pin / skip flags against golden legacy effects, runtime flags, store migration / mirror / reset, custom defaults, TOML round trip | `RockshotTests/Features/Automations/AutomationSystemDefaultTests.swift`, `RockshotTests/Services/Capture/PostCaptureActionHandlerTests.swift` (automation path + side-by-side legacy parity, recordings with `skipQuickAccess`), `RockshotTests/Services/Configuration/RockshotConfigurationAutomationsTests.swift` |
+| M6 Quick Access Copy / Upload on step handlers | `RockshotTests/Features/QuickAccess/QuickAccessActionPerformerTests.swift` |
+| M6 `redact` (renderer, offline Vision email detection, category filter, no-op, Safe Share, redact-after-upload warning), AI Describe (network trust, review on import, `write_result` toolbox, text hand-off), config JSON / TOML round trips | `RockshotTests/Features/Automations/AutomationAIStepsTests.swift` |
+| M6 recipes: export strips machine state and leaks no secrets, import re-points references and flags review, system defaults excluded, foreign / newer / empty files rejected, https-only URLs, import selection, gallery covers every preset | `RockshotTests/Features/Automations/AutomationRecipeTests.swift` |
+| M7 event triggers: JSON shape / round trip / normalization, recipe stripping, TOML tokens, dispatcher (per-automation order, concurrency cap, queue cap, breaker, rejection handling), folder watcher (baseline, stability, hidden / own / empty files, re-add, give-up), clipboard filtering (own writes, private types, Finder copies), `event_code_not_allowed`, monitor watcher lifecycle and capture-saved matching | `RockshotTests/Features/Automations/AutomationEventTriggerTests.swift` |
+| M4: trust tiers at launch, external code opt-in, review flag (incl. forged `data`), secrets render / mask / store, webhook / script / Shortcut / share / open steps, real-shell no-interpolation, process timeout, TOML round trip of integration steps | `RockshotTests/Features/Automations/AutomationIntegrationTests.swift` |
 
 ## Related docs
 
 - [`POST_CAPTURE.md`](POST_CAPTURE.md) — standard routing: the default after-capture automations, parity diagnostics
-- [`SHORTCUTS.md`](SHORTCUTS.md) — hotkey engine and validation, `snapzy://automation/run`
-- [`CLI.md`](CLI.md) — `snapzy automation list / run`
+- [`SHORTCUTS.md`](SHORTCUTS.md) — hotkey engine and validation, `rockshot://automation/run`
+- [`CLI.md`](CLI.md) — `rockshot automation list / run`
 - [`QUICK_ACCESS.md`](QUICK_ACCESS.md), [`HISTORY.md`](HISTORY.md) — Run Automation menus, card Copy / Upload through steps
 - [`AI.md`](AI.md) — providers and consent behind AI Describe
 - [`CLOUD.md`](CLOUD.md) — providers behind `CloudShareService`

@@ -1,11 +1,11 @@
 <div align="center">
-  <img src="./banner.png" width="200" height="200" alt="Snapzy 横幅" />
+  <img src="./banner.png" width="200" height="200" alt="Rockshot 横幅" />
 
-  <h1>Snapzy</h1>
+  <h1>Rockshot</h1>
   <p><strong>在菜单栏中完成原生 macOS 截图、录屏、标注与编辑。</strong></p>
 
   <p>
-    <a href="https://trendshift.io/repositories/24550" target="_blank"><img src="https://trendshift.io/api/badge/repositories/24550" alt="duongductrong%2FSnapzy | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+    <a href="https://trendshift.io/repositories/24550" target="_blank"><img src="https://trendshift.io/api/badge/repositories/24550" alt="joeseesun%2FRockshot | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
   </p>
 
   <p>
@@ -27,7 +27,7 @@
     <a href="#install">安装</a> •
     <a href="#uninstall">卸载</a> •
     <a href="#quick-start">快速上手</a> •
-    <a href="#what-snapzy-can-do">功能一览</a> •
+    <a href="#what-rockshot-can-do">功能一览</a> •
     <a href="#shortcuts">快捷键</a> •
     <a href="#quick-access-card-actions">快速访问卡片操作</a> •
     <a href="#command-line-tools">命令行工具</a> •
@@ -43,52 +43,52 @@
   </p>
 
   <p>
-    <a href="https://github.com/duongductrong/Snapzy/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/duongductrong/Snapzy?style=flat&amp;logo=github" /></a>
-    <a href="https://github.com/duongductrong/Snapzy/network/members"><img alt="GitHub Forks" src="https://img.shields.io/github/forks/duongductrong/Snapzy?style=flat&amp;logo=github" /></a>
-    <a href="https://github.com/duongductrong/Snapzy/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/duongductrong/Snapzy/total?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/joeseesun/rockshot/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/joeseesun/Rockshot?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/joeseesun/rockshot/network/members"><img alt="GitHub Forks" src="https://img.shields.io/github/forks/joeseesun/Rockshot?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/joeseesun/rockshot/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/joeseesun/Rockshot/total?style=flat&amp;logo=github" /></a>
   </p>
   <p>
-    <a href="https://deepwiki.com/duongductrong/Snapzy"><img alt="询问 DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
+    <a href="https://deepwiki.com/joeseesun/Rockshot"><img alt="询问 DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
     <a href="https://discord.gg/xkWDAuJkZu"><img alt="加入 Discord 社区" src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat&amp;logo=discord&amp;logoColor=white" /></a>
-    <a href="https://www.raycast.com/chkzz/snapzy"><img alt="Raycast 扩展" src="https://img.shields.io/badge/Raycast-Extension-FF6363?style=flat&amp;logo=raycast&amp;logoColor=white" /></a>
+    <a href="https://www.raycast.com/chkzz/rockshot"><img alt="Raycast 扩展" src="https://img.shields.io/badge/Raycast-Extension-FF6363?style=flat&amp;logo=raycast&amp;logoColor=white" /></a>
     <a href="#featured-on"><img alt="推荐与收录" src="https://img.shields.io/badge/Featured%20On-Product%20Hunt%20%2B%20Unikorn-111827?style=flat&amp;logo=producthunt&amp;logoColor=white" /></a>
   </p>
   <p>
-    <a href="https://github.com/sponsors/duongductrong"><img alt="GitHub Sponsors" src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ff69b4?style=flat&amp;logo=github" /></a>
-    <a href="https://ko-fi.com/duongductrong"><img alt="通过 Ko-fi 赞助" src="https://img.shields.io/badge/Ko--fi-Donate-FF5E5B?style=flat&amp;logo=ko-fi&amp;logoColor=white" /></a>
+    <a href="https://github.com/sponsors/joeseesun"><img alt="GitHub Sponsors" src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ff69b4?style=flat&amp;logo=github" /></a>
+    <a href="https://ko-fi.com/joeseesun"><img alt="通过 Ko-fi 赞助" src="https://img.shields.io/badge/Ko--fi-Donate-FF5E5B?style=flat&amp;logo=ko-fi&amp;logoColor=white" /></a>
   </p>
 </div>
 
-Snapzy 是一款原生 macOS 菜单栏应用，用于截图、录屏、标注和编辑。需要 macOS 13.0 或更高版本。
+Rockshot 是一款原生 macOS 菜单栏应用，用于截图、录屏、标注和编辑。需要 macOS 13.0 或更高版本。
 
 <a id="install"></a>
 
 ## 安装
 
 ~~~bash
-brew install --cask snapzy
+brew install --cask rockshot
 ~~~
 
 或安装指定版本：
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/v2.1.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joeseesun/Rockshot/v2.1.0/install.sh | bash
 ~~~
 
-你也可以[下载发布版本](https://github.com/duongductrong/Snapzy/releases)。将 Snapzy.app 移到 /Applications（“应用程序”文件夹），启动后按提示授予“屏幕录制”权限。如果 macOS 要求，请重新启动 Snapzy。麦克风和摄像头权限仅在录制时使用对应输入源才需要。Snapzy 已签名并通过 Apple 公证。
+你也可以[下载发布版本](https://github.com/joeseesun/rockshot/releases)。将 Rockshot.app 移到 /Applications（“应用程序”文件夹），启动后按提示授予“屏幕录制”权限。如果 macOS 要求，请重新启动 Rockshot。麦克风和摄像头权限仅在录制时使用对应输入源才需要。Rockshot 已签名并通过 Apple 公证。
 
 <a id="uninstall"></a>
 
 ## 卸载
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joeseesun/Rockshot/master/uninstall.sh | bash
 ~~~
 
 卸载过程中，脚本会询问是否删除 Application Support 文件夹，其中可能包含临时截图和录屏文件。输入 n 即可保留该文件夹。如果只想重置权限而不卸载，请运行：
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-permissions.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joeseesun/Rockshot/master/reset-permissions.sh | bash
 ~~~
 
 <a id="quick-start"></a>
@@ -99,7 +99,7 @@ curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-p
 2. 在快速访问（Quick Access）卡片中复制、标注、编辑、拖拽或上传截图结果。
 3. 打开历史记录（History），查找并重新使用最近的截图、视频和 GIF。
 
-<a id="what-snapzy-can-do"></a>
+<a id="what-rockshot-can-do"></a>
 
 ## 功能一览
 
@@ -120,7 +120,7 @@ curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-p
   - 按文件名、类型或时间搜索截图、视频和 GIF，并在编辑器中重新打开。
 - **云端上传**
   - 从快速访问、标注（Annotate）、视频编辑器（Video Editor）或历史记录中手动上传到 AWS S3、Cloudflare R2、Google Drive 或 imgbb。imgbb 链接是公开的，任何人都能查看（仅限图片，最大 32 MB）。
-  - 文件直接上传到你选择的服务商。Snapzy 不会在截图后自动上传，也不会经由自己的服务器中转文件。
+  - 文件直接上传到你选择的服务商。Rockshot 不会在截图后自动上传，也不会经由自己的服务器中转文件。
 - **应用语言**：支持 macOS 原生的按应用设置语言，共 10 种语言：英语、越南语、简体中文、繁体中文、西班牙语、日语、韩语、俄语、法语和德语。
 
 <a id="shortcuts"></a>
@@ -152,7 +152,7 @@ curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-p
 
 在 **设置 → 自动化** 中用一个快捷键完成整个截图流程。内置：**快速复制**（选择区域，图像进入剪贴板，不显示 Quick Access 卡片）和 **云端分享**（选择区域，上传，公开链接进入剪贴板）。也可以用截图模式和步骤自行组合：复制图像、上传并复制链接（URL 或 Markdown）、显示 Quick Access、在 Annotate 中打开、通知。上传失败时，图像仍会被复制，并保留 Quick Access 卡片以便重试。
 
-自动化也可以从菜单栏、Quick Access 卡片或历史记录项、`snapzy://automation/run`、命令行和 Apple 快捷指令启动，还能对已有文件运行。先为该自动化开启 **允许 URL 协议、命令行和快捷指令**，例如 `snapzy automation run "Cloud Share"`。
+自动化也可以从菜单栏、Quick Access 卡片或历史记录项、`rockshot://automation/run`、命令行和 Apple 快捷指令启动，还能对已有文件运行。先为该自动化开启 **允许 URL 协议、命令行和快捷指令**，例如 `rockshot automation run "Cloud Share"`。
 
 <a id="quick-access-card-actions"></a>
 
@@ -175,16 +175,16 @@ curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-p
 
 ## 命令行工具
 
-`snapzy` 命令行工具位于 `/Applications/Snapzy.app/Contents/Helpers/snapzy`。在 **偏好设置 → 命令行** 中点击 **安装**，即可将其添加到 `PATH`。
+`rockshot` 命令行工具位于 `/Applications/Rockshot.app/Contents/Helpers/rockshot`。在 **偏好设置 → 命令行** 中点击 **安装**，即可将其添加到 `PATH`。
 
-访问权限按调用方应用分别授予。除 `snapzy status` 外，所有命令都需要调用方应用已获批准；批准后，该应用后续调用命令时不会再重复弹出提示。
+访问权限按调用方应用分别授予。除 `rockshot status` 外，所有命令都需要调用方应用已获批准；批准后，该应用后续调用命令时不会再重复弹出提示。
 
 ~~~bash
-snapzy list windows --app Safari
-snapzy capture window --app Safari --max-dimension 1568 -o shot.png
-snapzy capture area --rect 0,0,800,600 -o area.png
-snapzy record screen --duration 10 -o demo.mov
-snapzy measure window --app Safari --at 24,180 --box 0,0,800,60
+rockshot list windows --app Safari
+rockshot capture window --app Safari --max-dimension 1568 -o shot.png
+rockshot capture area --rect 0,0,800,600 -o area.png
+rockshot record screen --duration 10 -o demo.mov
+rockshot measure window --app Safari --at 24,180 --box 0,0,800,60
 ~~~
 
 参见 [CLI 参考文档](docs/CLI.md)。
@@ -193,38 +193,38 @@ snapzy measure window --app Safari --at 24,180 --box 0,0,800,60
 
 ## 自动化
 
-Snapzy 注册了 `snapzy://` URL Scheme，启动器和自动化工具（例如 [Raycast 扩展](https://www.raycast.com/chkzz/snapzy)、Alfred 或自定义脚本）可以借此触发截图操作。你可以在 **偏好设置 → 高级 → URL Scheme 集成** 中开启或关闭此功能。
+Rockshot 注册了 `rockshot://` URL Scheme，启动器和自动化工具（例如 [Raycast 扩展](https://www.raycast.com/chkzz/rockshot)、Alfred 或自定义脚本）可以借此触发截图操作。你可以在 **偏好设置 → 高级 → URL Scheme 集成** 中开启或关闭此功能。
 
 | 操作                 | URL                                |
 | -------------------- | ---------------------------------- |
-| 全屏截图             | `snapzy://capture/fullscreen`      |
-| 区域截屏             | `snapzy://capture/area`            |
-| 重复区域截图         | `snapzy://capture/repeat-area`     |
-| 延迟区域截图         | `snapzy://capture/delayed`         |
-| 应用窗口截屏         | `snapzy://capture/application`     |
-| 截取当前窗口         | `snapzy://capture/active-window`   |
-| 截图并标注           | `snapzy://capture/area-annotate`   |
-| 滚动截屏             | `snapzy://capture/scrolling`       |
-| 识别文字（OCR）      | `snapzy://capture/ocr`             |
-| 智能元素截取         | `snapzy://capture/smart-element`   |
-| 提取主体（抠图）     | `snapzy://capture/object-cutout`   |
-| 屏幕录制             | `snapzy://record/screen`           |
-| 应用窗口录屏         | `snapzy://record/application`      |
-| 打开标注             | `snapzy://open/annotate`           |
-| 拼图                 | `snapzy://open/combine`            |
-| 打开视频编辑器       | `snapzy://open/video-editor`       |
-| 打开云端上传窗口     | `snapzy://open/cloud-uploads`      |
-| 打开截图历史记录     | `snapzy://open/history`            |
-| 取色                 | `snapzy://tools/pick-color`        |
-| 测量屏幕             | `snapzy://tools/measure`           |
-| 显示快捷键列表       | `snapzy://show/shortcuts`          |
-| 打开偏好设置         | `snapzy://settings`                |
-| 打开偏好设置的指定标签页 | `snapzy://settings?tab=annotate` |
+| 全屏截图             | `rockshot://capture/fullscreen`      |
+| 区域截屏             | `rockshot://capture/area`            |
+| 重复区域截图         | `rockshot://capture/repeat-area`     |
+| 延迟区域截图         | `rockshot://capture/delayed`         |
+| 应用窗口截屏         | `rockshot://capture/application`     |
+| 截取当前窗口         | `rockshot://capture/active-window`   |
+| 截图并标注           | `rockshot://capture/area-annotate`   |
+| 滚动截屏             | `rockshot://capture/scrolling`       |
+| 识别文字（OCR）      | `rockshot://capture/ocr`             |
+| 智能元素截取         | `rockshot://capture/smart-element`   |
+| 提取主体（抠图）     | `rockshot://capture/object-cutout`   |
+| 屏幕录制             | `rockshot://record/screen`           |
+| 应用窗口录屏         | `rockshot://record/application`      |
+| 打开标注             | `rockshot://open/annotate`           |
+| 拼图                 | `rockshot://open/combine`            |
+| 打开视频编辑器       | `rockshot://open/video-editor`       |
+| 打开云端上传窗口     | `rockshot://open/cloud-uploads`      |
+| 打开截图历史记录     | `rockshot://open/history`            |
+| 取色                 | `rockshot://tools/pick-color`        |
+| 测量屏幕             | `rockshot://tools/measure`           |
+| 显示快捷键列表       | `rockshot://show/shortcuts`          |
+| 打开偏好设置         | `rockshot://settings`                |
+| 打开偏好设置的指定标签页 | `rockshot://settings?tab=annotate` |
 
-`snapzy://open/combine` 会打开图片选择器。自动化工具可通过重复传入 `file` 参数（两个或以上经过 URL 编码的本地路径）来跳过选择器：
+`rockshot://open/combine` 会打开图片选择器。自动化工具可通过重复传入 `file` 参数（两个或以上经过 URL 编码的本地路径）来跳过选择器：
 
 ~~~bash
-open 'snapzy://open/combine?file=/tmp/first.png&file=/tmp/second.png'
+open 'rockshot://open/combine?file=/tmp/first.png&file=/tmp/second.png'
 ~~~
 
 详情参见 [快捷键与 URL Scheme](docs/SHORTCUTS.md)。
@@ -233,11 +233,11 @@ open 'snapzy://open/combine?file=/tmp/first.png&file=/tmp/second.png'
 
 ## 安全与隐私
 
-Snapzy 不在沙盒中运行，而是以启动它的用户账户权限运行。它启用了 macOS 强化运行时（Hardened Runtime），使用 Developer ID 签名并通过 Apple 公证；库验证（Library Validation）保持开启，因此只能加载由 Snapzy 或 Apple 签名的代码。截图和录屏保存在本地，只有在你主动操作时才会上传到你自己的 AWS S3、Cloudflare R2 或 Google Drive。内置 OCR 使用 Apple Vision 在设备端完成；如果你配置了自定义的 OpenAI 兼容 OCR 接口，OCR 请求会包含截图图像并发送到该接口。Snapzy 不收集任何遥测数据。
+Rockshot 不在沙盒中运行，而是以启动它的用户账户权限运行。它启用了 macOS 强化运行时（Hardened Runtime），使用 Developer ID 签名并通过 Apple 公证；库验证（Library Validation）保持开启，因此只能加载由 Rockshot 或 Apple 签名的代码。截图和录屏保存在本地，只有在你主动操作时才会上传到你自己的 AWS S3、Cloudflare R2 或 Google Drive。内置 OCR 使用 Apple Vision 在设备端完成；如果你配置了自定义的 OpenAI 兼容 OCR 接口，OCR 请求会包含截图图像并发送到该接口。Rockshot 不收集任何遥测数据。
 
 云存储凭据、OAuth 令牌和自定义 OCR 的 API 密钥仅存储在 macOS 钥匙串中。可选的云存储凭据保护密码会经过 SHA-256 哈希处理，绝不会以明文保存。云存储凭据只能通过手动的、使用口令加密的导出/导入进行迁移，自定义 OCR 的 API 密钥不会包含在配置导出和凭据导出中。可移植的 TOML 配置文件只包含偏好设置，不包含敏感凭据、截图与上传历史、缓存、已批准的 CLI 调用方应用以及安全范围书签（security-scoped bookmark）。网络请求细节和完整安全策略请参见 [SECURITY.md](SECURITY.md)，可移植设置请参见 [配置指南](docs/CONFIGURATION.md)。
 
-如需报告安全漏洞，请通过 [GitHub Security Advisory](https://github.com/duongductrong/Snapzy/security/advisories/new) 提交，或私下联系维护者。报告方式详见 [SECURITY.md](SECURITY.md)。
+如需报告安全漏洞，请通过 [GitHub Security Advisory](https://github.com/joeseesun/rockshot/security/advisories/new) 提交，或私下联系维护者。报告方式详见 [SECURITY.md](SECURITY.md)。
 
 <a id="more-details"></a>
 
@@ -262,10 +262,10 @@ Snapzy 不在沙盒中运行，而是以启动它的用户账户权限运行。�
 
 ## 贡献者
 
-感谢所有为 Snapzy 做出贡献的人！
+感谢所有为 Rockshot 做出贡献的人！
 
-<a href="https://github.com/duongductrong/Snapzy/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=duongductrong/Snapzy" />
+<a href="https://github.com/joeseesun/rockshot/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=joeseesun/Rockshot" />
 </a>
 
 <a id="featured-on"></a>
@@ -273,19 +273,19 @@ Snapzy 不在沙盒中运行，而是以启动它的用户账户权限运行。�
 ## 推荐与收录
 
 <p>
-  <a href="https://www.producthunt.com/products/snapzy?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-snapzy" target="_blank" rel="noopener noreferrer"><img alt="Snapzy - Think CleanShot X, but open-source and developer-friendly | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1097629&amp;theme=light&amp;t=1773585048784"></a>
-  <a href="https://unikorn.vn/p/snapzy?ref=embed-snapzy" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/snapzy?theme=light" alt="Snapzy trên Unikorn.vn" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+  <a href="https://www.producthunt.com/products/rockshot?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-rockshot" target="_blank" rel="noopener noreferrer"><img alt="Rockshot - Think CleanShot X, but open-source and developer-friendly | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1097629&amp;theme=light&amp;t=1773585048784"></a>
+  <a href="https://unikorn.vn/p/rockshot?ref=embed-rockshot" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/rockshot?theme=light" alt="Rockshot trên Unikorn.vn" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
 
 <a id="star-history"></a>
 
 ## Star 历史
 
-<a href="https://www.star-history.com/?repos=duongductrong%2FSnapzy&type=date&logscale=&legend=top-left">
+<a href="https://www.star-history.com/?repos=joeseesun%2FRockshot&type=date&logscale=&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&theme=dark&logscale&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&logscale&legend=top-left" />
-   <img alt="Star 历史图表" src="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=joeseesun/Rockshot&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=joeseesun/Rockshot&type=date&logscale&legend=top-left" />
+   <img alt="Star 历史图表" src="https://api.star-history.com/image?repos=joeseesun/Rockshot&type=date&logscale&legend=top-left" />
  </picture>
 </a>
 
@@ -293,7 +293,7 @@ Snapzy 不在沙盒中运行，而是以启动它的用户账户权限运行。�
 
 ## 致谢
 
-Snapzy 的灵感来自 [CleanShot X](https://cleanshot.com/)，一款功能强大的 macOS 截图与录屏应用。
+Rockshot 的灵感来自 [CleanShot X](https://cleanshot.com/)，一款功能强大的 macOS 截图与录屏应用。
 
 <a id="license"></a>
 

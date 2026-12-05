@@ -44,8 +44,11 @@ jobs:
           mkdir -p build/swift-module-cache
           swift -module-cache-path build/swift-module-cache tools/localization/CatalogTool.swift verify
 
-      - name: Test SnapzyCLIKit package
-        run: swift test --package-path Packages/SnapzyCLIKit
+      - name: Lint architecture invariants
+        run: ./scripts/lint-architecture.sh
+
+      - name: Test RockshotCLIKit package
+        run: swift test --package-path Packages/RockshotCLIKit
 
   test:
     runs-on: macos-15
@@ -78,80 +81,80 @@ jobs:
           # malloc error; they remain covered by local CI.
           # The #690 tap regression tests that drive a real overlay session or spin the main
           # run loop across threads can hang the headless runner; they also run locally.
-          SNAPZY_CI_SKIP_TESTS: |
-            SnapzyTests/GoogleDriveTests
-            SnapzyTests/DatabaseManagerTests
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_pauseResumePreservesRemainingTime
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_cancelPreventsExpiration
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_persistsMode
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_resetToDefault
-            SnapzyTests/OCRRecognitionTests
-            SnapzyTests/CustomOCRModelStoreTests
-            SnapzyTests/OCRModelSelectionTests
-            SnapzyTests/PreferencesOCRModelSelectionTests
-            SnapzyTests/OCRKeychainStoreTests
-            SnapzyTests/RemoteOCRServiceTests
-            SnapzyTests/SmartElementCaptureControllerTests
-            SnapzyTests/SmartElementWindowOwnerResolverTests
-            SnapzyTests/SmartElementQueryServiceTests
-            SnapzyTests/ColorPickerSessionTests
-            SnapzyTests/ScreenRulerSessionTests
-            SnapzyTests/SandboxOffDataMigrationServiceTests
-            SnapzyTests/AppStatusBarControllerTests
-            SnapzyTests/RecordingAudioLevelMeterTests
-            SnapzyTests/RecordingToolbarInteractionTests/testRecordButton_dispatchesFromPaddedSurface
-            SnapzyTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_alreadyVisibleWindow_enablesBackgroundDragging
-            SnapzyTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_reportsAnnotateButtonCenterInHostingWindow
-            SnapzyTests/RecordingToolbarWindowTests/testAnnotationPopover_centersOnReportedAnnotateButton
-            SnapzyTests/S3MultipartUploaderTests/testMultipartUpload_abortsOnFailure
-            SnapzyTests/CaptureViewModelTests/testHiddenWindowSession_restore_postsSyntheticMouseMovedEvent
-            SnapzyTests/AnnotateCreationTests/testCanExtractTextRequiresNormalAnnotateSourceImage
-            SnapzyTests/AnnotateExportSaveTests/testCopyToClipboardRunsWithoutCrashing
-            SnapzyTests/AnnotateExportSaveTests/testSaveAsIsCoveredByManualInteractionOnly
-            SnapzyTests/AnnotateBackgroundRedactionTests/testApplyBackgroundCutoutStartsProcessingOnSupportedOS
-            SnapzyTests/AnnotateBackgroundRedactionTests/testAutoRedactSensitiveDataStartsScan
-            SnapzyTests/AnnotateMockupTests/testMockupExporterRenderProducesImageWithSourceImage
-            SnapzyTests/AnnotateTextSnappingTests/testDetectorReportsTextNearTheImageTopWithAHighY
-            SnapzyTests/AnnotateBlurCacheManagerTests/testGetCachedBlur_nonBlockingSchedulesRender
-            SnapzyTests/InlineAreaAnnotateSessionTests/testAnnotateWindowConsumesCopyAndDuplicateWhenNothingIsSelected
-            SnapzyTests/InlineAreaAnnotateSessionTests/testUpdateSelectionPublishesPointerLocation
-            SnapzyTests/InlineAreaAnnotateSessionTests/testEndSelectionClearsPointerLocation
-            SnapzyTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickPublishesPointerWithoutHoverEvents
-            SnapzyTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickFillsInStalledDrag
-            SnapzyTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickIsInertAfterSelectingPhase
-            SnapzyTests/AreaSelectionMultiMonitorReconciliationTests
-            SnapzyTests/AreaSelectionSessionLifecycleTests
-            SnapzyTests/AreaSelectionHoverPerformanceTests
-            SnapzyTests/AreaSelectionControllerTests
-            SnapzyTests/AreaSelectionModelsTests
-            SnapzyTests/AreaSelectionOverlayPassthroughStaleLocationTests
-            SnapzyTests/AreaSelectionLivePassthroughWindowDetectionTests
-            SnapzyTests/AreaSelectionOverlayMagnifierLayoutTests/testMagnifierZoom_worksWithEmptyBackdropsInitially
-            SnapzyTests/PersistedCombineSessionTests/testCaptureStitchSaveReopen_persistsStitchEverywhere
-            SnapzyTests/BackgroundCursorControlTests
-            SnapzyTests/LivePassthroughInputLogicTests
-            SnapzyTests/HotkeyUnregistrationTests
-            SnapzyTests/RecordingSessionShortcutGatingTests
-            SnapzyTests/RecordingSessionHotkeyRegistrationTests
-            SnapzyTests/SnapzyOnboardingStateTests/testStep2ScreenRecordingWorkflow
-            SnapzyTests/VideoEditorSessionStoreTests/testEditorHostingReplay_preservesFinalZoomAndSpeedValues
-            SnapzyTests/VideoEditorSessionStoreTests/testAIPanelOpen_withLeftSidebar_keepsWindowWidth
-            SnapzyTests/VideoEditorTimelineViewportTests
-            SnapzyTests/VideoEditorTimelineScrollCatcherTests
-            SnapzyTests/Issue690InputLockRegressionTests
-            SnapzyTests/CaptureEventTapControllerTests/testHandleTapEvent_tapDisabledByTimeout_staysDisabledAndEndsSession
-            SnapzyTests/CaptureEventTapControllerTests/testSessionDeadline_disablesTapOffMainThenEndsSession
-            SnapzyTests/CaptureEventTapControllerTests/testStaleSessionDeadline_doesNotEndNextSession
+          ROCKSHOT_CI_SKIP_TESTS: |
+            RockshotTests/GoogleDriveTests
+            RockshotTests/DatabaseManagerTests
+            RockshotTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_pauseResumePreservesRemainingTime
+            RockshotTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_cancelPreventsExpiration
+            RockshotTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_persistsMode
+            RockshotTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_resetToDefault
+            RockshotTests/OCRRecognitionTests
+            RockshotTests/CustomOCRModelStoreTests
+            RockshotTests/OCRModelSelectionTests
+            RockshotTests/PreferencesOCRModelSelectionTests
+            RockshotTests/OCRKeychainStoreTests
+            RockshotTests/RemoteOCRServiceTests
+            RockshotTests/SmartElementCaptureControllerTests
+            RockshotTests/SmartElementWindowOwnerResolverTests
+            RockshotTests/SmartElementQueryServiceTests
+            RockshotTests/ColorPickerSessionTests
+            RockshotTests/ScreenRulerSessionTests
+            RockshotTests/SandboxOffDataMigrationServiceTests
+            RockshotTests/AppStatusBarControllerTests
+            RockshotTests/RecordingAudioLevelMeterTests
+            RockshotTests/RecordingToolbarInteractionTests/testRecordButton_dispatchesFromPaddedSurface
+            RockshotTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_alreadyVisibleWindow_enablesBackgroundDragging
+            RockshotTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_reportsAnnotateButtonCenterInHostingWindow
+            RockshotTests/RecordingToolbarWindowTests/testAnnotationPopover_centersOnReportedAnnotateButton
+            RockshotTests/S3MultipartUploaderTests/testMultipartUpload_abortsOnFailure
+            RockshotTests/CaptureViewModelTests/testHiddenWindowSession_restore_postsSyntheticMouseMovedEvent
+            RockshotTests/AnnotateCreationTests/testCanExtractTextRequiresNormalAnnotateSourceImage
+            RockshotTests/AnnotateExportSaveTests/testCopyToClipboardRunsWithoutCrashing
+            RockshotTests/AnnotateExportSaveTests/testSaveAsIsCoveredByManualInteractionOnly
+            RockshotTests/AnnotateBackgroundRedactionTests/testApplyBackgroundCutoutStartsProcessingOnSupportedOS
+            RockshotTests/AnnotateBackgroundRedactionTests/testAutoRedactSensitiveDataStartsScan
+            RockshotTests/AnnotateMockupTests/testMockupExporterRenderProducesImageWithSourceImage
+            RockshotTests/AnnotateTextSnappingTests/testDetectorReportsTextNearTheImageTopWithAHighY
+            RockshotTests/AnnotateBlurCacheManagerTests/testGetCachedBlur_nonBlockingSchedulesRender
+            RockshotTests/InlineAreaAnnotateSessionTests/testAnnotateWindowConsumesCopyAndDuplicateWhenNothingIsSelected
+            RockshotTests/InlineAreaAnnotateSessionTests/testUpdateSelectionPublishesPointerLocation
+            RockshotTests/InlineAreaAnnotateSessionTests/testEndSelectionClearsPointerLocation
+            RockshotTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickPublishesPointerWithoutHoverEvents
+            RockshotTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickFillsInStalledDrag
+            RockshotTests/InlineAreaAnnotateSessionTests/testPointerTrackingTickIsInertAfterSelectingPhase
+            RockshotTests/AreaSelectionMultiMonitorReconciliationTests
+            RockshotTests/AreaSelectionSessionLifecycleTests
+            RockshotTests/AreaSelectionHoverPerformanceTests
+            RockshotTests/AreaSelectionControllerTests
+            RockshotTests/AreaSelectionModelsTests
+            RockshotTests/AreaSelectionOverlayPassthroughStaleLocationTests
+            RockshotTests/AreaSelectionLivePassthroughWindowDetectionTests
+            RockshotTests/AreaSelectionOverlayMagnifierLayoutTests/testMagnifierZoom_worksWithEmptyBackdropsInitially
+            RockshotTests/PersistedCombineSessionTests/testCaptureStitchSaveReopen_persistsStitchEverywhere
+            RockshotTests/BackgroundCursorControlTests
+            RockshotTests/LivePassthroughInputLogicTests
+            RockshotTests/HotkeyUnregistrationTests
+            RockshotTests/RecordingSessionShortcutGatingTests
+            RockshotTests/RecordingSessionHotkeyRegistrationTests
+            RockshotTests/RockshotOnboardingStateTests/testStep2ScreenRecordingWorkflow
+            RockshotTests/VideoEditorSessionStoreTests/testEditorHostingReplay_preservesFinalZoomAndSpeedValues
+            RockshotTests/VideoEditorSessionStoreTests/testAIPanelOpen_withLeftSidebar_keepsWindowWidth
+            RockshotTests/VideoEditorTimelineViewportTests
+            RockshotTests/VideoEditorTimelineScrollCatcherTests
+            RockshotTests/Issue690InputLockRegressionTests
+            RockshotTests/CaptureEventTapControllerTests/testHandleTapEvent_tapDisabledByTimeout_staysDisabledAndEndsSession
+            RockshotTests/CaptureEventTapControllerTests/testSessionDeadline_disablesTapOffMainThenEndsSession
+            RockshotTests/CaptureEventTapControllerTests/testStaleSessionDeadline_doesNotEndNextSession
         run: |
           set -euo pipefail
           mkdir -p build
           rm -rf build/ci-test.xcresult
           test_args=()
-          if [[ -n "${SNAPZY_CI_SKIP_TESTS:-}" ]]; then
-            skip_tests="${SNAPZY_CI_SKIP_TESTS//$'\n'/ }"
+          if [[ -n "${ROCKSHOT_CI_SKIP_TESTS:-}" ]]; then
+            skip_tests="${ROCKSHOT_CI_SKIP_TESTS//$'\n'/ }"
             skip_tests="${skip_tests//,/ }"
             skip_tests="${skip_tests//;/ }"
-            echo "Skipping XCTest identifiers from SNAPZY_CI_SKIP_TESTS:"
+            echo "Skipping XCTest identifiers from ROCKSHOT_CI_SKIP_TESTS:"
             for test_id in $skip_tests; do
               [[ -z "$test_id" ]] && continue
               echo "  - $test_id"
@@ -160,8 +163,8 @@ jobs:
           fi
 
           if ! xcodebuild \
-            -project Snapzy.xcodeproj \
-            -scheme Snapzy \
+            -project Rockshot.xcodeproj \
+            -scheme Rockshot \
             -destination 'platform=macOS' \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/ci-test.xcresult \
@@ -190,7 +193,7 @@ jobs:
         run: |
           mkdir -p build/crash-reports
           find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports \
-            \( -name 'Snapzy*' -o -name 'xctest*' \) -type f -mmin -60 \
+            \( -name 'Rockshot*' -o -name 'xctest*' \) -type f -mmin -60 \
             -exec cp {} build/crash-reports/ \; 2>/dev/null || true
           ls -la build/crash-reports
 
@@ -250,8 +253,8 @@ jobs:
           start=$(date +%s)
           set +e
           xcodebuild \
-            -project Snapzy.xcodeproj \
-            -scheme Snapzy \
+            -project Rockshot.xcodeproj \
+            -scheme Rockshot \
             -configuration Release \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
@@ -281,28 +284,28 @@ jobs:
 
       - name: Verify app bundle
         run: |
-          APP_PATH="build/DerivedData/Build/Products/Release/Snapzy.app"
+          APP_PATH="build/DerivedData/Build/Products/Release/Rockshot.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "::error::Snapzy.app not found at expected path"
+            echo "::error::Rockshot.app not found at expected path"
             exit 1
           fi
           echo "Build successful: $APP_PATH"
 
-          CLI_HELPER="$APP_PATH/Contents/Helpers/snapzy"
+          CLI_HELPER="$APP_PATH/Contents/Helpers/rockshot"
           if [ ! -x "$CLI_HELPER" ]; then
-            echo "::error::snapzy command line tool not embedded at $CLI_HELPER"
+            echo "::error::rockshot command line tool not embedded at $CLI_HELPER"
             exit 1
           fi
           # With no app running and --no-launch the CLI must fail cleanly (exit 5), not crash.
           set +e
-          SNAPZY_SOCKET="$RUNNER_TEMP/snapzy-ci.sock" "$CLI_HELPER" version --no-launch
+          ROCKSHOT_SOCKET="$RUNNER_TEMP/rockshot-ci.sock" "$CLI_HELPER" version --no-launch
           CLI_EXIT=$?
           set -e
           if [ "$CLI_EXIT" -ne 5 ]; then
-            echo "::error::snapzy version --no-launch exited $CLI_EXIT, expected 5"
+            echo "::error::rockshot version --no-launch exited $CLI_EXIT, expected 5"
             exit 1
           fi
-          echo "Embedded snapzy CLI verified"
+          echo "Embedded rockshot CLI verified"
 
       # Release-only crash class (#725): optimized builds call macOS 15+ Swift
       # runtime symbols without a fallback, so the app dies at launch on 13/14.
@@ -310,15 +313,15 @@ jobs:
       - name: Guard Swift runtime imports for deployment target
         run: |
           set -euo pipefail
-          bash scripts/check-runtime-weak-imports.sh build/DerivedData/Build/Products/Release/Snapzy.app
+          bash scripts/check-runtime-weak-imports.sh build/DerivedData/Build/Products/Release/Rockshot.app
 
       - name: Verify universal binaries
         if: env.BUILD_MODE == 'universal'
         run: |
           set -euo pipefail
-          APP_PATH="build/DerivedData/Build/Products/Release/Snapzy.app"
+          APP_PATH="build/DerivedData/Build/Products/Release/Rockshot.app"
           APP_EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist")
-          for bin in "$APP_PATH/Contents/MacOS/$APP_EXEC" "$APP_PATH/Contents/Helpers/snapzy"; do
+          for bin in "$APP_PATH/Contents/MacOS/$APP_EXEC" "$APP_PATH/Contents/Helpers/rockshot"; do
             archs=$(lipo -archs "$bin")
             echo "$bin: $archs"
             for want in x86_64 arm64; do

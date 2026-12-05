@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-REPO="${GITHUB_REPOSITORY:-duongductrong/Snapzy}"
-TARGET_FILE="Snapzy/Features/Preferences/Models/AboutContributor.swift"
+REPO="${GITHUB_REPOSITORY:-joeseesun/rockshot}"
+TARGET_FILE="Rockshot/Features/Preferences/Models/AboutContributor.swift"
 DRY_RUN=0
 
 if [[ "${1:-}" == "--dry-run" ]]; then
@@ -19,7 +19,7 @@ fi
 
 echo "Fetching contributors for $REPO..."
 
-RAW_CONTRIBUTORS=$(gh api "repos/${REPO}/contributors?per_page=100" --jq '.[] | select(.type != "Bot" and .login != "duongductrong" and .login != "github-actions[bot]") | {login: .login, contributions: .contributions}')
+RAW_CONTRIBUTORS=$(gh api "repos/${REPO}/contributors?per_page=100" --jq '.[] | select(.type != "Bot" and .login != "joeseesun" and .login != "github-actions[bot]") | {login: .login, contributions: .contributions}')
 
 if [[ -z "$RAW_CONTRIBUTORS" ]]; then
   echo "Error: No contributors found or API error." >&2
@@ -69,7 +69,7 @@ TMP_FILE=$(mktemp)
 cat << 'HEADER_EOF' > "$TMP_FILE"
 //
 //  AboutContributor.swift
-//  Snapzy
+//  Rockshot
 //
 //  Static metadata for contributors displayed in About preferences.
 //

@@ -1,22 +1,22 @@
 # Preferences
 
-Reference for the Settings window: tab structure, every section, and how preferences are stored. Verified against `Snapzy/Features/Preferences/` at HEAD (`v2.3.0-beta.15`).
+Reference for the Settings window: tab structure, every section, and how preferences are stored. Verified against `Rockshot/Features/Preferences/` at HEAD (`v2.3.0-beta.15`).
 
 ## Root
 
-- `PreferencesView` (`Snapzy/Features/Preferences/PreferencesView.swift`) — SwiftUI `NavigationSplitView` sidebar layout, resizable (default 800×620, min 700×520), 12 categories.
+- `PreferencesView` (`Rockshot/Features/Preferences/PreferencesView.swift`) — SwiftUI `NavigationSplitView` sidebar layout, resizable (default 800×620, min 700×520), 12 categories.
 - `PreferencesSidebarView` (`Components/PreferencesSidebarView.swift`) — custom sidebar (not a `List`), top to bottom:
   - capsule search field (⌘F focuses, Esc clears, Return opens first hit; matches localized title + `PreferencesTab.searchKeywords`);
-  - `PreferencesSidebarProfileHeader` — System Settings account-row style: app icon, "Snapzy", version · channel dot. Click opens About (also listed as the last row); context menu = Check for Updates + Stable/Beta channel;
+  - `PreferencesSidebarProfileHeader` — System Settings account-row style: app icon, "Rockshot", version · channel dot. Click opens About (also listed as the last row); context menu = Check for Updates + Stable/Beta channel;
   - `PreferencesTab.groups` as rows (General, Capture, Quick Access, Shortcuts first). ↑/↓ moves through `PreferencesTab.sidebarOrder`.
 - Sidebar icons (`PreferencesSidebarIcon`) — one fixed look for every page: graphite squircle (white 0.29→0.21, 0.5pt hairline, 1pt drop shadow) with a bold rounded white SF Symbol glyph. Deliberately ignores the macOS 26 icon style (Default/Dark/Clear/Tinted) so the sidebar stays uniform. About/profile use `NSApp.applicationIconImage`.
 - `SettingRow` (`Components/PreferencesSettingRow.swift`) — compact single-line row: title + ⓘ hint carrying the description (`descriptionStyle: .hint`, default). Rows whose description is live state (save location, storage size, sync status, cloud config values, CLI tool state, auto-close, language relaunch hint) pass `.subtitle` to keep it visible.
-- `PreferencesWindowController` (`Snapzy/Features/Preferences/PreferencesWindowController.swift`) — Dedicated `NSWindowController` directly managing window lifecycle, activation policy transitions (`.regular` ↔ `.accessory`), fullSizeContentView, and titlebar transparency.
-- Selection driven by `PreferencesNavigationState.shared.selectedTab` (`Models/PreferencesNavigationState.swift`, `PreferencesTab` enum) — supports back/forward history stacks (`⌘[` and `⌘]`), last-visited tab persistence, and programmatical routing from menu bar, deep links (`snapzy://settings?tab=`, see [SHORTCUTS.md](SHORTCUTS.md)), and the shortcut overlay.
+- `PreferencesWindowController` (`Rockshot/Features/Preferences/PreferencesWindowController.swift`) — Dedicated `NSWindowController` directly managing window lifecycle, activation policy transitions (`.regular` ↔ `.accessory`), fullSizeContentView, and titlebar transparency.
+- Selection driven by `PreferencesNavigationState.shared.selectedTab` (`Models/PreferencesNavigationState.swift`, `PreferencesTab` enum) — supports back/forward history stacks (`⌘[` and `⌘]`), last-visited tab persistence, and programmatical routing from menu bar, deep links (`rockshot://settings?tab=`, see [SHORTCUTS.md](SHORTCUTS.md)), and the shortcut overlay.
 
 ## Storage pattern
 
-- Simple prefs: `@AppStorage(PreferencesKeys.*)` directly in views; keys centralized in `Snapzy/Features/Preferences/Models/PreferencesKeys.swift`.
+- Simple prefs: `@AppStorage(PreferencesKeys.*)` directly in views; keys centralized in `Rockshot/Features/Preferences/Models/PreferencesKeys.swift`.
 - Complex structured prefs: `PreferencesManager.shared` (`PreferencesManager.swift`) behind the `PreferencesProviding` protocol (`PreferencesProviding.swift`) for DI.
 - TOML export/import covers most prefs — see [CONFIGURATION.md](CONFIGURATION.md).
 
@@ -32,8 +32,8 @@ Reference for the Settings window: tab structure, every section, and how prefere
 
 ### Menu Bar (`PreferencesMenuBarSettingsView.swift`)
 
-- **Menu Bar Icon**: label-less tile picker for the status item icon — bundled default, built-in SF Symbol alternates (`camera.viewfinder`, `camera.fill`, `scissors`, `photo.on.rectangle`), or a custom PNG. The custom slot is a dashed "+" add tile: click opens an `NSOpenPanel`, or drop a PNG onto it; the file is validated, copied to `Application Support/Snapzy/MenuBarIcon/custom.png`, alpha-bounds normalized, and rendered as a monochrome template. Replace/Remove controls appear while custom is selected. Backed by `MenuBarIconStyle` + `MenuBarIconRenderer` (`menuBar.iconStyle`).
-- **Capture / Recording / Tools**: per-item visibility toggles and drag-to-reorder within each section, backed by `MenuBarCustomizationStore` (`menuBar.itemOrder`, `menuBar.hiddenItems`). Hidden features remain available via keyboard shortcuts and the `snapzy://` URL scheme; group order and separators are fixed (separators render only between non-empty groups).
+- **Menu Bar Icon**: label-less tile picker for the status item icon — bundled default, built-in SF Symbol alternates (`camera.viewfinder`, `camera.fill`, `scissors`, `photo.on.rectangle`), or a custom PNG. The custom slot is a dashed "+" add tile: click opens an `NSOpenPanel`, or drop a PNG onto it; the file is validated, copied to `Application Support/Rockshot/MenuBarIcon/custom.png`, alpha-bounds normalized, and rendered as a monochrome template. Replace/Remove controls appear while custom is selected. Backed by `MenuBarIconStyle` + `MenuBarIconRenderer` (`menuBar.iconStyle`).
+- **Capture / Recording / Tools**: per-item visibility toggles and drag-to-reorder within each section, backed by `MenuBarCustomizationStore` (`menuBar.itemOrder`, `menuBar.hiddenItems`). Hidden features remain available via keyboard shortcuts and the `rockshot://` URL scheme; group order and separators are fixed (separators render only between non-empty groups).
 - **App**: Check for Updates visibility toggle (fixed position; Preferences and Quit are pinned and not customizable).
 - **Reset to Defaults** restores order, visibility, and the bundled icon.
 
@@ -42,7 +42,7 @@ Reference for the Settings window: tab structure, every section, and how prefere
 Segmented into four panes (`CaptureSettingsPane`): General / Screenshot / Recording / OCR.
 
 - **General pane**:
-  - App Windows: Include Snapzy windows in screenshots (`screenshot.includeOwnApp`) / in recordings (`recording.includeOwnApp`). Either one also makes Quick Access and toasts visible to third-party screen recorders and meeting shares. Capture chrome (selection overlay, HUDs, recording toolbar) is always visible to recorders and never in Snapzy screenshots, independent of these prefs.
+  - App Windows: Include Rockshot windows in screenshots (`screenshot.includeOwnApp`) / in recordings (`recording.includeOwnApp`). Either one also makes Quick Access and toasts visible to third-party screen recorders and meeting shares. Capture chrome (selection overlay, HUDs, recording toolbar) is always visible to recorders and never in Rockshot screenshots, independent of these prefs.
   - Desktop: Hide Desktop Icons (`hideDesktopIcons`), Hide Desktop Widgets (`hideDesktopWidgets`).
   - Overlay: Show Selection Area Overlay (`screenshot.showSelectionAreaOverlay`) — in live passthrough sessions the dim appears from capture start when this is on (already-visible hover UI stays alive but looks dimmed until the drag cutout).
   - Magnifier: Show Magnifier by Default (`screenshot.showMagnifierByDefault`), Reverse Magnifier Zoom Direction (`screenshot.reverseMagnifierZoomDirection`), Show Color Picker Panel (`screenshot.showMagnifierColorPanel`, default on; independent of Show Magnifier by Default, so it also applies to a magnifier opened with ⌘+scroll), Magnifier Size (`screenshot.magnifierSize`: `small` / `medium` / `large`, default `medium`).
@@ -63,7 +63,7 @@ Segmented into four panes (`CaptureSettingsPane`): General / Screenshot / Record
 - **OCR pane**:
   - OCR Model: active recognition provider (`PreferencesOCRModelListView` + `Models/PreferencesOCRModelListViewModel`; selection persisted in `ocr.selectedModel` as `builtin` | `custom:<uuid>`).
     - Built-in OCR is Apple Vision (default, always available).
-    - Add Custom Model opens `PreferencesCustomOCRModelSheet` (name, base URL, model identifier, optional prompt, optional API key stored in the macOS Keychain — service `com.trongduong.snapzy.ocr`; Test Connection; edit/rename/test/remove; metadata JSON in `ocr.customModels`).
+    - Add Custom Model opens `PreferencesCustomOCRModelSheet` (name, base URL, model identifier, optional prompt, optional API key stored in the macOS Keychain — service `ai.qiaomu.rockshot.ocr`; Test Connection; edit/rename/test/remove; metadata JSON in `ocr.customModels`).
     - A removed or unavailable custom endpoint falls back to Built-in OCR (`OCRModelResolver`). Legacy downloadable selections are treated as Built-in OCR.
   - Notifications: OCR Notifications (`ocr.successNotificationEnabled`, default on — posts a native macOS notification with a preview of the recognized text; falls back to an in-app toast when notifications are unavailable). When the toggle is on, an inline row surfaces the macOS-level permission only when it would block delivery: `notDetermined` shows an "Allow" button that triggers the system prompt in place, `denied` shows an orange hint plus "Open Settings". A granted (or unavailable) state renders nothing, so a healthy setup stays uncluttered. The row refreshes on `NSApplication.didBecomeActiveNotification`, so returning from System Settings updates it.
   - Text Actions: Link Detection (`ocr.linkDetectionEnabled`).
@@ -83,11 +83,11 @@ Segmented into four panes (`CaptureSettingsPane`): General / Screenshot / Record
 
 ### Translate
 
-Sidebar tab after AI (`PreferencesTab.translate`, `TranslateSettingsView` in `PreferencesTranslateSettingsView.swift`; deep link `snapzy://settings/translate`, aliases `translation`, `translations`). Hero, then Language and Translation engine sections, then the Auto Translate note. Translation errors' Open Settings (Snip to Translate card, Annotate Auto Translate) land here. Translate to (`translate.targetLanguage`, empty = "Ask on first use") and Translation engine (`translate.selectedEngine`: `builtin` = Apple Translation, `cli:<kind>` = an agent CLI from Settings › AI, or `custom:<uuid>` = a custom endpoint from the OCR Model list), shown as a gallery of Liquid Glass tiles grouped On this Mac / Agent CLIs / Custom endpoints (CLI tiles show version · model, dimmed when not installed). On macOS 13/14 the Apple tile reads "Needs macOS 15" and a hint explains how to translate with a custom endpoint; choosing an endpoint shows that text is sent to it. A CLI tile's gear opens a glass detail card under the CLI row: path/version, **AI Settings…**, Translation model (`translate.cli.<kind>.model`; "Same as AI settings (…)" = empty, catalog models, Custom…) with a "Translation only" badge when overridden, privacy note, and **Try It** (translates a sample sentence into the target language and shows the reply time). Exported/imported under `[capture.translate]` (`target_language`, `selected_engine`). Tiles: resting = faint glass + hairline; selected = denser glass (`liquidGlassChrome` active), top-left specular rim with a faint accent hairline and a small accent check seal (no accent fill, no shadow). CLI settings open from the tile's gear, under the CLI row. Custom endpoints group links to Capture › OCR (**Manage Endpoints…**, dashed Add tile when empty).
+Sidebar tab after AI (`PreferencesTab.translate`, `TranslateSettingsView` in `PreferencesTranslateSettingsView.swift`; deep link `rockshot://settings/translate`, aliases `translation`, `translations`). Hero, then Language and Translation engine sections, then the Auto Translate note. Translation errors' Open Settings (Snip to Translate card, Annotate Auto Translate) land here. Translate to (`translate.targetLanguage`, empty = "Ask on first use") and Translation engine (`translate.selectedEngine`: `builtin` = Apple Translation, `cli:<kind>` = an agent CLI from Settings › AI, or `custom:<uuid>` = a custom endpoint from the OCR Model list), shown as a gallery of Liquid Glass tiles grouped On this Mac / Agent CLIs / Custom endpoints (CLI tiles show version · model, dimmed when not installed). On macOS 13/14 the Apple tile reads "Needs macOS 15" and a hint explains how to translate with a custom endpoint; choosing an endpoint shows that text is sent to it. A CLI tile's gear opens a glass detail card under the CLI row: path/version, **AI Settings…**, Translation model (`translate.cli.<kind>.model`; "Same as AI settings (…)" = empty, catalog models, Custom…) with a "Translation only" badge when overridden, privacy note, and **Try It** (translates a sample sentence into the target language and shows the reply time). Exported/imported under `[capture.translate]` (`target_language`, `selected_engine`). Tiles: resting = faint glass + hairline; selected = denser glass (`liquidGlassChrome` active), top-left specular rim with a faint accent hairline and a small accent check seal (no accent fill, no shadow). CLI settings open from the tile's gear, under the CLI row. Custom endpoints group links to Capture › OCR (**Manage Endpoints…**, dashed Add tile when empty).
 
 ### AI (`PreferencesAISettingsView.swift`)
 
-Sidebar tab after Annotate (deep link `snapzy://settings/ai`, aliases `ask`, `ask-ai`). Settings for Annotate's AI prompt (Ask): provider picker (`annotateAgent.provider`: Automatic / Apple Intelligence / custom endpoints / Claude Code, Codex, OpenCode) with a warning when the pick can't run; Apple Intelligence status + Open System Settings; custom endpoints (shared OCR/Translate list) with Tools/Vision badges and **Test** (`AnnotateAgentEndpointProbe`), Manage Endpoints… → Capture › OCR; agent CLIs with version/path, **Refresh**, per-CLI model (`annotateAgent.cli.<kind>.model`) and location (`annotateAgent.cli.<kind>.path`); Privacy: Send screenshot image (`annotateAgent.sendImage`, default on), Agent CLI time limit (`annotateAgent.cliTimeout`, default 180 s), Sending permissions (`annotateAgent.consentedProviders`) Reset. See [AI.md](AI.md).
+Sidebar tab after Annotate (deep link `rockshot://settings/ai`, aliases `ask`, `ask-ai`). Settings for Annotate's AI prompt (Ask): provider picker (`annotateAgent.provider`: Automatic / Apple Intelligence / custom endpoints / Claude Code, Codex, OpenCode) with a warning when the pick can't run; Apple Intelligence status + Open System Settings; custom endpoints (shared OCR/Translate list) with Tools/Vision badges and **Test** (`AnnotateAgentEndpointProbe`), Manage Endpoints… → Capture › OCR; agent CLIs with version/path, **Refresh**, per-CLI model (`annotateAgent.cli.<kind>.model`) and location (`annotateAgent.cli.<kind>.path`); Privacy: Send screenshot image (`annotateAgent.sendImage`, default on), Agent CLI time limit (`annotateAgent.cliTimeout`, default 180 s), Sending permissions (`annotateAgent.consentedProviders`) Reset. See [AI.md](AI.md).
 
 ### Quick Access (`PreferencesQuickAccessSettingsView.swift`)
 
@@ -135,14 +135,14 @@ Provider configuration, credentials, expiration, usage stats, and the Cloud Uplo
 
 ### Command Line (`PreferencesCommandLineSettingsView.swift`)
 
-Sidebar tab between Permissions and Advanced (deep link `snapzy://settings/command-line`, alias `cli`). Command line access toggle (`cliEnabled`, default on — `CLIServer` starts/stops as it changes); `snapzy` command install/uninstall at `/usr/local/bin/snapzy` (Debug builds: `/usr/local/bin/snapzy-debug`) via `CLIToolInstaller` (shows Homebrew-managed and other-copy links, refuses DMG/AppTranslocation launches); Allowed apps list from `CLIAuthorizationStore` (`cliApprovedCallers`, JSON in UserDefaults, never exported) with per-app Remove and Remove All — see [CLI.md](CLI.md).
+Sidebar tab between Permissions and Advanced (deep link `rockshot://settings/command-line`, alias `cli`). Command line access toggle (`cliEnabled`, default on — `CLIServer` starts/stops as it changes); `rockshot` command install/uninstall at `/usr/local/bin/rockshot` (Debug builds: `/usr/local/bin/rockshot-debug`) via `CLIToolInstaller` (shows Homebrew-managed and other-copy links, refuses DMG/AppTranslocation launches); Allowed apps list from `CLIAuthorizationStore` (`cliApprovedCallers`, JSON in UserDefaults, never exported) with per-app Remove and Remove All — see [CLI.md](CLI.md).
 
 ### Advanced (`PreferencesAdvancedSettingsView.swift`)
 
-- **Backup**: TOML Import / Export / Restore Defaults (`SnapzyConfiguration*` services).
-- **Configuration File**: grant access to `~/.config/snapzy`, Sync Now, Open Config, status/issues — see [CONFIGURATION.md](CONFIGURATION.md).
+- **Backup**: TOML Import / Export / Restore Defaults (`RockshotConfiguration*` services).
+- **Configuration File**: grant access to `~/.config/rockshot`, Sync Now, Open Config, status/issues — see [CONFIGURATION.md](CONFIGURATION.md).
 - **Integration**: URL Scheme toggle (`urlSchemeEnabled`).
-- **Diagnostics**: enable toggle (`diagnostics.enabled`), retention days (`diagnostics.retentionDays`, default 3, range 1–30 via `LogCleanupScheduler`), Open Folder (`~/Library/Logs/Snapzy`) — see [UPDATES.md](UPDATES.md).
+- **Diagnostics**: enable toggle (`diagnostics.enabled`), retention days (`diagnostics.retentionDays`, default 3, range 1–30 via `LogCleanupScheduler`), Open Folder (`~/Library/Logs/Rockshot`) — see [UPDATES.md](UPDATES.md).
 
 ### About (`PreferencesAboutSettingsView.swift`)
 

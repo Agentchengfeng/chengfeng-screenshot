@@ -1,7 +1,7 @@
 #!/bin/bash
 # lint-corner-radius.sh - Flag hard-coded corner radii that bypass the `Radius` design scale.
 #
-# The scale lives in Snapzy/Shared/Styles/RadiusTokens.swift and is documented in
+# The scale lives in Rockshot/Shared/Styles/RadiusTokens.swift and is documented in
 # docs/LIQUID_GLASS.md §4b. A literal radius is how the app drifted into three parallel ramps and
 # a 32pt button with a 6pt corner; this check keeps new ones from landing.
 #
@@ -23,7 +23,7 @@ STAGED_ONLY=0
 if [[ $STAGED_ONLY -eq 1 ]]; then
   FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.swift$' || true)
 else
-  FILES=$(find Snapzy -name '*.swift' | sort)
+  FILES=$(find Rockshot -name '*.swift' | sort)
 fi
 
 [[ -z "$FILES" ]] && exit 0
@@ -37,7 +37,7 @@ PATTERN='(cornerRadius: *[0-9]|\.cornerRadius\( *[0-9])'
 #   RadiusTokens.swift  — defines the scale.
 #   Onboarding/Mockups  — miniature fake replicas of app windows, drawn at illustration scale.
 #   Services/           — render pipelines that rasterise user content at export resolution.
-EXEMPT='Snapzy/Shared/Styles/RadiusTokens.swift|Onboarding/Mockups/|/Services/'
+EXEMPT='Rockshot/Shared/Styles/RadiusTokens.swift|Onboarding/Mockups/|/Services/'
 
 # Line-level opt-out for a deliberate one-off, e.g. matching a real macOS window radius:
 #   .cornerRadius(10) // radius-lint:allow — matches the live NSWindow corner
@@ -67,7 +67,7 @@ echo "corner-radius: $VIOLATIONS hard-coded radius/radii bypassing the \`Radius\
 echo
 echo "$REPORT"
 cat <<'EOF'
-Use the scale instead (Snapzy/Shared/Styles/RadiusTokens.swift, docs/LIQUID_GLASS.md §4b):
+Use the scale instead (Rockshot/Shared/Styles/RadiusTokens.swift, docs/LIQUID_GLASS.md §4b):
 
   Interactive control  →  Radius.controlRect(forHeight: <the control's height>)
                           Radius.control(forHeight: <height>)   // bare CGFloat

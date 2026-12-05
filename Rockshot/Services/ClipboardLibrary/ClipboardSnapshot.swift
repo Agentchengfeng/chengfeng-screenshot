@@ -1,0 +1,151 @@
+//
+//  ClipboardSnapshot.swift
+//  Rockshot
+//
+//  [INPUT]: AppKit 的 NSPasteboard / NSWorkspace；CryptoKit 的 SHA256
+//  [OUTPUT]: ClipboardSnapshot（一次剪贴的全部表示）与 ClipboardSnapshotReader
+//  [POS]: ClipboardLibrary 服务的读取层。ClipboardMonitor 在 changeCount 变化后调用 reader，
+//         把快照交给 ClipLibraryStore。快照保留每个 item 的每种表示，保证再次复制保真。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+//
+
+import AppKit
+import CryptoKit
+import UniformTypeIdentifiers
+
+// ============================================================
+// MARK: - Snapshot
+// ============================================================
+
+/// 一种表示：pasteboard 类型标识 + 原始字节。
+struct ClipRepresentation: Equatable {
+  let type: String
+  let data: Data
+}
+
+/// 一次剪贴的完整内容。`items` 对应 NSPasteboard 的多个 item（例如多选文件）。
+struct ClipboardSnapshot {
+  var items: [[ClipRepresentation]]
+  var plainText: String?
+  var fileURLs: [URL]
+  var hasImageData: Bool
+  var hasRichText: Bool
+  var imageSize: CGSize?
+  var sourceAppBundleID: String?
+  var sourceAppName: String?
+
+  var totalBytes: Int64 {
+    Int64(items.reduce(0) { $0 + $1.reduce(0) { $0 + $1.data.count } })
+  }
+
+  /// 对类型与字节一起做哈希：同样的文字从不同 App 复制会去重为一条。
+  var contentHash: String {
+    var hasher = SHA256()
+    for item in items {
+      for rep in item.sorted(by: { $0.type < $1.type }) where ClipboardSnapshotReader.hashRelevant(rep.type) {
+        hasher.update(data: Data(rep.type.utf8))
+        hasher.update(data: rep.data)
+      }
+    }
+    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+  }
+}
+
+// ============================================================
+// MARK: - Reader
+// ============================================================
+
+@MainActor
+enum ClipboardSnapshotReader {
+  /// 单个表示超过此大小就丢弃（但文字、文件 URL 永远保留）。
+  static let maxRepresentationBytes = 32 * 1024 * 1024
+  /// 一次剪贴的总上限；超出时只保留核心表示。
+  static let maxSnapshotBytes = 64 * 1024 * 1024
+
+  static let imageTypes: Set<String> = [
+    NSPasteboard.PasteboardType.png.rawValue,
+    NSPasteboard.PasteboardType.tiff.rawValue,
+    UTType.jpeg.identifier, UTType.heic.identifier, UTType.webP.identifier, UTType.gif.identifier,
+  ]
+
+  static let richTextTypes: Set<String> = [
+    NSPasteboard.PasteboardType.rtf.rawValue,
+    NSPasteboard.PasteboardType.rtfd.rawValue,
+    NSPasteboard.PasteboardType.html.rawValue,
+  ]
+
+  /// 保留优先级最高的类型：超限时只剩它们。
+  static let essentialTypes: Set<String> = [
+    NSPasteboard.PasteboardType.string.rawValue,
+    NSPasteboard.PasteboardType.fileURL.rawValue,
+    NSPasteboard.PasteboardType.png.rawValue,
+    NSPasteboard.PasteboardType.URL.rawValue,
+  ]
+
+  /// 读不得的类型：文件承诺会阻塞读取方，动态类型无法回写。
+  private static func isSkippable(_ type: String) -> Bool {
+    type.hasPrefix("dyn.")
+      || type.hasPrefix("com.apple.pasteboard.promised")
+      || type == "com.apple.NSFilePromiseItemMetaData"
+      || type == "NSPromiseContentsPboardType"
+  }
+
+  /// 不参与去重哈希的类型：来源标记每次都不同。
+  static func hashRelevant(_ type: String) -> Bool {
+    !type.hasPrefix("com.apple.") || type == NSPasteboard.PasteboardType.fileURL.rawValue
+      || imageTypes.contains(type)
+  }
+
+  static func read(
+    from pasteboard: NSPasteboard,
+    sourceApp: NSRunningApplication?
+  ) -> ClipboardSnapshot? {
+    guard let pasteboardItems = pasteboard.pasteboardItems, !pasteboardItems.isEmpty else { return nil }
+
+    var items: [[ClipRepresentation]] = []
+    var total = 0
+    for pbItem in pasteboardItems {
+      var reps: [ClipRepresentation] = []
+      for type in pbItem.types where !isSkippable(type.rawValue) {
+        guard let data = pbItem.data(forType: type) else { continue }
+        let essential = essentialTypes.contains(type.rawValue)
+        if !essential, data.count > maxRepresentationBytes { continue }
+        reps.append(ClipRepresentation(type: type.rawValue, data: data))
+        total += data.count
+      }
+      if !reps.isEmpty { items.append(reps) }
+    }
+    guard !items.isEmpty else { return nil }
+
+    if total > maxSnapshotBytes {
+      items = items.map { $0.filter { essentialTypes.contains($0.type) } }.filter { !$0.isEmpty }
+      guard !items.isEmpty else { return nil }
+    }
+
+    let allTypes = Set(items.flatMap { $0.map(\.type) })
+    let fileURLs = (pasteboard.readObjects(
+      forClasses: [NSURL.self],
+      options: [.urlReadingFileURLsOnly: true]
+    ) as? [URL]) ?? []
+    let plainText = pasteboard.string(forType: .string)
+    let hasImageData = !allTypes.isDisjoint(with: imageTypes)
+
+    var imageSize: CGSize?
+    if hasImageData, fileURLs.isEmpty,
+       let rep = items.first?.first(where: { imageTypes.contains($0.type) }),
+       let image = NSBitmapImageRep(data: rep.data) {
+      imageSize = CGSize(width: image.pixelsWide, height: image.pixelsHigh)
+    }
+
+    return ClipboardSnapshot(
+      items: items,
+      plainText: plainText,
+      fileURLs: fileURLs,
+      hasImageData: hasImageData,
+      hasRichText: !allTypes.isDisjoint(with: richTextTypes),
+      imageSize: imageSize,
+      sourceAppBundleID: sourceApp?.bundleIdentifier,
+      sourceAppName: sourceApp?.localizedName
+    )
+  }
+}

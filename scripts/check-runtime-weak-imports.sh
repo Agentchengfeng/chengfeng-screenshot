@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Fails when a built Snapzy binary imports Swift runtime entry points that do
+# Fails when a built Rockshot binary imports Swift runtime entry points that do
 # not exist on the deployment target (macOS 13) and that optimized builds call
 # without a NULL check. On older macOS the weak import resolves to NULL and the
 # app jumps to address 0 (see issue #725).
 #
-# Usage: scripts/check-runtime-weak-imports.sh <path/to/Snapzy.app | Mach-O> [...]
+# Usage: scripts/check-runtime-weak-imports.sh <path/to/Rockshot.app | Mach-O> [...]
 #
 # swift_getExtendedFunctionTypeMetadata is emitted for async closure types that
 # are `nonisolated(nonsending)` (default under Approachable Concurrency) when
@@ -20,7 +20,7 @@ FORBIDDEN_SYMBOLS=(
 )
 
 if [ "$#" -eq 0 ]; then
-  echo "usage: $0 <Snapzy.app | binary> [...]" >&2
+  echo "usage: $0 <Rockshot.app | binary> [...]" >&2
   exit 2
 fi
 

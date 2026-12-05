@@ -17,16 +17,16 @@ def main() -> None:
         raise SystemExit("Usage: assemble-probe.py REPO_ROOT")
     root = pathlib.Path(sys.argv[1]).resolve()
     paths = [
-        "Snapzy/Features/VideoEditor/Models/VideoEditorAutoFocusSettings.swift",
-        "Snapzy/Features/VideoEditor/Models/VideoEditorZoomSegment.swift",
-        "Snapzy/Features/VideoEditor/Services/VideoEditorZoomCalculator.swift",
-        "Snapzy/Features/VideoEditor/Models/VideoEditorTimelineClip.swift",
-        "Snapzy/Features/VideoEditor/Models/VideoEditorSpeedSegment.swift",
-        "Snapzy/Features/VideoEditor/Services/VideoEditorTimelineTimeMap.swift",
-        "Snapzy/Services/Diagnostics/PerformanceSignpost.swift",
-        "Snapzy/Features/VideoEditor/Services/VideoEditorAutoFocusEngine.swift",
+        "Rockshot/Features/VideoEditor/Models/VideoEditorAutoFocusSettings.swift",
+        "Rockshot/Features/VideoEditor/Models/VideoEditorZoomSegment.swift",
+        "Rockshot/Features/VideoEditor/Services/VideoEditorZoomCalculator.swift",
+        "Rockshot/Features/VideoEditor/Models/VideoEditorTimelineClip.swift",
+        "Rockshot/Features/VideoEditor/Models/VideoEditorSpeedSegment.swift",
+        "Rockshot/Features/VideoEditor/Services/VideoEditorTimelineTimeMap.swift",
+        "Rockshot/Services/Diagnostics/PerformanceSignpost.swift",
+        "Rockshot/Features/VideoEditor/Services/VideoEditorAutoFocusEngine.swift",
     ]
-    metadata_path = "Snapzy/Services/Capture/RecordingMetadata.swift"
+    metadata_path = "Rockshot/Services/Capture/RecordingMetadata.swift"
     metadata = (root / metadata_path).read_text()
     marker = "@MainActor\nenum RecordingMetadataStore"
     if metadata.count(marker) != 1:

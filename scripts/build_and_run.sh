@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
+# [POS]: 已停用的旧入口。Rockshot 只用一个真实 app 开发与测试，不再构建或启动 "Rockshot Debug"。
+#        任何调用都转给 scripts/install_local.sh（Release 签名版，替换 /Applications/Rockshot.app 并重启）。
+# [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
 
-APP_NAME="Snapzy"
-DEBUG_BUNDLE_NAME="Snapzy Debug"
-SCHEME="Snapzy"
-PROJECT="Snapzy.xcodeproj"
-LOG_SUBSYSTEM="${LOG_SUBSYSTEM:-Snapzy}"
+echo "build_and_run.sh 已停用：不再启动 Rockshot Debug，改为安装并重启 /Applications/Rockshot.app" >&2
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install_local.sh"
+
+APP_NAME="Rockshot"
+DEBUG_BUNDLE_NAME="Rockshot Debug"
+SCHEME="Rockshot"
+PROJECT="Rockshot.xcodeproj"
+LOG_SUBSYSTEM="${LOG_SUBSYSTEM:-Rockshot}"
 
 MODE="run"
 CONFIGURATION="${CONFIGURATION:-Debug}"
@@ -43,11 +49,11 @@ usage() {
 ${BOLD}Usage:${NC} $0 [run|--logs|--telemetry|--debug|--verify] [options]
 
 ${BOLD}Modes:${NC}
-  run                 Kill, build, and launch Snapzy.app (default)
-  --logs, logs        Launch then stream unified logs for process == "Snapzy"
+  run                 Kill, build, and launch Rockshot.app (default)
+  --logs, logs        Launch then stream unified logs for process == "Rockshot"
   --telemetry         Launch then stream unified logs for subsystem == "$LOG_SUBSYSTEM"
   --debug, debug      Build then launch the app binary under lldb
-  --verify, verify    Launch and confirm the Snapzy process is running
+  --verify, verify    Launch and confirm the Rockshot process is running
 
 ${BOLD}Options:${NC}
   --configuration C   Build configuration. Default: Debug

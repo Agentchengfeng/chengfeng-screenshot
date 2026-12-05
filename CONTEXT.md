@@ -5,7 +5,7 @@ This context describes how captured media moves between Quick Access and an edit
 ## Language
 
 **Capture**:
-A screenshot, video, or GIF produced by Snapzy and shown through the capture lifecycle.
+A screenshot, video, or GIF produced by Rockshot and shown through the capture lifecycle.
 _Avoid_: asset, document
 
 **Quick Access card**:
@@ -17,7 +17,7 @@ The in-progress changes for one capture before the user commits or discards them
 _Avoid_: window state, draft file
 
 **Temporary capture**:
-A capture kept under Snapzy's temporary ownership until the user chooses its persistent destination.
+A capture kept under Rockshot's temporary ownership until the user chooses its persistent destination.
 _Avoid_: unsaved file, cache
 
 **Export destination**:
@@ -41,13 +41,13 @@ Moving a temporary capture into its export destination and ending temporary owne
 _Avoid_: editor save, commit
 
 **Headless capture**:
-A capture requested through the `snapzy` command line tool that runs with no overlay, prompt, or post-capture actions and never becomes a Quick Access card or history entry.
+A capture requested through the `rockshot` command line tool that runs with no overlay, prompt, or post-capture actions and never becomes a Quick Access card or history entry.
 _Avoid_: silent capture, background screenshot
 
 **Staging capture**:
-A headless capture file kept in Snapzy's CLI staging folder until the caller moves it to its own output path or it expires.
+A headless capture file kept in Rockshot's CLI staging folder until the caller moves it to its own output path or it expires.
 _Avoid_: temporary capture, temp file
 
 **Approved caller**:
-An app the user allowed, once or always, to request headless captures through the `snapzy` command.
+An app the user allowed, once or always, to request headless captures through the `rockshot` command.
 _Avoid_: trusted client, authorized user

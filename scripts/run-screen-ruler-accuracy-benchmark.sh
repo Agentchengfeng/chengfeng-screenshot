@@ -21,9 +21,9 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TMP_ROOT="${TMPDIR:-/tmp}"
-BINARY_PATH="${TMP_ROOT%/}/snapzy-screen-ruler-accuracy-benchmark"
-MODULE_CACHE_PATH="${TMP_ROOT%/}/snapzy-screen-ruler-benchmark-module-cache"
-STDERR_PATH="${TMP_ROOT%/}/snapzy-screen-ruler-accuracy-benchmark.stderr"
+BINARY_PATH="${TMP_ROOT%/}/rockshot-screen-ruler-accuracy-benchmark"
+MODULE_CACHE_PATH="${TMP_ROOT%/}/rockshot-screen-ruler-benchmark-module-cache"
+STDERR_PATH="${TMP_ROOT%/}/rockshot-screen-ruler-accuracy-benchmark.stderr"
 
 cd "$REPO_ROOT"
 
@@ -33,7 +33,7 @@ swiftc -O -parse-as-library \
   scripts/swift-tools/screen-ruler-accuracy/screen-ruler-accuracy-benchmark.swift \
   scripts/swift-tools/screen-ruler-accuracy/screen-ruler-accuracy-support.swift \
   scripts/swift-tools/screen-ruler-accuracy/screen-ruler-accuracy-aliases.swift \
-  Packages/SnapzyCLIKit/Sources/SnapzyMeasureCore/*.swift
+  Packages/RockshotCLIKit/Sources/RockshotMeasureCore/*.swift
 
 : > "$STDERR_PATH"
 set +e

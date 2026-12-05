@@ -1,8 +1,8 @@
 # Shortcuts & URL Scheme Automation
 
-Global keyboard shortcuts, in-overlay capture shortcuts, Annotate editor shortcuts, conflict detection, the cheat-sheet overlay, and the `snapzy://` deep-link route table.
+Global keyboard shortcuts, in-overlay capture shortcuts, Annotate editor shortcuts, conflict detection, the cheat-sheet overlay, and the `rockshot://` deep-link route table.
 
-Verified against `Snapzy/Services/Shortcuts/`, `Snapzy/Features/Shortcuts/`, `Snapzy/Features/Annotate/Services/AnnotateShortcutManager.swift`, `Snapzy/App/SnapzyDeepLinkHandler.swift`, `Snapzy/Services/Capture/CaptureOverlayShortcutSettings.swift` at HEAD (`v2.3.0-beta.15`).
+Verified against `Rockshot/Services/Shortcuts/`, `Rockshot/Features/Shortcuts/`, `Rockshot/Features/Annotate/Services/AnnotateShortcutManager.swift`, `Rockshot/App/RockshotDeepLinkHandler.swift`, `Rockshot/Services/Capture/CaptureOverlayShortcutSettings.swift` at HEAD (`v2.3.0-beta.15`).
 
 ## Global shortcut mechanism
 
@@ -18,16 +18,16 @@ flowchart TD
     F --> G["dispatch to capture / record / open actions"]
 ```
 
-- Engine: `KeyboardShortcutManager.shared` (`Snapzy/Services/Shortcuts/KeyboardShortcutManager.swift`) — Carbon `RegisterEventHotKey` / `UnregisterEventHotKey`; hotkey IDs use signatures `ZSF1`…`ZSFN` (`0x5A53_46xx`).
+- Engine: `KeyboardShortcutManager.shared` (`Rockshot/Services/Shortcuts/KeyboardShortcutManager.swift`) — Carbon `RegisterEventHotKey` / `UnregisterEventHotKey`; hotkey IDs use signatures `ZSF1`…`ZSFN` (`0x5A53_46xx`).
 - Config model: `ShortcutConfig { keyCode: UInt32, modifiers: UInt32 }` (Carbon modifiers), persisted as JSON in UserDefaults under per-shortcut keys (`fullscreenShortcut`, `areaShortcut`, `recordingShortcut`, …).
 - Fn modifier: custom bit `ShortcutConfig.functionCarbonModifier = 0x2000`. Carbon `RegisterEventHotKey` cannot express Fn, so Fn-containing configs are **not** Carbon-registered — they are collected into `fnBindings` and dispatched via global+local `NSEvent` keyDown monitors (`updateFnMonitors()` / `handleFnKeyDown`), matched exactly (keyCode + full modifier set incl. Fn) by `ShortcutConfig.matches(event:)`. Fn-only combos (e.g. `fn+F3`) and Fn+modifier combos (e.g. `fn+⌘+F3`) both fire; the non-Fn sibling combo is never hijacked.
   - Requires Accessibility permission (global key monitors silently deliver nothing without it) — the Shortcuts settings tab shows a hint row when an Fn binding exists but `AXIsProcessTrusted()` is false (`KeyboardShortcutManager.hasFnBoundShortcuts`).
   - Monitors are passive: unlike Carbon hotkeys, the frontmost app still receives the keystroke.
   - Monitors are installed only while `shouldRegisterShortcuts` holds and at least one Fn binding exists; temporary suppression (shortcut recording) removes them.
-- Delegate: `KeyboardShortcutDelegate.shortcutTriggered(ShortcutAction)` — implemented by `ScreenCaptureViewModel` (`Snapzy/Features/Capture/CaptureViewModel.swift`).
+- Delegate: `KeyboardShortcutDelegate.shortcutTriggered(ShortcutAction)` — implemented by `ScreenCaptureViewModel` (`Rockshot/Features/Capture/CaptureViewModel.swift`).
 - Global enable: `shortcutsEnabled` UserDefaults flag; `enable()` / `disable()` re-register everything. Restored at init if previously enabled.
 - Temporary suspension: `beginTemporaryShortcutSuppression()` / `endTemporaryShortcutSuppression()` — refcounted, unregisters hotkeys without touching the persisted enabled flag (used while recording shortcut input).
-- Recording-session gating: the four recording-session kinds (`pauseResumeRecording`, `togglePenRecording`, `restartRecording`, `deleteRecording`) hold a global registration **only while a recording session is active** (`ScreenRecordingManager.shared.isActive`). The manager observes `ScreenRecordingManager.shared.$state` and re-registers when session activity toggles (`shouldRegisterNow(for:)`), so those combos stay free for other apps while Snapzy is idle; Fn-based session bindings likewise stay out of `fnBindings` while idle. `recording` itself is **not** gated — it starts recordings and must stay global.
+- Recording-session gating: the four recording-session kinds (`pauseResumeRecording`, `togglePenRecording`, `restartRecording`, `deleteRecording`) hold a global registration **only while a recording session is active** (`ScreenRecordingManager.shared.isActive`). The manager observes `ScreenRecordingManager.shared.$state` and re-registers when session activity toggles (`shouldRegisterNow(for:)`), so those combos stay free for other apps while Rockshot is idle; Fn-based session bindings likewise stay out of `fnBindings` while idle. `recording` itself is **not** gated — it starts recordings and must stay global.
   - The observer acts on the **emitted** state value, never on a fresh `isActive` read inside the sink: `@Published` delivers on `willSet`, so a property re-read inside the sink observes the stale pre-transition value and registration would run one transition behind (session hotkeys missing during recordings, combos left held after they end — issue #517). The emitted value is parked in `sessionActivityOverride` for the duration of the refresh it triggers.
 - Per-shortcut disable set: `shortcuts.disabledGlobalActions` (`PreferencesKeys.disabledGlobalShortcuts`).
 - Cleared/unbound set: `shortcuts.clearedGlobalActions` (`PreferencesKeys.clearedGlobalShortcuts`) — `shortcut(for:)` returns `nil` for cleared kinds.
@@ -68,7 +68,7 @@ All 24 `GlobalShortcutKind`s with shipping defaults (verified in `KeyboardShortc
 
 ## Overlay shortcuts (in-overlay, not plain global hotkeys)
 
-`CaptureOverlayShortcutSettings` (`Snapzy/Services/Capture/CaptureOverlayShortcutSettings.swift`):
+`CaptureOverlayShortcutSettings` (`Rockshot/Services/Capture/CaptureOverlayShortcutSettings.swift`):
 
 - Two kinds: `applicationCapture` and `applicationRecording`; both default to single key **A** with no modifiers (child mode).
 - Child mode (modifiers == 0): pressed *inside* the area-selection / recording overlay to switch to application-window mode. Menu bar items show it as a suffix of the parent shortcut.
@@ -85,12 +85,12 @@ All 24 `GlobalShortcutKind`s with shipping defaults (verified in `KeyboardShortc
 
 ## Recording annotation tool shortcuts
 
-While recording annotations are enabled, hold the configured annotation shortcut modifier (Shift by default) and press a tool key to switch tools. `RecordingAnnotationOverlayWindow` routes key-down events through `RecordingAnnotationState` using `charactersIgnoringModifiers`, with a local monitor for events addressed to Snapzy and a global monitor for events addressed to the recorded app. Matching local events are consumed; global monitors are passive and cannot suppress the recorded app's keystroke, and external-app delivery requires Accessibility permission. The visible tool set is selection, rectangle, oval, arrow, line, pencil, and highlighter.
+While recording annotations are enabled, hold the configured annotation shortcut modifier (Shift by default) and press a tool key to switch tools. `RecordingAnnotationOverlayWindow` routes key-down events through `RecordingAnnotationState` using `charactersIgnoringModifiers`, with a local monitor for events addressed to Rockshot and a global monitor for events addressed to the recorded app. Matching local events are consumed; global monitors are passive and cannot suppress the recorded app's keystroke, and external-app delivery requires Accessibility permission. The visible tool set is selection, rectangle, oval, arrow, line, pencil, and highlighter.
 
 ## Quick Access card action shortcuts (hover-scoped)
 
-`QuickAccessActionShortcutStore` (`Snapzy/Features/QuickAccess/Models/QuickAccessActionShortcutStore.swift`) +
-`QuickAccessHoverShortcutRegistry` (`Snapzy/Features/QuickAccess/Services/QuickAccessHoverShortcutRegistry.swift`).
+`QuickAccessActionShortcutStore` (`Rockshot/Features/QuickAccess/Models/QuickAccessActionShortcutStore.swift`) +
+`QuickAccessHoverShortcutRegistry` (`Rockshot/Features/QuickAccess/Services/QuickAccessHoverShortcutRegistry.swift`).
 
 Hover a Quick Access card, press the key, the card runs that action. Every `QuickAccessActionKind` is bound:
 
@@ -105,6 +105,7 @@ Hover a Quick Access card, press the key, the card runs that action. Every `Quic
 | `dismiss` | ⌘W | `quickAccess.action.shortcut.dismiss` |
 | `optimize` | ⌘O | `quickAccess.action.shortcut.optimize` |
 | `collapseToEdge` | ⌥H | `quickAccess.action.shortcut.collapseToEdge` |
+| `beautify` | ⌘B | `quickAccess.action.shortcut.beautify` |
 
 - Master toggle `quickAccess.action.shortcuts.enabled` (default on); per-action disable set `quickAccess.action.shortcuts.disabled`. Cleared bindings persist the `"null"` sentinel so they do not fall back to the default on reload.
 - **Delivery**: a session-level `CGEventTap` is installed when the first card is hovered and removed 250ms after hover ends. The tap converts each key-down to `NSEvent` and compares the complete key code + modifier set via `ShortcutConfig.matches(event:)`; only an exact registered binding is consumed. Every unregistered combination — including `⌘⇧P` when the card binding is `⌘P` — is returned unchanged to the focused app. This replaces the previous Carbon-by-action-ID path with an explicit exact-match/pass-through boundary. If Accessibility is unavailable, the code falls back to passive global/local `NSEvent` monitors: they never consume events, and external-app delivery/action triggering is best-effort because macOS may withhold those events. The panel is a `.nonactivatingPanel` with `canBecomeKey == false`, so keyboard events never route to it.
@@ -116,7 +117,7 @@ Hover a Quick Access card, press the key, the card runs that action. Every `Quic
 
 ## Annotate editor shortcuts
 
-`AnnotateShortcutManager` (`Snapzy/Features/Annotate/Services/AnnotateShortcutManager.swift`):
+`AnnotateShortcutManager` (`Rockshot/Features/Annotate/Services/AnnotateShortcutManager.swift`):
 
 - 17 tool single-key shortcuts (`AnnotationToolType.defaultShortcut`, remappable): crop, selection, rectangle, filledRectangle, oval, arrow, line, text, highlighter, blur, spotlight, counter, measure (`u`), magnifier (`z`), stamp (`g`), watermark, pencil. (`mockup` excluded — internal only.)
 - Tool keys stored per-tool under prefix `annotate.shortcut.`; per-tool disable set `shortcuts.disabledAnnotateToolShortcuts`.
@@ -137,7 +138,7 @@ Hover a Quick Access card, press the key, the card runs that action. Every `Quic
 
 ## Video Editor shortcuts
 
-`VideoEditorShortcutManager` (`Snapzy/Features/VideoEditor/Services/VideoEditorShortcutManager.swift`):
+`VideoEditorShortcutManager` (`Rockshot/Features/VideoEditor/Services/VideoEditorShortcutManager.swift`):
 
 | Kind | Default | Key |
 | --- | --- | --- |
@@ -154,7 +155,7 @@ User automations ([AUTOMATIONS.md](AUTOMATIONS.md)) register their own global ho
 
 ## Conflict detection
 
-`ShortcutValidationService` (`Snapzy/Services/Shortcuts/ShortcutValidationService.swift`):
+`ShortcutValidationService` (`Rockshot/Services/Shortcuts/ShortcutValidationService.swift`):
 
 - Automations: `validateAutomationShortcut` requires a modifier and rejects collisions with enabled global shortcuts, other enabled automations, Annotate and Video Editor actions. `validateGlobalShortcut` rejects combos an enabled automation uses (no swap offer).
 
@@ -165,66 +166,66 @@ User automations ([AUTOMATIONS.md](AUTOMATIONS.md)) register their own global ho
 
 ## Shortcut cheat sheet overlay
 
-- `ShortcutOverlayManager` (`Snapzy/Features/Shortcuts/ShortcutOverlayManager.swift`) — full-screen borderless `NSPanel` (`.screenSaver` level, joins all spaces), content from `ShortcutOverlayContentBuilder.buildSections()` (`Snapzy/Features/Shortcuts/ShortcutOverlayModels.swift`).
-- Open/toggle: ⇧⌘K, menu bar → Keyboard Shortcuts, or `snapzy://show/shortcuts`. Blocked while recording (`RecordingCoordinator.shared.isActive` guard).
+- `ShortcutOverlayManager` (`Rockshot/Features/Shortcuts/ShortcutOverlayManager.swift`) — full-screen borderless `NSPanel` (`.screenSaver` level, joins all spaces), content from `ShortcutOverlayContentBuilder.buildSections()` (`Rockshot/Features/Shortcuts/ShortcutOverlayModels.swift`).
+- Open/toggle: ⇧⌘K, menu bar → Keyboard Shortcuts, or `rockshot://show/shortcuts`. Blocked while recording (`RecordingCoordinator.shared.isActive` guard).
 - Esc closes (local + global monitors); "Open Settings" deep-links to Settings → Shortcuts.
 
 ## URL scheme automation
 
-Scheme: `snapzy://` (registered in `Snapzy/Resources/Info.plist` `CFBundleURLTypes`).
+Scheme: `rockshot://` (registered in `Rockshot/Resources/Info.plist` `CFBundleURLTypes`).
 
 Gate: `urlSchemeEnabled` (default `true`; Settings → Advanced → URL Scheme integration). Disabled or unknown routes are logged and ignored.
 
-Deep links are fire-and-forget and mostly interactive (the user still selects the area). For non-interactive captures with a file path, JSON, and exit codes — agents, scripts — use the `snapzy` command line tool: [CLI.md](CLI.md).
+Deep links are fire-and-forget and mostly interactive (the user still selects the area). For non-interactive captures with a file path, JSON, and exit codes — agents, scripts — use the `rockshot` command line tool: [CLI.md](CLI.md).
 
-Dispatch: AppleEvent `kAEGetURL` → `AppDelegate` (queued pre-launch) → `AppCoordinator.handleDeepLink` → `SnapzyDeepLinkHandler` (`Snapzy/App/SnapzyDeepLinkHandler.swift`); routes parsed by `SnapzyDeepLinkAction.init?(url:)`.
+Dispatch: AppleEvent `kAEGetURL` → `AppDelegate` (queued pre-launch) → `AppCoordinator.handleDeepLink` → `RockshotDeepLinkHandler` (`Rockshot/App/RockshotDeepLinkHandler.swift`); routes parsed by `RockshotDeepLinkAction.init?(url:)`.
 
 ### Canonical route table
 
 | Route | Action |
 | --- | --- |
-| `snapzy://capture/fullscreen` | Capture fullscreen |
-| `snapzy://capture/area` | Capture area |
-| `snapzy://capture/repeat-area`| Repeat last area capture|
-| `snapzy://capture/delayed` | Delayed Capture (countdown → area). `?mode=fullscreen` captures the whole display instead |
-| `snapzy://capture/delayed-fullscreen` | Delayed Fullscreen (countdown → fullscreen screenshot) |
-| `snapzy://capture/application` | Application-window capture |
-| `snapzy://capture/active-window` | Capture active window |
-| `snapzy://capture/area-annotate` | Capture area → Annotate |
-| `snapzy://capture/scrolling` | Scrolling capture |
-| `snapzy://capture/ocr` | OCR capture |
-| `snapzy://capture/translate` | Snip to Translate |
-| `snapzy://capture/smart-element` | Smart Element capture |
-| `snapzy://capture/object-cutout` | Object cutout |
-| `snapzy://record/screen` | Start screen recording |
-| `snapzy://record/application` | Application-window recording |
-| `snapzy://open/annotate` | Open empty Annotate editor |
-| `snapzy://open/combine` | Combine images (see params below) |
-| `snapzy://open/video-editor` | Open empty Video Editor |
-| `snapzy://open/cloud-uploads` | Toggle Cloud Uploads window |
-| `snapzy://open/history` | Toggle History panel |
-| `snapzy://tools/pick-color` | Pick Color (aliases `pick-color`, `color-picker`) |
-| `snapzy://tools/measure` | Measure Screen / Screen Ruler (aliases `tools/ruler`, `measure`, `ruler`, `screen-ruler`, `measure-screen`) |
-| `snapzy://show/shortcuts` | Toggle shortcut cheat sheet |
-| `snapzy://settings` / `snapzy://settings?tab=<tab>` | Open Settings, optionally to a tab |
-| `snapzy://automation/run?id=<uuid>` or `?name=<name>` | Run an automation (aliases `automations/run`, `workflow/run`); see below |
-| `snapzy://automation/import?url=https://…` | Import a `.snapzyautomation` recipe into the import sheet (https only, ≤ 256 KB; asks before downloading, never auto-enables; aliases `automations/import`) |
-| `snapzy://automations` | Open Settings → Automations (aliases `automation`, `workflows`) |
+| `rockshot://capture/fullscreen` | Capture fullscreen |
+| `rockshot://capture/area` | Capture area |
+| `rockshot://capture/repeat-area`| Repeat last area capture|
+| `rockshot://capture/delayed` | Delayed Capture (countdown → area). `?mode=fullscreen` captures the whole display instead |
+| `rockshot://capture/delayed-fullscreen` | Delayed Fullscreen (countdown → fullscreen screenshot) |
+| `rockshot://capture/application` | Application-window capture |
+| `rockshot://capture/active-window` | Capture active window |
+| `rockshot://capture/area-annotate` | Capture area → Annotate |
+| `rockshot://capture/scrolling` | Scrolling capture |
+| `rockshot://capture/ocr` | OCR capture |
+| `rockshot://capture/translate` | Snip to Translate |
+| `rockshot://capture/smart-element` | Smart Element capture |
+| `rockshot://capture/object-cutout` | Object cutout |
+| `rockshot://record/screen` | Start screen recording |
+| `rockshot://record/application` | Application-window recording |
+| `rockshot://open/annotate` | Open empty Annotate editor |
+| `rockshot://open/combine` | Combine images (see params below) |
+| `rockshot://open/video-editor` | Open empty Video Editor |
+| `rockshot://open/cloud-uploads` | Toggle Cloud Uploads window |
+| `rockshot://open/history` | Toggle History panel |
+| `rockshot://tools/pick-color` | Pick Color (aliases `pick-color`, `color-picker`) |
+| `rockshot://tools/measure` | Measure Screen / Screen Ruler (aliases `tools/ruler`, `measure`, `ruler`, `screen-ruler`, `measure-screen`) |
+| `rockshot://show/shortcuts` | Toggle shortcut cheat sheet |
+| `rockshot://settings` / `rockshot://settings?tab=<tab>` | Open Settings, optionally to a tab |
+| `rockshot://automation/run?id=<uuid>` or `?name=<name>` | Run an automation (aliases `automations/run`, `workflow/run`); see below |
+| `rockshot://automation/import?url=https://…` | Import a `.rockshotautomation` recipe into the import sheet (https only, ≤ 256 KB; asks before downloading, never auto-enables; aliases `automations/import`) |
+| `rockshot://automations` | Open Settings → Automations (aliases `automation`, `workflows`) |
 
 - `open/combine` query params: repeat `?file=` with absolute paths; ≥2 valid files → combines directly, otherwise opens the combine picker (`CombineImagesCoordinator.presentPicker()`). Example:
 
   ```sh
-  open 'snapzy://open/combine?file=/tmp/first.png&file=/tmp/second.png'
+  open 'rockshot://open/combine?file=/tmp/first.png&file=/tmp/second.png'
   ```
 
 - `automation/run` ([AUTOMATIONS.md](AUTOMATIONS.md)): `id` (UUID) wins over `name` (trimmed, case-insensitive; names are not unique, so use `id` when several share one). A non-UUID `id` is treated as a name. Runs through `AutomationLauncher` with `invocation: .urlScheme`, so it needs **both** the global URL scheme toggle **and** the automation's "Allow URL scheme, command line and Shortcuts" switch (Settings → Automations → editor → Run from Other Apps; default off). The automation's own source runs (usually an interactive capture); an input-source automation is rejected (`needs_file`). `file=` is ignored (logged as a warning): a link must not be able to upload a local file. Rejections (not found, ambiguous name, not allowed, disabled, busy, missing permission) show a warning toast and never reveal other automations' names. Example:
 
   ```sh
-  open 'snapzy://automation/run?name=Cloud%20Share'
+  open 'rockshot://automation/run?name=Cloud%20Share'
   ```
 
-- Settings tabs: `general`, `capture`, `annotate`, `ai` (`ask`), `quick-access`, `history`, `shortcuts`, `permissions`, `command-line` (`cli`), `cloud`, `advanced`, `about`. Also accepted as path form (`snapzy://settings/capture`).
-- Aliases exist for most routes — e.g. `capture/focused-window`, `capture/window`, `record/window`, `screenshot/area`, `ocr`, `annotate`, `combine`, `uploads`, `history`, `shortcuts`, `preferences`, plus tab aliases (`screenshots`, `privacy`, `config`, `toml`, …). Full alias list: `SnapzyDeepLinkAction.init?(url:)` in `Snapzy/App/SnapzyDeepLinkHandler.swift`.
+- Settings tabs: `general`, `capture`, `annotate`, `ai` (`ask`), `quick-access`, `history`, `shortcuts`, `permissions`, `command-line` (`cli`), `cloud`, `advanced`, `about`. Also accepted as path form (`rockshot://settings/capture`).
+- Aliases exist for most routes — e.g. `capture/focused-window`, `capture/window`, `record/window`, `screenshot/area`, `ocr`, `annotate`, `combine`, `uploads`, `history`, `shortcuts`, `preferences`, plus tab aliases (`screenshots`, `privacy`, `config`, `toml`, …). Full alias list: `RockshotDeepLinkAction.init?(url:)` in `Rockshot/App/RockshotDeepLinkHandler.swift`.
 
 ## Related docs
 

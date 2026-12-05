@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "Rockshot では、画面録画で音声を録音するにはマイクへのアクセスが必要です。";
+"NSCameraUsageDescription" = "Rockshot では、画面録画にカメラ映像を追加するためにカメラへのアクセスが必要です。";
+"NSScreenCaptureUsageDescription" = "Rockshot では、スクリーンショットをキャプチャして画面を記録するには、画面収録とシステムオーディオ録音への許可が必要です。";
+"NSSpeechRecognitionUsageDescription" = "ビデオエディタのAIに話している内容を尋ねると、RockshotはこのMac上で録画を文字起こしします。";

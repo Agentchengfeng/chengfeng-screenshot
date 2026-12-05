@@ -21,7 +21,7 @@ scrub, and timeline zoom/scroll gestures while recording. Speed preview remains
 parked until release; zoom preview stays live. This script does not operate the UI.
 Editor signpost intervals require a Debug build and the perf.signposts user default
 enabled in that build's bundle domain before relaunching. For the standard Debug
-bundle: defaults write com.trongduong.snapzy.debug perf.signposts -bool true
+bundle: defaults write ai.qiaomu.rockshot.debug perf.signposts -bool true
 The gate is read once at launch. Other builds still support native CPU/SwiftUI/hitch
 profiling without the editor signpost intervals.
 USAGE
@@ -77,7 +77,7 @@ if [ "$ATTACH_REQUESTED" -eq 1 ]; then
     fail "Template '$TEMPLATE' is unavailable. Run xcrun xctrace list templates."
   fi
   if [ -z "$OUTPUT" ]; then
-    OUTPUT="${TMPDIR:-/tmp}/snapzy-video-editor-$(date +%Y%m%d-%H%M%S)-$$.trace"
+    OUTPUT="${TMPDIR:-/tmp}/rockshot-video-editor-$(date +%Y%m%d-%H%M%S)-$$.trace"
   fi
   [[ "$OUTPUT" = *.trace ]] || fail '--output must end with .trace.'
   [ ! -e "$OUTPUT" ] || fail "Output already exists: $OUTPUT"
@@ -96,7 +96,7 @@ command -v python3 >/dev/null 2>&1 || fail 'python3 is required to assemble curr
 xcrun --find swiftc >/dev/null 2>&1 || fail 'The Swift compiler is unavailable.'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/snapzy-video-editor-probe.XXXXXX")"
+BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rockshot-video-editor-probe.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
 printf 'CPU-only probe; timings exclude SwiftUI rendering, AVPlayer, input delivery, and file I/O.\n'

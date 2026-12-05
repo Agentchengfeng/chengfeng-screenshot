@@ -1,8 +1,8 @@
 //
 //  screen-ruler-accuracy-aliases.swift
-//  Snapzy
+//  Rockshot
 //
-//  The benchmark compiles the SnapzyMeasureCore sources into its own module; these are the
+//  The benchmark compiles the RockshotMeasureCore sources into its own module; these are the
 //  app's names for those types (see ScreenRulerEngineAliases.swift).
 //
 

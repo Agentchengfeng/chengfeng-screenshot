@@ -1,0 +1,57 @@
+# Features/Preferences/
+> L2 | 父级: /CLAUDE.md
+
+设置窗口。结构照 Subcast：左栏 7 个分区，右侧一页竖排该分区的设置块。
+每个分区的首块常开，其余块折叠成一行，展开后才渲染内容。
+
+## 为什么这样设计
+
+旧版用 NavigationSplitView + Form(.grouped) + 16 个页 + 搜索索引 + 动画预览，切页和滚动都卡。
+- Form 在 macOS 上由 NSTableView 承载，行多就卡。现在用 PrefForm / PrefSection 画卡片（纯 VStack）。
+- 动画预览（截图、标注、菜单栏、钉图缩放）会常驻渲染，已删除。
+- 搜索与 16 页合并成 7 个分区；不常用的块折叠，默认不渲染。
+- 窗口没有工具栏。块内的总开关和操作按钮放在块顶的第一张卡片里。
+
+## 导航
+
+PreferencesTab 是 16 个设置块，外部模块只用它跳转：
+`PreferencesWindowController.shared.show(tab:)`、`PreferencesNavigationState.shared.reveal(tab:pane:setting:)`。
+PreferencesSection 是侧栏分区，由 `tabs` 决定包含哪些块。调整分区只改 `PreferencesSection.tabs`。
+
+| 分区 | 块（首块常开） |
+|---|---|
+| 通用 | general, permissions, menuBar |
+| 截图与录屏 | capture, quickAccess, annotate |
+| 剪贴板 | clipboard, history |
+| 快捷键 | shortcuts |
+| AI 与翻译 | ai, translate |
+| 高级 | advanced, cloud, automations, commandLine |
+| 关于 | about |
+
+## 成员清单
+
+PreferencesView.swift: 根视图。左栏 + 右侧 ScrollView；按 revealRequest 滚动到块或 SettingRow；含 PreferencesFoldBlock 折叠行。
+PreferencesWindowController.swift: 窗口唯一入口，管理激活策略；标题跟随分区；关窗即拆 SwiftUI 层级。
+PreferencesManager.swift / PreferencesProviding.swift: 偏好读写服务，与界面无关。
+Models/PreferencesNavigationState.swift: PreferencesSection、PreferencesTab、PreferencesRevealRequest、导航状态（分区、展开集合、跳转、行闪烁）。
+Models/PreferencesUpdateStatus.swift: 在线更新状态源。UpdaterManager 委托回调写入；侧栏小点与关于页读取。
+Models/PreferencesKeys.swift: 全部 UserDefaults 键。
+Models/AboutContributor.swift / CloudShareLinkStyle.swift / CloudUploadFloatingPosition.swift / PreferencesOCRModelListViewModel.swift: 各块的数据模型。
+Components/PreferencesForm.swift: PrefForm、PrefSection（构造器与 SwiftUI Section 对应）、小号 switch 样式。新设置页一律用它，禁止 Form(.grouped)。
+Components/PreferencesSettingRow.swift: SettingRow（标题、ⓘ 提示、右侧控件；跳转锚点 = 标题）。
+Components/PreferencesSidebarView.swift: 左栏，单色图标 + 文字，↑↓ 切换，「关于」有更新小点。
+Components/PreferencesAboutSettingsView.swift: 关于页：版本与在线更新、更新选项、公众号与赞赏二维码（Assets: AboutWechatQR、AboutRewardQR）、链接、隐私说明。
+Components/PreferencesIconTile.swift: 深色图标块与配色，供快捷键、云上传、自动化卡片标题使用。
+Components/PreferencesPageHero.swift: PreferencesExpandableCardHeader（快捷键块的可展开卡片标题）。
+Components/Preferences*SettingsView.swift: 各设置块内容，每个文件一个块。
+Components/其余文件: 各块的子组件与弹窗（快速访问预览卡、云凭据导入导出、自定义 OCR 模型、上传器编辑等）。
+Components/CustomUploader/: 自定义 HTTP 上传器的列表与编辑弹窗。
+
+## 规则
+
+- 新设置项：放进对应块的 PrefSection，用 SettingRow。需要被外部跳转定位时，标题即锚点。
+- 弹窗（sheet）里可以继续用 SwiftUI Form；内嵌在页面里的内容一律用 PrefForm / PrefSection。
+- Picker / Menu 里的 Section 是菜单分组，保持 SwiftUI Section。
+- 文案放 Shared/Localization/L10n+PreferencesShell.swift，键前缀 preferences-general.shell.，翻译写入 Settings.xcstrings。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

@@ -11,7 +11,7 @@ sparkle_private_key.pem
 /tmp/
 
 # Secrets - never commit
-Snapzy/Config/Secrets.xcconfig
+Rockshot/Config/Secrets.xcconfig
 *.xcuserstate
 
 /plans
@@ -19,3 +19,6 @@ Snapzy/Config/Secrets.xcconfig
 .codex
 
 .dd
+
+# Xcode per-user state
+xcuserdata/

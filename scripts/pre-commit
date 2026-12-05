@@ -16,3 +16,8 @@ if which swiftformat >/dev/null; then
 else
   echo "warning: SwiftFormat is not installed. Skipping pre-commit formatting."
 fi
+
+# Architecture invariants and the corner-radius scale (both fast, both block the commit).
+ROOT="$(git rev-parse --show-toplevel)"
+"$ROOT/scripts/lint-architecture.sh" || exit 1
+"$ROOT/scripts/lint-corner-radius.sh" --staged || exit 1

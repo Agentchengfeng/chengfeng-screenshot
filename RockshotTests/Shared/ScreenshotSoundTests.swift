@@ -1,0 +1,87 @@
+//
+//  ScreenshotSoundTests.swift
+//  RockshotTests
+//
+//  [INPUT]: ScreenshotSound、ScreenshotSoundSynth 与 app 包内的 shutter-*.wav
+//  [OUTPUT]: 截图音效选项读取、合成波形、WAV 编码与内置音效文件的回归测试
+//  [POS]: 截图快门声的纯函数测试，不实际出声。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+//
+
+import XCTest
+@testable import Rockshot
+
+@MainActor
+final class ScreenshotSoundTests: XCTestCase {
+  func testCurrentFallsBackToDefault() {
+    let defaults = UserDefaults(suiteName: "ScreenshotSoundTests")!
+    defaults.removePersistentDomain(forName: "ScreenshotSoundTests")
+    XCTAssertEqual(ScreenshotSound.current(defaults: defaults), .cameraA)
+    defaults.set("tick", forKey: PreferencesKeys.screenshotSound)
+    XCTAssertEqual(ScreenshotSound.current(defaults: defaults), .tick)
+    // 已删除的旧选项回落到默认。
+    defaults.set("soft", forKey: PreferencesKeys.screenshotSound)
+    XCTAssertEqual(ScreenshotSound.current(defaults: defaults), .cameraA)
+    defaults.set("bogus", forKey: PreferencesKeys.screenshotSound)
+    XCTAssertEqual(ScreenshotSound.current(defaults: defaults), .cameraA)
+  }
+
+  func testSynthesizedSoundsAreShortAndNeverClip() {
+    for samples in [ScreenshotSoundSynth.tick()] {
+      XCTAssertLessThan(Double(samples.count) / Double(ScreenshotSoundSynth.sampleRate), 0.2)
+      let peak = samples.map(abs).max() ?? 0
+      XCTAssertGreaterThan(peak, 0.1, "audible")
+      XCTAssertLessThan(peak, 1, "no clipping")
+    }
+  }
+
+  func testBundledSoundsShipAndDecode() {
+    let bundled = ScreenshotSound.allCases.filter { $0.bundledResourceName != nil }
+    XCTAssertEqual(bundled.count, 6)
+    for sound in bundled {
+      let url = Bundle.main.url(forResource: sound.bundledResourceName, withExtension: "wav")
+      XCTAssertNotNil(url, "\(sound) missing from app bundle")
+      let decoded = sound.makeSound()
+      XCTAssertNotNil(decoded, "\(sound) failed to decode")
+      // 快门声要短：超过 1 秒就像在放音乐，连拍会糊成一片。
+      XCTAssertLessThan(decoded?.duration ?? 9, 1)
+    }
+  }
+
+  func testWavHeaderAndLength() {
+    let data = ScreenshotSoundSynth.wav([0, 0.5, -0.5])
+    XCTAssertEqual(data.count, 44 + 6)
+    XCTAssertEqual(String(data: data.prefix(4), encoding: .ascii), "RIFF")
+    XCTAssertNotNil(ScreenshotSound.tick.makeSound())
+    XCTAssertNil(ScreenshotSound.silent.makeSound())
+  }
+}
+
+final class ClipboardPanelResizeTests: XCTestCase {
+  private let start = CGRect(x: 100, y: 100, width: 800, height: 600)
+  private let minimum = CGSize(width: 600, height: 400)
+
+  func testRightTopGrowKeepsOrigin() {
+    let frame = ClipboardPanelResizeHandles.resized(start, edges: [.right, .top], delta: CGVector(dx: 50, dy: 40), minimum: minimum)
+    XCTAssertEqual(frame, CGRect(x: 100, y: 100, width: 850, height: 640))
+  }
+
+  func testLeftBottomPinsOppositeEdges() {
+    let frame = ClipboardPanelResizeHandles.resized(start, edges: [.left, .bottom], delta: CGVector(dx: 30, dy: 20), minimum: minimum)
+    XCTAssertEqual(frame.maxX, start.maxX)
+    XCTAssertEqual(frame.maxY, start.maxY)
+    XCTAssertEqual(frame.size, CGSize(width: 770, height: 580))
+  }
+
+  func testMinimumSizeHolds() {
+    let frame = ClipboardPanelResizeHandles.resized(start, edges: [.left], delta: CGVector(dx: 900, dy: 0), minimum: minimum)
+    XCTAssertEqual(frame.width, 600)
+    XCTAssertEqual(frame.maxX, start.maxX)
+  }
+
+  func testHandleFramesSitOnEdges() {
+    let bounds = CGRect(x: 0, y: 0, width: 800, height: 600)
+    XCTAssertEqual(ClipboardPanelResizeHandles.frame(for: [.top, .right], in: bounds), CGRect(x: 784, y: 584, width: 16, height: 16))
+    XCTAssertEqual(ClipboardPanelResizeHandles.frame(for: .left, in: bounds), CGRect(x: 0, y: 16, width: 6, height: 568))
+  }
+}

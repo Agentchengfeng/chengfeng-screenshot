@@ -1,6 +1,6 @@
 # Liquid Glass Design System & Architecture
 
-This document details the architectural foundation, rendering pipeline, component specifications, and developer guidelines for **Liquid Glass** in Snapzy, covering both Apple's official Liquid Glass APIs (macOS 26+) and Ruru's 4-layer optical composite model with backward compatibility for macOS 13.0+.
+This document details the architectural foundation, rendering pipeline, component specifications, and developer guidelines for **Liquid Glass** in Rockshot, covering both Apple's official Liquid Glass APIs (macOS 26+) and Ruru's 4-layer optical composite model with backward compatibility for macOS 13.0+.
 
 ---
 
@@ -12,7 +12,7 @@ Modern macOS designs frequently employ blurred, translucent materials to evoke p
 3. **OS Version Fragmentation**: Apple's dedicated Liquid Glass APIs (`.glassEffect()`, `GlassEffectContainer`, `.glassEffectID()`) are introduced in macOS 26+. Older macOS releases (macOS 13–15) require an optically faithful fallback.
 4. **Subtree Isolation Glitch**: Wrapping glass materials in an animated `.opacity` or opacity transition isolates the view into an offscreen buffer, cutting off background sampling and blowing out the glass into an opaque white slab.
 
-To solve these challenges, Snapzy adopts a **Dual-Path Architecture** centered around **Ruru's 4-Layer Composite Model**.
+To solve these challenges, Rockshot adopts a **Dual-Path Architecture** centered around **Ruru's 4-Layer Composite Model**.
 
 ---
 
@@ -90,11 +90,11 @@ second stroke on top is what produces a white outline.
 ### Debugging & Testing Fallbacks
 To test how components look on macOS 13–15 when developing on macOS 26+, launch the app with:
 ```bash
--SnapzyForceLegacyGlass
+-RockshotForceLegacyGlass
 ```
 or set the environment variable:
 ```bash
-SNAPZY_FORCE_LEGACY_GLASS=1
+ROCKSHOT_FORCE_LEGACY_GLASS=1
 ```
 
 ---
@@ -166,7 +166,7 @@ surface tints; the ink contrasts.
 
 ## 4b. Corner Radius Scale
 
-Radius lives in `Snapzy/Shared/Styles/RadiusTokens.swift` (`enum Radius`) and is shared by glass
+Radius lives in `Rockshot/Shared/Styles/RadiusTokens.swift` (`enum Radius`) and is shared by glass
 and non-glass chrome alike. `LiquidGlassTokens.controlRadius`/`cardRadius`/`surfaceRadius`/
 `windowRadius` are pass-throughs onto it, not a second scale.
 
@@ -328,7 +328,7 @@ LiquidGlassActionButton(
 
 ### B. Liquid Glass Segment & Tabs
 
-Snapzy provides two segmented paradigms for different interaction models:
+Rockshot provides two segmented paradigms for different interaction models:
 
 #### 1. Sliding-Indicator Segmented Control (`LiquidGlassSegmentedControl`)
 Ideal for view modes, filtering, and tab selection:
@@ -531,7 +531,7 @@ Real convex glass capsules and cylindrical lenses exhibit dramatic tangential li
 ## 7. Directory Structure
 
 ```
-Snapzy/Shared/DesignSystem/LiquidGlass/
+Rockshot/Shared/DesignSystem/LiquidGlass/
 ├── LiquidGlassTokens.swift            # Substrates, strokes, colors, rim/glare tokens, capability check
 ├── LiquidGlassVibrancy.swift          # AppKit NSVisualEffectView bridge (.hudWindow)
 ├── LiquidGlassLighting.swift          # Rim lighting stroke and radial caustic bloom components
@@ -545,8 +545,8 @@ Snapzy/Shared/DesignSystem/LiquidGlass/
 └── LiquidGlassActionBar.swift         # Etched-divider grouped action bar
 ```
 
-Shared icon buttons live outside this folder in `Snapzy/Shared/Styles/ToolbarControls.swift`,
-and the corner-radius scale in `Snapzy/Shared/Styles/RadiusTokens.swift` (see §4b).
+Shared icon buttons live outside this folder in `Rockshot/Shared/Styles/ToolbarControls.swift`,
+and the corner-radius scale in `Rockshot/Shared/Styles/RadiusTokens.swift` (see §4b).
 `ToolbarButton` and `BottomBarButton` are glass-only — there is no longer a `treatment:` opt-in,
 because every call site uses the design system.
 

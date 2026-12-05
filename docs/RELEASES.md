@@ -1,4 +1,4 @@
-# Snapzy Release Workflow
+# Rockshot Release Workflow
 
 ## Prerequisites
 
@@ -35,10 +35,10 @@ The release workflow uses manual `codesign` for all signing strategies. The bina
 cd /path/to/exported
 
 # Create ZIP archive (preserves code signature)
-zip -r ~/Snapzy-Updates/Snapzy-X.Y.Z.zip Snapzy.app
+zip -r ~/Rockshot-Updates/Rockshot-X.Y.Z.zip Rockshot.app
 
 # Optional: Create release notes HTML
-cat > ~/Snapzy-Updates/Snapzy-X.Y.Z.html << 'EOF'
+cat > ~/Rockshot-Updates/Rockshot-X.Y.Z.html << 'EOF'
 <html>
 <body>
 <h2>What's New in X.Y.Z</h2>
@@ -55,10 +55,10 @@ EOF
 
 ```bash
 # Locate Sparkle tools
-SPARKLE_BIN=~/Library/Developer/Xcode/DerivedData/Snapzy-*/SourcePackages/artifacts/sparkle/Sparkle/bin
+SPARKLE_BIN=~/Library/Developer/Xcode/DerivedData/Rockshot-*/SourcePackages/artifacts/sparkle/Sparkle/bin
 
 # Generate appcast (auto-signs and creates deltas)
-$SPARKLE_BIN/generate_appcast ~/Snapzy-Updates
+$SPARKLE_BIN/generate_appcast ~/Rockshot-Updates
 
 # Output:
 # - appcast.xml (updated)
@@ -74,13 +74,13 @@ git push origin vX.Y.Z
 
 # Create release with assets
 gh release create vX.Y.Z \
-  ~/Snapzy-Updates/Snapzy-X.Y.Z.zip \
-  ~/Snapzy-Updates/Snapzy-X.Y.Z.html \
-  --title "Snapzy X.Y.Z" \
+  ~/Rockshot-Updates/Rockshot-X.Y.Z.zip \
+  ~/Rockshot-Updates/Rockshot-X.Y.Z.html \
+  --title "Rockshot X.Y.Z" \
   --notes "See release notes for details"
 
 # Upload appcast.xml to repo root or GitHub Pages
-cp ~/Snapzy-Updates/appcast.xml ./appcast.xml
+cp ~/Rockshot-Updates/appcast.xml ./appcast.xml
 git add appcast.xml
 git commit -m "chore: update appcast for vX.Y.Z"
 git push
@@ -88,7 +88,7 @@ git push
 
 ## Beta Channel
 
-Snapzy ships two Sparkle update channels from a single `appcast.xml`:
+Rockshot ships two Sparkle update channels from a single `appcast.xml`:
 
 - **Stable** (default): items with no channel tag. All users receive these.
 - **Beta**: items tagged `<sparkle:channel>beta</sparkle:channel>`. Only users who opt in via **Settings → About → Update Channel → Beta** receive them (beta users also receive stable items).
@@ -135,7 +135,7 @@ Promotion is an ordinary stable release — a full rebuild from master HEAD (the
 1. Ensure `master` contains exactly what should ship (no unwanted commits).
 2. **Actions → Release Prepare** on `master` → run with `channel = stable`. When the current version is a beta, the `-beta.N` suffix is stripped → version `X.Y.Z`, unless the bump type outranks that base (e.g. `1.33.0-beta.2` + `major` → `2.0.0`; + `minor`/`patch` → `1.33.0`).
 3. Review the `release/vX.Y.Z` PR into `master` — the changelog spans everything since the **last stable tag**, so all beta-tested commits are included. Merge.
-4. The publish pipeline runs the full stable path: `prerelease = false`, untagged appcast item, cask + README updated, Discord notify without `[Beta]`. When the app contains `Contents/Helpers/snapzy` and the cask has no `binary` stanza yet, the cask step adds `binary "#{appdir}/Snapzy.app/Contents/Helpers/snapzy"` so Homebrew links the [`snapzy` command](CLI.md).
+4. The publish pipeline runs the full stable path: `prerelease = false`, untagged appcast item, cask + README updated, Discord notify without `[Beta]`. When the app contains `Contents/Helpers/rockshot` and the cask has no `binary` stanza yet, the cask step adds `binary "#{appdir}/Rockshot.app/Contents/Helpers/rockshot"` so Homebrew links the [`rockshot` command](CLI.md).
 5. Verify a beta-channel install is offered `X.Y.Z` (its build number is higher than every beta).
 
 > **Breaking changes:** commits titled `BREAKING CHANGE: …`, `type!: …` / `type(scope)!: …`, or carrying a `BREAKING CHANGE:` footer are listed in a `### Breaking Changes` section at the top of the generated changelog. Commits are classified on their subject line only.
@@ -147,7 +147,7 @@ Promotion is an ordinary stable release — a full rebuild from master HEAD (the
 Sparkle never offers a lower build than the one installed, so switching the channel back to Stable does **not** downgrade:
 
 - **Supported path (default):** the beta build stays installed until the next stable release ships with a higher build number — the promotion flow guarantees this. The About-tab warning communicates it.
-- **Manual immediate downgrade:** quit Snapzy, download the latest stable DMG from [GitHub Releases](https://github.com/duongductrong/Snapzy/releases), and replace the app in `/Applications`. Caveat: beta builds may have migrated preferences/data formats; going backwards is unsupported. Recommend exporting the TOML config before joining the beta.
+- **Manual immediate downgrade:** quit Rockshot, download the latest stable DMG from [GitHub Releases](https://github.com/joeseesun/rockshot/releases), and replace the app in `/Applications`. Caveat: beta builds may have migrated preferences/data formats; going backwards is unsupported. Recommend exporting the TOML config before joining the beta.
 - **Rejected:** republishing a stable with an artificially inflated build number — it breaks the monotonic counter and confuses appcast history.
 
 ### Prerequisites & Process Notes
@@ -179,16 +179,16 @@ $SPARKLE_BIN/generate_keys -p
 
 Current URL in Info.plist:
 ```
-https://raw.githubusercontent.com/duongductrong/Snapzy/master/appcast.xml
+https://raw.githubusercontent.com/joeseesun/Rockshot/master/appcast.xml
 ```
 
-Update this value in `Snapzy/Resources/Info.plist` if your release repository changes.
+Update this value in `Rockshot/Resources/Info.plist` if your release repository changes.
 
 ## Testing Updates
 
 ```bash
 # Clear last check time to force update check
-defaults delete com.trongduong.snapzy SULastCheckTime
+defaults delete ai.qiaomu.rockshot SULastCheckTime
 
 # Run app and click "Check for Updates..."
 ```
@@ -235,7 +235,7 @@ release-notify.yml
 2. Go to **Server Settings → Integrations → Webhooks**
 3. Click **New Webhook**
 4. Choose the target channel for release announcements
-5. (Optional) Set the webhook name (e.g., "Snapzy Releases") and avatar
+5. (Optional) Set the webhook name (e.g., "Rockshot Releases") and avatar
 6. Click **Copy Webhook URL** — it looks like:
    ```
    https://discord.com/api/webhooks/123456789012345678/abcdefg...

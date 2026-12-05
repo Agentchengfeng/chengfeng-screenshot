@@ -1,19 +1,26 @@
 #!/bin/bash
-# Run the Snapzy XCTest suite with CI-like local settings.
+# Run the Rockshot XCTest suite with CI-like local settings.
 #
 # Usage:
 #   ./scripts/run-tests.sh
-#   ./scripts/run-tests.sh -only-testing:SnapzyTests/SomeTests
+#   ./scripts/run-tests.sh -only-testing:RockshotTests/SomeTests
 #   ./scripts/run-tests.sh --open-result
 
 set -euo pipefail
 
-PROJECT="${PROJECT:-Snapzy.xcodeproj}"
-SCHEME="${SCHEME:-Snapzy}"
+PROJECT="${PROJECT:-Rockshot.xcodeproj}"
+SCHEME="${SCHEME:-Rockshot}"
 CONFIGURATION="${CONFIGURATION:-Debug}"
 DESTINATION="${DESTINATION:-platform=macOS}"
 BUILD_DIR="${BUILD_DIR:-build}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${BUILD_DIR}/DerivedData}"
+# Test products are unsigned. Writing them into the signed run build replaces the team signature
+# and macOS revokes Screen Recording / Accessibility grants on the next launch.
+case "$DERIVED_DATA_PATH" in
+  *xcode-derived-data*|*release-derived-data*)
+    echo "error: DERIVED_DATA_PATH=$DERIVED_DATA_PATH is a signed app build; use a separate test path." >&2
+    exit 2 ;;
+esac
 # If running in CI, default to local package cache to avoid caching issues on CI runners.
 # Otherwise, default to empty to let xcodebuild use the user's global SwiftPM cache for speed.
 if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then
@@ -72,8 +79,8 @@ Options:
 
 Examples:
   $0
-  $0 -only-testing:SnapzyTests/CaptureOutputNamingTests
-  SNAPZY_RUN_MICROPHONE_INTEGRATION=1 $0 -only-testing:SnapzyTests/MicrophoneAudioCapturerTests/testMicrophoneAudioCapturerStartStopRealMicrophoneIntegration
+  $0 -only-testing:RockshotTests/CaptureOutputNamingTests
+  ROCKSHOT_RUN_MICROPHONE_INTEGRATION=1 $0 -only-testing:RockshotTests/MicrophoneAudioCapturerTests/testMicrophoneAudioCapturerStartStopRealMicrophoneIntegration
 EOF
 }
 

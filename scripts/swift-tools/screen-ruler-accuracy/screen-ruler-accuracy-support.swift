@@ -1,6 +1,6 @@
 //
 //  screen-ruler-accuracy-support.swift
-//  Snapzy
+//  Rockshot
 //
 //  Scene rendering and probe evaluation for the Screen Ruler accuracy benchmark. Scenes are
 //  drawn with CoreGraphics (anti-aliasing on, sRGB) at a given backing scale, so their geometry

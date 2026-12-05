@@ -1,0 +1,104 @@
+//
+//  ClipPasteService.swift
+//  Rockshot
+//
+//  [INPUT]: ClipPayloadStore（原样写回）；HistoryWindowController（截图复制）；ClipboardHelper（纯文本）；
+//           ClipLibraryStore（使用计数）；CoreGraphics 的 CGEvent（模拟 ⌘V）；AXIsProcessTrusted
+//  [OUTPUT]: ClipPasteService（copy / copyPlainText / copyTransformed / paste）
+//  [POS]: 面板里“复制 / 粘贴”动作的唯一出口。面板只描述意图，写剪贴板与模拟按键都在这里。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+//
+
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+
+@MainActor
+enum ClipPasteService {
+  /// 隐藏面板后等待焦点回到原 App 再发 ⌘V。
+  static let pasteDelay: TimeInterval = 0.08
+
+  // ============================================================
+  // MARK: - Copy
+  // ============================================================
+
+  /// 原样复制（保留富文本、图片、文件等全部表示）。
+  @discardableResult
+  static func copy(_ item: ClipFeedItem) -> Bool {
+    switch item {
+    case .clip(let record):
+      guard ClipLibraryStore.shared.payloads.write(id: record.id) else { return false }
+      ClipLibraryStore.shared.markUsed(id: record.id)
+      return true
+    case .capture(let record, _):
+      guard record.fileExists else { return false }
+      HistoryWindowController.shared.copyToClipboard([record])
+      return true
+    }
+  }
+
+  /// 只复制纯文本。截图复制识别出的文字。
+  @discardableResult
+  static func copyPlainText(_ item: ClipFeedItem) -> Bool {
+    guard let text = plainText(of: item), !text.isEmpty else { return false }
+    ClipboardHelper.copyText(text)
+    if case .clip(let record) = item { ClipLibraryStore.shared.markUsed(id: record.id) }
+    return true
+  }
+
+  @discardableResult
+  static func copyTransformed(_ item: ClipFeedItem, transform: ClipTextTransform) -> Bool {
+    guard let text = plainText(of: item), let result = transform.apply(text) else { return false }
+    ClipboardHelper.copyText(result)
+    return true
+  }
+
+  static func plainText(of item: ClipFeedItem) -> String? {
+    switch item {
+    case .clip(let record):
+      return record.plainText ?? record.ocrText ?? record.filePaths
+    case .capture(_, let text):
+      return text
+    }
+  }
+
+  // ============================================================
+  // MARK: - Paste
+  // ============================================================
+
+  /// 复制后向前台 App 发送 ⌘V。没有辅助功能权限时只复制，并请求权限。
+  /// 调用方负责先隐藏面板（面板是 non-activating，前台 App 不会变）。
+  static func paste(_ item: ClipFeedItem, plainText: Bool = false) {
+    let copied = plainText ? copyPlainText(item) : copy(item)
+    guard copied else { return }
+    guard AXIsProcessTrusted() else {
+      requestAccessibility()
+      AppToastManager.shared.show(
+        message: L10n.ClipboardLibrary.copiedNeedsAccessibility,
+        style: .warning,
+        duration: 2.4,
+        variant: .compact
+      )
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + pasteDelay) {
+      postCommandV()
+    }
+  }
+
+  private static func postCommandV() {
+    let source = CGEventSource(stateID: .combinedSessionState)
+    let key = CGKeyCode(kVK_ANSI_V)
+    let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+    let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
+    down?.flags = .maskCommand
+    up?.flags = .maskCommand
+    down?.post(tap: .cgAnnotatedSessionEventTap)
+    up?.post(tap: .cgAnnotatedSessionEventTap)
+  }
+
+  private static func requestAccessibility() {
+    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+  }
+}

@@ -1,0 +1,402 @@
+//
+//  RockshotConfigurationSyncCoordinatorTests.swift
+//  RockshotTests
+//
+//  Tests for debounced config.toml background sync orchestration.
+//
+
+import XCTest
+@testable import Rockshot
+
+@MainActor
+final class RockshotConfigurationSyncCoordinatorTests: XCTestCase {
+  func testScheduleSyncDebouncesRepeatedRequests() async throws {
+    let fileURL = temporaryConfigURL()
+    let notificationCenter = NotificationCenter()
+    var syncCount = 0
+    let coordinator = makeCoordinator(
+      notificationCenter: notificationCenter,
+      debounceInterval: 0.01,
+      sync: {
+        syncCount += 1
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "synced"
+        )
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    coordinator.scheduleSync(reason: .defaultsChanged)
+
+    try await Task.sleep(nanoseconds: 80_000_000)
+
+    XCTAssertEqual(syncCount, 1)
+    guard case .synced = coordinator.status else {
+      XCTFail("Expected synced status")
+      return
+    }
+  }
+
+  func testFlushPendingSyncRunsImmediatelyAndCancelsDebounce() async throws {
+    let fileURL = temporaryConfigURL()
+    var syncCount = 0
+    let coordinator = makeCoordinator(
+      debounceInterval: 0.5,
+      sync: {
+        syncCount += 1
+        return RockshotConfigurationSyncResult(
+          status: .alreadyCurrent,
+          fileURL: fileURL,
+          exportedSettingsSignature: "current"
+        )
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    try coordinator.flushPendingSync(reason: .openConfig)
+    try await Task.sleep(nanoseconds: 80_000_000)
+
+    XCTAssertEqual(syncCount, 1)
+    guard case .upToDate = coordinator.status else {
+      XCTFail("Expected up-to-date status")
+      return
+    }
+  }
+
+  func testSyncNowReportsConflictWithoutConfirmedOverwrite() async throws {
+    let fileURL = temporaryConfigURL()
+    var syncCount = 0
+    var overwriteCount = 0
+    let coordinator = makeCoordinator(
+      sync: {
+        syncCount += 1
+        return RockshotConfigurationSyncResult(status: .needsConfirmation, fileURL: fileURL)
+      },
+      confirmedSync: { _, _ in
+        overwriteCount += 1
+        return fileURL
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let result = try coordinator.syncNow(reason: .manual)
+
+    XCTAssertEqual(syncCount, 1)
+    XCTAssertEqual(overwriteCount, 0)
+    XCTAssertEqual(result.status, .needsConfirmation)
+    XCTAssertEqual(coordinator.status, .conflict(fileURL))
+  }
+
+  func testConfirmedSyncUsesOverwriteClosure() async throws {
+    let fileURL = temporaryConfigURL()
+    var overwriteURL: URL?
+    var overwriteSignature: String?
+    let coordinator = makeCoordinator(
+      confirmedSync: { url, expectedSignature in
+        overwriteURL = url
+        overwriteSignature = expectedSignature
+        return fileURL
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let returnedURL = try coordinator.syncCurrentSettingsAfterConfirmation(
+      at: fileURL,
+      expectedFileSignature: "approved"
+    )
+
+    XCTAssertEqual(returnedURL, fileURL)
+    XCTAssertEqual(overwriteURL, fileURL)
+    XCTAssertEqual(overwriteSignature, "approved")
+    guard case .synced = coordinator.status else {
+      XCTFail("Expected synced status")
+      return
+    }
+  }
+
+  func testPermissionRequiredStatusIsExposed() async throws {
+    let fileURL = temporaryConfigURL()
+    let coordinator = makeCoordinator(
+      sync: {
+        RockshotConfigurationSyncResult(status: .permissionRequired, fileURL: fileURL)
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let result = try coordinator.syncNow(reason: .manual)
+
+    XCTAssertEqual(result.status, .permissionRequired)
+    XCTAssertEqual(coordinator.status, .needsPermission)
+  }
+
+  func testDefaultsChangeWithUnchangedExportSignatureDoesNotScheduleFollowUpSync() async throws {
+    let fileURL = temporaryConfigURL()
+    let notificationCenter = NotificationCenter()
+    var syncCount = 0
+    let coordinator = makeCoordinator(
+      notificationCenter: notificationCenter,
+      debounceInterval: 0.01,
+      sync: {
+        syncCount += 1
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "same-settings"
+        )
+      },
+      currentSettingsSignature: { "same-settings" }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    try coordinator.syncNow(reason: .manual)
+    notificationCenter.post(name: UserDefaults.didChangeNotification, object: nil)
+    try await Task.sleep(nanoseconds: 80_000_000)
+
+    XCTAssertEqual(syncCount, 1)
+  }
+
+  func testDefaultsChangeSignatureIsComputedOnceAfterDebounceNotPerRequest() async throws {
+    let fileURL = temporaryConfigURL()
+    var signatureCount = 0
+    let coordinator = makeCoordinator(
+      debounceInterval: 0.05,
+      sync: {
+        RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "old"
+        )
+      },
+      currentSettingsSignature: {
+        signatureCount += 1
+        return "new"
+      }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    try coordinator.syncNow(reason: .manual)
+    XCTAssertEqual(signatureCount, 0)
+
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    XCTAssertEqual(signatureCount, 0)
+
+    try await Task.sleep(nanoseconds: 150_000_000)
+    XCTAssertEqual(signatureCount, 1)
+  }
+
+  func testManualSyncStatusWinsOverOlderInFlightBackgroundSync() async throws {
+    let fileURL = temporaryConfigURL()
+    let backgroundStarted = expectation(description: "background sync started")
+    var resumeBackground: CheckedContinuation<Void, Never>?
+    var manualSyncCount = 0
+    let coordinator = makeCoordinator(
+      sync: {
+        manualSyncCount += 1
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "manual"
+        )
+      },
+      backgroundSync: {
+        backgroundStarted.fulfill()
+        await withCheckedContinuation { continuation in
+          resumeBackground = continuation
+        }
+        return RockshotConfigurationSyncResult(
+          status: .needsConfirmation,
+          fileURL: fileURL,
+          exportedSettingsSignature: "background"
+        )
+      },
+      currentSettingsSignature: { "manual" }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let backgroundTask = Task { @MainActor in
+      try await coordinator.syncNowInBackground(reason: .defaultsChanged)
+    }
+    await fulfillment(of: [backgroundStarted], timeout: 1.0)
+
+    let result = try coordinator.syncNow(reason: .openConfig)
+    XCTAssertEqual(result.status, .synced)
+    XCTAssertEqual(manualSyncCount, 1)
+
+    resumeBackground?.resume()
+    _ = try await backgroundTask.value
+
+    guard case .synced = coordinator.status else {
+      XCTFail("Expected newer manual sync status to remain visible")
+      return
+    }
+  }
+
+  func testFlushPendingSyncRunsWhenBackgroundSyncIsInFlight() async throws {
+    let fileURL = temporaryConfigURL()
+    let backgroundStarted = expectation(description: "background sync started")
+    var resumeBackground: CheckedContinuation<Void, Never>?
+    var flushSyncCount = 0
+    let coordinator = makeCoordinator(
+      sync: {
+        flushSyncCount += 1
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "flush"
+        )
+      },
+      backgroundSync: {
+        backgroundStarted.fulfill()
+        await withCheckedContinuation { continuation in
+          resumeBackground = continuation
+        }
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: "background"
+        )
+      },
+      currentSettingsSignature: { "flush" }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let backgroundTask = Task { @MainActor in
+      try await coordinator.syncNowInBackground(reason: .defaultsChanged)
+    }
+    await fulfillment(of: [backgroundStarted], timeout: 1.0)
+
+    let result = try coordinator.flushPendingSync(reason: .appTerminate)
+    XCTAssertEqual(result?.status, .synced)
+    XCTAssertEqual(flushSyncCount, 1)
+
+    resumeBackground?.resume()
+    _ = try await backgroundTask.value
+  }
+
+  func testFailedSyncSkipsUnrelatedDefaultsChangesUntilSettingsChange() async throws {
+    enum WriteError: Error { case readOnlyTarget }
+    final class SignatureBox { var value = "v1" }
+
+    let notificationCenter = NotificationCenter()
+    var syncCount = 0
+    let signature = SignatureBox()
+    let coordinator = makeCoordinator(
+      notificationCenter: notificationCenter,
+      debounceInterval: 0.01,
+      sync: {
+        syncCount += 1
+        throw WriteError.readOnlyTarget
+      },
+      currentSettingsSignature: { signature.value }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    XCTAssertThrowsError(try coordinator.syncNow(reason: .manual))
+    XCTAssertEqual(syncCount, 1)
+
+    notificationCenter.post(name: UserDefaults.didChangeNotification, object: nil)
+    try await Task.sleep(nanoseconds: 80_000_000)
+    XCTAssertEqual(syncCount, 1)
+    guard case .failed = coordinator.status else {
+      XCTFail("Expected failed status to remain visible after unrelated defaults change, got \(coordinator.status)")
+      return
+    }
+
+    signature.value = "v2"
+    notificationCenter.post(name: UserDefaults.didChangeNotification, object: nil)
+    try await Task.sleep(nanoseconds: 80_000_000)
+    XCTAssertEqual(syncCount, 2)
+  }
+
+  func testFailedBackgroundSyncStillRunsFollowUpWhenSettingsChangeInFlight() async throws {
+    enum WriteError: Error { case transient }
+    final class SignatureBox { var value = "v1" }
+
+    let fileURL = temporaryConfigURL()
+    let started = expectation(description: "first sync started")
+    var resumeFirst: CheckedContinuation<Void, Never>?
+    var attempts = 0
+    let signature = SignatureBox()
+    let coordinator = makeCoordinator(
+      debounceInterval: 0.01,
+      backgroundSync: {
+        attempts += 1
+        if attempts == 1 {
+          started.fulfill()
+          await withCheckedContinuation { resumeFirst = $0 }
+          throw WriteError.transient
+        }
+        return RockshotConfigurationSyncResult(
+          status: .synced,
+          fileURL: fileURL,
+          exportedSettingsSignature: signature.value
+        )
+      },
+      currentSettingsSignature: { signature.value }
+    )
+    defer { coordinator.stop() }
+
+    coordinator.start()
+    let firstTask = Task { @MainActor in
+      try? await coordinator.syncNowInBackground(reason: .defaultsChanged)
+    }
+    await fulfillment(of: [started], timeout: 1.0)
+
+    // Settings change while the first write is in flight and about to fail.
+    signature.value = "v2"
+    coordinator.scheduleSync(reason: .defaultsChanged)
+    resumeFirst?.resume()
+    _ = await firstTask.value
+
+    try await Task.sleep(nanoseconds: 80_000_000)
+    XCTAssertEqual(attempts, 2)
+    guard case .synced = coordinator.status else {
+      XCTFail("Expected follow-up sync for v2 to succeed, got \(coordinator.status)")
+      return
+    }
+  }
+
+  private func makeCoordinator(
+    notificationCenter: NotificationCenter = NotificationCenter(),
+    debounceInterval: TimeInterval = 0.01,
+    sync: @escaping @MainActor () throws -> RockshotConfigurationSyncResult = {
+      RockshotConfigurationSyncResult(status: .alreadyCurrent, fileURL: URL(fileURLWithPath: "/tmp/config.toml"))
+    },
+    backgroundSync: (@MainActor () async throws -> RockshotConfigurationSyncResult)? = nil,
+    confirmedSync: @escaping @MainActor (URL?, String?) throws -> URL = { url, _ in
+      url ?? URL(fileURLWithPath: "/tmp/config.toml")
+    },
+    currentSettingsSignature: @escaping @MainActor () -> String = { "" }
+  ) -> RockshotConfigurationSyncCoordinator {
+    RockshotConfigurationSyncCoordinator(
+      notificationCenter: notificationCenter,
+      debounceInterval: debounceInterval,
+      syncManagedConfigIfSafe: sync,
+      syncManagedConfigIfSafeInBackground: backgroundSync,
+      syncCurrentSettingsAfterConfirmation: confirmedSync,
+      currentSettingsSignature: currentSettingsSignature
+    )
+  }
+
+  private func temporaryConfigURL() -> URL {
+    FileManager.default.temporaryDirectory
+      .appendingPathComponent("rockshot-config-sync-\(UUID().uuidString).toml")
+  }
+}

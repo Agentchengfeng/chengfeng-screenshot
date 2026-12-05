@@ -1,0 +1,147 @@
+//
+//  AnnotateBeautifyStyleTests.swift
+//  RockshotTests
+//
+//  Beautify style memory and scaling, concentric backdrop corners, legacy preset
+//  decoding, JPEG corner fill, and the Quick Access Beautify defaults.
+//
+
+import AppKit
+import SwiftUI
+import XCTest
+@testable import Rockshot
+
+@MainActor
+final class AnnotateBeautifyStyleTests: XCTestCase {
+  private var defaults: UserDefaults!
+  private var suiteName: String!
+
+  override func setUp() {
+    super.setUp()
+    suiteName = "AnnotateBeautifyStyleTests.\(UUID().uuidString)"
+    defaults = UserDefaults(suiteName: suiteName)
+  }
+
+  override func tearDown() {
+    defaults.removePersistentDomain(forName: suiteName)
+    defaults = nil
+    super.tearDown()
+  }
+
+  // MARK: - Outer corner
+
+  func testOuterCornerAutoIsConcentricWithHalfPadding() {
+    XCTAssertEqual(AnnotateOuterCorner.resolved(manual: nil, innerRadius: 12, padding: 60), 42)
+  }
+
+  func testOuterCornerAutoIsSquareWithoutPadding() {
+    XCTAssertEqual(AnnotateOuterCorner.resolved(manual: nil, innerRadius: 12, padding: 0), 0)
+  }
+
+  func testOuterCornerManualWinsAndIsClamped() {
+    XCTAssertEqual(AnnotateOuterCorner.resolved(manual: 10, innerRadius: 12, padding: 60), 10)
+    XCTAssertEqual(AnnotateOuterCorner.resolved(manual: 500, innerRadius: 0, padding: 0), AnnotateOuterCorner.maximum)
+    XCTAssertEqual(AnnotateOuterCorner.resolved(manual: nil, innerRadius: 40, padding: 300), AnnotateOuterCorner.maximum)
+  }
+
+  // MARK: - Beautify style
+
+  func testDefaultPayloadWhenNothingRemembered() {
+    let payload = AnnotateBeautifyStyle.payload(for: CGSize(width: 1000, height: 600), defaults: defaults)
+    XCTAssertEqual(payload.backgroundStyle, CodableBackgroundStyle(from: .gradient(.auto)))
+    XCTAssertEqual(payload.padding, 60)
+    XCTAssertEqual(payload.cornerRadius, 10)
+    XCTAssertEqual(payload.shadowIntensity, AnnotateBeautifyStyle.defaultShadow)
+    XCTAssertTrue(payload.autoBalance)
+    XCTAssertNil(payload.outerCornerRadius)
+  }
+
+  func testRememberedStyleScalesWithImageSize() {
+    let payload = AnnotateCanvasPresetPayload(
+      backgroundStyle: CodableBackgroundStyle(from: .solidColor(.white))!,
+      padding: 80,
+      shadowIntensity: 0.5,
+      cornerRadius: 16,
+      outerCornerRadius: 40
+    )
+    AnnotateBeautifyStyle.remember(payload, imageSize: CGSize(width: 2000, height: 1000), defaults: defaults)
+
+    let scaled = AnnotateBeautifyStyle.payload(for: CGSize(width: 1000, height: 500), defaults: defaults)
+    XCTAssertEqual(scaled.backgroundStyle, payload.backgroundStyle)
+    XCTAssertEqual(scaled.padding, 40)
+    XCTAssertEqual(scaled.cornerRadius, 8)
+    XCTAssertEqual(scaled.outerCornerRadius, 20)
+    XCTAssertEqual(scaled.shadowIntensity, 0.5)
+  }
+
+  func testRememberIgnoresNoBackdrop() {
+    let none = AnnotateCanvasPresetPayload(
+      backgroundStyle: CodableBackgroundStyle(from: .none)!,
+      padding: 0,
+      shadowIntensity: 0,
+      cornerRadius: 0
+    )
+    AnnotateBeautifyStyle.remember(none, imageSize: CGSize(width: 100, height: 100), defaults: defaults)
+    XCTAssertNil(AnnotateBeautifyStyle.remembered(defaults: defaults))
+  }
+
+  // MARK: - Preset compatibility
+
+  func testLegacyPresetDecodesAsAutomaticOuterCorner() throws {
+    let modern = AnnotateCanvasPresetPayload(
+      backgroundStyle: CodableBackgroundStyle(from: .gradient(.auto))!,
+      padding: 40,
+      shadowIntensity: 0.3,
+      cornerRadius: 12
+    )
+    var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(modern)) as? [String: Any])
+    XCTAssertNil(json["outerCornerRadius"])
+    json.removeValue(forKey: "outerCornerRadius")
+    let decoded = try JSONDecoder().decode(
+      AnnotateCanvasPresetPayload.self,
+      from: JSONSerialization.data(withJSONObject: json)
+    )
+    XCTAssertNil(decoded.outerCornerRadius)
+
+    var manual = modern
+    manual.outerCornerRadius = 24
+    let roundTrip = try JSONDecoder().decode(AnnotateCanvasPresetPayload.self, from: JSONEncoder().encode(manual))
+    XCTAssertEqual(roundTrip.outerCornerRadius, 24)
+    XCTAssertFalse(manual.approximatelyEquals(modern))
+  }
+
+  // MARK: - Rendering
+
+  func testRenderedBackdropHasTransparentCornersAndJPEGFillsThemWhite() throws {
+    let source = NSImage(size: NSSize(width: 200, height: 120), flipped: false) { rect in
+      NSColor.systemBlue.setFill()
+      rect.fill()
+      return true
+    }
+    let effects = AnnotationCanvasEffects(
+      backgroundStyle: .solidColor(.black),
+      padding: 40,
+      autoBalance: false,
+      shadowIntensity: 0,
+      cornerRadius: 8
+    )
+    let rendered = try XCTUnwrap(AnnotateExporter.renderCanvasEffects(sourceImage: source, effects: effects))
+    let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(AnnotateExporter.imageData(from: rendered, for: "png"))))
+    XCTAssertEqual(png.colorAt(x: 0, y: 0)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+    let center = try XCTUnwrap(png.colorAt(x: png.pixelsWide / 2, y: 8))
+    XCTAssertEqual(center.alphaComponent, 1, accuracy: 0.01)
+
+    let jpeg = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(AnnotateExporter.imageData(from: rendered, for: "jpg"))))
+    let corner = try XCTUnwrap(jpeg.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+    XCTAssertGreaterThan(corner.redComponent, 0.9)
+    XCTAssertGreaterThan(corner.greenComponent, 0.9)
+  }
+
+  // MARK: - Quick Access
+
+  func testBeautifyHasADefaultShortcutAndCornerPlacement() {
+    XCTAssertNotNil(QuickAccessActionShortcutStore.defaultShortcuts[.beautify])
+    XCTAssertEqual(QuickAccessActionKind.beautify.displayStyle, .corner)
+    XCTAssertEqual(QuickAccessActionSlot.defaultAssignments[.bottomTrailing], .beautify)
+  }
+}
