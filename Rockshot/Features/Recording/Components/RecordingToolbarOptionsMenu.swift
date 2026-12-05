@@ -65,43 +65,71 @@ private struct ToolbarOptionsPopoverContent: View {
 
       Divider()
 
-      // Format Section
-      SettingsSection(title: L10n.RecordingToolbar.formatSection, icon: "film") {
-        HStack(spacing: 6) {
-          ForEach(VideoFormat.allCases, id: \.self) { format in
-            OptionPill(
-              title: format.displayName,
-              isSelected: state.selectedFormat == format
-            ) {
-              state.selectedFormat = format
+      if state.outputMode == .gif {
+        // GIF Quality Section
+        SettingsSection(title: L10n.RecordingToolbar.gifQualitySection, icon: "slider.horizontal.3") {
+          LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
+            alignment: .leading,
+            spacing: 6
+          ) {
+            ForEach(GIFQualityPreset.allCases) { preset in
+              OptionPill(
+                title: preset.displayName,
+                isSelected: state.selectedGIFQuality == preset,
+                fillsWidth: true
+              ) {
+                state.selectedGIFQuality = preset
+                UserDefaults.standard.set(preset.rawValue, forKey: PreferencesKeys.recordingGIFQuality)
+              }
+            }
+          }
+
+          Text(state.selectedGIFQuality.specSummary)
+            .font(.system(size: 10.5))
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 2)
+        }
+      } else {
+        // Format Section
+        SettingsSection(title: L10n.RecordingToolbar.formatSection, icon: "film") {
+          HStack(spacing: 6) {
+            ForEach(VideoFormat.allCases, id: \.self) { format in
+              OptionPill(
+                title: format.displayName,
+                isSelected: state.selectedFormat == format
+              ) {
+                state.selectedFormat = format
+              }
             }
           }
         }
-      }
 
-      // Max Resolution Section
-      SettingsSection(
-        title: L10n.RecordingToolbar.maxResolutionSection,
-        icon: "arrow.down.right.and.arrow.up.left"
-      ) {
-        Picker("", selection: $state.selectedMaxResolution) {
-          ForEach(RecordingMaxResolution.allCases, id: \.self) { resolution in
-            Text(resolution.displayName).tag(resolution)
+        // Max Resolution Section
+        SettingsSection(
+          title: L10n.RecordingToolbar.maxResolutionSection,
+          icon: "arrow.down.right.and.arrow.up.left"
+        ) {
+          Picker("", selection: $state.selectedMaxResolution) {
+            ForEach(RecordingMaxResolution.allCases, id: \.self) { resolution in
+              Text(resolution.displayName).tag(resolution)
+            }
           }
+          .labelsHidden()
+          .pickerStyle(.menu)
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
-      }
 
-      // Quality Section
-      SettingsSection(title: L10n.RecordingToolbar.qualitySection, icon: "sparkles") {
-        HStack(spacing: 6) {
-          ForEach(VideoQuality.allCases, id: \.self) { quality in
-            OptionPill(
-              title: quality.displayName,
-              isSelected: state.selectedQuality == quality
-            ) {
-              state.selectedQuality = quality
+        // Quality Section
+        SettingsSection(title: L10n.RecordingToolbar.qualitySection, icon: "slider.horizontal.3") {
+          HStack(spacing: 6) {
+            ForEach(VideoQuality.allCases, id: \.self) { quality in
+              OptionPill(
+                title: quality.displayName,
+                isSelected: state.selectedQuality == quality
+              ) {
+                state.selectedQuality = quality
+              }
             }
           }
         }
@@ -221,6 +249,7 @@ private struct RightAlignedToggleRow: View {
 private struct OptionPill: View {
   let title: String
   let isSelected: Bool
+  var fillsWidth = false
   let action: () -> Void
 
   var body: some View {
@@ -231,6 +260,8 @@ private struct OptionPill: View {
         // that tint rather than against the app appearance — and never tinted itself, which
         // would put accent-coloured text on accent glass.
         .foregroundColor(isSelected ? LiquidGlassTokens.inkOnAccent : .primary)
+        .lineLimit(1)
+        .frame(maxWidth: fillsWidth ? .infinity : nil)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .liquidGlassControl(

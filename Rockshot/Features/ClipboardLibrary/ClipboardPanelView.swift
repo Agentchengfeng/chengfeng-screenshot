@@ -6,7 +6,7 @@
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
 //  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 工具按钮）、左侧分组分类与标签、
-//         按天分组的网格或列表、底部多选操作栏、预览 / 灯箱 / 标签编辑浮层。
+//         按天分组的网格或列表、底部多选操作栏与快捷键循环提示、预览 / 灯箱 / 标签编辑浮层。
 //         收藏、标签、来源都靠点选筛选，界面不提示搜索语法。
 //         键盘事件不在这里处理，由 ClipboardPanel 统一转发给视图模型。
 //         尺寸跟随窗口：顶栏空白处是拖动区（双击复位），网格列数按内容区宽度计算。
@@ -35,8 +35,9 @@ struct ClipboardPanelView: View {
         sidebar
         Divider().opacity(0.4)
         content
-          .overlay(alignment: .bottom) { selectionBar }
+          .overlay(alignment: .bottom) { bottomOverlayBar }
           .animation(.easeOut(duration: 0.16), value: viewModel.selectedIDs.isEmpty)
+          .animation(.easeOut(duration: 0.14), value: viewModel.isHotkeyCycling)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -268,8 +269,8 @@ struct ClipboardPanelView: View {
             }
           }
           .padding(12)
-          // 多选栏浮在底部，留出位置，最后一行不被盖住。
-          .padding(.bottom, viewModel.selectedIDs.isEmpty ? 0 : 52)
+          // 多选栏或循环提示浮在底部，留出位置，最后一行不被盖住。
+          .padding(.bottom, (viewModel.selectedIDs.isEmpty && !viewModel.isHotkeyCycling) ? 0 : 52)
         }
         .onChange(of: viewModel.focusedID) { id in
           guard let id else { return }
@@ -470,35 +471,60 @@ struct ClipboardPanelView: View {
   // MARK: - Selection bar
   // ============================================================
 
-  /// 多选时浮在内容区底部：数量、全选、收藏、删除、取消。
   @ViewBuilder
-  private var selectionBar: some View {
+  private var bottomOverlayBar: some View {
     if !viewModel.selectedIDs.isEmpty {
-      HStack(spacing: 8) {
-        Text(L10n.ClipboardLibrary.selectionCount(viewModel.selectedIDs.count))
-          .font(.system(size: 13, weight: .semibold).monospacedDigit())
-          .padding(.leading, 4)
-        Spacer(minLength: 12)
-        Button(L10n.ClipboardLibrary.selectAll) { viewModel.selectAll() }
-          .disabled(viewModel.selectedIDs.count == viewModel.flatItems.count)
-        Button { viewModel.toggleFavoriteSelection() } label: {
-          Label(L10n.ClipboardLibrary.favorite, systemImage: "star")
-        }
-        Button(role: .destructive) { viewModel.requestDelete() } label: {
-          Label(L10n.ClipboardLibrary.delete, systemImage: "trash")
-        }
-        .tint(.red)
-        Button(L10n.ClipboardLibrary.deselect) { viewModel.clearSelection() }
-      }
-      .controlSize(.small)
-      .padding(.horizontal, 10)
-      .frame(height: 40)
-      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.primary.opacity(0.1)))
-      .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
-      .padding(10)
-      .transition(.move(edge: .bottom).combined(with: .opacity))
+      selectionBar
+    } else if viewModel.isHotkeyCycling {
+      hotkeyCyclingBar
     }
+  }
+
+  /// 多选时浮在内容区底部：数量、全选、收藏、删除、取消。
+  private var selectionBar: some View {
+    HStack(spacing: 8) {
+      Text(L10n.ClipboardLibrary.selectionCount(viewModel.selectedIDs.count))
+        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+        .padding(.leading, 4)
+      Spacer(minLength: 12)
+      Button(L10n.ClipboardLibrary.selectAll) { viewModel.selectAll() }
+        .disabled(viewModel.selectedIDs.count == viewModel.flatItems.count)
+      Button { viewModel.toggleFavoriteSelection() } label: {
+        Label(L10n.ClipboardLibrary.favorite, systemImage: "star")
+      }
+      Button(role: .destructive) { viewModel.requestDelete() } label: {
+        Label(L10n.ClipboardLibrary.delete, systemImage: "trash")
+      }
+      .tint(.red)
+      Button(L10n.ClipboardLibrary.deselect) { viewModel.clearSelection() }
+    }
+    .controlSize(.small)
+    .padding(.horizontal, 10)
+    .frame(height: 40)
+    .background(.regularMaterial, in: Radius.rect(Radius.card))
+    .overlay(Radius.rect(Radius.card).stroke(Color.primary.opacity(0.1)))
+    .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
+    .padding(10)
+    .transition(.move(edge: .bottom).combined(with: .opacity))
+  }
+
+  /// 快捷键按住/连按循环选中时显示的操作提示胶囊。
+  private var hotkeyCyclingBar: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "keyboard")
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(Color.accentColor)
+      Text(L10n.ClipboardLibrary.hotkeyCyclingHint)
+        .font(.system(size: 12.5, weight: .medium))
+        .lineLimit(1)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+    .background(.regularMaterial, in: Capsule(style: .continuous))
+    .overlay(Capsule(style: .continuous).stroke(Color.primary.opacity(0.12)))
+    .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
+    .padding(12)
+    .transition(.move(edge: .bottom).combined(with: .opacity))
   }
 
   // ============================================================

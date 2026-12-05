@@ -3990,6 +3990,11 @@ nonisolated enum L10n {
       defaultValue: "Higher quality = larger file size",
       comment: "Capture preferences setting description"
     )
+    static let gifQualityTitle = string(
+      "preferences-capture.gif-quality-title",
+      defaultValue: "GIF Quality",
+      comment: "Capture preferences GIF recording quality preset picker title"
+    )
     static let rememberLastAreaTitle = string(
       "preferences-capture.remember-last-area-title",
       defaultValue: "Remember Last Area",
@@ -9368,6 +9373,51 @@ nonisolated enum L10n {
       "recording-toolbar.quality-low",
       defaultValue: "Low",
       comment: "Recording quality preset label"
+    )
+    static let gifQualitySection = string(
+      "recording-toolbar.gif-quality-section",
+      defaultValue: "GIF Quality",
+      comment: "Recording toolbar GIF quality preset section title"
+    )
+    static let gifQualityWeChat = string(
+      "recording-toolbar.gif-quality-wechat",
+      defaultValue: "WeChat",
+      comment: "GIF quality preset label tailored for WeChat Official Accounts"
+    )
+    static let gifQualityCompact = string(
+      "recording-toolbar.gif-quality-compact",
+      defaultValue: "Compact",
+      comment: "GIF quality preset label for maximum compression"
+    )
+    static let gifQualityBalanced = string(
+      "recording-toolbar.gif-quality-balanced",
+      defaultValue: "Balanced",
+      comment: "GIF quality preset label balancing clarity and size"
+    )
+    static let gifQualityHigh = string(
+      "recording-toolbar.gif-quality-high",
+      defaultValue: "High",
+      comment: "GIF quality preset label prioritizing detail and smooth motion"
+    )
+    static let gifQualityWeChatSummary = string(
+      "recording-toolbar.gif-quality-wechat-summary",
+      defaultValue: "≤6 MB · ≤300 frames · 640px · 15 FPS · merges static frames",
+      comment: "GIF quality preset summary for WeChat Official Accounts"
+    )
+    static let gifQualityCompactSummary = string(
+      "recording-toolbar.gif-quality-compact-summary",
+      defaultValue: "≤3 MB · ≤240 frames · 560px · 12 FPS · max compression",
+      comment: "GIF quality preset summary for Compact mode"
+    )
+    static let gifQualityBalancedSummary = string(
+      "recording-toolbar.gif-quality-balanced-summary",
+      defaultValue: "≤10 MB · ≤450 frames · 960px · 15 FPS · clear UI & small size",
+      comment: "GIF quality preset summary for Balanced mode"
+    )
+    static let gifQualityHighSummary = string(
+      "recording-toolbar.gif-quality-high-summary",
+      defaultValue: "1280px · 20 FPS · lossless static merge · crisp detail",
+      comment: "GIF quality preset summary for High mode"
     )
     static let maxResolutionSection = string(
       "recording-toolbar.max-resolution-section",

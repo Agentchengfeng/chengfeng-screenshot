@@ -265,10 +265,11 @@ final class AnnotateTextScaleTests: XCTestCase {
     XCTAssertEqual(second.blurType, .gaussian)
   }
 
-  func testBlankClickOnlyDeselectsAllDrawableToolsWithoutSkippingCounter() throws {
-    for tool in AnnotationToolType.drawableTools {
+  func testBlankClickOnlyDeselectsAllDrawableToolsExceptContinuousCounter() throws {
+    for tool in AnnotationToolType.drawableTools where tool != .counter {
       XCTAssertTrue(DrawingCanvasNSView.blankClickOnlyDeselects(tool: tool), "\(tool)")
     }
+    XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .counter))
     XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .selection))
     XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .crop))
     XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .cutOut))

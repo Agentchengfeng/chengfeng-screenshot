@@ -4,9 +4,10 @@
 //
 //  [INPUT]: ClipboardPanelViewModel；ClipboardPanelView；ClipboardPanelGeometry；KeyboardShortcutManager；AppKit 的 NSPanel / NSHostingView
 //  [OUTPUT]: ClipboardPanelController（show / hide / toggle / handleShortcutTrigger）、ClipboardPanel（键盘路由）、
-//           ClipboardHotkeyCycleState、Notification.Name.clipboardPanelDidShow
-//  [POS]: 剪贴板面板的窗口层。窗口层级高于截图标注编辑窗（.floating + 3），保证在编辑界面内也能正常唤出。
-//         支持类 Maccy 的按住/连按循环选定并松开修饰键即复制。键盘路由分三态：确认框（全放行）、灯箱（左右换图）、主视图；
+//           ClipboardHotkeyCycleState、Notification.Name.clipboardPanelWillShow / clipboardPanelDidShow
+//  [POS]: 剪贴板面板的窗口层。窗口层级设为最高可用浮层（.popUpMenu - 2 / 置顶 -1），始终盖住截图标注编辑窗、
+//         钉图窗与各类状态浮窗，并在唤出时通知选区行内标注让出 .screenSaver 层级，同时保持右键菜单与工具提示在最上层。
+//         支持类 Maccy 的按住/连按/方向键循环选定并松开修饰键即复制。键盘路由分三态：确认框（全放行）、灯箱（左右换图）、主视图；
 //         ⌘ 组合键在 performKeyEquivalent 里先过路由，否则 ⌘A 被主菜单的「全选」吃掉。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -17,6 +18,8 @@ import Combine
 import SwiftUI
 
 extension Notification.Name {
+  /// 面板即将显示前发出：选区行内标注等 .screenSaver 浮窗据此临时让出层级。
+  static let clipboardPanelWillShow = Notification.Name("clipboardPanelWillShow")
   /// 面板每次显示后发出：SwiftUI 视图据此把焦点放回搜索框。
   static let clipboardPanelDidShow = Notification.Name("clipboardPanelDidShow")
 }
@@ -128,12 +131,15 @@ final class ClipboardPanelController {
   }
 
   func show() {
+    NotificationCenter.default.post(name: .clipboardPanelWillShow, object: nil)
     let panel = panel ?? makePanel()
+    panel.updateWindowLevel(isPinned: viewModel.isPinned)
     // 每次唤出都从“全部”和空搜索开始，避免上次的筛选让人以为没采集到。
     viewModel.category = .all
     viewModel.clearFilters()
     viewModel.clearSelection()
     panel.setFrame(ClipboardPanelGeometry.frame(saved: savedFrame, visible: mouseScreenVisibleFrame), display: true)
+    panel.orderFrontRegardless()
     panel.makeKeyAndOrderFront(nil)
     NotificationCenter.default.post(name: .clipboardPanelDidShow, object: panel)
     DiagnosticLogger.shared.log(.debug, .clipboard, "Clipboard panel shown")
@@ -154,7 +160,16 @@ final class ClipboardPanelController {
   private func advanceHotkeyCycle() {
     guard isVisible, hotkeySession != nil else { return }
     hotkeySession?.hasCycled = true
+    viewModel.isHotkeyCycling = true
     viewModel.stepFocusLinear(by: 1, wrap: true)
+  }
+
+  private func handleHotkeyArrowCycle(_ direction: ClipboardPanelViewModel.Direction) {
+    guard isVisible, hotkeySession != nil else { return }
+    stopHotkeyRepeatTimer()
+    hotkeySession?.hasCycled = true
+    viewModel.isHotkeyCycling = true
+    viewModel.moveFocus(direction, extend: false)
   }
 
   private func restartHotkeyRepeatTimer() {
@@ -243,6 +258,7 @@ final class ClipboardPanelController {
     stopHotkeyRepeatTimer()
     removeHotkeyMonitors()
     hotkeySession = nil
+    viewModel.isHotkeyCycling = false
   }
 
   private func makePanel() -> ClipboardPanel {
@@ -257,6 +273,8 @@ final class ClipboardPanelController {
     panel.contentView = ClipboardPanelResizeHandles.container(wrapping: host)
     panel.onFrameChangedByUser = { [weak self] frame in self?.savedFrame = frame }
     panel.onUserInteraction = { [weak self] in self?.cancelHotkeySession() }
+    panel.isHotkeySessionActive = { [weak self] in self?.hotkeySession != nil }
+    panel.onHotkeyArrowCycle = { [weak self] direction in self?.handleHotkeyArrowCycle(direction) }
     panel.onDidResignKey = { [weak self] in
       // 确认框是独立窗口，弹出时面板会失去 key，不能借此关面板；已隐藏时也不再触发激活重现。
       guard let self, self.isVisible, !self.viewModel.isPinned, self.viewModel.tagEditorItem == nil,
@@ -327,15 +345,18 @@ final class ClipboardPanelController {
 final class ClipboardPanel: NSPanel {
   var onDidResignKey: (() -> Void)?
   var onUserInteraction: (() -> Void)?
+  var isHotkeySessionActive: (() -> Bool)?
+  var onHotkeyArrowCycle: ((ClipboardPanelViewModel.Direction) -> Void)?
   /// 用户拖动或缩放结束后的窗口位置。程序调用 setFrame 不触发。
   /// ClipboardPanelResizeHandles 松手时也直接调用它。
   var onFrameChangedByUser: ((CGRect) -> Void)?
   private weak var viewModel: ClipboardPanelViewModel?
 
-  // Higher than AnnotateWindow / VideoEditorWindow (.floating + 1) and QuickAccessPinWindow (.floating + 2)
-  // while remaining below modal alerts and menus/popovers.
-  static let defaultLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 3)
-  static let pinnedLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 4)
+  // Strictly above AnnotateWindow / VideoEditorWindow (.floating + 1), QuickAccessPinWindow (.floating + 2),
+  // modal alerts (.modalPanel), and statusBar HUDs (.statusBar), while remaining strictly below NSMenu
+  // context menus / SwiftUI Menu popups (.popUpMenu) and TooltipController.
+  static let defaultLevel = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 2)
+  static let pinnedLevel = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
 
   init(contentRect: NSRect, viewModel: ClipboardPanelViewModel) {
     self.viewModel = viewModel
@@ -433,6 +454,21 @@ final class ClipboardPanel: NSPanel {
     // 确认框打开时按键交给它。
     if vm.pendingDeletion != nil { return false }
     if vm.lightboxItem != nil { return handleLightboxKey(event, flags: flags, vm: vm) }
+
+    if vm.isHotkeyCycling || (isHotkeySessionActive?() == true) {
+      switch Int(event.keyCode) {
+      case kVK_UpArrow:
+        onHotkeyArrowCycle?(.up); return true
+      case kVK_DownArrow:
+        onHotkeyArrowCycle?(.down); return true
+      case kVK_LeftArrow:
+        onHotkeyArrowCycle?(.left); return true
+      case kVK_RightArrow:
+        onHotkeyArrowCycle?(.right); return true
+      default:
+        break
+      }
+    }
 
     switch Int(event.keyCode) {
     case kVK_UpArrow where flags.isEmpty || flags == .shift:

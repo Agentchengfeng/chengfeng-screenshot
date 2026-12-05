@@ -61,6 +61,7 @@ extension L10n {
     static let copiedNeedsAccessibility = string("clipboard-library.toast.needs-accessibility", defaultValue: "Copied. Allow Accessibility access to paste automatically.", comment: "Toast")
     static let recognizedText = string("clipboard-library.preview.recognized-text", defaultValue: "Recognized Text", comment: "Preview section")
     static let hintBar = string("clipboard-library.hint.bar", defaultValue: "↩ Paste  ⌥↩ Plain  Space Preview  ⌘-click Multi-select  ⌘A Select All  ⌘⌫ Delete", comment: "Keyboard hint footer")
+    static let hotkeyCyclingHint = string("clipboard-library.hint.hotkey-cycling", defaultValue: "Cycle mode — press shortcut or arrows to pick, release modifiers to copy · Esc to cancel", comment: "Bottom pill hint during hold/repeat hotkey cycling")
     static let categoryVideos = string("clipboard-library.category.videos", defaultValue: "Videos", comment: "Category")
     static let categoryAudio = string("clipboard-library.category.audio", defaultValue: "Audio", comment: "Category")
     static let categoryAllFiles = string("clipboard-library.category.all-files", defaultValue: "All Files", comment: "Category")

@@ -103,6 +103,7 @@ final class InlineAreaAnnotateSession: ObservableObject {
   private var stateChangeCancellable: AnyCancellable?
   private var agentBusyCancellable: AnyCancellable?
   private var settingsObserver: NSObjectProtocol?
+  private var clipboardPanelObserver: NSObjectProtocol?
   private var keyWindowObserver: NSObjectProtocol?
   private var didComplete = false
   /// Populated asynchronously in `init` (see `startWindowSelectionQuery`) — nil until the
@@ -622,6 +623,15 @@ final class InlineAreaAnnotateSession: ObservableObject {
         self?.yieldToSettingsWindow()
       }
     }
+    clipboardPanelObserver = NotificationCenter.default.addObserver(
+      forName: .clipboardPanelWillShow,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.yieldToSettingsWindow()
+      }
+    }
     keyWindowObserver = NotificationCenter.default.addObserver(
       forName: NSWindow.didBecomeKeyNotification,
       object: nil,
@@ -638,6 +648,10 @@ final class InlineAreaAnnotateSession: ObservableObject {
     if let settingsObserver {
       NotificationCenter.default.removeObserver(settingsObserver)
       self.settingsObserver = nil
+    }
+    if let clipboardPanelObserver {
+      NotificationCenter.default.removeObserver(clipboardPanelObserver)
+      self.clipboardPanelObserver = nil
     }
     if let keyWindowObserver {
       NotificationCenter.default.removeObserver(keyWindowObserver)

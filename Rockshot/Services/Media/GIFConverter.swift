@@ -2,9 +2,11 @@
 //  GIFConverter.swift
 //  Rockshot
 //
-//  Converts video files to animated GIF using AVFoundation + ImageIO
-//  Optimizes for visual quality while keeping file size reasonable
-//  No FFmpeg dependency — pure Apple frameworks
+//  [INPUT]: AVFoundation, CoreGraphics, ImageIO, UniformTypeIdentifiers; GIFFrameOptimizer, GIFQualityPreset, SandboxFileAccessManager, DiagnosticLogger
+//  [OUTPUT]: GIFConverter（Options / convert）、GIFFrameSequencer、GIFConversionError
+//  [POS]: 将录屏视频转换为高质量、体积受控的动态 GIF（纯 Apple 框架 + 可选 gifsicle 后压缩），
+//         支持实时静止帧合并、低动态冗余抽帧、帧数上限控制与渐进压缩阶梯。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AVFoundation
@@ -13,31 +15,49 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Converts a video file to an animated GIF
+/// Converts a video file to an animated GIF using content-aware frame reduction and adaptive compression.
 @MainActor
 final class GIFConverter {
 
   /// GIF generation parameters
   nonisolated struct Options {
-    /// Frame rate for the GIF (higher = smoother but larger)
+    /// Target extraction frame rate before static/redundant frame reduction.
     var fps: Int = 15
 
-    /// Max output width in pixels (source width used if smaller)
+    /// Max output width in pixels (source width used if smaller).
     var maxWidth: CGFloat = 960
 
-    /// Infinite loop by default
+    /// Infinite loop by default.
     var loopCount: Int = 0
 
-    /// Balanced defaults: 15fps @ up to 960px wide
+    /// Optional hard cap on output frames (uniformly decimated while preserving timing).
+    var maxFrames: Int? = nil
+
+    /// Optional byte budget triggering adaptive color/lossy/scale post-encode ladder.
+    var targetMaxBytes: Int? = nil
+
+    /// Fraction of changed 80×80 grayscale pixels below which consecutive frames are merged.
+    var staticMergeRatio: Double = 0.001
+
+    /// Mean grayscale delta below which every second near-static frame is folded.
+    var redundantDropMean: Double? = nil
+
+    /// Local FPS floor respected when folding low-motion redundant frames.
+    var minFPS: Double? = nil
+
+    /// Progressive compression stages (mildest first) evaluated when `gifsicle` is available.
+    var encodeLadder: [GIFEncodeLadderStage] = [GIFEncodeLadderStage(colors: 256, lossy: 0, scale: 1.0)]
+
+    /// Balanced defaults: 15fps @ up to 960px wide with lossless static-frame merging.
     nonisolated static let `default` = Options()
+
+    /// Builds `Options` matching a user-selected `GIFQualityPreset`.
+    nonisolated static func preset(_ preset: GIFQualityPreset) -> Options {
+      preset.converterOptions
+    }
   }
 
-  /// Convert a video file to animated GIF
-  /// - Parameters:
-  ///   - videoURL: URL of the source video
-  ///   - options: GIF generation options
-  ///   - onProgress: Progress callback (0.0 - 1.0), called on MainActor
-  /// - Returns: URL of the generated GIF file
+  /// Convert a video file to animated GIF.
   static func convert(
     videoURL: URL,
     options: Options = .default,
@@ -54,11 +74,11 @@ final class GIFConverter {
       "file": videoURL.lastPathComponent,
       "fps": "\(options.fps)",
       "maxWidth": "\(Int(options.maxWidth))",
+      "maxFrames": options.maxFrames.map(String.init) ?? "none",
+      "targetMaxKB": options.targetMaxBytes.map { "\($0 / 1024)" } ?? "none",
     ])
 
     let asset = AVURLAsset(url: videoURL)
-
-    // Get video duration through AVFoundation's async loading API.
     let duration = try await asset.load(.duration)
     let durationSeconds = CMTimeGetSeconds(duration)
 
@@ -70,9 +90,7 @@ final class GIFConverter {
       throw GIFConversionError.invalidVideo
     }
 
-    // Get video dimensions for scaling
     let videoTrack = try? await asset.loadTracks(withMediaType: .video).first
-
     let naturalSize: CGSize
     if let track = videoTrack {
       naturalSize = (try? await track.load(.naturalSize)) ?? CGSize(width: 640, height: 480)
@@ -83,12 +101,11 @@ final class GIFConverter {
       naturalSize = CGSize(width: 640, height: 480)
     }
 
-    // Scale only if source exceeds maxWidth — never upscale
-    let scale = min(1.0, options.maxWidth / naturalSize.width)
-    let outputWidth = Int(naturalSize.width * scale)
-    let outputHeight = Int(naturalSize.height * scale)
+    // Scale only if source exceeds maxWidth — never upscale.
+    let scale = min(1.0, options.maxWidth / max(1, naturalSize.width))
+    let outputWidth = max(2, Int((naturalSize.width * scale).rounded()))
+    let outputHeight = max(2, Int((naturalSize.height * scale).rounded()))
 
-    // Calculate frame times
     let totalFrames = Int(ceil(durationSeconds * Double(options.fps)))
     guard totalFrames > 0 else {
       DiagnosticLogger.shared.log(.error, .recording, "GIF conversion has no frame times", context: [
@@ -97,52 +114,35 @@ final class GIFConverter {
       ])
       throw GIFConversionError.noFrames
     }
-    DiagnosticLogger.shared.log(.debug, .recording, "GIF conversion plan", context: [
-      "durationSeconds": String(format: "%.3f", durationSeconds),
-      "sourceSize": "\(Int(naturalSize.width))x\(Int(naturalSize.height))",
-      "outputSize": "\(outputWidth)x\(outputHeight)",
-      "expectedFrames": "\(totalFrames)",
-    ])
 
     var frameTimes: [NSValue] = []
+    frameTimes.reserveCapacity(totalFrames)
     for i in 0..<totalFrames {
-      let time = CMTime(
-        seconds: Double(i) / Double(options.fps),
-        preferredTimescale: 9600  // High timescale for sub-frame precision
-      )
+      let time = CMTime(seconds: Double(i) / Double(options.fps), preferredTimescale: 9600)
       frameTimes.append(NSValue(time: time))
     }
 
-    // Setup image generator with quality-focused settings
     let generator = AVAssetImageGenerator(asset: asset)
     generator.maximumSize = CGSize(width: outputWidth, height: outputHeight)
     generator.appliesPreferredTrackTransform = true
-
-    // Tight tolerance for accurate frame extraction (reduces ghosting)
     generator.requestedTimeToleranceBefore = CMTime(seconds: 0.02, preferredTimescale: 9600)
     generator.requestedTimeToleranceAfter = CMTime(seconds: 0.02, preferredTimescale: 9600)
 
-    // Generate output URL (same directory, .gif extension)
-    let gifURL = videoURL.deletingPathExtension().appendingPathExtension("gif")
+    let workDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rockshot-gifconv-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: workDir) }
 
-    // Remove existing GIF if any
-    try? FileManager.default.removeItem(at: gifURL)
-
-    // Create GIF destination
+    let rawGIFURL = workDir.appendingPathComponent("raw.gif")
     guard let destination = CGImageDestinationCreateWithURL(
-      gifURL as CFURL,
+      rawGIFURL as CFURL,
       UTType.gif.identifier as CFString,
       totalFrames,
       nil
     ) else {
-      DiagnosticLogger.shared.log(.error, .recording, "GIF conversion destination creation failed", context: [
-        "file": gifURL.lastPathComponent,
-        "expectedFrames": "\(totalFrames)",
-      ])
       throw GIFConversionError.destinationCreationFailed
     }
 
-    // Set GIF-level properties (loop count + color model)
     let gifProperties: [String: Any] = [
       kCGImagePropertyGIFDictionary as String: [
         kCGImagePropertyGIFLoopCount as String: options.loopCount,
@@ -151,29 +151,29 @@ final class GIFConverter {
     ]
     CGImageDestinationSetProperties(destination, gifProperties as CFDictionary)
 
-    // Frames are encoded as soon as they arrive, in order, so only a handful of decoded
-    // frames are alive at once (ImageIO encodes on add once destination properties are set).
+    let reducer = GIFStreamingFrameReducer<CGImage>(
+      staticMergeRatio: options.staticMergeRatio,
+      redundantDropMean: options.redundantDropMean,
+      minFPS: options.minFPS
+    )
     let writer = GIFFrameWriter(
       destination: destination,
-      sequencer: GIFFrameSequencer(frameDelay: 1.0 / Double(options.fps))
+      sequencer: GIFFrameSequencer(frameDelay: 1.0 / Double(options.fps)),
+      reducer: reducer
     )
     let expectedCount = frameTimes.count
 
     try await withCheckedThrowingContinuation {
       (continuation: CheckedContinuation<Void, Error>) in
-
       generator.generateCGImagesAsynchronously(forTimes: frameTimes) {
-        requestedTime, image, actualTime, result, error in
-
-        // Map frame to its index by matching requested time
+        requestedTime, image, _, result, _ in
         let requestedSeconds = CMTimeGetSeconds(requestedTime)
         let frameIndex = Int(round(requestedSeconds * Double(options.fps)))
         let completedCount = writer.resolve(index: frameIndex, image: result == .succeeded ? image : nil)
 
-        // Report progress on main thread
         let progress = Double(completedCount) / Double(expectedCount)
         Task { @MainActor in
-          onProgress(progress * 0.98)  // Reserve the rest for finalization
+          onProgress(progress * 0.72)
         }
 
         if completedCount == expectedCount {
@@ -183,39 +183,73 @@ final class GIFConverter {
       }
     }
 
-    let writtenFrames = writer.writtenFrames
-    guard writtenFrames > 0 else {
-      DiagnosticLogger.shared.log(.error, .recording, "GIF conversion generated no frames", context: [
+    let stats = writer.stats
+    guard stats.writtenFrames > 0, CGImageDestinationFinalize(destination) else {
+      DiagnosticLogger.shared.log(.error, .recording, "GIF conversion produced no valid frames", context: [
         "file": videoURL.lastPathComponent,
         "expectedFrames": "\(expectedCount)",
+        "writtenFrames": "\(stats.writtenFrames)",
       ])
-      try? FileManager.default.removeItem(at: gifURL)
-      throw GIFConversionError.noFrames
-    }
-    if writtenFrames < totalFrames {
-      DiagnosticLogger.shared.log(.warning, .recording, "GIF conversion generated fewer frames than expected", context: [
-        "expectedFrames": "\(totalFrames)",
-        "generatedFrames": "\(writtenFrames)",
-      ])
+      throw stats.writtenFrames > 0 ? GIFConversionError.finalizationFailed : GIFConversionError.noFrames
     }
 
-    // Finalize GIF
-    guard CGImageDestinationFinalize(destination) else {
-      DiagnosticLogger.shared.log(.error, .recording, "GIF conversion finalization failed", context: [
-        "file": gifURL.lastPathComponent,
-        "frames": "\(writtenFrames)",
-      ])
-      throw GIFConversionError.finalizationFailed
-    }
+    onProgress(0.76)
+
+    // Stage 3 & 4 run off-MainActor so UI/progress stays fluid.
+    let gifURL = videoURL.deletingPathExtension().appendingPathExtension("gif")
+    let finalStats = try await Task.detached(priority: .userInitiated) {
+      var workingURL = rawGIFURL
+      var finalFrames = stats.writtenFrames
+      var cappedFramesDropped = 0
+
+      if let maxFrames = options.maxFrames, stats.writtenFrames > maxFrames {
+        let cappedURL = workDir.appendingPathComponent("capped.gif")
+        finalFrames = try GIFFrameCapIndices.capGIFFile(
+          at: workingURL,
+          to: cappedURL,
+          maxFrames: maxFrames,
+          loopCount: options.loopCount
+        )
+        cappedFramesDropped = max(0, stats.writtenFrames - finalFrames)
+        workingURL = cappedURL
+      }
+
+      let optimizedURL = workDir.appendingPathComponent("optimized.gif")
+      let optimizeResult = GIFPostEncodeOptimizer.optimize(
+        inputURL: workingURL,
+        outputURL: optimizedURL,
+        targetMaxBytes: options.targetMaxBytes,
+        ladder: options.encodeLadder,
+        loopCount: options.loopCount
+      )
+
+      try? FileManager.default.removeItem(at: gifURL)
+      try FileManager.default.moveItem(at: optimizedURL, to: gifURL)
+
+      return (
+        finalFrames: finalFrames,
+        cappedFramesDropped: cappedFramesDropped,
+        optimizeResult: optimizeResult
+      )
+    }.value
 
     onProgress(1.0)
 
-    let fileSize = (try? FileManager.default.attributesOfItem(atPath: gifURL.path)[.size] as? Int) ?? 0
-    let fileSizeMB = String(format: "%.1f", Double(fileSize) / 1_048_576.0)
+    let fileSizeMB = String(format: "%.2f", Double(finalStats.optimizeResult.outputBytes) / 1_048_576.0)
+    let stageLabel = finalStats.optimizeResult.chosenStage.map {
+      "c\($0.colors)-l\($0.lossy)-s\(String(format: "%.2f", $0.scale))"
+    } ?? "raw"
     DiagnosticLogger.shared.log(.info, .recording, "GIF conversion completed", context: [
       "file": gifURL.lastPathComponent,
-      "frames": "\(writtenFrames)",
+      "sourceFrames": "\(totalFrames)",
+      "mergedStatic": "\(stats.mergedStaticFrames)",
+      "droppedRedundant": "\(stats.droppedRedundantFrames)",
+      "cappedDropped": "\(finalStats.cappedFramesDropped)",
+      "finalFrames": "\(finalStats.finalFrames)",
       "fileSizeMB": fileSizeMB,
+      "stage": stageLabel,
+      "gifsicle": "\(finalStats.optimizeResult.usedGifsicle)",
+      "metBudget": "\(finalStats.optimizeResult.metBudget)",
     ])
 
     return gifURL
@@ -261,7 +295,6 @@ nonisolated struct GIFFrameSequencer<Frame> {
       if let current = held {
         ready.append(current)
       }
-      // A run of failures before the first frame stretches the first frame instead.
       held = Output(frame: frame, delay: frameDelay + leadingMissingDelay)
       leadingMissingDelay = 0
     }
@@ -283,46 +316,82 @@ nonisolated struct GIFFrameSequencer<Frame> {
   }
 }
 
-/// Feeds generator callbacks into a GIF destination; callbacks may come from any thread.
+/// Feeds generator callbacks through sequencer -> streaming content reducer -> GIF destination.
 private nonisolated final class GIFFrameWriter: @unchecked Sendable {
+  struct Stats: Sendable {
+    let writtenFrames: Int
+    let mergedStaticFrames: Int
+    let droppedRedundantFrames: Int
+  }
+
   private let lock = NSLock()
   private let destination: CGImageDestination
   private var sequencer: GIFFrameSequencer<CGImage>
+  private var reducer: GIFStreamingFrameReducer<CGImage>
   private var completedCount = 0
   private var _writtenFrames = 0
 
-  init(destination: CGImageDestination, sequencer: GIFFrameSequencer<CGImage>) {
+  init(
+    destination: CGImageDestination,
+    sequencer: GIFFrameSequencer<CGImage>,
+    reducer: GIFStreamingFrameReducer<CGImage>
+  ) {
     self.destination = destination
     self.sequencer = sequencer
+    self.reducer = reducer
   }
 
-  var writtenFrames: Int {
-    lock.withLock { _writtenFrames }
+  var stats: Stats {
+    lock.withLock {
+      Stats(
+        writtenFrames: _writtenFrames,
+        mergedStaticFrames: reducer.mergedStaticFrames,
+        droppedRedundantFrames: reducer.droppedRedundantFrames
+      )
+    }
   }
 
   /// Returns the number of generator results received so far.
   func resolve(index: Int, image: CGImage?) -> Int {
-    lock.withLock {
+    let resolved = lock.withLock {
       completedCount += 1
-      write(sequencer.resolve(index: index, frame: image))
-      return completedCount
+      let ordered = sequencer.resolve(index: index, frame: image)
+      return (count: completedCount, ordered: ordered)
     }
+    processOrdered(resolved.ordered)
+    return resolved.count
   }
 
   func finish(frameCount: Int) {
-    lock.withLock {
-      write(sequencer.finish(frameCount: frameCount))
+    let ordered = lock.withLock { sequencer.finish(frameCount: frameCount) }
+    processOrdered(ordered)
+    let trailing = lock.withLock { reducer.finish() }
+    if let trailing {
+      addFrameToDestination(trailing)
     }
   }
 
-  private func write(_ outputs: [GIFFrameSequencer<CGImage>.Output]) {
-    for output in outputs {
-      let frameProperties: [String: Any] = [
-        kCGImagePropertyGIFDictionary as String: [
-          kCGImagePropertyGIFDelayTime as String: output.delay,
-          kCGImagePropertyGIFUnclampedDelayTime as String: output.delay,
-        ]
+  private func processOrdered(_ outputs: [GIFFrameSequencer<CGImage>.Output]) {
+    let needsSignature = reducer.staticMergeRatio > 0 || reducer.redundantDropMean != nil
+    for item in outputs {
+      let signature = needsSignature ? GIFFrameSignature.from(item.frame) : nil
+      let ready = lock.withLock {
+        reducer.append(frame: item.frame, signature: signature, delay: item.delay)
+      }
+      if let ready {
+        addFrameToDestination(ready)
+      }
+    }
+  }
+
+  private func addFrameToDestination(_ output: GIFStreamingFrameReducer<CGImage>.Output) {
+    let frameProperties: [String: Any] = [
+      kCGImagePropertyGIFDictionary as String: [
+        kCGImagePropertyGIFDelayTime as String: output.delay,
+        kCGImagePropertyGIFUnclampedDelayTime as String: output.delay,
       ]
+    ]
+    lock.withLock {
       CGImageDestinationAddImage(destination, output.frame, frameProperties as CFDictionary)
       _writtenFrames += 1
     }

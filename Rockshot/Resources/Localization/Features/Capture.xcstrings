@@ -30975,6 +30975,30 @@
           }
         }
       }
+    },
+    "preferences-capture.gif-quality-title" : {
+      "comment" : "Capture preferences GIF recording quality preset picker title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF Quality"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF 录制质量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF 錄製畫質"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

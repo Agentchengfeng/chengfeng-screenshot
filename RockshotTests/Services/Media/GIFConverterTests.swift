@@ -129,7 +129,147 @@ final class GIFConverterTests: XCTestCase {
     XCTAssertEqual(totalDelay, 1.0, accuracy: 0.05)
   }
 
-  private func makeVideo(duration: TimeInterval) async throws -> URL {
+  func testStreamingFrameReducer_mergesStaticFramesAndPreservesTiming() {
+    let staticSig = GIFFrameSignature(width: 4, height: 4, luma: Array(repeating: 100, count: 16))
+    let changedSig = GIFFrameSignature(width: 4, height: 4, luma: Array(repeating: 200, count: 16))
+
+    var reducer = GIFStreamingFrameReducer<Int>(
+      staticMergeRatio: 0.001,
+      redundantDropMean: nil,
+      minFPS: nil
+    )
+
+    var emitted: [GIFStreamingFrameReducer<Int>.Output] = []
+    if let out = reducer.append(frame: 1, signature: staticSig, delay: 0.1) { emitted.append(out) }
+    if let out = reducer.append(frame: 2, signature: staticSig, delay: 0.1) { emitted.append(out) }
+    if let out = reducer.append(frame: 3, signature: staticSig, delay: 0.1) { emitted.append(out) }
+    if let out = reducer.append(frame: 4, signature: changedSig, delay: 0.1) { emitted.append(out) }
+    if let out = reducer.finish() { emitted.append(out) }
+
+    XCTAssertEqual(emitted.map(\.frame), [1, 4])
+    XCTAssertEqual(emitted.map(\.delay)[0], 0.3, accuracy: 1e-9)
+    XCTAssertEqual(emitted.map(\.delay)[1], 0.1, accuracy: 1e-9)
+    XCTAssertEqual(reducer.mergedStaticFrames, 2)
+    XCTAssertEqual(emitted.map(\.delay).reduce(0, +), 0.4, accuracy: 1e-9)
+  }
+
+  func testStreamingFrameReducer_doesNotCollapseSlowContinuousDrift() {
+    // Compare against the LAST KEPT frame, never the previous source frame,
+    // so slow pans/drifts accumulate diff and emit periodic keyframes.
+    var reducer = GIFStreamingFrameReducer<Int>(
+      staticMergeRatio: 0.001,
+      redundantDropMean: nil,
+      minFPS: nil
+    )
+    var emitted: [GIFStreamingFrameReducer<Int>.Output] = []
+    for step in 0..<10 {
+      let luma = UInt8(min(255, step * 5))
+      let sig = GIFFrameSignature(width: 4, height: 4, luma: Array(repeating: luma, count: 16))
+      if let out = reducer.append(frame: step, signature: sig, delay: 0.1) {
+        emitted.append(out)
+      }
+    }
+    if let out = reducer.finish() { emitted.append(out) }
+
+    XCTAssertGreaterThan(emitted.count, 1, "Slow cumulative drift must not be merged away into a single frame")
+    XCTAssertEqual(emitted.map(\.delay).reduce(0, +), 1.0, accuracy: 1e-9)
+  }
+
+  func testStreamingFrameReducer_dropsRedundantLowMotionRespectingMinFPS() {
+    let base = Array(repeating: UInt8(100), count: 100)
+    var f1 = base; f1[0] = 125
+    var f2 = base; f2[1] = 125
+    var f3 = base; f3[1] = 125; f3[2] = 125
+    let sigs = [
+      GIFFrameSignature(width: 10, height: 10, luma: base),
+      GIFFrameSignature(width: 10, height: 10, luma: f1),
+      GIFFrameSignature(width: 10, height: 10, luma: f2),
+      GIFFrameSignature(width: 10, height: 10, luma: f3),
+    ]
+
+    var reducer = GIFStreamingFrameReducer<Int>(
+      staticMergeRatio: 0.001,
+      redundantDropMean: 0.35,
+      minFPS: 12.0 // max held delay = 1/12 = 0.0833s -> 0.04 + 0.04 = 0.08 <= 0.0833
+    )
+
+    var emitted: [GIFStreamingFrameReducer<Int>.Output] = []
+    for (index, sig) in sigs.enumerated() {
+      if let out = reducer.append(frame: index, signature: sig, delay: 0.04) {
+        emitted.append(out)
+      }
+    }
+    if let out = reducer.finish() { emitted.append(out) }
+
+    XCTAssertEqual(reducer.mergedStaticFrames, 0)
+    XCTAssertEqual(reducer.droppedRedundantFrames, 2)
+    XCTAssertEqual(emitted.map(\.frame), [0, 2])
+    XCTAssertEqual(emitted.map(\.delay).reduce(0, +), 0.16, accuracy: 1e-9)
+
+    // With 0.05s frame delay and 12 FPS floor (max delay ~0.083s), 0.05 + 0.05 = 0.10 > 0.0833 -> no drop.
+    var floorReducer = GIFStreamingFrameReducer<Int>(
+      staticMergeRatio: 0.001,
+      redundantDropMean: 0.35,
+      minFPS: 12.0
+    )
+    var floorEmitted: [GIFStreamingFrameReducer<Int>.Output] = []
+    for (index, sig) in sigs.enumerated() {
+      if let out = floorReducer.append(frame: index, signature: sig, delay: 0.05) {
+        floorEmitted.append(out)
+      }
+    }
+    if let out = floorReducer.finish() { floorEmitted.append(out) }
+
+    XCTAssertEqual(floorReducer.droppedRedundantFrames, 0)
+    XCTAssertEqual(floorEmitted.map(\.frame), [0, 1, 2, 3])
+  }
+
+  func testFrameCapIndices_caps450To300PreservingFullRange() {
+    let intervals = GIFFrameCapIndices.keptIntervals(frameCount: 450, maxFrames: 300)
+    XCTAssertEqual(intervals.count, 300)
+    XCTAssertEqual(intervals.first?.lowerBound, 0)
+    XCTAssertEqual(intervals.last?.upperBound, 450)
+    let totalCovered = intervals.reduce(0) { $0 + $1.count }
+    XCTAssertEqual(totalCovered, 450)
+  }
+
+  func testWeChatPresetSpecAndEndToEndConversion() async throws {
+    let preset = GIFQualityPreset.wechat
+    XCTAssertEqual(preset.maxFrames, 300)
+    XCTAssertEqual(preset.maxWidth, 640)
+    XCTAssertEqual(preset.targetMaxBytes, 6 * 1024 * 1024)
+    XCTAssertEqual(preset.fps, 15)
+    XCTAssertEqual(preset.minFPS, 12)
+    XCTAssertEqual(preset.staticMergeRatio, 0.001)
+    XCTAssertEqual(preset.redundantDropMean, 0.35)
+
+    // 2s video with identical frames collapses static runs via ImageIO + reducer without losing duration.
+    let videoURL = try await makeVideo(duration: 2, solidValue: 42)
+    let gifURL = try await GIFConverter.convert(
+      videoURL: videoURL,
+      options: .preset(.wechat)
+    ) { _ in }
+
+    let attrs = try FileManager.default.attributesOfItem(atPath: gifURL.path)
+    let sizeBytes = try XCTUnwrap(attrs[.size] as? Int)
+    XCTAssertLessThanOrEqual(sizeBytes, 6 * 1024 * 1024)
+
+    let source = try XCTUnwrap(CGImageSourceCreateWithURL(gifURL as CFURL, nil))
+    let frameCount = CGImageSourceGetCount(source)
+    XCTAssertGreaterThan(frameCount, 0)
+    XCTAssertLessThanOrEqual(frameCount, 300)
+
+    let firstFrame = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    XCTAssertLessThanOrEqual(firstFrame.width, 640)
+
+    var totalDelay = 0.0
+    for index in 0 ..< frameCount {
+      totalDelay += GIFFrameCapIndices.frameDelay(in: source, at: index)
+    }
+    XCTAssertEqual(totalDelay, 2.0, accuracy: 0.25)
+  }
+
+  private func makeVideo(duration: TimeInterval, solidValue: UInt8? = nil) async throws -> URL {
     let url = directory.appendingPathComponent("source.mov")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let input = AVAssetWriterInput(
@@ -168,7 +308,8 @@ final class GIFConverterTests: XCTestCase {
       }
       CVPixelBufferLockBaseAddress(pixelBuffer, [])
       if let base = CVPixelBufferGetBaseAddress(pixelBuffer) {
-        memset(base, Int32(index * 8 % 256), CVPixelBufferGetDataSize(pixelBuffer))
+        let byteValue = solidValue.map { Int32($0) } ?? Int32(index * 8 % 256)
+        memset(base, byteValue, CVPixelBufferGetDataSize(pixelBuffer))
       }
       CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
       guard adaptor.append(pixelBuffer, withPresentationTime: CMTime(value: Int64(index), timescale: frameRate)) else {

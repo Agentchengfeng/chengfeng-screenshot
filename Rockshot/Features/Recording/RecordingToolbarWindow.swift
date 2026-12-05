@@ -54,6 +54,15 @@ enum RecordingToolbarPreferences {
     return quality
   }
 
+  static func selectedGIFQuality(defaults: UserDefaults = .standard) -> GIFQualityPreset {
+    guard let qualityString = defaults.string(forKey: PreferencesKeys.recordingGIFQuality),
+          let quality = GIFQualityPreset(rawValue: qualityString)
+    else {
+      return .balanced
+    }
+    return quality
+  }
+
   static func selectedMaxResolution(defaults: UserDefaults = .standard) -> RecordingMaxResolution {
     guard let raw = defaults.string(forKey: PreferencesKeys.recordingMaxResolution),
           let resolution = RecordingMaxResolution(rawValue: raw)
@@ -177,6 +186,7 @@ enum RecordingToolbarPlacement {
 final class RecordingToolbarState: ObservableObject {
   @Published var selectedFormat: VideoFormat
   @Published var selectedQuality: VideoQuality
+  @Published var selectedGIFQuality: GIFQualityPreset
   @Published var selectedMaxResolution: RecordingMaxResolution
   @Published var captureAudio: Bool
   @Published var captureMicrophone: Bool
@@ -202,6 +212,7 @@ final class RecordingToolbarState: ObservableObject {
   init() {
     self.selectedFormat = RecordingToolbarPreferences.selectedFormat()
     self.selectedQuality = RecordingToolbarPreferences.selectedQuality()
+    self.selectedGIFQuality = RecordingToolbarPreferences.selectedGIFQuality()
     self.selectedMaxResolution = RecordingToolbarPreferences.selectedMaxResolution()
     self.captureAudio = RecordingToolbarPreferences.captureAudio()
     self.captureMicrophone = RecordingToolbarPreferences.captureMicrophone()
@@ -258,6 +269,11 @@ final class RecordingToolbarWindow: NSWindow {
   var selectedQuality: VideoQuality {
     get { state.selectedQuality }
     set { state.selectedQuality = newValue }
+  }
+
+  var selectedGIFQuality: GIFQualityPreset {
+    get { state.selectedGIFQuality }
+    set { state.selectedGIFQuality = newValue }
   }
 
   var selectedMaxResolution: RecordingMaxResolution {

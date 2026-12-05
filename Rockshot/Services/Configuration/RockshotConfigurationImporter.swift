@@ -312,6 +312,9 @@ enum RockshotConfigurationImporter {
     collectEnumString(&reader, "recording", "quality", allowed: VideoQuality.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingQuality)
     }
+    collectEnumString(&reader, "recording", "gif_quality", allowed: GIFQualityPreset.allCases.map(\.rawValue), mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.recordingGIFQuality)
+    }
     collectEnumString(&reader, "recording", "max_resolution", allowed: RecordingMaxResolution.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingMaxResolution)
     }

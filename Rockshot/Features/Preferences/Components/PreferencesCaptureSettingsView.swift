@@ -74,6 +74,7 @@ struct CaptureSettingsView: View {
   private var recordingFileNameTemplate = CaptureOutputKind.recording.defaultTemplate
   @AppStorage(PreferencesKeys.recordingFPS) private var fps = 30
   @AppStorage(PreferencesKeys.recordingQuality) private var quality = "high"
+  @AppStorage(PreferencesKeys.recordingGIFQuality) private var gifQuality = GIFQualityPreset.balanced.rawValue
   @AppStorage(PreferencesKeys.recordingMaxResolution) private var maxResolution = "auto"
   @AppStorage(PreferencesKeys.recordingCaptureAudio) private var captureAudio = true
   @AppStorage(PreferencesKeys.recordingCaptureMicrophone) private var captureMicrophone = false
@@ -565,6 +566,19 @@ struct CaptureSettingsView: View {
             ) {
               Picker("", selection: $quality) {
                 ForEach(VideoQuality.allCases, id: \.self) { option in
+                  Text(option.displayName).tag(option.rawValue)
+                }
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.gifQualityTitle,
+              description: (GIFQualityPreset(rawValue: gifQuality) ?? .balanced).specSummary
+            ) {
+              Picker("", selection: $gifQuality) {
+                ForEach(GIFQualityPreset.allCases) { option in
                   Text(option.displayName).tag(option.rawValue)
                 }
               }

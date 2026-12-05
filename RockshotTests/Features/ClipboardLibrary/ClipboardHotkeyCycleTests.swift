@@ -19,7 +19,7 @@ final class ClipboardHotkeyCycleTests: XCTestCase {
   private static var retainedViewModels: [ClipboardPanelViewModel] = []
   private static var retainedStores: [ClipLibraryStore] = []
 
-  func testClipboardPanelWindowLevelSitsAboveAnnotateAndPinnedWindows() {
+  func testClipboardPanelWindowLevelSitsAboveAnnotatePinnedAndStatusBarWindows() {
     XCTAssertGreaterThan(
       ClipboardPanel.defaultLevel.rawValue,
       NSWindow.Level.floating.rawValue + 1,
@@ -30,10 +30,24 @@ final class ClipboardHotkeyCycleTests: XCTestCase {
       NSWindow.Level.floating.rawValue + 2,
       "ClipboardPanel must appear above pinned floating windows (.floating + 2)"
     )
+    XCTAssertGreaterThan(
+      ClipboardPanel.defaultLevel.rawValue,
+      NSWindow.Level.statusBar.rawValue,
+      "ClipboardPanel must appear above modal Alerts and statusBar HUD overlays"
+    )
+    XCTAssertLessThan(
+      ClipboardPanel.defaultLevel.rawValue,
+      NSWindow.Level.popUpMenu.rawValue,
+      "ClipboardPanel must stay below NSMenu context menus and SwiftUI Menu popups"
+    )
+    XCTAssertGreaterThan(
+      ClipboardPanel.pinnedLevel.rawValue,
+      ClipboardPanel.defaultLevel.rawValue
+    )
     XCTAssertLessThan(
       ClipboardPanel.pinnedLevel.rawValue,
-      NSWindow.Level.modalPanel.rawValue,
-      "ClipboardPanel must stay below modal alerts"
+      NSWindow.Level.popUpMenu.rawValue,
+      "Pinned ClipboardPanel must also stay below NSMenu context menus and tooltips"
     )
   }
 

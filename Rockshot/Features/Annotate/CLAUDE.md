@@ -28,7 +28,7 @@ AnnotateMainView.swift: 根布局。工具栏 → 画布 → 底栏；检查器�
 AnnotateState+Inspector.swift: 检查器显隐的唯一判断。有可编辑样式才显示；选择工具空选时隐藏
 Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观（含尾部顶/底切换钮与箭头 3 组紧凑控件）。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
 AnnotateState.isCanvasPointerActive: 画布按下期间为 true，检查器淡出让位；由 AnnotateCanvasDrawingView 的 mouseDown / mouseUp 维护
-Components/AnnotateCanvasDrawingView.swift: 画布绘制与点击命中。所有绘制工具（含序号与贴纸）在已有选中项时点空白画布均先取消选中（blankClickOnlyDeselects），序号自动顺延不跳号
+Components/AnnotateCanvasDrawingView.swift: 画布绘制与点击命中。除序号（.counter）保持空白处连续点选落号外，其余绘制工具（含贴纸）在已有选中项时点空白画布均先取消选中（blankClickOnlyDeselects）
 Models/AnnotateStamp.swift / Components/AnnotateStampPicker.swift: 贴纸库包含 12 枚中文常用/标注徽章（zh-*，思源黑体排版）；中文界面优先展示中文贴纸分组
 Managers/AnnotateWindow.swift: Esc 阶梯。先取消选中，再关窗
 Managers/AnnotateWindowController.swift: 开窗时按 annotate.showsSidebarOnOpen（默认开）打开左侧栏；只打开不关闭，恢复的拼接会话照常显示侧栏

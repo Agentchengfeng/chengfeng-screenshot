@@ -48,6 +48,7 @@ final class RecordingCoordinator: ObservableObject {
   private struct ToolbarConfiguration {
     let format: VideoFormat
     let quality: VideoQuality
+    let gifQuality: GIFQualityPreset
     let maxResolution: RecordingMaxResolution
     let captureAudio: Bool
     let captureMicrophone: Bool
@@ -372,6 +373,7 @@ final class RecordingCoordinator: ObservableObject {
     return ToolbarConfiguration(
       format: toolbarWindow.selectedFormat,
       quality: toolbarWindow.selectedQuality,
+      gifQuality: toolbarWindow.selectedGIFQuality,
       maxResolution: toolbarWindow.selectedMaxResolution,
       captureAudio: toolbarWindow.captureAudio,
       captureMicrophone: toolbarWindow.captureMicrophone,
@@ -393,6 +395,7 @@ final class RecordingCoordinator: ObservableObject {
     if let configuration {
       toolbar.selectedFormat = configuration.format
       toolbar.selectedQuality = configuration.quality
+      toolbar.selectedGIFQuality = configuration.gifQuality
       toolbar.selectedMaxResolution = configuration.maxResolution
       toolbar.captureAudio = configuration.captureAudio
       toolbar.captureMicrophone = configuration.captureMicrophone
@@ -1078,8 +1081,9 @@ final class RecordingCoordinator: ObservableObject {
 
   private func stopRecording() {
     recordingGeneration = UUID()
-    // Capture output mode before cleanup closes the toolbar
+    // Capture output mode & GIF preset before cleanup closes the toolbar
     let outputMode = toolbarWindow?.state.outputMode ?? .video
+    let gifQuality = toolbarWindow?.selectedGIFQuality ?? RecordingToolbarPreferences.selectedGIFQuality()
     // Taken before cleanup, which abandons a routing still attached to the session.
     let routing = self.routing
     self.routing = .standard
@@ -1113,10 +1117,15 @@ final class RecordingCoordinator: ObservableObject {
         SoundManager.play("Glass")
 
         if case .automation = routing {
-          await completeAutomationRecording(videoURL: url, outputMode: outputMode, routing: routing)
+          await completeAutomationRecording(
+            videoURL: url,
+            outputMode: outputMode,
+            gifQuality: gifQuality,
+            routing: routing
+          )
         } else if outputMode == .gif {
           // GIF mode: add to QuickAccess immediately with processing state
-          await handleGIFConversion(videoURL: url)
+          await handleGIFConversion(videoURL: url, gifQuality: gifQuality)
         } else if RecordingStudioFlattenJob.needsFlatten(RecordingMetadataStore.load(for: url)) {
           await handleStudioFlatten(videoURL: url)
         } else {
@@ -1132,13 +1141,18 @@ final class RecordingCoordinator: ObservableObject {
   private func completeAutomationRecording(
     videoURL: URL,
     outputMode: RecordingOutputMode,
+    gifQuality: GIFQualityPreset,
     routing: PostCaptureRouting
   ) async {
     guard case .automation(let runID) = routing else { return }
     var output = videoURL
     if outputMode == .gif {
       do {
-        output = try await GIFConverter.convert(videoURL: videoURL, onProgress: { _ in })
+        output = try await GIFConverter.convert(
+          videoURL: videoURL,
+          options: GIFConverter.Options.preset(gifQuality),
+          onProgress: { _ in }
+        )
         SandboxFileAccessManager.shared.withScopedAccess(to: videoURL.deletingLastPathComponent()) {
           try? FileManager.default.removeItem(at: videoURL)
           try? RecordingMetadataStore.delete(for: videoURL)
@@ -1195,12 +1209,15 @@ final class RecordingCoordinator: ObservableObject {
   }
 
   /// Handle GIF conversion: add to QuickAccess with progress, convert, and update
-  private func handleGIFConversion(videoURL: URL) async {
+  private func handleGIFConversion(videoURL: URL, gifQuality: GIFQualityPreset) async {
     DiagnosticLogger.shared.log(
       .info,
       .recording,
       "GIF conversion started",
-      context: ["file": videoURL.lastPathComponent]
+      context: [
+        "file": videoURL.lastPathComponent,
+        "gifQuality": gifQuality.rawValue,
+      ]
     )
     let quickAccess = QuickAccessManager.shared
     let sourceAccess = SandboxFileAccessManager.shared.beginAccessingURL(videoURL)
@@ -1224,6 +1241,7 @@ final class RecordingCoordinator: ObservableObject {
     do {
       let gifURL = try await GIFConverter.convert(
         videoURL: videoURL,
+        options: GIFConverter.Options.preset(gifQuality),
         onProgress: { progress in
           guard let itemId else { return }
           quickAccess.updateProcessingState(id: itemId, state: .processing(progress: progress))

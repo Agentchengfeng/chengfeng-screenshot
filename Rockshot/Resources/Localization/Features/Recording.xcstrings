@@ -9016,6 +9016,222 @@
           }
         }
       }
+    },
+    "recording-toolbar.gif-quality-balanced": {
+      "comment": "GIF quality preset label balancing clarity and size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡清晰"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡清晰"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-balanced-summary": {
+      "comment": "GIF quality preset summary for Balanced mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤10 MB · ≤450 frames · 960px · 15 FPS · clear UI & small size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤10 MB · ≤450 帧 · 960px 宽 · 15 FPS · 清晰度与体积均衡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤10 MB · ≤450 幀 · 960px 寬 · 15 FPS · 清晰度與體積均衡"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-compact": {
+      "comment": "GIF quality preset label for maximum compression",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "极致压缩"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "極致壓縮"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-compact-summary": {
+      "comment": "GIF quality preset summary for Compact mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤3 MB · ≤240 frames · 560px · 12 FPS · max compression"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤3 MB · ≤240 帧 · 560px 宽 · 12 FPS · 极限体积优先"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤3 MB · ≤240 幀 · 560px 寬 · 12 FPS · 極限體積優先"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-high": {
+      "comment": "GIF quality preset label prioritizing detail and smooth motion",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高清流畅"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高畫質流暢"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-high-summary": {
+      "comment": "GIF quality preset summary for High mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1280px · 20 FPS · lossless static merge · crisp detail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1280px 宽 · 20 FPS · 仅无损合并静止帧 · 细节优先"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1280px 寬 · 20 FPS · 僅無損合併靜止幀 · 細節優先"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-section": {
+      "comment": "Recording toolbar GIF quality preset section title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF Quality"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 质量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 畫質"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-wechat": {
+      "comment": "GIF quality preset label tailored for WeChat Official Accounts",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公众号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公眾號"
+          }
+        }
+      }
+    },
+    "recording-toolbar.gif-quality-wechat-summary": {
+      "comment": "GIF quality preset summary for WeChat Official Accounts",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤6 MB · ≤300 frames · 640px · 15 FPS · merges static frames"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤6 MB · ≤300 帧 · 640px 宽 · 15 FPS · 自动合并静止帧"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤6 MB · ≤300 幀 · 640px 寬 · 15 FPS · 自動合併靜止幀"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

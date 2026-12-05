@@ -120,6 +120,7 @@ enum RockshotConfigurationExporter {
     writer.section("recording")
     writer.value("format", RecordingToolbarPreferences.selectedFormat(defaults: defaults).rawValue)
     writer.value("quality", RecordingToolbarPreferences.selectedQuality(defaults: defaults).rawValue)
+    writer.value("gif_quality", RecordingToolbarPreferences.selectedGIFQuality(defaults: defaults).rawValue)
     writer.value("max_resolution", RecordingToolbarPreferences.selectedMaxResolution(defaults: defaults).rawValue)
     writer.value("fps", defaults.integerValue(PreferencesKeys.recordingFPS, default: 30))
     writer.value("output_mode", RecordingToolbarPreferences.outputMode(defaults: defaults).rawValue)

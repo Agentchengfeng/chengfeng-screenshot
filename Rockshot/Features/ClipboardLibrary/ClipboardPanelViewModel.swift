@@ -6,7 +6,8 @@
 //           ClipSearchQuery、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
 //  [OUTPUT]: ClipboardPanelViewModel、ClipDaySection、ClipFacet
 //  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed，按分类、标签、来源与搜索过滤、按天分组，
-//         持有焦点、多选、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；键盘事件由 ClipboardPanel 转成这里的方法调用。
+//         持有焦点、多选、快捷键循环状态（isHotkeyCycling）、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；
+//         键盘事件由 ClipboardPanel 转成这里的方法调用。
 //         数据变化时为每个条目建一次索引（分类集合 + 折叠后的全文），每次按键只做集合查找与子串匹配。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -62,6 +63,8 @@ final class ClipboardPanelViewModel: ObservableObject {
   @Published var selectedIDs: Set<UUID> = []
   /// 等待确认的批量删除。非 nil 时视图弹确认框。
   @Published var pendingDeletion: [ClipFeedItem]?
+  /// 快捷键按住/连按循环选中态（松开修饰键即复制并关闭，Esc 取消）。
+  @Published var isHotkeyCycling = false
 
   // ------------------------------------------------------------
   // 派生状态

@@ -2257,6 +2257,30 @@
         }
       }
     },
+    "clipboard-library.hint.hotkey-cycling": {
+      "comment": "Bottom pill hint during hold/repeat hotkey cycling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycle mode — press shortcut or arrows to pick, release modifiers to copy · Esc to cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换模式：继续按快捷键或方向键选择，松开修饰键复制 · Esc 取消"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換模式：繼續按快捷鍵或方向鍵選擇，放開修飾鍵複製 · Esc 取消"
+          }
+        }
+      }
+    },
     "clipboard-library.toolbar.settings": {
       "comment": "Toolbar tooltip",
       "extractionState": "manual",

@@ -1411,11 +1411,11 @@ final class DrawingCanvasNSView: NSView {
     optionHeld && tool != .selection && tool != .crop
   }
 
-  /// 选中某项时在空白处单击：只取消选中，所有绘制工具一致。
-  /// 序号取「现有最大号 + 1」，取消选中那一下不会跳号。
+  /// 选中某项时在空白处单击：大多数绘制工具只取消选中；序号（.counter）例外，
+  /// 保持连续点选落号不打断，点中已有序号仍走选中/拖动。
   static func blankClickOnlyDeselects(tool: AnnotationToolType) -> Bool {
     switch tool {
-    case .selection, .crop, .cutOut, .mockup:
+    case .selection, .crop, .cutOut, .mockup, .counter:
       return false
     default:
       return true
