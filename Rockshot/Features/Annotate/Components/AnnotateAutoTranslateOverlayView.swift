@@ -369,7 +369,7 @@ struct AnnotateAutoTranslatePill: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .help(L10n.Common.close)
+    .tip(L10n.Common.close)
   }
 
   private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
@@ -404,7 +404,7 @@ private struct ShowOriginalButton: View {
           .onChanged { _ in state.setPeekingOriginalTranslations(true) }
           .onEnded { _ in state.setPeekingOriginalTranslations(false) }
       )
-      .help(L10n.AnnotateTranslate.peekHint)
+      .tip(L10n.AnnotateTranslate.peekHint)
   }
 }
 

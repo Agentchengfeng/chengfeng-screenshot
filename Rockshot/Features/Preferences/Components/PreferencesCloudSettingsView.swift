@@ -260,21 +260,21 @@ struct CloudSettingsView: View {
       }
       .menuIndicator(.hidden)
       .fixedSize()
-      .help(L10n.CloudSettings.transferSection)
+      .tip(L10n.CloudSettings.transferSection)
 
       Button(role: .destructive) {
         showResetConfirmation = true
       } label: {
         Label(L10n.CloudSettings.reset, systemImage: "arrow.counterclockwise")
       }
-      .help(L10n.CloudSettings.resetConfigurationTitle)
+      .tip(L10n.CloudSettings.resetConfigurationTitle)
 
       Button(action: handleEditTapped) {
         Label(L10n.CloudSettings.edit, systemImage: "pencil")
           .labelStyle(.titleAndIcon)
       }
       .buttonStyle(.borderedProminent)
-      .help(L10n.CloudSettings.editCredentialsPasswordPrompt)
+      .tip(L10n.CloudSettings.editCredentialsPasswordPrompt)
     }
     .controlSize(.small)
   }

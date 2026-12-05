@@ -65,7 +65,7 @@ struct GeneralSettingsView: View {
               }
               .buttonStyle(.borderless)
               .disabled(screenshotSound == ScreenshotSound.silent.rawValue)
-              .help(L10n.PreferencesGeneral.screenshotSoundPreview)
+              .tip(L10n.PreferencesGeneral.screenshotSoundPreview)
               .accessibilityLabel(L10n.PreferencesGeneral.screenshotSoundPreview)
             }
           }

@@ -22,6 +22,8 @@ final class AnnotateToolFamilyTests: XCTestCase {
     XCTAssertEqual(AnnotateToolFamily.family(of: .oval), .shape)
     XCTAssertEqual(AnnotateToolFamily.family(of: .line), .line)
     XCTAssertEqual(AnnotateToolFamily.family(of: .highlighter), .draw)
+    XCTAssertEqual(AnnotateToolFamily.family(of: .blur), .redact)
+    XCTAssertEqual(AnnotateToolFamily.family(of: .spotlight), .spotlight)
     XCTAssertNil(AnnotateToolFamily.family(of: .selection))
     XCTAssertNil(AnnotateToolFamily.family(of: .stamp))
   }
@@ -42,9 +44,11 @@ final class AnnotateToolFamilyTests: XCTestCase {
   }
 
   @MainActor
-  func testToolbarSlotsShrink() {
-    // 20 个图标 → 13 个：工具区只剩 6 个家族槽位。
-    XCTAssertEqual(AnnotateToolbarCollapsibleItem.standardItems.count, 6)
+  func testToolbarSlotsKeepMosaicAndSpotlightSeparate() {
+    // 马赛克与聚光灯独立占位：标准槽位为 7 个家族槽位。
+    XCTAssertEqual(AnnotateToolbarCollapsibleItem.standardItems.count, 7)
+    XCTAssertEqual(AnnotateToolFamily.redact.tools, [.blur])
+    XCTAssertEqual(AnnotateToolFamily.spotlight.tools, [.spotlight])
     XCTAssertEqual(
       AnnotateToolbarCollapsibleItem.advancedItems.flatMap(\.tools),
       AnnotationToolType.advancedTools

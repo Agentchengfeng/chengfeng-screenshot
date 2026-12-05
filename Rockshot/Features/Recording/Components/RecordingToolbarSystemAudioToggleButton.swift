@@ -38,7 +38,7 @@ struct ToolbarSystemAudioToggleButton: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
-    .help(helpText)
+    .tip(helpText)
     .accessibilityLabel(L10n.RecordingToolbar.systemAudio)
     .accessibilityValue(statusText)
   }

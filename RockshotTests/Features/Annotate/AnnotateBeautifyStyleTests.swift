@@ -13,6 +13,7 @@ import XCTest
 
 @MainActor
 final class AnnotateBeautifyStyleTests: XCTestCase {
+  private static var retainedStates: [AnnotateState] = []
   private var defaults: UserDefaults!
   private var suiteName: String!
 
@@ -143,5 +144,37 @@ final class AnnotateBeautifyStyleTests: XCTestCase {
     XCTAssertNotNil(QuickAccessActionShortcutStore.defaultShortcuts[.beautify])
     XCTAssertEqual(QuickAccessActionKind.beautify.displayStyle, .corner)
     XCTAssertEqual(QuickAccessActionSlot.defaultAssignments[.bottomTrailing], .beautify)
+  }
+
+  // MARK: - Sidebar Style Strip & Presets
+
+  func testSidebarStyleStateHelpers() {
+    let suite = "AnnotateBeautifyStyleTests.Sidebar.\(UUID().uuidString)"
+    let isolatedDefaults = UserDefaults(suiteName: suite)!
+    defer { isolatedDefaults.removePersistentDomain(forName: suite) }
+
+    let presetStore = AnnotateCanvasPresetStore(defaults: isolatedDefaults)
+    let state = AnnotateState(
+      defaults: isolatedDefaults,
+      canvasPresetStore: presetStore,
+      appliesDefaultCanvasPresetOnNewImages: false
+    )
+    Self.retainedStates.append(state)
+    state.sourceImage = NSImage(size: CGSize(width: 800, height: 600))
+    XCTAssertFalse(state.showsSavePresetHint)
+
+    state.selectBackground(.solidColor(.blue))
+    XCTAssertTrue(state.showsSavePresetHint)
+
+    XCTAssertEqual(state.saveCurrentCanvasAsPreset(name: "Blue Card"), .success)
+    XCTAssertEqual(state.canvasPresets.count, 1)
+    XCTAssertFalse(state.showsSavePresetHint)
+
+    let presetId = state.canvasPresets[0].id
+    XCTAssertTrue(state.renameCanvasPreset(id: presetId, name: "Ocean Card"))
+    XCTAssertEqual(state.canvasPresets[0].name, "Ocean Card")
+
+    state.padding = 90
+    XCTAssertTrue(state.showsSavePresetHint)
   }
 }

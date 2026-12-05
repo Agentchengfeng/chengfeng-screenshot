@@ -167,7 +167,7 @@ struct AutomationTokenHelpButton: View {
       Image(systemName: "curlybraces.square")
     }
     .buttonStyle(.borderless)
-    .help(L10n.Automations.tokensHelp)
+    .tip(L10n.Automations.tokensHelp)
     .accessibilityLabel(L10n.Automations.tokensHelp)
     .popover(isPresented: $isPresented, arrowEdge: .trailing) {
       VStack(alignment: .leading, spacing: 8) {

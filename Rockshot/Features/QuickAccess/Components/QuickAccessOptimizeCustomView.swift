@@ -61,7 +61,7 @@ struct QuickAccessOptimizeSettingsForm: View {
         .labelsHidden()
         // Six formats no longer fit a segmented control in the 360pt popover.
         .pickerStyle(.menu)
-        .help(settings.format.displayName(originalExtension: originalExtension))
+        .tip(settings.format.displayName(originalExtension: originalExtension))
       }
 
       row(L10n.QuickAccess.optimizeQualityLabel) {

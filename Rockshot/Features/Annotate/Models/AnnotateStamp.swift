@@ -96,8 +96,10 @@ nonisolated struct StampImage: Equatable {
 
 /// Curated vector stickers. Raw values are persisted in sidecars: never rename one.
 nonisolated enum StampSticker: String, CaseIterable, Identifiable {
-  // Text badges
+  // Text badges (English)
   case approved, rejected, lgtm, done, todo, wip, blocked, bug, fixed, new, beta, hot, note, fyi
+  // Text badges (Chinese collaboration & annotation)
+  case zhReceived, zhAwesome, zhApproved, zhDone, zhKeyPoint, zhHighlight, zhNeedsFix, zhQuestion, zhUrgent, zhRecommend, zhPitfall, zhPlusOne
   // Round icon stickers
   case thumbsUp, heart, star, check, cross, warning, question, idea, pin, smile, eyes, party, fire
 
@@ -125,24 +127,41 @@ nonisolated enum StampSticker: String, CaseIterable, Identifiable {
 
   var id: String { rawValue }
 
-  static let badges: [StampSticker] = [
+  static let englishBadges: [StampSticker] = [
     .approved, .rejected, .lgtm, .done, .todo, .wip, .blocked, .bug, .fixed, .new, .beta, .hot, .note, .fyi
   ]
+  static let chineseBadges: [StampSticker] = [
+    .zhReceived, .zhAwesome, .zhApproved, .zhDone,
+    .zhKeyPoint, .zhHighlight, .zhNeedsFix, .zhQuestion, .zhUrgent,
+    .zhRecommend, .zhPitfall, .zhPlusOne
+  ]
+  static let badges: [StampSticker] = chineseBadges + englishBadges
   static let icons: [StampSticker] = [
     .thumbsUp, .heart, .star, .check, .cross, .warning, .question, .idea, .pin, .smile, .eyes, .party, .fire
   ]
 
+  var isChineseBadge: Bool {
+    switch self {
+    case .zhReceived, .zhAwesome, .zhApproved, .zhDone,
+         .zhKeyPoint, .zhHighlight, .zhNeedsFix, .zhQuestion, .zhUrgent,
+         .zhRecommend, .zhPitfall, .zhPlusOne:
+      return true
+    default:
+      return false
+    }
+  }
+
   var shape: Shape {
     switch self {
-    case .approved, .rejected, .lgtm, .done, .todo, .wip, .blocked, .bug, .fixed, .new, .beta, .hot, .note, .fyi:
+    case .approved, .rejected, .lgtm, .done, .todo, .wip, .blocked, .bug, .fixed, .new, .beta, .hot, .note, .fyi,
+         .zhReceived, .zhAwesome, .zhApproved, .zhDone, .zhKeyPoint, .zhHighlight, .zhNeedsFix, .zhQuestion, .zhUrgent, .zhRecommend, .zhPitfall, .zhPlusOne:
       return .badge
     default:
       return .round
     }
   }
 
-  /// Badge text. Kept in English on purpose: these are the short labels reviewers use
-  /// across languages, and a placed stamp must render the same on every machine.
+  /// Badge text. Kept verbatim so a placed stamp renders the same on every machine.
   var label: String? {
     switch self {
     case .approved: return "APPROVED"
@@ -159,6 +178,18 @@ nonisolated enum StampSticker: String, CaseIterable, Identifiable {
     case .hot: return "HOT"
     case .note: return "NOTE"
     case .fyi: return "FYI"
+    case .zhReceived: return "收到"
+    case .zhAwesome: return "牛逼"
+    case .zhApproved: return "通过"
+    case .zhDone: return "已解决"
+    case .zhKeyPoint: return "看这里"
+    case .zhHighlight: return "划重点"
+    case .zhNeedsFix: return "待修改"
+    case .zhQuestion: return "有疑问"
+    case .zhUrgent: return "紧急"
+    case .zhRecommend: return "强烈推荐"
+    case .zhPitfall: return "避坑"
+    case .zhPlusOne: return "赞同"
     default: return nil
     }
   }
@@ -179,6 +210,18 @@ nonisolated enum StampSticker: String, CaseIterable, Identifiable {
     case .hot: return "flame.fill"
     case .note: return "pencil"
     case .fyi: return "info.circle.fill"
+    case .zhReceived: return "checkmark.circle.fill"
+    case .zhAwesome: return "flame.fill"
+    case .zhApproved: return "hand.thumbsup.fill"
+    case .zhDone: return "wrench.adjustable.fill"
+    case .zhKeyPoint: return "eye.fill"
+    case .zhHighlight: return "highlighter"
+    case .zhNeedsFix: return "pencil"
+    case .zhQuestion: return "questionmark.circle.fill"
+    case .zhUrgent: return "exclamationmark.triangle.fill"
+    case .zhRecommend: return "star.fill"
+    case .zhPitfall: return "hand.raised.fill"
+    case .zhPlusOne: return "hands.clap.fill"
     case .thumbsUp: return "hand.thumbsup.fill"
     case .heart: return "heart.fill"
     case .star: return "star.fill"
@@ -198,14 +241,14 @@ nonisolated enum StampSticker: String, CaseIterable, Identifiable {
   /// Solid body color. Flat on purpose: no gradient, gloss or highlight.
   var fill: RGB {
     switch self {
-    case .approved, .done, .check: return StampPalette.green
-    case .rejected, .blocked, .cross, .pin: return StampPalette.red
-    case .lgtm: return StampPalette.teal
-    case .fixed, .fyi, .thumbsUp: return StampPalette.blue
-    case .new, .question, .party: return StampPalette.violet
-    case .beta, .hot, .warning, .fire: return StampPalette.orange
-    case .todo, .note, .star, .idea, .smile: return StampPalette.yellow
-    case .bug, .heart: return StampPalette.pink
+    case .approved, .done, .check, .zhReceived: return StampPalette.green
+    case .rejected, .blocked, .cross, .pin, .zhKeyPoint, .zhUrgent: return StampPalette.red
+    case .lgtm, .zhApproved, .zhPlusOne: return StampPalette.teal
+    case .fixed, .fyi, .thumbsUp, .zhDone: return StampPalette.blue
+    case .new, .question, .party, .zhQuestion: return StampPalette.violet
+    case .beta, .hot, .warning, .fire, .zhAwesome, .zhPitfall: return StampPalette.orange
+    case .todo, .note, .star, .idea, .smile, .zhHighlight, .zhRecommend: return StampPalette.yellow
+    case .bug, .heart, .zhNeedsFix: return StampPalette.pink
     case .wip, .eyes: return StampPalette.slate
     }
   }
@@ -240,6 +283,18 @@ nonisolated enum StampSticker: String, CaseIterable, Identifiable {
     case .hot: return L10n.AnnotateStamp.stickerHot
     case .note: return L10n.AnnotateStamp.stickerNote
     case .fyi: return L10n.AnnotateStamp.stickerFYI
+    case .zhReceived: return L10n.AnnotateStamp.stickerZhReceived
+    case .zhAwesome: return L10n.AnnotateStamp.stickerZhAwesome
+    case .zhApproved: return L10n.AnnotateStamp.stickerZhApproved
+    case .zhDone: return L10n.AnnotateStamp.stickerZhDone
+    case .zhKeyPoint: return L10n.AnnotateStamp.stickerZhKeyPoint
+    case .zhHighlight: return L10n.AnnotateStamp.stickerZhHighlight
+    case .zhNeedsFix: return L10n.AnnotateStamp.stickerZhNeedsFix
+    case .zhQuestion: return L10n.AnnotateStamp.stickerZhQuestion
+    case .zhUrgent: return L10n.AnnotateStamp.stickerZhUrgent
+    case .zhRecommend: return L10n.AnnotateStamp.stickerZhRecommend
+    case .zhPitfall: return L10n.AnnotateStamp.stickerZhPitfall
+    case .zhPlusOne: return L10n.AnnotateStamp.stickerZhPlusOne
     case .thumbsUp: return L10n.AnnotateStamp.stickerThumbsUp
     case .heart: return L10n.AnnotateStamp.stickerHeart
     case .star: return L10n.AnnotateStamp.stickerStar
@@ -300,13 +355,22 @@ nonisolated struct StampBadgeLayout {
     return layout
   }
 
+  static func fontSize(for sticker: StampSticker) -> CGFloat {
+    sticker.isChineseBadge ? 0.46 : fontSize
+  }
+
+  static func kerning(for sticker: StampSticker) -> CGFloat {
+    sticker.isChineseBadge ? 0.04 : kerning
+  }
+
   /// The badge label laid out for a badge `height` points tall.
   static func textLine(for sticker: StampSticker, height: CGFloat, color: CGColor? = nil) -> CTLine? {
     guard let label = sticker.label, height > 0 else { return nil }
-    let font = roundedHeavyFont(size: height * fontSize)
+    let pointSize = height * fontSize(for: sticker)
+    let font = badgeFont(for: sticker, size: pointSize)
     var attributes: [NSAttributedString.Key: Any] = [
       NSAttributedString.Key(kCTFontAttributeName as String): font,
-      NSAttributedString.Key(kCTKernAttributeName as String): height * fontSize * kerning,
+      NSAttributedString.Key(kCTKernAttributeName as String): pointSize * kerning(for: sticker),
     ]
     if let color {
       attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = color
@@ -314,6 +378,16 @@ nonisolated struct StampBadgeLayout {
       attributes[NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)] = true
     }
     return CTLineCreateWithAttributedString(NSAttributedString(string: label, attributes: attributes))
+  }
+
+  static func badgeFont(for sticker: StampSticker, size: CGFloat) -> CTFont {
+    if sticker.isChineseBadge {
+      AnnotateTextFont.registerBundledFonts()
+      if let font = NSFont(name: "NotoSansSC-Bold", size: size) {
+        return font as CTFont
+      }
+    }
+    return roundedHeavyFont(size: size)
   }
 
   static func roundedHeavyFont(size: CGFloat) -> CTFont {

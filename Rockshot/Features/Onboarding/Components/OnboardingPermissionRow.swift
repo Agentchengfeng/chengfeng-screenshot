@@ -28,7 +28,7 @@ private struct BlockedBadge: View {
       .padding(3)
       // Matches the row fill so the badge reads as punched out of the icon tile.
       .background(Circle().fill(VSDesignSystem.Colors.cardFill))
-      .help(label)
+      .tip(label)
       .accessibilityLabel(label)
   }
 }

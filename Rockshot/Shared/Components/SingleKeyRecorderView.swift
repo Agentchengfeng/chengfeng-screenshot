@@ -98,7 +98,7 @@ struct SingleKeyRecorderView: View {
       .buttonStyle(ShortcutButtonStyle(isRecording: isRecording))
       .shortcutValidationHighlight(issue: validationIssue, onSwap: onSwap)
       .disabled(!isEnabled)
-      .help(isEnabled ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
+      .tip(isEnabled ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
 
       ShortcutOptionsMenuButton(
         isEnabled: $isEnabled,

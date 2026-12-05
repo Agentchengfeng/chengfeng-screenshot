@@ -295,7 +295,7 @@ private struct VideoEditorAIQuickActionChips: View {
         }
         .buttonStyle(.plain)
         .liquidGlassSurface(shape: Capsule(style: .continuous), layer: .control)
-        .help(action.title)
+        .tip(action.title)
       }
     }
     .fixedSize()
@@ -393,6 +393,6 @@ struct VideoEditorAgentNoticePill: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .help(L10n.Common.close)
+    .tip(L10n.Common.close)
   }
 }

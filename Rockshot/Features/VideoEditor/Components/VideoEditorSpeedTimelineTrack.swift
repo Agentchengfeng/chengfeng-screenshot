@@ -168,7 +168,7 @@ struct SpeedTimelineTrack: View, Equatable {
         Spacer()
       }
       .padding(.leading, 6)
-      .help(L10n.VideoEditor.speedTrackTooltip)
+      .tip(L10n.VideoEditor.speedTrackTooltip)
       .allowsHitTesting(false)
 
       // Speed blocks (visual only - gestures handled at track level).
@@ -712,7 +712,7 @@ private struct SpeedBlockVisual: View, Equatable {
         if overlapsZoom, blockWidth >= extendedContentThreshold {
           Image(systemName: "plus.magnifyingglass")
             .font(.system(size: 8, weight: .medium))
-            .help(L10n.VideoEditor.speedZoomOverlapHint)
+            .tip(L10n.VideoEditor.speedZoomOverlapHint)
         }
       }
       .padding(.horizontal, handleWidth + 4)

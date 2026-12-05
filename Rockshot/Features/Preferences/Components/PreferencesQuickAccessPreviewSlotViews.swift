@@ -34,13 +34,13 @@ struct QuickAccessPreviewTextSlot: View {
         .frame(height: 28)
         .background(Capsule(style: .continuous).fill(Color.black.opacity(0.62)))
         .opacity(isEnabled ? 1 : 0.45)
-        .help("\(action.settingsTitle) - \(slot.settingsTitle)")
+        .tip("\(action.settingsTitle) - \(slot.settingsTitle)")
     } else {
       Capsule(style: .continuous)
         .stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         .overlay(plusIcon(size: 11))
         .frame(width: 44, height: 28)
-        .help(slot.settingsTitle)
+        .tip(slot.settingsTitle)
     }
   }
 
@@ -75,13 +75,13 @@ struct QuickAccessPreviewIconSlot: View {
           .frame(width: 20, height: 20)
           .background(Circle().fill(Color.black.opacity(0.62)))
           .opacity(isEnabled ? 1 : 0.45)
-          .help("\(action.settingsTitle) - \(slot.settingsTitle)")
+          .tip("\(action.settingsTitle) - \(slot.settingsTitle)")
       } else {
         Circle()
           .stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
           .overlay(plusIcon)
           .frame(width: 20, height: 20)
-          .help(slot.settingsTitle)
+          .tip(slot.settingsTitle)
       }
     }
     .frame(width: 24, height: 24)

@@ -84,7 +84,7 @@ struct AnnotateStampPickerButton: View {
       .modifier(StampButtonChrome(usesGlassChrome: usesGlassChrome, height: height))
     }
     .buttonStyle(.plain)
-    .help(L10n.AnnotateStamp.chooseStamp)
+    .tip(L10n.AnnotateStamp.chooseStamp)
     .accessibilityLabel(L10n.AnnotateStamp.chooseStamp)
     .popover(isPresented: $showsPopover, arrowEdge: popoverEdge) {
       AnnotateStampPickerPopover(
@@ -129,7 +129,7 @@ struct AnnotateStampStyleToggle: View {
     .controlSize(.mini)
     .font(.system(size: 11, weight: .medium))
     .fixedSize()
-    .help(L10n.AnnotateStamp.stickerStyleHelp)
+    .tip(L10n.AnnotateStamp.stickerStyleHelp)
   }
 }
 
@@ -235,13 +235,23 @@ struct AnnotateStampPickerPopover: View {
     }
   }
 
+  private var prefersChineseStickersFirst: Bool {
+    AppLanguageManager.shared.activeEffectiveLanguageIdentifier.hasPrefix("zh")
+  }
+
   private var stickersContent: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      VStack(alignment: .leading, spacing: 6) {
-        sectionTitle(L10n.AnnotateStamp.badges)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 98), spacing: 6)], alignment: .leading, spacing: 6) {
-          ForEach(StampSticker.badges) { sticker in
-            stampCell(.sticker(sticker), height: 32, minWidth: 98)
+    let badgeGroups: [(title: String, items: [StampSticker])] = prefersChineseStickersFirst
+      ? [(L10n.AnnotateStamp.chineseBadges, StampSticker.chineseBadges), (L10n.AnnotateStamp.badges, StampSticker.englishBadges)]
+      : [(L10n.AnnotateStamp.badges, StampSticker.englishBadges), (L10n.AnnotateStamp.chineseBadges, StampSticker.chineseBadges)]
+
+    return VStack(alignment: .leading, spacing: 12) {
+      ForEach(badgeGroups, id: \.title) { group in
+        VStack(alignment: .leading, spacing: 6) {
+          sectionTitle(group.title)
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 98), spacing: 6)], alignment: .leading, spacing: 6) {
+            ForEach(group.items) { sticker in
+              stampCell(.sticker(sticker), height: 32, minWidth: 98)
+            }
           }
         }
       }
@@ -412,7 +422,7 @@ private struct StickerCell: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }
@@ -436,7 +446,7 @@ private struct EmojiCell: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
-    .help(AnnotateEmojiCatalog.name(for: emoji))
+    .tip(AnnotateEmojiCatalog.name(for: emoji))
   }
 }
 

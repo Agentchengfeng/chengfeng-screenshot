@@ -137,7 +137,7 @@ struct CropToolbarIconButton: View {
         )
     }
     .buttonStyle(.plain)
-    .help(tooltip)
+    .tip(tooltip)
   }
 
   private var foregroundColor: Color {

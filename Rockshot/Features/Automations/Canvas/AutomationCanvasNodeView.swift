@@ -239,19 +239,19 @@ struct AutomationCanvasNodeView: View {
         .font(.system(size: 12 * scale))
         .symbolRenderingMode(.multicolor)
         .frame(width: side, height: side)
-        .help(issue.message)
+        .tip(issue.message)
     } else if isDisabled {
       Image(systemName: "pause.circle")
         .font(.system(size: 12 * scale))
         .foregroundStyle(.secondary)
         .frame(width: side, height: side)
-        .help(L10n.Automations.canvasStepDisabled)
+        .tip(L10n.Automations.canvasStepDisabled)
     } else if isDetached {
       Image(systemName: "link.badge.plus")
         .font(.system(size: 11 * scale))
         .foregroundStyle(.secondary)
         .frame(width: side, height: side)
-        .help(L10n.Automations.canvasDetachedHelp)
+        .tip(L10n.Automations.canvasDetachedHelp)
     } else if let stepNumber {
       Text("\(stepNumber)")
         .font(.system(size: 11 * scale).monospacedDigit())
@@ -301,7 +301,7 @@ struct AutomationCanvasNodeView: View {
         .frame(width: handleSize, height: handleSize)
         .contentShape(Circle())
         .highPriorityGesture(outputDrag, including: canDragOutput ? .all : .none)
-        .help(canDragOutput ? L10n.Automations.canvasConnectHelp : "")
+        .tip(canDragOutput ? L10n.Automations.canvasConnectHelp : "")
 
       if showsAddButton {
         AutomationCanvasAddHandle(scale: scale, action: onAdd)
@@ -336,7 +336,7 @@ private struct AutomationCanvasAddHandle: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovering = $0 }
-    .help(L10n.Automations.addStep)
+    .tip(L10n.Automations.addStep)
     .accessibilityLabel(L10n.Automations.addStep)
   }
 }

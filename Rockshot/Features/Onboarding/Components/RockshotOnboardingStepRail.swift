@@ -51,7 +51,7 @@ struct RockshotOnboardingStepRail: View {
     }
     .buttonStyle(RockshotStepNodeButtonStyle())
     .disabled(!isReachable)
-    .help(step.shortTitle)
+    .tip(step.shortTitle)
     .accessibilityLabel("\(step.stepNumber). \(step.shortTitle)")
     .accessibilityAddTraits(isCurrent ? .isSelected : [])
   }

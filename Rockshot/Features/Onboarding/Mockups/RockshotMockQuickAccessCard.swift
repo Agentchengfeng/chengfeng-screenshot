@@ -335,7 +335,7 @@ struct RockshotMockQuickAccessCard: View {
       .fixedSize()
     }
     .buttonStyle(.plain)
-    .help("\(title) (\(shortcut))")
+    .tip("\(title) (\(shortcut))")
     .onHover { h in
       withAnimation(.easeInOut(duration: 0.12)) {
         hoveredButton = h ? id : nil
@@ -364,6 +364,6 @@ struct RockshotMockQuickAccessCard: View {
         )
     }
     .buttonStyle(.plain)
-    .help(tooltip)
+    .tip(tooltip)
   }
 }

@@ -354,7 +354,7 @@ struct HistoryCardRemoveButton: View {
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
-    .help(L10n.Common.deleteAction)
+    .tip(L10n.Common.deleteAction)
     .accessibilityLabel(L10n.Common.deleteAction)
   }
 }

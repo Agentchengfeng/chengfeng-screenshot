@@ -35,7 +35,7 @@ struct TimelineZoomControls: View {
         viewport.zoomOut(anchorTime: anchorTime())
       }
       .disabled(!viewport.canZoomOut)
-      .help(L10n.VideoEditorTimeline.zoomOut)
+      .tip(L10n.VideoEditorTimeline.zoomOut)
 
       Button {
         viewport.fit()
@@ -50,13 +50,13 @@ struct TimelineZoomControls: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help(L10n.VideoEditorTimeline.fit)
+      .tip(L10n.VideoEditorTimeline.fit)
 
       controlButton(systemName: "plus") {
         viewport.zoomIn(anchorTime: anchorTime())
       }
       .disabled(!viewport.canZoomIn)
-      .help(L10n.VideoEditorTimeline.zoomIn)
+      .tip(L10n.VideoEditorTimeline.zoomIn)
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 6)

@@ -42,7 +42,7 @@ private struct VideoEditorCaptionSegmentRow: View {
         }
         .buttonStyle(.plain)
         .foregroundColor(SidebarColors.labelSecondary)
-        .help(L10n.VideoEditor.captionsDelete)
+        .tip(L10n.VideoEditor.captionsDelete)
       }
       TextField("", text: $draft, axis: .vertical)
         .textFieldStyle(.roundedBorder)

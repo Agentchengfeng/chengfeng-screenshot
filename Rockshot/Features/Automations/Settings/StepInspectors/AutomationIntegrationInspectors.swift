@@ -361,7 +361,7 @@ struct AutomationKeyValueEditor: View {
           Image(systemName: "minus.circle")
         }
         .buttonStyle(.borderless)
-        .help(L10n.Automations.removeRow)
+        .tip(L10n.Automations.removeRow)
         .accessibilityLabel(L10n.Automations.removeRow)
       }
     }
@@ -395,7 +395,7 @@ struct AutomationSecretInsertMenu: View {
     .menuStyle(.borderlessButton)
     .menuIndicator(.hidden)
     .fixedSize()
-    .help(L10n.Automations.insertSecret)
+    .tip(L10n.Automations.insertSecret)
     .accessibilityLabel(L10n.Automations.insertSecret)
   }
 }
@@ -508,7 +508,7 @@ struct RunShortcutInspector: View {
         }
         .buttonStyle(.borderless)
         .disabled(catalog.isLoading)
-        .help(L10n.Automations.refreshShortcuts)
+        .tip(L10n.Automations.refreshShortcuts)
         .accessibilityLabel(L10n.Automations.refreshShortcuts)
       }
       if !config.trimmedName.isEmpty, let url = AutomationShortcutsCatalog.openInShortcutsURL(config.trimmedName) {

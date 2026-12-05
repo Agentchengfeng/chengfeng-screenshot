@@ -173,7 +173,7 @@ struct QuickAccessPinWindowView: View {
     .animation(chromeMotion, value: isRevealed)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isZoomHovering)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isZoomPickerPresented)
-    .help(L10n.QuickAccess.zoomPinnedWindow)
+    .tip(L10n.QuickAccess.zoomPinnedWindow)
   }
 
   private var zoomPicker: some View {
@@ -256,7 +256,7 @@ struct QuickAccessPinWindowView: View {
     .animation(chromeMotion, value: isRevealed)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isDragHovering)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isDragActive)
-    .help(L10n.AnnotateUI.dragToAppHelp)
+    .tip(L10n.AnnotateUI.dragToAppHelp)
   }
 
   private func dragGrip(isRevealed: Bool) -> some View {
@@ -296,7 +296,7 @@ struct QuickAccessPinWindowView: View {
     .buttonStyle(.plain)
     .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
     .animation(chromeMotion, value: isRevealed)
-    .help(help)
+    .tip(help)
   }
 
   private func dragForegroundColor(isRevealed: Bool) -> Color {

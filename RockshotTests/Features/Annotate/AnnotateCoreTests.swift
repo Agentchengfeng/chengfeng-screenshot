@@ -2729,8 +2729,14 @@ final class AnnotateCoreTests: XCTestCase {
     }
 
     click(canvas, at: CGPoint(x: 250, y: 200))
+    XCTAssertEqual(state.annotations.count, 1, "Clicking blank canvas while selected deselects first")
+    XCTAssertTrue(state.selectedAnnotationIds.isEmpty)
+    XCTAssertEqual(state.nextCounterValue(), 2)
+
+    click(canvas, at: CGPoint(x: 250, y: 200))
     XCTAssertEqual(state.annotations.count, 2)
     let second = try XCTUnwrap(state.annotations.last)
+    XCTAssertEqual(second.type, .counter(2))
     XCTAssertEqual(state.selectedAnnotationIds, [second.id])
 
     click(canvas, at: CGPoint(x: first.bounds.midX, y: first.bounds.midY))

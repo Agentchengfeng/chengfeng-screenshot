@@ -16,7 +16,7 @@ struct QuickAccessPreviewSwipeZone: View {
     .frame(width: diameter + 72, height: diameter + 30)
     .contentShape(Rectangle())
     .onHover(perform: onHover)
-    .help("\(direction.displayName): \(swipeActionTitle)")
+    .tip("\(direction.displayName): \(swipeActionTitle)")
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text("\(direction.displayName), \(swipeActionTitle)"))
   }

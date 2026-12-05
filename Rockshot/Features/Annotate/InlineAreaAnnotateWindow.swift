@@ -1907,7 +1907,7 @@ private struct InlineAreaToolButton: View {
       action: action
     )
     .frame(width: InlineAreaChrome.controlSize, height: InlineAreaChrome.controlSize)
-    .help(tool.displayName)
+    .tip(tool.displayName)
     .accessibilityLabel(tool.displayName)
     .accessibilityAddTraits(selectedTool == tool ? .isSelected : [])
   }
@@ -1927,7 +1927,7 @@ private struct InlineAreaMoveHandle: View {
         isVisible: isHovering
       )
       .frame(width: InlineAreaChrome.controlSize, height: InlineAreaChrome.controlSize)
-      .help(L10n.Common.withShortcut(L10n.AnnotateUI.moveSelection, "Space"))
+      .tip(L10n.Common.withShortcut(L10n.AnnotateUI.moveSelection, "Space"))
       .accessibilityLabel(L10n.AnnotateUI.moveSelection)
       .onHover { hovering in
         withAnimation(LiquidGlassTokens.hoverSpring) { isHovering = hovering }
@@ -1958,7 +1958,7 @@ private struct InlineAreaIconButton: View {
     )
     .disabled(!isEnabled)
     .frame(width: InlineAreaChrome.controlSize, height: InlineAreaChrome.controlSize)
-    .help(tooltip)
+    .tip(tooltip)
     .accessibilityLabel(tooltip)
   }
 }
@@ -2034,47 +2034,13 @@ private struct InlineAreaPropertiesBar: View {
           }
 
           if state.quickPropertiesSupportsArrowStyle {
-            InlineAreaSegmentedPicker(
-              title: L10n.Common.style,
-              items: ArrowStyle.allCases,
-              selection: state.quickArrowStyleBinding,
-              icon: { $0.icon },
-              isFlipped: { $0 == .curvedRight },
-              tooltip: \.displayName
+            InlineAreaArrowStyleControls(
+              selectedStyle: state.quickArrowStyleBinding,
+              selectedType: state.quickArrowTypeBinding,
+              startHead: state.quickArrowStartHeadBinding,
+              endHead: state.quickArrowEndHeadBinding,
+              showsEndpoints: state.quickPropertiesSupportsArrowEndpoints
             )
-
-            InlineAreaSegmentedPicker(
-              title: L10n.Common.display,
-              items: ArrowType.allCases,
-              selection: state.quickArrowTypeBinding,
-              icon: { $0.icon },
-              isFlipped: { _ in state.arrowStyle == .curvedRight },
-              tooltip: \.displayName
-            )
-
-            if state.quickPropertiesSupportsArrowBendDirection {
-              InlineAreaArrowBendControl(
-                bendDirection: state.quickArrowBendDirectionBinding
-              )
-            }
-
-            if state.quickPropertiesSupportsArrowEndpoints {
-              InlineAreaSegmentedPicker(
-                title: L10n.AnnotateUI.arrowStartHead,
-                items: ArrowEndpointStyle.allCases,
-                selection: state.quickArrowStartHeadBinding,
-                icon: { $0.icon },
-                tooltip: \.displayName
-              )
-
-              InlineAreaSegmentedPicker(
-                title: L10n.AnnotateUI.arrowEndHead,
-                items: ArrowEndpointStyle.allCases,
-                selection: state.quickArrowEndHeadBinding,
-                icon: { $0.icon },
-                tooltip: \.displayName
-              )
-            }
           }
 
           if state.quickPropertiesSupportsWatermark {
@@ -2279,7 +2245,7 @@ private struct InlineAreaColorControl: View {
           )
         }
         .buttonStyle(.plain)
-        .help(title)
+        .tip(title)
         .popover(isPresented: $showsPopover, arrowEdge: popoverEdge) {
           InlineAreaColorPopover(
             title: title,
@@ -2303,7 +2269,7 @@ private struct InlineAreaColorControl: View {
             .frame(width: 20, height: InlineAreaChrome.propertyControlHeight)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.favorite)
+          .tip(L10n.Common.favorite)
           .annotateColorDraggable(color, sourceFavoriteRole: role)
         }
       }
@@ -2393,7 +2359,7 @@ private struct InlineAreaColorPopover: View {
             AnnotateAddColorSwatch(size: 22)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.custom)
+          .tip(L10n.Common.custom)
           .accessibilityLabel(L10n.Common.custom)
         }
       }
@@ -2489,7 +2455,7 @@ private struct InlineAreaColorPopover: View {
             AnnotateAddColorSwatch(size: 22)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.custom)
+          .tip(L10n.Common.custom)
           .accessibilityLabel(L10n.Common.custom)
         }
       }
@@ -2519,7 +2485,7 @@ private struct InlineAreaColorPopover: View {
       selectedColor = draftCustomColor
     }
     .frame(width: 24, height: 24)
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
   }
 
   private var draftCustomColorButton: some View {
@@ -2533,7 +2499,7 @@ private struct InlineAreaColorPopover: View {
       selectedColor = draftCustomColor
     }
     .frame(width: 24, height: 24)
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
   }
 
   private var colorPickerPanel: some View {
@@ -2791,7 +2757,7 @@ private struct InlineAreaPaletteColorButton: View {
       )
       .contentShape(Circle())
       .onTapGesture(perform: onSelect)
-      .help(title)
+      .tip(title)
       .annotateColorDraggable(color, sourceFavoriteRole: sourceFavoriteRole)
 
       if let overlayAction {
@@ -2808,7 +2774,7 @@ private struct InlineAreaPaletteColorButton: View {
         }
         .buttonStyle(.plain)
         .offset(x: 5, y: -5)
-        .help(overlayHelp)
+        .tip(overlayHelp)
       }
 
       if isDropTargeted {
@@ -2849,7 +2815,7 @@ private struct InlineAreaFavoriteEmptyDropTarget: View {
     .foregroundColor(isTargeted ? .accentColor : .secondary)
     .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
     .contentShape(Rectangle())
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
     .accessibilityLabel(L10n.Common.custom)
     .onTapGesture(perform: onTap)
     .accessibilityAddTraits(.isButton)
@@ -2882,7 +2848,7 @@ private struct InlineAreaFavoriteDropSlot: View {
           )
       )
       .frame(width: 24, height: 24)
-      .help(L10n.Common.custom)
+      .tip(L10n.Common.custom)
       .contentShape(Circle())
       .onTapGesture(perform: onTap)
       .accessibilityLabel(L10n.Common.custom)
@@ -2944,7 +2910,7 @@ private struct InlineAreaSegmentedPicker<Item: Identifiable & Equatable>: View {
               .liquidGlassControl(isActive: selection == item, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
-          .help(item[keyPath: tooltip])
+          .tip(item[keyPath: tooltip])
         }
       }
     }
@@ -2986,28 +2952,70 @@ private struct InlineAreaAutoRedactControl: View {
         .liquidGlassControl(isActive: false, activeGlassTint: nil)
     }
     .buttonStyle(.plain)
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }
 
-private struct InlineAreaArrowBendControl: View {
-  @Binding var bendDirection: ArrowBendDirection
+private struct InlineAreaArrowStyleControls: View {
+  @Binding var selectedStyle: ArrowStyle
+  @Binding var selectedType: ArrowType
+  @Binding var startHead: ArrowEndpointStyle
+  @Binding var endHead: ArrowEndpointStyle
+  let showsEndpoints: Bool
 
   var body: some View {
-    InlineAreaPropertyGroup(title: L10n.AnnotateUI.arrowBend) {
-      Button {
-        bendDirection = bendDirection.toggled
-      } label: {
-        Image(systemName: bendDirection.icon)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundColor(bendDirection == .alternate ? Color.primary : InlineAreaChrome.secondaryText)
-          .frame(width: 25, height: InlineAreaChrome.propertyControlHeight)
-          .liquidGlassControl(isActive: bendDirection == .alternate, activeGlassTint: nil)
+    InlineAreaPropertyGroup(title: L10n.AnnotateUI.arrowPath) {
+      HStack(spacing: 4) {
+        ForEach(ArrowStyle.allCases) { style in
+          Button {
+            selectedStyle = style
+          } label: {
+            ArrowPathIcon(style: style)
+              .foregroundColor(selectedStyle == style ? Color.primary : InlineAreaChrome.secondaryText)
+              .frame(width: 25, height: InlineAreaChrome.propertyControlHeight)
+              .liquidGlassControl(isActive: selectedStyle == style, activeGlassTint: nil)
+          }
+          .buttonStyle(.plain)
+          .tip(style.displayName)
+        }
       }
-      .buttonStyle(.plain)
-      .help("\(L10n.AnnotateUI.flipArrowBend): \(bendDirection.displayName)")
-      .accessibilityLabel(L10n.AnnotateUI.flipArrowBend)
+    }
+
+    InlineAreaPropertyGroup(title: L10n.Common.style) {
+      HStack(spacing: 4) {
+        ForEach(ArrowType.allCases) { type in
+          Button {
+            selectedType = type
+          } label: {
+            ArrowBodyIcon(type: type)
+              .foregroundColor(selectedType == type ? Color.primary : InlineAreaChrome.secondaryText)
+              .frame(width: 25, height: InlineAreaChrome.propertyControlHeight)
+              .liquidGlassControl(isActive: selectedType == type, activeGlassTint: nil)
+          }
+          .buttonStyle(.plain)
+          .tip(type.displayName)
+        }
+      }
+    }
+
+    if showsEndpoints {
+      InlineAreaPropertyGroup(title: L10n.AnnotateUI.arrowEndpoints) {
+        HStack(spacing: 4) {
+          ArrowEndpointPopoverButton(
+            title: L10n.AnnotateUI.arrowStartHead,
+            selection: $startHead,
+            isStart: true,
+            height: InlineAreaChrome.propertyControlHeight
+          )
+          ArrowEndpointPopoverButton(
+            title: L10n.AnnotateUI.arrowEndHead,
+            selection: $endHead,
+            isStart: false,
+            height: InlineAreaChrome.propertyControlHeight
+          )
+        }
+      }
     }
   }
 }
@@ -3028,7 +3036,7 @@ private struct InlineAreaLineStylePicker: View {
               .liquidGlassControl(isActive: selection == style, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
-          .help(style.displayName)
+          .tip(style.displayName)
         }
       }
     }

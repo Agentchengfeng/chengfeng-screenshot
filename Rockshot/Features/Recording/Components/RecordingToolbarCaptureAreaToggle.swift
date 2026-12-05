@@ -43,7 +43,7 @@ struct ToolbarCaptureAreaToggle: View {
       }
       .buttonStyle(.plain)
       .onHover { isFullscreenHovered = $0 }
-      .help(L10n.RecordingToolbar.fullscreenCapture)
+      .tip(L10n.RecordingToolbar.fullscreenCapture)
       .accessibilityLabel(L10n.RecordingToolbar.fullscreenCapture)
       .accessibilityAddTraits(isSelected(.fullscreen) ? .isSelected : [])
 
@@ -64,7 +64,7 @@ struct ToolbarCaptureAreaToggle: View {
       }
       .buttonStyle(.plain)
       .onHover { isAreaHovered = $0 }
-      .help(L10n.RecordingToolbar.areaSelection)
+      .tip(L10n.RecordingToolbar.areaSelection)
       .accessibilityLabel(L10n.RecordingToolbar.areaSelectionCapture)
       .accessibilityAddTraits(isSelected(.area) ? .isSelected : [])
 
@@ -85,7 +85,7 @@ struct ToolbarCaptureAreaToggle: View {
       }
       .buttonStyle(.plain)
       .onHover { isApplicationHovered = $0 }
-      .help(L10n.PreferencesShortcuts.applicationRecordingTitle)
+      .tip(L10n.PreferencesShortcuts.applicationRecordingTitle)
       .accessibilityLabel(L10n.PreferencesShortcuts.applicationRecordingTitle)
       .accessibilityAddTraits(isSelected(.application) ? .isSelected : [])
     }

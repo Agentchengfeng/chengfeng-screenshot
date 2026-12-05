@@ -236,7 +236,7 @@ struct VideoEditorExportSettingsDrawer: View {
           .liquidGlassControl(isActive: false, in: Circle())
       }
       .buttonStyle(.plain)
-      .help(L10n.Common.close)
+      .tip(L10n.Common.close)
     }
   }
 
@@ -493,7 +493,7 @@ private struct DimensionsEditor: View {
     .popover(isPresented: $isPresetMenuPresented, arrowEdge: .bottom) {
       presetMenu
     }
-    .help(L10n.Common.scale)
+    .tip(L10n.Common.scale)
   }
 
   private var presetMenu: some View {

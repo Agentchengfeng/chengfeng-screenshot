@@ -98,7 +98,7 @@ struct CustomWallpaperButton: View {
             .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
         }
         .buttonStyle(.plain)
-        .help(L10n.AnnotateUI.removeCustomWallpaper)
+        .tip(L10n.AnnotateUI.removeCustomWallpaper)
         .offset(x: -4, y: -4)
         .transition(.opacity.combined(with: .scale(scale: 0.8)))
       }
@@ -231,7 +231,7 @@ struct BlurredBackgroundEffectButton: View {
       .sidebarItemStyle(isSelected: isSelected)
     }
     .buttonStyle(.plain)
-    .help(effect.displayName)
+    .tip(effect.displayName)
   }
 
   @ViewBuilder
@@ -393,7 +393,7 @@ struct AnnotateColorSwatchButton: View {
       }
       .buttonStyle(.plain)
       .offset(x: 4, y: -4)
-      .help(L10n.Common.deleteAction)
+      .tip(L10n.Common.deleteAction)
       .accessibilityLabel(L10n.Common.deleteAction)
     }
   }
@@ -470,7 +470,7 @@ struct AnnotateCustomColorPickerControl: View {
         cancelCustomColorDraftIfNeeded()
       }
     }
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
     .accessibilityLabel(L10n.Common.custom)
     .onAppear {
       syncDraftColor(with: selectedColor)

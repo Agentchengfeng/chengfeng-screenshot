@@ -264,7 +264,7 @@ private struct AboutLink: View {
       }
       .buttonStyle(.plain)
       .onHover { isHovering = $0 }
-      .help(url)
+      .tip(url)
     }
   }
 }

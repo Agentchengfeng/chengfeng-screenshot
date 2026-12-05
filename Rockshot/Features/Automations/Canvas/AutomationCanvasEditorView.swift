@@ -141,7 +141,7 @@ private struct AutomationCanvasBarIcon: View {
       Image(systemName: symbol)
         .foregroundStyle(isActive ? Color.accentColor : Color.primary)
     }
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }
@@ -225,7 +225,7 @@ private struct AutomationCanvasTopBar: View {
             .padding(.horizontal, 12)
         }
         .disabled(!canSave)
-        .help(L10n.Common.save)
+        .tip(L10n.Common.save)
       }
       AutomationCanvasBarGroup {
         Menu {
@@ -243,7 +243,7 @@ private struct AutomationCanvasTopBar: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(L10n.Automations.moreActions)
+        .tip(L10n.Automations.moreActions)
         .accessibilityLabel(L10n.Automations.moreActions)
         AutomationCanvasBarIcon(
           symbol: "sidebar.right",
@@ -302,7 +302,7 @@ private struct AutomationCanvasTopBar: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .help(L10n.Automations.nameLabel)
+    .tip(L10n.Automations.nameLabel)
   }
 }
 
@@ -375,7 +375,7 @@ private struct AutomationCanvasZoomMenu: View {
     .padding(.horizontal, 12)
     .frame(height: 26)
     .canvasFloating(barShape)
-    .help(L10n.Automations.canvasZoomToFit)
+    .tip(L10n.Automations.canvasZoomToFit)
   }
 
   private static func percent(_ scale: CGFloat) -> String {
@@ -431,7 +431,7 @@ private struct AutomationCanvasInspector: View {
             Image(systemName: "trash")
           }
           .buttonStyle(.borderless)
-          .help(L10n.Common.delete)
+          .tip(L10n.Common.delete)
           .accessibilityLabel(L10n.Common.delete)
         }
       } else {
@@ -601,7 +601,7 @@ struct AutomationCanvasMinimap: View {
         }
         .onEnded { _ in dragWorld = nil }
     )
-    .help(L10n.Automations.canvasMinimap)
+    .tip(L10n.Automations.canvasMinimap)
     .accessibilityLabel(L10n.Automations.canvasMinimap)
   }
 

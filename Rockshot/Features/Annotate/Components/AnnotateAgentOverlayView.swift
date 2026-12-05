@@ -250,7 +250,7 @@ struct AnnotateAgentNoticePill: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .help(L10n.Common.close)
+    .tip(L10n.Common.close)
   }
 }
 

@@ -427,7 +427,7 @@ private struct TranslateEngineTile: View {
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
-    .help(settings.help)
+    .tip(settings.help)
     .accessibilityLabel(settings.help)
     .accessibilityAddTraits(settings.isOpen ? .isSelected : [])
     .onHover { isGearHovered = $0 }

@@ -159,7 +159,7 @@ struct BottomBarButton: View {
     .onHover { hovering in
       withAnimation(LiquidGlassTokens.hoverFade) { isHovering = isEnabled && hovering }
     }
-    .help(tooltip)
+    .tip(tooltip)
     .accessibilityLabel(tooltip)
   }
 }

@@ -473,7 +473,7 @@ struct CloudUploadHistoryView: View {
       }
     }
     .buttonStyle(.plain)
-    .help(L10n.PreferencesCloudHistory.filters)
+    .tip(L10n.PreferencesCloudHistory.filters)
     .popover(isPresented: $showFilterPopover, arrowEdge: .bottom) {
       filterPopoverContent
     }
@@ -508,7 +508,7 @@ struct CloudUploadHistoryView: View {
         .clipShape(Circle())
     }
     .buttonStyle(.plain)
-    .help(help)
+    .tip(help)
   }
 
   private var chromeSurfaceFill: AnyShapeStyle {

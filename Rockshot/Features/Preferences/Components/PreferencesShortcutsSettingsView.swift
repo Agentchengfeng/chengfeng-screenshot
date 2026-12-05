@@ -1534,7 +1534,7 @@ private struct CaptureOverlayShortcutRecorderRow: View {
     .buttonStyle(ShortcutKeycapButtonStyle(isRecording: isRecording))
     .shortcutValidationHighlight(issue: validationIssue)
     .disabled(!isEnabled.wrappedValue)
-    .help(isEnabled.wrappedValue ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
+    .tip(isEnabled.wrappedValue ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
   }
 
   private var rowOpacity: Double {
@@ -1726,7 +1726,7 @@ private struct SystemShortcutConflictBadge: View {
     .accessibilityLabel(
       hasConflict ? L10n.PreferencesShortcuts.conflictBadge : L10n.PreferencesShortcuts.noConflictsBadge
     )
-    .help(hasConflict ? L10n.PreferencesShortcuts.systemConflictTitle : L10n.PreferencesShortcuts.noConflictsDetected)
+    .tip(hasConflict ? L10n.PreferencesShortcuts.systemConflictTitle : L10n.PreferencesShortcuts.noConflictsDetected)
     .popover(isPresented: $isPresented, arrowEdge: .bottom) {
       popoverContent
         .padding(16)

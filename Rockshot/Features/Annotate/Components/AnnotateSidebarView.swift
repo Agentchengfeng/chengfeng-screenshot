@@ -3,9 +3,9 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 AnnotateState（不观察，靠 AnnotateSidebarSnapshot 判等刷新）；依赖 AnnotateImageAdjustmentsSection、MockupControlsSection。
- * [OUTPUT]: 提供 AnnotateSidebarView（风格 / 调整两个标签页）、AnnotateSidebarSnapshot 与侧栏紧凑控件。
- * [POS]: 标注编辑器左侧栏的外壳。预设行在此；背景与布局两段在 AnnotateSidebarView+Background.swift。
+ * [INPUT]: 依赖 AnnotateState（不观察，靠 AnnotateSidebarSnapshot 判等刷新）；依赖 AnnotateBackdropView、AnnotateImageAdjustmentsSection、MockupControlsSection。
+ * [OUTPUT]: 提供 AnnotateSidebarView（风格 / 调整两个标签页）、AnnotateSidebarSnapshot、平铺样式缩略条与侧栏紧凑控件。
+ * [POS]: 标注编辑器左侧栏的外壳。顶部平铺样式条（原图 / 最近 / 已保存预设 / 新增）与行内保存/重命名浮层在此；背景与布局两段在 AnnotateSidebarView+Background.swift。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,10 @@ struct AnnotateSidebarSnapshot: Equatable {
   let selectedCanvasPresetId: UUID?
   let isSelectedCanvasPresetDirty: Bool
   let defaultCanvasPresetId: UUID?
+  let isNoneCanvasEffectsActive: Bool
+  let isRecentBackdropActive: Bool
+  let showsSavePresetHint: Bool
+  let recentBackdropPayload: AnnotateCanvasPresetPayload?
   let isCombineMode: Bool
   let combineMode: CombineImagesMode
   let combineGap: CGFloat
@@ -75,6 +79,10 @@ struct AnnotateSidebarSnapshot: Equatable {
     selectedCanvasPresetId = state.selectedCanvasPresetId
     isSelectedCanvasPresetDirty = state.isSelectedCanvasPresetDirty
     defaultCanvasPresetId = state.defaultCanvasPresetId
+    isNoneCanvasEffectsActive = state.isNoneCanvasEffectsActive
+    isRecentBackdropActive = state.isRecentBackdropActive
+    showsSavePresetHint = state.showsSavePresetHint
+    recentBackdropPayload = state.recentBackdropPayload
     isCombineMode = state.isCombineMode
     combineMode = state.combineMode
     combineGap = state.combineGap
@@ -88,7 +96,11 @@ struct AnnotateSidebarSnapshot: Equatable {
 struct AnnotateSidebarView: View, Equatable {
   let state: AnnotateState
   let snapshot: AnnotateSidebarSnapshot
-  @State private var isPresetDropdownPresented = false
+  @State private var isSaveHintPopoverPresented = false
+  @State private var isAddPresetPopoverPresented = false
+  @State private var newPresetName = ""
+  @State private var renameTargetPreset: AnnotateCanvasPreset?
+  @State private var renameDraftName = ""
   @State private var selectedTab: AnnotateSidebarTab = .style
   @AppStorage("annotate.backdropGridExpanded") var isBackdropGridExpanded = false
   /// 进阶布局项（补边、边框、对齐、比例）默认折叠；展开状态跨窗口记住。
@@ -175,323 +187,412 @@ struct AnnotateSidebarView: View, Equatable {
     }
   }
 
-  // MARK: - Preset Controls
+  // MARK: - Style Strip
 
   private var presetControlsSection: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
-      SidebarSectionHeader(title: L10n.AnnotateUI.presets)
-
       HStack(spacing: Spacing.xs) {
-        noneButton
-        presetDropdownButton
+        SidebarSectionHeader(title: L10n.AnnotateUI.styleSection)
+
+        Spacer()
+
+        if snapshot.showsSavePresetHint {
+          savePresetHintButton
+        }
       }
 
-      if state.canUpdateSelectedCanvasPreset {
-        updatePresetButton
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(alignment: .top, spacing: Spacing.xs) {
+          originalStyleCard
+
+          if let recent = snapshot.recentBackdropPayload {
+            recentStyleCard(payload: recent)
+          }
+
+          ForEach(snapshot.canvasPresets) { preset in
+            savedPresetCard(preset)
+          }
+
+          addPresetCard
+        }
+        .padding(.vertical, 2)
       }
     }
   }
 
-  private var noneButton: some View {
+  private var savePresetHintButton: some View {
     Button {
-      state.resetCanvasEffectsToNone()
+      newPresetName = state.nextSuggestedCanvasPresetName
+      isSaveHintPopoverPresented.toggle()
     } label: {
-      Text(L10n.Common.none)
-        .font(Typography.labelSmall)
-        .foregroundColor(SidebarColors.labelPrimary)
-        .frame(minWidth: 50)
-        .padding(.horizontal, Spacing.sm)
-        .padding(.vertical, 7)
-        .frame(height: AnnotateSidebarMetrics.control)
-        .background(
-          Capsule(style: .continuous)
-            .fill(state.isNoneCanvasEffectsActive ? Color.accentColor.opacity(0.25) : SidebarColors.itemDefault)
-        )
-        .overlay(
-          Capsule(style: .continuous)
-            .stroke(
-              state.isNoneCanvasEffectsActive ? Color.accentColor : Color.clear,
-              lineWidth: Size.strokeSelected
-            )
-        )
-    }
-    .buttonStyle(.plain)
-    .help(L10n.AnnotateUI.resetCanvasEffectsHelp)
-  }
-
-  private var presetDropdownButton: some View {
-    Button {
-      isPresetDropdownPresented.toggle()
-    } label: {
-      HStack(spacing: Spacing.xs) {
-        Text(state.selectedCanvasPreset?.name ?? L10n.AnnotateUI.selectPreset)
-          .font(Typography.labelSmall)
+      ZStack(alignment: .topTrailing) {
+        Image(systemName: "bookmark")
+          .font(.system(size: 11, weight: .semibold))
           .foregroundColor(SidebarColors.labelPrimary)
-          .lineLimit(1)
-          .truncationMode(.tail)
-
-        Spacer(minLength: Spacing.xs)
-
-        Image(systemName: "chevron.down")
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundColor(SidebarColors.labelSecondary)
-          .rotationEffect(.degrees(isPresetDropdownPresented ? 180 : 0))
-      }
-      .padding(.horizontal, Spacing.sm)
-      .padding(.vertical, 7)
-      .frame(height: AnnotateSidebarMetrics.control)
-      .background(
-        Capsule(style: .continuous)
-          .fill(SidebarColors.itemDefault)
-      )
-      .overlay(
-        Capsule(style: .continuous)
-          .stroke(
-            state.selectedCanvasPresetId != nil ? Color.accentColor.opacity(0.7) : Color.clear,
-            lineWidth: Size.strokeDefault
+          .frame(width: 22, height: 22)
+          .background(
+            Radius.rect(Radius.control(forHeight: 22))
+              .fill(SidebarColors.itemDefault)
           )
-      )
+
+        Circle()
+          .fill(Color.accentColor)
+          .frame(width: 5, height: 5)
+          .offset(x: -2, y: 2)
+      }
     }
     .buttonStyle(.plain)
-    .frame(maxWidth: .infinity)
-    .help(L10n.AnnotateUI.applySavedStylePreset)
-    .popover(isPresented: $isPresetDropdownPresented, arrowEdge: .bottom) {
-      presetDropdownContent
+    .tip(state.canUpdateSelectedCanvasPreset ? L10n.AnnotateUI.updateSelectedPresetHelp : L10n.AnnotateUI.saveAsNewPreset)
+    .popover(isPresented: $isSaveHintPopoverPresented, arrowEdge: .bottom) {
+      saveOrUpdatePopoverContent(includesUpdateOption: true) {
+        isSaveHintPopoverPresented = false
+      }
     }
   }
 
-  private var presetDropdownContent: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button {
-        isPresetDropdownPresented = false
-        handleCreatePreset()
-      } label: {
-        HStack(spacing: Spacing.xs) {
-          Image(systemName: "plus")
-            .font(.system(size: 11, weight: .semibold))
-          Text(L10n.AnnotateUI.addNewPreset)
-            .lineLimit(1)
-          Spacer(minLength: Spacing.xs)
-        }
-        .font(Typography.labelSmall)
-        .foregroundColor(state.isCanvasPresetLimitReached ? SidebarColors.labelSecondary : SidebarColors.labelPrimary)
-        .padding(.horizontal, Spacing.sm)
-        .padding(.vertical, 7)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(state.isCanvasPresetLimitReached)
-
-      Divider()
-        .padding(.vertical, 4)
-
-      if state.canvasPresets.isEmpty {
-        Text(L10n.AnnotateUI.noPresetsYet)
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .padding(.horizontal, Spacing.sm)
-          .padding(.vertical, 7)
-      } else {
-        ForEach(state.canvasPresets) { preset in
-          presetDropdownRow(preset)
-        }
-      }
+  private var originalStyleCard: some View {
+    styleThumbnailCard(
+      label: L10n.AnnotateUI.originalCanvas,
+      isSelected: snapshot.isNoneCanvasEffectsActive,
+      tipText: L10n.AnnotateUI.resetCanvasEffectsHelp
+    ) {
+      OriginalCanvasThumbnailArtwork()
+    } action: {
+      state.resetCanvasEffectsToNone()
     }
-    .padding(.vertical, 4)
-    .frame(width: 240)
   }
 
-  private func presetDropdownRow(_ preset: AnnotateCanvasPreset) -> some View {
-    HStack(spacing: Spacing.xs) {
-      Button {
-        state.applyCanvasPreset(preset)
-        isPresetDropdownPresented = false
-      } label: {
-        HStack(spacing: Spacing.xs) {
-          Image(systemName: state.selectedCanvasPresetId == preset.id ? "checkmark" : "circle")
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundColor(state.selectedCanvasPresetId == preset.id ? .accentColor : SidebarColors.labelSecondary.opacity(0.7))
+  private func recentStyleCard(payload: AnnotateCanvasPresetPayload) -> some View {
+    styleThumbnailCard(
+      label: L10n.AnnotateUI.recentStyle,
+      isSelected: snapshot.isRecentBackdropActive,
+      tipText: L10n.AnnotateUI.recentStyle
+    ) {
+      StylePresetThumbnailArtwork(
+        payload: payload,
+        backdropSpec: state.resolvedBackdropSpec(for: payload)
+      )
+    } action: {
+      state.applyRecentBackdrop()
+    }
+  }
 
-          Text(preset.name)
-            .font(Typography.labelSmall)
-            .foregroundColor(SidebarColors.labelPrimary)
-            .lineLimit(1)
-            .truncationMode(.tail)
+  private func savedPresetCard(_ preset: AnnotateCanvasPreset) -> some View {
+    let isDefault = state.isDefaultCanvasPreset(preset)
+    let isSelected = snapshot.selectedCanvasPresetId == preset.id
+    let canUpdateThisPreset = isSelected && snapshot.isSelectedCanvasPresetDirty
 
-          Spacer(minLength: Spacing.xs)
+    return styleThumbnailCard(
+      label: preset.name,
+      isSelected: isSelected,
+      tipText: preset.name
+    ) {
+      StylePresetThumbnailArtwork(
+        payload: preset.payload,
+        backdropSpec: state.resolvedBackdropSpec(for: preset.payload)
+      )
+      .overlay(alignment: .topTrailing) {
+        if isDefault {
+          Image(systemName: "star.fill")
+            .font(.system(size: 8, weight: .bold))
+            .foregroundColor(.white)
+            .padding(3)
+            .background(Circle().fill(Color.accentColor))
+            .padding(2)
         }
-        .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
-
+    } action: {
+      state.applyCanvasPreset(preset)
+    }
+    .contextMenu {
       Button {
         state.toggleDefaultCanvasPreset(id: preset.id)
       } label: {
-        Image(systemName: state.isDefaultCanvasPreset(preset) ? "star.fill" : "star")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundColor(state.isDefaultCanvasPreset(preset) ? .accentColor : SidebarColors.labelSecondary)
-          .frame(width: 18, height: 18)
+        Label(
+          isDefault ? L10n.AnnotateUI.clearDefaultPresetHelp : L10n.AnnotateUI.setDefaultPresetHelp,
+          systemImage: isDefault ? "star.slash" : "star"
+        )
       }
-      .buttonStyle(.plain)
-      .help(
-        state.isDefaultCanvasPreset(preset)
-          ? L10n.AnnotateUI.clearDefaultPresetHelp
-          : L10n.AnnotateUI.setDefaultPresetHelp
-      )
+
+      if canUpdateThisPreset {
+        Button {
+          _ = state.updateSelectedCanvasPreset()
+        } label: {
+          Label(L10n.AnnotateUI.updateNamedPreset(preset.name), systemImage: "arrow.triangle.2.circlepath")
+        }
+      }
 
       Button {
-        handleDeletePreset(preset)
+        renameDraftName = preset.name
+        renameTargetPreset = preset
       } label: {
-        Image(systemName: "trash")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundColor(SidebarColors.labelSecondary)
-          .frame(width: 18, height: 18)
+        Label(L10n.AnnotateUI.renamePreset, systemImage: "pencil")
       }
-      .buttonStyle(.plain)
-      .help(L10n.AnnotateUI.deletePresetHelp)
+
+      Divider()
+
+      Button(role: .destructive) {
+        _ = state.deleteCanvasPreset(id: preset.id)
+      } label: {
+        Label(L10n.Common.deleteAction, systemImage: "trash")
+      }
     }
-    .padding(.horizontal, Spacing.sm)
-    .padding(.vertical, 6)
+    .popover(
+      isPresented: Binding(
+        get: { renameTargetPreset?.id == preset.id },
+        set: { isPresented in
+          if !isPresented, renameTargetPreset?.id == preset.id {
+            renameTargetPreset = nil
+          }
+        }
+      ),
+      arrowEdge: .bottom
+    ) {
+      renamePresetPopoverContent(for: preset)
+    }
   }
 
-  private var updatePresetButton: some View {
-    Button {
-      handleUpdatePreset()
+  private var addPresetCard: some View {
+    let isDisabled = state.isCanvasPresetLimitReached
+    return Button {
+      newPresetName = state.nextSuggestedCanvasPresetName
+      isAddPresetPopoverPresented = true
     } label: {
-      HStack(spacing: Spacing.xs) {
-        Image(systemName: "arrow.triangle.2.circlepath")
-          .font(.system(size: 11, weight: .semibold))
-        Text(L10n.AnnotateUI.updatePreset)
-          .font(Typography.labelSmall)
+      VStack(spacing: 4) {
+        ZStack {
+          Radius.rect(Radius.tile)
+            .fill(SidebarColors.itemDefault)
+          Radius.rect(Radius.tile)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .foregroundColor(SidebarColors.labelSecondary.opacity(0.45))
+
+          Image(systemName: "plus")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(isDisabled ? SidebarColors.labelSecondary.opacity(0.4) : SidebarColors.labelSecondary)
+        }
+        .frame(width: 50, height: 34)
+
+        Text(L10n.AnnotateUI.addPresetShort)
+          .font(.system(size: 10, weight: .medium))
+          .foregroundColor(isDisabled ? SidebarColors.labelSecondary.opacity(0.45) : SidebarColors.labelSecondary)
           .lineLimit(1)
-        Spacer(minLength: Spacing.xs)
+          .frame(width: 50)
       }
-      .foregroundColor(SidebarColors.labelPrimary)
-      .padding(.horizontal, Spacing.sm)
-      .padding(.vertical, 7)
-      .frame(height: AnnotateSidebarMetrics.control)
-      .background(
-        Capsule(style: .continuous)
-          .fill(SidebarColors.itemDefault)
-      )
-      .overlay(
-        Capsule(style: .continuous)
-          .stroke(Color.orange.opacity(0.5), lineWidth: Size.strokeDefault)
-      )
     }
     .buttonStyle(.plain)
-    .help(L10n.AnnotateUI.updateSelectedPresetHelp)
-  }
-
-  private func handleCreatePreset() {
-    if state.isCanvasPresetLimitReached {
-      showPresetLimitAlert()
-      return
-    }
-
-    guard let name = promptForPresetName(
-      title: L10n.AnnotateUI.savePresetTitle,
-      message: L10n.AnnotateUI.savePresetMessage,
-      defaultValue: state.nextSuggestedCanvasPresetName
-    ) else {
-      return
-    }
-
-    switch state.saveCurrentCanvasAsPreset(name: name) {
-    case .success:
-      return
-    case .limitReached:
-      showPresetLimitAlert()
-    case .invalidName:
-      return
-    case .unavailablePayload:
-      showPresetUnavailableAlert()
-    case .missingSelection:
-      return
+    .disabled(isDisabled)
+    .tip(isDisabled ? L10n.AnnotateUI.presetLimitReachedMessage : L10n.AnnotateUI.addNewPreset)
+    .popover(isPresented: $isAddPresetPopoverPresented, arrowEdge: .bottom) {
+      saveOrUpdatePopoverContent(includesUpdateOption: false) {
+        isAddPresetPopoverPresented = false
+      }
     }
   }
 
-  private func handleUpdatePreset() {
-    guard let preset = state.selectedCanvasPreset else { return }
+  private func styleThumbnailCard<Artwork: View>(
+    label: String,
+    isSelected: Bool,
+    tipText: String,
+    @ViewBuilder artwork: () -> Artwork,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      VStack(spacing: 4) {
+        artwork()
+          .frame(width: 50, height: 34)
+          .clipShape(Radius.rect(Radius.tile))
+          .sidebarItemStyle(isSelected: isSelected, cornerRadius: Radius.tile)
 
-    let alert = NSAlert()
-    alert.messageText = L10n.AnnotateUI.updatePresetTitle
-    alert.informativeText = L10n.AnnotateUI.updatePresetMessage(preset.name)
-    alert.alertStyle = .warning
-    alert.addButton(withTitle: L10n.AnnotateUI.updatePreset)
-    alert.addButton(withTitle: L10n.Common.cancel)
-
-    guard alert.runModal() == .alertFirstButtonReturn else {
-      return
+        Text(label)
+          .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+          .foregroundColor(isSelected ? .accentColor : SidebarColors.labelSecondary)
+          .lineLimit(1)
+          .truncationMode(.tail)
+          .frame(width: 50)
+      }
     }
+    .buttonStyle(.plain)
+    .tip(tipText)
+  }
 
-    switch state.updateSelectedCanvasPreset() {
-    case .success:
-      return
-    case .unavailablePayload:
-      showPresetUnavailableAlert()
-    case .missingSelection, .invalidName, .limitReached:
-      return
+  private func saveOrUpdatePopoverContent(
+    includesUpdateOption: Bool,
+    onDismiss: @escaping () -> Void
+  ) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.sm) {
+      if includesUpdateOption,
+         state.canUpdateSelectedCanvasPreset,
+         let selected = state.selectedCanvasPreset {
+        Button {
+          _ = state.updateSelectedCanvasPreset()
+          onDismiss()
+        } label: {
+          HStack(spacing: Spacing.xs) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+              .font(.system(size: 11, weight: .semibold))
+            Text(L10n.AnnotateUI.updateNamedPreset(selected.name))
+              .font(Typography.labelSmall)
+              .lineLimit(1)
+            Spacer(minLength: Spacing.xs)
+          }
+          .padding(.horizontal, Spacing.sm)
+          .padding(.vertical, 6)
+          .background(
+            Radius.rect(Radius.control(forHeight: 26))
+              .fill(SidebarColors.itemDefault)
+          )
+        }
+        .buttonStyle(.plain)
+
+        Divider()
+      }
+
+      Text(L10n.AnnotateUI.saveAsNewPreset)
+        .font(Typography.labelSmall)
+        .foregroundColor(SidebarColors.labelSecondary)
+
+      if state.isCanvasPresetLimitReached {
+        Text(L10n.AnnotateUI.presetLimitReachedMessage)
+          .font(Typography.labelSmall)
+          .foregroundColor(SidebarColors.labelSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      } else {
+        HStack(spacing: Spacing.xs) {
+          TextField(L10n.AnnotateUI.presetNamePlaceholder, text: $newPresetName)
+            .textFieldStyle(.roundedBorder)
+            .font(Typography.labelSmall)
+            .onSubmit {
+              commitNewPreset(onDismiss: onDismiss)
+            }
+
+          Button(L10n.Common.save) {
+            commitNewPreset(onDismiss: onDismiss)
+          }
+          .buttonStyle(.borderedProminent)
+          .controlSize(.small)
+          .disabled(newPresetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+      }
+    }
+    .padding(Spacing.md)
+    .frame(width: 232)
+  }
+
+  private func renamePresetPopoverContent(for preset: AnnotateCanvasPreset) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.sm) {
+      Text(L10n.AnnotateUI.renamePreset)
+        .font(Typography.labelSmall)
+        .foregroundColor(SidebarColors.labelSecondary)
+
+      HStack(spacing: Spacing.xs) {
+        TextField(L10n.AnnotateUI.presetNamePlaceholder, text: $renameDraftName)
+          .textFieldStyle(.roundedBorder)
+          .font(Typography.labelSmall)
+          .onSubmit {
+            commitRename(for: preset)
+          }
+
+        Button(L10n.Common.save) {
+          commitRename(for: preset)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+        .disabled(renameDraftName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }
+    .padding(Spacing.md)
+    .frame(width: 224)
+  }
+
+  private func commitNewPreset(onDismiss: () -> Void) {
+    if state.saveCurrentCanvasAsPreset(name: newPresetName) == .success {
+      onDismiss()
     }
   }
 
-  private func handleDeletePreset(_ preset: AnnotateCanvasPreset) {
-    let alert = NSAlert()
-    alert.messageText = L10n.AnnotateUI.deletePresetTitle
-    alert.informativeText = L10n.AnnotateUI.deletePresetMessage(preset.name)
-    alert.alertStyle = .warning
-    alert.addButton(withTitle: L10n.Common.deleteAction)
-    alert.addButton(withTitle: L10n.Common.cancel)
-
-    if alert.runModal() == .alertFirstButtonReturn {
-      _ = state.deleteCanvasPreset(id: preset.id)
+  private func commitRename(for preset: AnnotateCanvasPreset) {
+    if state.renameCanvasPreset(id: preset.id, name: renameDraftName) {
+      renameTargetPreset = nil
     }
   }
 
-  private func promptForPresetName(
-    title: String,
-    message: String,
-    defaultValue: String
-  ) -> String? {
-    let alert = NSAlert()
-    alert.messageText = title
-    alert.informativeText = message
-    alert.alertStyle = .informational
-    alert.addButton(withTitle: L10n.Common.save)
-    alert.addButton(withTitle: L10n.Common.cancel)
+}
 
-    let textField = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-    textField.stringValue = defaultValue
-    textField.placeholderString = L10n.AnnotateUI.presetNamePlaceholder
-    alert.accessoryView = textField
-
-    let response = alert.runModal()
-    guard response == .alertFirstButtonReturn else {
-      return nil
+private struct OriginalCanvasThumbnailArtwork: View {
+  var body: some View {
+    ZStack {
+      Color(nsColor: .windowBackgroundColor).opacity(0.65)
+      RoundedRectangle(cornerRadius: 2, style: .continuous) // radius-lint:allow miniature canvas preview
+        .fill(Color(nsColor: .controlBackgroundColor))
+        .overlay(
+          RoundedRectangle(cornerRadius: 2, style: .continuous) // radius-lint:allow miniature canvas preview
+            .stroke(SidebarColors.labelSecondary.opacity(0.45), lineWidth: 1)
+        )
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
     }
+  }
+}
 
-    let value = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    return value.isEmpty ? nil : value
+private struct StylePresetThumbnailArtwork: View {
+  let payload: AnnotateCanvasPresetPayload
+  let backdropSpec: BackdropSpec?
+
+  var body: some View {
+    let style = payload.backgroundStyle.toBackgroundStyle()
+    let innerCorner = min(max(payload.cornerRadius * 0.12, 1.5), 4)
+    let cardInset = payload.padding > 0 ? CGFloat(6) : CGFloat(2)
+
+    ZStack {
+      backdropFill(for: style)
+      RoundedRectangle(cornerRadius: innerCorner, style: .continuous) // radius-lint:allow miniature canvas preview
+        .fill(Color.white.opacity(0.92))
+        .shadow(
+          color: .black.opacity(payload.shadowIntensity > 0 ? 0.25 : 0),
+          radius: 2,
+          y: 1
+        )
+        .padding(cardInset)
+    }
   }
 
-  private func showPresetLimitAlert() {
-    let alert = NSAlert()
-    alert.messageText = L10n.AnnotateUI.presetLimitReachedTitle
-    alert.informativeText = L10n.AnnotateUI.presetLimitReachedMessage
-    alert.alertStyle = .warning
-    alert.addButton(withTitle: L10n.Common.ok)
-    alert.runModal()
+  @ViewBuilder
+  private func backdropFill(for style: BackgroundStyle) -> some View {
+    switch style {
+    case .none:
+      Color(nsColor: .windowBackgroundColor).opacity(0.65)
+    case .gradient:
+      if let backdropSpec {
+        AnnotateBackdropView(spec: backdropSpec)
+      } else {
+        LinearGradient(
+          colors: [.blue.opacity(0.8), .purple.opacity(0.8)],
+          startPoint: .topLeading,
+          endPoint: .bottomTrailing
+        )
+      }
+    case .wallpaper, .blurred:
+      LinearGradient(
+        colors: [Color(red: 0.22, green: 0.34, blue: 0.48), Color(red: 0.14, green: 0.22, blue: 0.34)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+      .overlay(
+        Image(systemName: style.isBlurred ? "aqi.medium" : "photo")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.35))
+      )
+    case .solidColor(let color):
+      color
+    }
   }
+}
 
-  private func showPresetUnavailableAlert() {
-    let alert = NSAlert()
-    alert.messageText = L10n.AnnotateUI.unableToSavePresetTitle
-    alert.informativeText = L10n.AnnotateUI.unableToSavePresetMessage
-    alert.alertStyle = .warning
-    alert.addButton(withTitle: L10n.Common.ok)
-    alert.runModal()
+private extension BackgroundStyle {
+  var isBlurred: Bool {
+    if case .blurred = self { return true }
+    return false
   }
-
 }
 
 // MARK: - Compact Components

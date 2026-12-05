@@ -7094,6 +7094,54 @@ nonisolated enum L10n {
       defaultValue: "Current canvas style cannot be stored as a preset right now.",
       comment: "Alert message shown when the current annotate canvas style cannot be saved as a preset"
     )
+    static let styleSection = string(
+      "annotate.style-section",
+      defaultValue: "Style",
+      comment: "Sidebar section header for flat backdrop style strip"
+    )
+    static let originalCanvas = string(
+      "annotate.original-canvas",
+      defaultValue: "Original",
+      comment: "Short label under the Original (no-backdrop) style card"
+    )
+    static let recentStyle = string(
+      "annotate.recent-style",
+      defaultValue: "Recent",
+      comment: "Short label under the most recently used backdrop style card"
+    )
+    static let addPresetShort = string(
+      "annotate.add-preset-short",
+      defaultValue: "Add",
+      comment: "Short label under the add-new-preset dashed card"
+    )
+    static let saveAsNewPreset = string(
+      "annotate.save-as-new-preset",
+      defaultValue: "Save as Preset",
+      comment: "Popover header and tooltip for saving current canvas style as a new preset"
+    )
+    static let renamePreset = string(
+      "annotate.rename-preset",
+      defaultValue: "Rename Preset",
+      comment: "Context menu item and popover title for renaming a saved canvas preset"
+    )
+    static func updateNamedPreset(_ presetName: String) -> String {
+      format(
+        "annotate.update-named-preset",
+        defaultValue: "Update \"%@\"",
+        comment: "Button title to update a named canvas preset with current settings. %@ is the preset name.",
+        presetName
+      )
+    }
+    static let moveInspectorToBottom = string(
+      "annotate.move-inspector-bottom",
+      defaultValue: "Move bar to bottom",
+      comment: "Tooltip for moving the floating properties bar to the bottom of the canvas"
+    )
+    static let moveInspectorToTop = string(
+      "annotate.move-inspector-top",
+      defaultValue: "Move bar to top",
+      comment: "Tooltip for moving the floating properties bar to the top of the canvas"
+    )
     static let loadingWallpapers = string(
       "annotate.loading-wallpapers",
       defaultValue: "Loading wallpapers...",
@@ -7348,6 +7396,16 @@ nonisolated enum L10n {
       "annotate.arrow-end-head",
       defaultValue: "End",
       comment: "Label for the arrow end endpoint style picker"
+    )
+    static let arrowPath = string(
+      "annotate.arrow-path",
+      defaultValue: "Path",
+      comment: "Inspector group label for arrow path shape (straight, curved left, curved right)"
+    )
+    static let arrowEndpoints = string(
+      "annotate.arrow-endpoints",
+      defaultValue: "Ends",
+      comment: "Inspector group label for arrow start and end point decorations"
     )
     static let arrowHeadNone = string(
       "annotate.arrow-head-none",
@@ -9694,7 +9752,7 @@ nonisolated enum L10n {
     )
     static let blurTool = string(
       "annotate.tool.blur",
-      defaultValue: "Blur",
+      defaultValue: "Mosaic",
       comment: "Annotation tool display name"
     )
     static let spotlightTool = string(

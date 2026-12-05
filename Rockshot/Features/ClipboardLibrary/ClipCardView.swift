@@ -528,7 +528,7 @@ struct ClipCardView: View {
           .contentShape(Circle())
       }
       .buttonStyle(ClipPressStyle())
-      .help(L10n.ClipboardLibrary.viewLarge)
+      .tip(L10n.ClipboardLibrary.viewLarge)
       .accessibilityLabel(L10n.ClipboardLibrary.viewLarge)
       .padding(10)
       .opacity(isHovering ? 1 : 0)
@@ -693,7 +693,7 @@ private struct ClipHoverButton: View {
     }
     .buttonStyle(ClipPressStyle())
     .onHover { isHovering = $0 }
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }

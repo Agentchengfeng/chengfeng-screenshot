@@ -279,18 +279,18 @@ struct VideoControlsView: View {
         state.splitAtPlayhead()
       }
       .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut("s", modifiers: []) : nil)
-      .help(L10n.VideoEditor.splitAtPlayheadHint)
+      .tip(L10n.VideoEditor.splitAtPlayheadHint)
 
       cutButton(icon: "trash", isDisabled: !state.canDeleteSelectedClip) {
         state.deleteSelectedClip()
       }
       .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut(.delete, modifiers: []) : nil)
-      .help(L10n.VideoEditor.deleteClipHint)
+      .tip(L10n.VideoEditor.deleteClipHint)
 
       cutButton(icon: "plus.viewfinder", isDisabled: false) {
         insertClipsViaPicker()
       }
-      .help(L10n.VideoEditor.addClipHint)
+      .tip(L10n.VideoEditor.addClipHint)
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 6)

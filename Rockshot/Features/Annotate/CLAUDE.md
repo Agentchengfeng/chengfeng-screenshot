@@ -15,23 +15,27 @@ Services/AnnotateCanvasFrameRenderer.swift: 细线 / 玻璃边框，预览用同
 Services/AnnotateBeautifyStyle.swift: 「美化」样式唯一来源。记住最近用过的背景及当时截图尺寸，按新尺寸缩放边距与圆角；编辑器首次背景、快捷访问「美化」、「最近使用的背景」自动套用三处共用
 Models/AnnotateOuterCorner.swift: 外框圆角公式与 CG 裁切。nil 为自动：截图圆角 + 边距 × 0.5，上限 80。导出器与画布预览共用
 Components/AnnotateBackdropView.swift: SwiftUI 背景视图与侧栏色块，画布、Mockup、视频背景面板共用
-Components/AnnotateSidebarView.swift: 侧栏外壳。风格 / 调整两页、预设、Mockup 与拼接区块
+Components/AnnotateSidebarView.swift: 侧栏外壳。风格 / 调整两页、顶部平铺样式条（原图 / 最近 / 已保存预设 / 新增 + 右侧行内书签提示）、Mockup 与拼接区块
 Components/AnnotateSidebarView+Background.swift: 背景面板。来源分段（渐变 / 壁纸 / 纯色）只显示一个网格；常用项为边距、自动平衡、阴影 | 圆角；补边、外框圆角、边框、对齐、比例收进「更多选项」，标题行汇总已改的高级项
+Components/ArrowInspectorIcons.swift: 箭头检查器自定义矢量图标（路径直/左弯/右弯、线型经典/渐变实心/渐变空心、起终点指向）与端点选择浮层
+Components/AnnotateCanvasView.swift: 画布视图。backdropLayer 在 drawingGroup 外统一外框圆角裁切以消除灰边；AnnotateCanvasViewportLayout 为浮动检查器所在侧预留安全间距，显隐不跳动
 Models/AnnotateAnnotationToolType.swift: primaryTools 是常用工具全集，advancedTools（贴纸、测量、放大镜、水印）固定在「更多」菜单
 Components/AnnotateBottomBarView.swift: 底栏。「标注 / 3D / 预览」切换默认隐藏（annotate.showsModeSwitcher）
 Components/AnnotateAIDockView.swift: AI 圆钮。默认隐藏（annotate.showsAIDock）；运行中的翻译或 AI 任务照常显示状态
 
 浮动检查器（渐进式呈现）
-AnnotateMainView.swift: 根布局。工具栏 → 画布 → 底栏；检查器以 overlay 浮在画布顶部，不占布局，显隐时截图不跳动。AnnotateInspectorMotion 收口位置与动效
+AnnotateMainView.swift: 根布局。工具栏 → 画布 → 底栏；检查器（AnnotateInspectorPlacement）支持顶/底停靠，不占布局，显隐时截图不跳动。AnnotateInspectorMotion 收口位置与动效
 AnnotateState+Inspector.swift: 检查器显隐的唯一判断。有可编辑样式才显示；选择工具空选时隐藏
-Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
+Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观（含尾部顶/底切换钮与箭头 3 组紧凑控件）。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
 AnnotateState.isCanvasPointerActive: 画布按下期间为 true，检查器淡出让位；由 AnnotateCanvasDrawingView 的 mouseDown / mouseUp 维护
+Components/AnnotateCanvasDrawingView.swift: 画布绘制与点击命中。所有绘制工具（含序号与贴纸）在已有选中项时点空白画布均先取消选中（blankClickOnlyDeselects），序号自动顺延不跳号
+Models/AnnotateStamp.swift / Components/AnnotateStampPicker.swift: 贴纸库包含 12 枚中文常用/标注徽章（zh-*，思源黑体排版）；中文界面优先展示中文贴纸分组
 Managers/AnnotateWindow.swift: Esc 阶梯。先取消选中，再关窗
 Managers/AnnotateWindowController.swift: 开窗时按 annotate.showsSidebarOnOpen（默认开）打开左侧栏；只打开不关闭，恢复的拼接会话照常显示侧栏
 
-精简工具栏（13 个图标）
-Components/AnnotateToolbarView.swift: 顶栏。左：裁剪 / 背景 / 图像菜单；中：选择 + 6 个工具家族 + 更多；右：撤销重做与完成。宽度不够时家族从末尾折进「更多」
-Models/AnnotateToolFamily.swift: 工具家族（形状、线条、文字、遮挡、计数、画笔）。同类工具合用一个槽位，槽位显示正在用或上次用过的变体
+精简工具栏（14 个图标）
+Components/AnnotateToolbarView.swift: 顶栏。左：裁剪 / 背景 / 图像菜单；中：选择 + 7 个工具家族 + 更多；右：撤销重做与完成。宽度不够时家族从末尾折进「更多」
+Models/AnnotateToolFamily.swift: 工具家族（形状、线条、文字、马赛克、聚光灯、计数、画笔）。马赛克与聚光灯各自独立占位；马赛克使用像素默认样式并跨会话记忆 blurType（annotate.lastBlurType）
 Components/AnnotateToolFamilyButton.swift: 家族槽位。单击用该变体；已选中时再点弹出变体菜单；右下小三角提示有变体。AnnotateToolbarHelp 统一工具提示与菜单项（带单键快捷键）
 Components/AnnotateImageTransformMenu.swift: 「图像」菜单。添加图片、剪切、旋转翻转、移除背景；画布右键菜单共用旋转翻转动作
 

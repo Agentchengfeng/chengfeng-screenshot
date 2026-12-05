@@ -76,7 +76,7 @@ struct AfterCaptureMatrixView: View {
       .frame(width: 70)
       .disabled(isDisabled)
       .opacity(isDisabled ? 0.3 : 1)
-      .help(isCustom ? L10n.Automations.systemDefaultCustomSummary(type.displayName) : "")
+      .tip(isCustom ? L10n.Automations.systemDefaultCustomSummary(type.displayName) : "")
   }
 
   private func iconName(for action: AfterCaptureAction) -> String {

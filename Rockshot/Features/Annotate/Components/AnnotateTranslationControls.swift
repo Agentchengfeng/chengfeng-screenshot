@@ -25,11 +25,11 @@ struct QuickTranslationControl: View {
 
           ColorPicker(L10n.AnnotateTranslate.textColor, selection: colorBinding(id: selection.id, isText: true), supportsOpacity: false)
             .labelsHidden()
-            .help(L10n.AnnotateTranslate.textColor)
+            .tip(L10n.AnnotateTranslate.textColor)
 
           ColorPicker(L10n.AnnotateTranslate.coverColor, selection: colorBinding(id: selection.id, isText: false), supportsOpacity: false)
             .labelsHidden()
-            .help(L10n.AnnotateTranslate.coverColor)
+            .tip(L10n.AnnotateTranslate.coverColor)
             .disabled(selection.block.cover == .none)
 
           coverMenu(selection.id, current: selection.block.cover)
@@ -107,7 +107,7 @@ struct QuickTranslationControl: View {
     .menuIndicator(.hidden)
     .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
     .liquidGlassControl(isActive: false)
-    .help(L10n.AnnotateTranslate.cover)
+    .tip(L10n.AnnotateTranslate.cover)
   }
 
   private func alignmentMenu(_ id: UUID, current: TranslationTextAlignment) -> some View {
@@ -146,7 +146,7 @@ struct QuickTranslationControl: View {
         .liquidGlassControl(isActive: isActive)
     }
     .buttonStyle(.plain)
-    .help(help)
+    .tip(help)
   }
 
   private func title(for style: TranslationCoverStyle) -> String {

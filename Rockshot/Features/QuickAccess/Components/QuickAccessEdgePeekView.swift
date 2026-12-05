@@ -81,7 +81,7 @@ struct QuickAccessEdgePeekView: View {
         }
         .onHover(perform: handleHover)
         .onTapGesture(perform: onRestore)
-        .help(L10n.QuickAccess.restoreCollapsedCard)
+        .tip(L10n.QuickAccess.restoreCollapsedCard)
         .accessibilityElement()
         .accessibilityLabel(L10n.QuickAccess.restoreCollapsedCard)
         .accessibilityAddTraits(.isButton)

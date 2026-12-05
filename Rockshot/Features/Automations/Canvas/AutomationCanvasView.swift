@@ -444,7 +444,7 @@ private struct AutomationCanvasLinkActions: View {
           .contentShape(Rectangle())
       }
       .disabled(!canInsert)
-      .help(L10n.Automations.canvasInsertStep)
+      .tip(L10n.Automations.canvasInsertStep)
       .accessibilityLabel(L10n.Automations.canvasInsertStep)
       Divider()
         .frame(height: 14)
@@ -453,7 +453,7 @@ private struct AutomationCanvasLinkActions: View {
           .frame(width: 26, height: 22)
           .contentShape(Rectangle())
       }
-      .help(L10n.Automations.canvasDisconnect)
+      .tip(L10n.Automations.canvasDisconnect)
       .accessibilityLabel(L10n.Automations.canvasDisconnect)
     }
     .buttonStyle(AutomationCanvasBarButtonStyle())
@@ -508,7 +508,7 @@ struct AutomationCanvasNodePicker: View {
             .font(.system(size: 10, weight: .semibold))
         }
         .buttonStyle(AutomationCanvasBarButtonStyle())
-        .help(L10n.Common.cancel)
+        .tip(L10n.Common.cancel)
         .accessibilityLabel(L10n.Common.cancel)
       }
       .padding(.leading, 14)

@@ -177,7 +177,7 @@ extension AnnotateSidebarView {
           .toggleStyle(.checkbox)
           .font(Typography.labelSmall)
           .foregroundColor(SidebarColors.labelSecondary)
-          .help(L10n.AnnotateBackdrop.autoBalanceHelp)
+          .tip(L10n.AnnotateBackdrop.autoBalanceHelp)
           .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
@@ -324,7 +324,7 @@ extension AnnotateSidebarView {
       .toggleStyle(.checkbox)
       .font(Typography.labelSmall)
       .foregroundColor(SidebarColors.labelSecondary)
-      .help(L10n.AnnotateBackdrop.outerCornersHelp)
+      .tip(L10n.AnnotateBackdrop.outerCornersHelp)
     }
   }
 
@@ -405,7 +405,7 @@ extension AnnotateSidebarView {
         .labelsHidden()
         .controlSize(.mini)
         .fixedSize(horizontal: true, vertical: false)
-        .help(L10n.AnnotateUI.toggleAspectRatioOrientation)
+        .tip(L10n.AnnotateUI.toggleAspectRatioOrientation)
       }
     }
   }

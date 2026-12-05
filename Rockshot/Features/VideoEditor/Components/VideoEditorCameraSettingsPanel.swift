@@ -42,7 +42,7 @@ struct VideoEditorCameraSettingsPanel: View {
       Picker("", selection: binding(\.shape)) {
         ForEach(RecordingCameraShape.allCases) { shape in
           Image(systemName: shape.systemImage).tag(shape.rawValue)
-            .help(shape.displayName)
+            .tip(shape.displayName)
         }
       }
       .labelsHidden()

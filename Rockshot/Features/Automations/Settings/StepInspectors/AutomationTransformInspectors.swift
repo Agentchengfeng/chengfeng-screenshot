@@ -39,7 +39,7 @@ struct ResizeInspector: View {
       switch config.mode {
       case .maxDimension:
         TextField(L10n.Automations.resizeMaxLabel, value: $config.maxDimension, format: .number)
-          .help(L10n.Automations.resizeNoUpscale)
+          .tip(L10n.Automations.resizeNoUpscale)
       case .scalePercent:
         Stepper(value: $config.scalePercent, in: AutomationResizeConfig.percentRange, step: 5) {
           Text("\(L10n.Automations.resizePercentLabel): \(config.clampedScalePercent)%")

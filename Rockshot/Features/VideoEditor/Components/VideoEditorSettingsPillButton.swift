@@ -46,6 +46,6 @@ struct VideoEditorSettingsPillButton: View {
     .onHover { hovering in
       withAnimation(LiquidGlassTokens.hoverSpring) { isHovered = hovering }
     }
-    .help(title)
+    .tip(title)
   }
 }

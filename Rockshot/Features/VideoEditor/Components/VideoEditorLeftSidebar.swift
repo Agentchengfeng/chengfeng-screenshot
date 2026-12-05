@@ -457,7 +457,7 @@ struct ZoomSettingsContent: View {
         }
         .buttonStyle(.plain)
         .onHover { isHoveringEnableAction = $0 }
-        .help(segment.isEnabled ? L10n.VideoEditor.disableZoom : L10n.VideoEditor.enableZoom)
+        .tip(segment.isEnabled ? L10n.VideoEditor.disableZoom : L10n.VideoEditor.enableZoom)
 
         Button(role: .destructive) {
           if let id = state.selectedZoomId {
@@ -476,7 +476,7 @@ struct ZoomSettingsContent: View {
         }
         .buttonStyle(.plain)
         .onHover { isHoveringDeleteAction = $0 }
-        .help(L10n.VideoEditor.deleteZoom)
+        .tip(L10n.VideoEditor.deleteZoom)
       }
 
       HStack(spacing: 2) {
@@ -884,7 +884,7 @@ struct ZoomSettingsContent: View {
               .contentShape(Radius.controlRect(forHeight: 22))
           }
           .buttonStyle(.plain)
-          .help(preset.name)
+          .tip(preset.name)
         }
       }
       .padding(2)

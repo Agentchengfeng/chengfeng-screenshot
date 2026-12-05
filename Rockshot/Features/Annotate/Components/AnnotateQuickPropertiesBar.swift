@@ -2,11 +2,11 @@
 //  AnnotateQuickPropertiesBar.swift
 //  Rockshot
 //
-//  [INPUT]: 依赖 AnnotateState 的 quickProperties* 绑定；依赖 LiquidGlass 设计系统
-//  [OUTPUT]: 提供 AnnotateQuickPropertiesBar（浮动检查器胶囊）与 QuickPropertiesMetrics。
+//  [INPUT]: 依赖 AnnotateState 的 quickProperties* 绑定；依赖 LiquidGlass 设计系统与 PreferencesKeys
+//  [OUTPUT]: 提供 AnnotateQuickPropertiesBar（浮动检查器胶囊，含顶/底停靠切换）与 QuickPropertiesMetrics。
 //            文字工具含字体分组（复用 AnnotateTextFontMenu，写 state.setTextFont）
 //            标注旋转：点图标转 90°（state.rotateQuickAnnotations），点角度数字才可输入自定义角度
-//  [POS]: 标注编辑器的上下文样式检查器。AnnotateMainView 把它浮在画布顶部，
+//  [POS]: 标注编辑器的上下文样式检查器。AnnotateMainView 把它浮在画布顶部或底部，
 //         显隐由 AnnotateState.showsFloatingInspector 决定，本文件只管内容与外观
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -128,6 +128,12 @@ private enum QuickPropertiesDensity {
 
 struct AnnotateQuickPropertiesBar: View {
   @ObservedObject var state: AnnotateState
+  @AppStorage(PreferencesKeys.annotateInspectorPlacement)
+  private var inspectorPlacementRaw = AnnotateInspectorPlacement.top.rawValue
+
+  private var inspectorPlacement: AnnotateInspectorPlacement {
+    AnnotateInspectorPlacement(rawValue: inspectorPlacementRaw) ?? .top
+  }
 
   private let strokeColors: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .white, .black]
   private let fillColors: [Color] = [.clear, .red, .orange, .yellow, .green, .blue, .purple, .white, .black]
@@ -437,10 +443,8 @@ struct AnnotateQuickPropertiesBar: View {
         QuickArrowStyleControl(
           selectedStyle: state.quickArrowStyleBinding,
           selectedType: state.quickArrowTypeBinding,
-          bendDirection: state.quickArrowBendDirectionBinding,
           startHead: state.quickArrowStartHeadBinding,
           endHead: state.quickArrowEndHeadBinding,
-          showsBendDirection: state.quickPropertiesSupportsArrowBendDirection,
           showsEndpoints: state.quickPropertiesSupportsArrowEndpoints,
           buttonWidth: density.controlButtonWidth,
           groupSpacing: density.groupSpacing
@@ -554,10 +558,38 @@ struct AnnotateQuickPropertiesBar: View {
           .foregroundStyle(.secondary)
           .fixedSize()
       }
+
+      QuickPropertiesDivider()
+
+      dockPlacementButton
     }
     .fixedSize(horizontal: true, vertical: false)
     .padding(.horizontal, density.horizontalPadding)
     .padding(.vertical, Spacing.sm)
+  }
+
+  private var dockPlacementButton: some View {
+    let targetPlacement = inspectorPlacement.toggled
+    let iconName = inspectorPlacement == .top ? "arrow.down.to.line" : "arrow.up.to.line"
+    let helpText = inspectorPlacement == .top
+      ? L10n.AnnotateUI.moveInspectorToBottom
+      : L10n.AnnotateUI.moveInspectorToTop
+
+    return Button {
+      withAnimation(AnnotateInspectorMotion.presence) {
+        inspectorPlacementRaw = targetPlacement.rawValue
+      }
+    } label: {
+      Image(systemName: iconName)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.secondary)
+        .frame(width: 26, height: 26)
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .background(Circle().fill(Color.primary.opacity(0.06)))
+    .tip(helpText)
+    .accessibilityLabel(helpText)
   }
 
   private func stableSlot<Content: View>(
@@ -603,7 +635,7 @@ struct AnnotateQuickPropertiesBar: View {
       title: title,
       isSelectedItem: state.quickPropertiesMode == .selectedItem
     )
-    .help(state.selectedTool == .counter ? L10n.AnnotateUI.counterGestureHint : title)
+    .tip(state.selectedTool == .counter ? L10n.AnnotateUI.counterGestureHint : title)
   }
 
   private func compactContextChip(icon: String, title: String, isSelectedItem: Bool) -> some View {
@@ -618,7 +650,7 @@ struct AnnotateQuickPropertiesBar: View {
         Circle()
           .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
       )
-      .help(title)
+      .tip(title)
       .accessibilityLabel(title)
   }
 }
@@ -665,7 +697,7 @@ private struct QuickPropertiesColorPopoverControl: View {
           )
         }
         .buttonStyle(.plain)
-        .help(title)
+        .tip(title)
         .popover(isPresented: $showsPopover, arrowEdge: .bottom) {
           QuickPropertiesColorPopover(
             title: title,
@@ -689,7 +721,7 @@ private struct QuickPropertiesColorPopoverControl: View {
             .frame(width: 22, height: 26)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.favorite)
+          .tip(L10n.Common.favorite)
           .annotateColorDraggable(color, sourceFavoriteRole: role)
         }
       }
@@ -782,7 +814,7 @@ private struct QuickPropertiesColorPopover: View {
             AnnotateAddColorSwatch(size: 22)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.custom)
+          .tip(L10n.Common.custom)
           .accessibilityLabel(L10n.Common.custom)
         }
       }
@@ -878,7 +910,7 @@ private struct QuickPropertiesColorPopover: View {
             AnnotateAddColorSwatch(size: 22)
           }
           .buttonStyle(.plain)
-          .help(L10n.Common.custom)
+          .tip(L10n.Common.custom)
           .accessibilityLabel(L10n.Common.custom)
         }
       }
@@ -908,7 +940,7 @@ private struct QuickPropertiesColorPopover: View {
       selectedColor = draftCustomColor
     }
     .frame(width: 24, height: 24)
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
   }
 
   private var draftCustomColorButton: some View {
@@ -922,7 +954,7 @@ private struct QuickPropertiesColorPopover: View {
       selectedColor = draftCustomColor
     }
     .frame(width: 24, height: 24)
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
   }
 
   private var colorPickerPanel: some View {
@@ -1180,7 +1212,7 @@ private struct QuickPropertiesPaletteColorButton: View {
       )
       .contentShape(Circle())
       .onTapGesture(perform: onSelect)
-      .help(title)
+      .tip(title)
       .annotateColorDraggable(color, sourceFavoriteRole: sourceFavoriteRole)
 
       if let overlayAction {
@@ -1197,7 +1229,7 @@ private struct QuickPropertiesPaletteColorButton: View {
         }
         .buttonStyle(.plain)
         .offset(x: 5, y: -5)
-        .help(overlayHelp)
+        .tip(overlayHelp)
       }
 
       if isDropTargeted {
@@ -1238,7 +1270,7 @@ private struct QuickPropertiesFavoriteEmptyDropTarget: View {
     .foregroundColor(isTargeted ? .accentColor : SidebarColors.labelSecondary)
     .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
     .contentShape(Rectangle())
-    .help(L10n.Common.custom)
+    .tip(L10n.Common.custom)
     .accessibilityLabel(L10n.Common.custom)
     .onTapGesture(perform: onTap)
     .accessibilityAddTraits(.isButton)
@@ -1271,7 +1303,7 @@ private struct QuickPropertiesFavoriteDropSlot: View {
           )
       )
       .frame(width: 24, height: 24)
-      .help(L10n.Common.custom)
+      .tip(L10n.Common.custom)
       .contentShape(Circle())
       .onTapGesture(perform: onTap)
       .accessibilityLabel(L10n.Common.custom)
@@ -1443,7 +1475,7 @@ private struct QuickTextSnapControl: View {
           .liquidGlassControl(isActive: isEnabled, activeGlassTint: nil)
       }
       .buttonStyle(.plain)
-      .help(L10n.AnnotateUI.highlighterTextSnappingDescription)
+      .tip(L10n.AnnotateUI.highlighterTextSnappingDescription)
       .accessibilityLabel(L10n.AnnotateUI.highlighterTextSnapping)
       .accessibilityValue(isEnabled ? L10n.Common.on : L10n.Common.off)
     }
@@ -1469,7 +1501,7 @@ private struct QuickMeasureAxisControl: View {
             .liquidGlassControl(isActive: axis == option, activeGlassTint: nil)
         }
         .buttonStyle(.plain)
-        .help(Self.title(for: option))
+        .tip(Self.title(for: option))
         .accessibilityLabel(Self.title(for: option))
       }
     }
@@ -1511,7 +1543,7 @@ private struct QuickMeasureUnitControl: View {
             .liquidGlassControl(isActive: unit == option, activeGlassTint: nil)
         }
         .buttonStyle(.plain)
-        .help(option == .points ? L10n.AnnotateUI.measureUnitPoints : L10n.AnnotateUI.measureUnitPixels)
+        .tip(option == .points ? L10n.AnnotateUI.measureUnitPoints : L10n.AnnotateUI.measureUnitPixels)
         .accessibilityLabel(option == .points ? L10n.AnnotateUI.measureUnitPoints : L10n.AnnotateUI.measureUnitPixels)
       }
     }
@@ -1550,7 +1582,7 @@ private struct QuickMagnifierControl: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(L10n.AnnotateUI.magnifierZoom)
+        .tip(L10n.AnnotateUI.magnifierZoom)
         .accessibilityLabel(L10n.AnnotateUI.magnifierZoom)
       }
 
@@ -1586,7 +1618,7 @@ private struct QuickMagnifierControl: View {
         .liquidGlassControl(isActive: isActive, activeGlassTint: nil)
     }
     .buttonStyle(.plain)
-    .help(title)
+    .tip(title)
     .accessibilityLabel(title)
     .accessibilityAddTraits(isActive ? .isSelected : [])
   }
@@ -1634,7 +1666,7 @@ private struct QuickWatermarkStyleControl: View {
               .liquidGlassControl(isActive: selectedStyle == style, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
-          .help(style.displayName)
+          .tip(style.displayName)
         }
       }
     }
@@ -1749,7 +1781,7 @@ private struct QuickAnnotationRotationControl: View {
             .liquidGlassControl(isActive: false, activeGlassTint: nil)
         }
         .buttonStyle(.plain)
-        .help(L10n.AnnotateUI.rotateNinetyHelp)
+        .tip(L10n.AnnotateUI.rotateNinetyHelp)
         .accessibilityLabel(L10n.AnnotateUI.rotateNinetyHelp)
 
         if isEditing {
@@ -1781,7 +1813,7 @@ private struct QuickAnnotationRotationControl: View {
               .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
-          .help(L10n.AnnotateUI.rotateCustomAngleHelp)
+          .tip(L10n.AnnotateUI.rotateCustomAngleHelp)
           .accessibilityLabel(L10n.AnnotateUI.rotateCustomAngleHelp)
           .accessibilityValue(angleLabel)
         }
@@ -1862,7 +1894,7 @@ private struct QuickBlurTypeControl: View {
               .liquidGlassControl(isActive: selectedType == blurType, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
-          .help(blurType.displayName)
+          .tip(blurType.displayName)
         }
       }
     }
@@ -1913,7 +1945,7 @@ private struct QuickAutoRedactControl: View {
     .buttonStyle(.plain)
     .disabled(isDisabled)
     .opacity(isDisabled ? 0.4 : 1)
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }
@@ -1930,50 +1962,27 @@ extension AnnotateVisualRedactionTarget {
 private struct QuickArrowStyleControl: View {
   @Binding var selectedStyle: ArrowStyle
   @Binding var selectedType: ArrowType
-  @Binding var bendDirection: ArrowBendDirection
   @Binding var startHead: ArrowEndpointStyle
   @Binding var endHead: ArrowEndpointStyle
-  let showsBendDirection: Bool
   let showsEndpoints: Bool
   let buttonWidth: CGFloat
   let groupSpacing: CGFloat
 
   var body: some View {
     HStack(spacing: groupSpacing) {
-      QuickPropertiesGroup(title: L10n.Common.style, spacing: groupSpacing) {
+      QuickPropertiesGroup(title: L10n.AnnotateUI.arrowPath, spacing: groupSpacing) {
         HStack(spacing: 5) {
           ForEach(ArrowStyle.allCases) { style in
             Button {
               selectedStyle = style
             } label: {
-              Image(systemName: style.icon)
-                .font(.system(size: 12, weight: .semibold))
+              ArrowPathIcon(style: style)
                 .foregroundColor(selectedStyle == style ? LiquidGlassTokens.inkPrimary : .secondary)
                 .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
                 .liquidGlassControl(isActive: selectedStyle == style, activeGlassTint: nil)
             }
             .buttonStyle(.plain)
-            .help(style.displayName)
-          }
-
-          if showsBendDirection {
-            Rectangle()
-              .fill(Color(nsColor: .separatorColor))
-              .frame(width: 1, height: 18)
-              .padding(.horizontal, 1)
-
-            Button {
-              bendDirection = bendDirection.toggled
-            } label: {
-              Image(systemName: bendDirection.icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(bendDirection == .alternate ? LiquidGlassTokens.inkPrimary : .secondary)
-                .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
-                .liquidGlassControl(isActive: bendDirection == .alternate, activeGlassTint: nil)
-            }
-            .buttonStyle(.plain)
-            .help("\(L10n.AnnotateUI.flipArrowBend): \(bendDirection.displayName)")
-            .accessibilityLabel(L10n.AnnotateUI.flipArrowBend)
+            .tip(style.displayName)
           }
         }
       }
@@ -1983,20 +1992,19 @@ private struct QuickArrowStyleControl: View {
         .frame(width: 1, height: 22)
         .padding(.horizontal, 2)
 
-      QuickPropertiesGroup(title: L10n.Common.display, spacing: groupSpacing) {
+      QuickPropertiesGroup(title: L10n.Common.style, spacing: groupSpacing) {
         HStack(spacing: 5) {
           ForEach(ArrowType.allCases) { type in
             Button {
               selectedType = type
             } label: {
-              Image(systemName: type.icon)
-                .font(.system(size: 12, weight: .semibold))
+              ArrowBodyIcon(type: type)
                 .foregroundColor(selectedType == type ? LiquidGlassTokens.inkPrimary : .secondary)
                 .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
                 .liquidGlassControl(isActive: selectedType == type, activeGlassTint: nil)
             }
             .buttonStyle(.plain)
-            .help(type.displayName)
+            .tip(type.displayName)
           }
         }
       }
@@ -2007,27 +2015,21 @@ private struct QuickArrowStyleControl: View {
           .frame(width: 1, height: 22)
           .padding(.horizontal, 2)
 
-        endpointPicker(title: L10n.AnnotateUI.arrowStartHead, selection: $startHead)
-        endpointPicker(title: L10n.AnnotateUI.arrowEndHead, selection: $endHead)
-      }
-    }
-  }
-
-  private func endpointPicker(title: String, selection: Binding<ArrowEndpointStyle>) -> some View {
-    QuickPropertiesGroup(title: title, spacing: groupSpacing) {
-      HStack(spacing: 5) {
-        ForEach(ArrowEndpointStyle.allCases) { head in
-          Button {
-            selection.wrappedValue = head
-          } label: {
-            Image(systemName: head.icon)
-              .font(.system(size: 12, weight: .semibold))
-              .foregroundColor(selection.wrappedValue == head ? LiquidGlassTokens.inkPrimary : .secondary)
-              .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
-              .liquidGlassControl(isActive: selection.wrappedValue == head, activeGlassTint: nil)
+        QuickPropertiesGroup(title: L10n.AnnotateUI.arrowEndpoints, spacing: groupSpacing) {
+          HStack(spacing: 5) {
+            ArrowEndpointPopoverButton(
+              title: L10n.AnnotateUI.arrowStartHead,
+              selection: $startHead,
+              isStart: true,
+              height: QuickPropertiesMetrics.chip
+            )
+            ArrowEndpointPopoverButton(
+              title: L10n.AnnotateUI.arrowEndHead,
+              selection: $endHead,
+              isStart: false,
+              height: QuickPropertiesMetrics.chip
+            )
           }
-          .buttonStyle(.plain)
-          .help(head.displayName)
         }
       }
     }
@@ -2052,7 +2054,7 @@ private struct QuickLineStyleControl: View {
               .liquidGlassControl(isActive: selectedStyle == style, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
-          .help(style.displayName)
+          .tip(style.displayName)
         }
       }
     }

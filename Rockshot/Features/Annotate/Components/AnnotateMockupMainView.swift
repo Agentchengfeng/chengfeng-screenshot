@@ -55,7 +55,7 @@ struct MockupToolbarView: View {
                 } label: {
                     Image(systemName: "sidebar.left")
                 }
-                .help(L10n.AnnotateUI.toggleSidebar)
+                .tip(L10n.AnnotateUI.toggleSidebar)
 
                 Divider()
                     .frame(height: 16)
@@ -66,7 +66,7 @@ struct MockupToolbarView: View {
                     Image(systemName: "arrow.uturn.backward")
                 }
                 .disabled(!state.canUndo)
-                .help(L10n.Common.undo)
+                .tip(L10n.Common.undo)
 
                 Button {
                     state.redo()
@@ -74,7 +74,7 @@ struct MockupToolbarView: View {
                     Image(systemName: "arrow.uturn.forward")
                 }
                 .disabled(!state.canRedo)
-                .help(L10n.Common.redo)
+                .tip(L10n.Common.redo)
             }
 
             Spacer()
@@ -92,7 +92,7 @@ struct MockupToolbarView: View {
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
                 }
-                .help(L10n.AnnotateUI.resetToDefaults)
+                .tip(L10n.AnnotateUI.resetToDefaults)
 
                 Divider()
                     .frame(height: 16)

@@ -252,7 +252,7 @@ struct TranslationCardView: View {
           emphasis: .primary,
           action: onCopyAndClose
         )
-        .help(L10n.Translate.copyTranslation + " (⌘↩)")
+        .tip(L10n.Translate.copyTranslation + " (⌘↩)")
       }
       .liquidGlassGroup(spacing: 8)
     }
@@ -453,7 +453,7 @@ private struct TranslationLanguageMenu: View {
     .buttonStyle(.plain)
     .menuIndicator(.hidden)
     .fixedSize()
-    .help(L10n.Translate.targetLanguageLabel)
+    .tip(L10n.Translate.targetLanguageLabel)
   }
 }
 

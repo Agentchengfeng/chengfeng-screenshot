@@ -48,7 +48,7 @@ struct AdvancedSettingsView: View {
           .buttonStyle(.borderedProminent)
           .controlSize(.regular)
           .disabled(!canUseBackupActions)
-          .help(disabledBackupActionHelp)
+          .tip(disabledBackupActionHelp)
         }
 
         SettingRow(
@@ -61,7 +61,7 @@ struct AdvancedSettingsView: View {
           .buttonStyle(.bordered)
           .controlSize(.regular)
           .disabled(!canUseBackupActions)
-          .help(disabledBackupActionHelp)
+          .tip(disabledBackupActionHelp)
         }
 
         SettingRow(
@@ -74,7 +74,7 @@ struct AdvancedSettingsView: View {
           .buttonStyle(.bordered)
           .controlSize(.regular)
           .disabled(!canUseBackupActions)
-          .help(disabledBackupActionHelp)
+          .tip(disabledBackupActionHelp)
         }
 
         SettingRow(
@@ -91,7 +91,7 @@ struct AdvancedSettingsView: View {
             .buttonStyle(.bordered)
             .controlSize(.regular)
             .disabled(!canUseBackupActions || isConfigSyncing)
-            .help(disabledBackupActionHelp)
+            .tip(disabledBackupActionHelp)
           }
         }
 
@@ -104,7 +104,7 @@ struct AdvancedSettingsView: View {
           .buttonStyle(.link)
           .controlSize(.regular)
           .disabled(!canUseBackupActions)
-          .help(disabledBackupActionHelp)
+          .tip(disabledBackupActionHelp)
         }
       }
 

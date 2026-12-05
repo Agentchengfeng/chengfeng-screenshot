@@ -110,7 +110,7 @@ struct RecordingToolbarCameraToggleButton: View {
       height: ToolbarConstants.iconButtonSize
     )
     .onHover { isHovered = $0 }
-    .help(tooltipText)
+    .tip(tooltipText)
     .accessibilityLabel(L10n.Camera.options)
     .accessibilityHint(L10n.Camera.chooseInput)
     .alert(L10n.Camera.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {

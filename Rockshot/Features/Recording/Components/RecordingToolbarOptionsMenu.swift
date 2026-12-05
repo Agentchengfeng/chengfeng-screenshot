@@ -133,7 +133,7 @@ private struct ToolbarOptionsPopoverContent: View {
               }
             )
           )
-          .help(L10n.RecordingToolbar.studioRecordingHelp)
+          .tip(L10n.RecordingToolbar.studioRecordingHelp)
         }
 
         RightAlignedToggleRow(

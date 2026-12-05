@@ -312,7 +312,7 @@ struct ColorPickerResultView: View {
               .contentShape(Circle())
           }
           .buttonStyle(.plain)
-          .help(color.hex)
+          .tip(color.hex)
           .accessibilityLabel(color.hex)
         }
       }
@@ -404,7 +404,7 @@ private struct ColorPickerFormatRow: View {
     .buttonStyle(.plain)
     .keyboardShortcut(KeyEquivalent(Character("\(shortcut)")), modifiers: .command)
     .onHover { isHovering = $0 }
-    .help("\(L10n.Common.copy) \(format.title) (⌘\(shortcut))")
+    .tip("\(L10n.Common.copy) \(format.title) (⌘\(shortcut))")
     .accessibilityLabel("\(L10n.Common.copy) \(format.title) \(value)")
     .accessibilityValue(isCopied ? L10n.ScreenCapture.magnifierColorCopiedFeedback : "")
   }

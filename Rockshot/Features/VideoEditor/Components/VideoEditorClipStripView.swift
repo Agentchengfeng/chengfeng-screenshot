@@ -194,7 +194,7 @@ struct VideoEditorClipStripView: View, Equatable {
     .gesture(bodyGesture(placement))
     .contextMenu { contextMenu(placement) }
     .accessibilityIdentifier("video-editor.clip-item.\(clip.id.uuidString)")
-    .help(tooltip(for: clip))
+    .tip(tooltip(for: clip))
   }
 
   /// Tint + filename so an inserted video reads differently from the recording.
@@ -360,7 +360,7 @@ struct VideoEditorClipStripView: View, Equatable {
         NSCursor.arrow.set()
       }
     }
-    .help(isLeading ? L10n.VideoEditor.clipTrimStartHint : L10n.VideoEditor.clipTrimEndHint)
+    .tip(isLeading ? L10n.VideoEditor.clipTrimStartHint : L10n.VideoEditor.clipTrimEndHint)
   }
 
   private func trimGesture(clip: TimelineClip, isLeading: Bool) -> some Gesture {

@@ -62,7 +62,7 @@ struct BackdropSwatchButton: View {
         .sidebarItemStyle(isSelected: isSelected)
     }
     .buttonStyle(.plain)
-    .help(preset == .auto ? "\(preset.displayName) · \(L10n.AnnotateBackdrop.autoHelp)" : preset.displayName)
+    .tip(preset == .auto ? "\(preset.displayName) · \(L10n.AnnotateBackdrop.autoHelp)" : preset.displayName)
     .accessibilityLabel(preset.displayName)
   }
 }

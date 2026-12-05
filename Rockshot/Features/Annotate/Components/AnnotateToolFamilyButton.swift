@@ -95,7 +95,7 @@ struct AnnotateToolFamilyButton: View {
       }
     }
     .background(MenuAnchorView(anchor: anchor))
-    .help(helpText)
+    .tip(helpText)
     .accessibilityLabel(tool.displayName)
     .disabled(!isEnabled)
     .onChange(of: selectedTool) { newTool in

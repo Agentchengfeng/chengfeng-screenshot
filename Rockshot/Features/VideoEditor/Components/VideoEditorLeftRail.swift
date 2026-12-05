@@ -65,7 +65,7 @@ struct VideoEditorRailButton: View {
       withAnimation(LiquidGlassTokens.hoverSpring) { isHovering = hovering }
     }
     .animation(LiquidGlassTokens.hoverSpring, value: isSelected)
-    .help(tooltip)
+    .tip(tooltip)
   }
 
   private var icon: String {

@@ -14,6 +14,33 @@ private struct AnnotateViewportMetrics: Equatable {
   let fitScale: CGFloat
 }
 
+/// Reserves constant clearance on whichever vertical edge hosts the floating quick-properties bar
+/// so fit-zoom images sit clearly outside the bar without jumping when tools toggle.
+enum AnnotateCanvasViewportLayout {
+  struct Insets: Equatable {
+    let top: CGFloat
+    let bottom: CGFloat
+    let horizontal: CGFloat
+
+    var verticalCenterShift: CGFloat {
+      (top - bottom) / 2
+    }
+  }
+
+  static let horizontalMargin: CGFloat = 40
+  static let inspectorSideMargin: CGFloat = 70
+  static let oppositeSideMargin: CGFloat = 32
+
+  static func insets(for placement: AnnotateInspectorPlacement) -> Insets {
+    switch placement {
+    case .top:
+      Insets(top: inspectorSideMargin, bottom: oppositeSideMargin, horizontal: horizontalMargin)
+    case .bottom:
+      Insets(top: oppositeSideMargin, bottom: inspectorSideMargin, horizontal: horizontalMargin)
+    }
+  }
+}
+
 struct AnnotateDroppedImage {
   let image: NSImage
   let data: Data?
@@ -67,6 +94,12 @@ struct AnnotateCanvasView: View {
   @State private var showDropError = false
   @State private var dropErrorMessage = ""
   @StateObject private var canvasInteractionBridge = CanvasInteractionBridge()
+  @AppStorage(PreferencesKeys.annotateInspectorPlacement)
+  private var inspectorPlacementRaw = AnnotateInspectorPlacement.top.rawValue
+
+  private var inspectorPlacement: AnnotateInspectorPlacement {
+    AnnotateInspectorPlacement(rawValue: inspectorPlacementRaw) ?? .top
+  }
 
   /// Supported image types for drag-drop
   static let supportedImageTypes: [UTType] = [
@@ -228,9 +261,9 @@ struct AnnotateCanvasView: View {
   }
 
   private func canvasContent(in containerSize: CGSize) -> some View {
-    let margin: CGFloat = 40
-    let availableWidth = max(containerSize.width - margin * 2, 1)
-    let availableHeight = max(containerSize.height - margin * 2, 1)
+    let viewportInsets = AnnotateCanvasViewportLayout.insets(for: inspectorPlacement)
+    let availableWidth = max(containerSize.width - viewportInsets.horizontal * 2, 1)
+    let availableHeight = max(containerSize.height - viewportInsets.top - viewportInsets.bottom, 1)
 
     // Use effective values for smooth preview during slider drag
     let currentPadding = state.effectivePadding
@@ -434,7 +467,7 @@ struct AnnotateCanvasView: View {
       // screen: the canvas extends toward the pointer instead of re-centring.
       .offset(x: canvasGrowthAnchorOffset.x, y: canvasGrowthAnchorOffset.y)
       .scaleEffect(state.zoomLevel)
-      .offset(x: state.panOffset.width, y: state.panOffset.height)
+      .offset(x: state.panOffset.width, y: state.panOffset.height + viewportInsets.verticalCenterShift)
       // AppKit conversion exposes the layout transform, not a Core Animation
       // presentation transform. Apply zoom atomically so a pointer cannot be
       // mapped through a completed transform while pixels are mid-animation.
@@ -510,8 +543,8 @@ struct AnnotateCanvasView: View {
 
   @ViewBuilder
   private func backgroundLayer(width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
-    let currentShadowIntensity = state.effectiveShadowIntensity
     // Same radius the exporter clips to (AnnotateOuterCorner), in display points.
+    // Clip outside drawingGroup() with no outer shadow so Metal rasterization never bleeds gray edges at corners.
     let outerShape = RoundedRectangle(cornerRadius: state.resolvedOuterCornerRadius * scale, style: .continuous)
 
     Group {
@@ -522,13 +555,6 @@ struct AnnotateCanvasView: View {
       case .gradient(let preset):
         AnnotateBackdropView(spec: state.resolvedBackdropSpec(for: preset))
           .frame(width: width, height: height)
-          .clipShape(outerShape)
-          .shadow(
-            color: .black.opacity(currentShadowIntensity),
-            radius: 20,
-            x: 0,
-            y: 10
-          )
 
       case .wallpaper(let url):
         // Check if this is a preset wallpaper
@@ -537,16 +563,8 @@ struct AnnotateCanvasView: View {
           Rectangle()
             .fill(preset.gradient)
             .frame(width: width, height: height)
-            .clipShape(outerShape)
-            .shadow(
-              color: .black.opacity(currentShadowIntensity),
-              radius: 20,
-              x: 0,
-              y: 10
-            )
         } else {
           wallpaperLayer(url: url, width: width, height: height)
-            .clipShape(outerShape)
         }
 
       case .blurred(let url):
@@ -554,21 +572,14 @@ struct AnnotateCanvasView: View {
           EmptyView()
         } else {
           wallpaperLayer(url: url, width: width, height: height, forceBlurred: true)
-            .clipShape(outerShape)
         }
 
       case .solidColor(let color):
         solidColorLayer(color, width: width, height: height)
-          .clipShape(outerShape)
-          .shadow(
-            color: .black.opacity(currentShadowIntensity),
-            radius: 20,
-            x: 0,
-            y: 10
-          )
       }
     }
     .drawingGroup() // Rasterize to Metal texture for performance
+    .clipShape(outerShape)
   }
 
   @ViewBuilder

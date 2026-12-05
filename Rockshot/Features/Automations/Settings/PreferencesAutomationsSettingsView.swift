@@ -156,7 +156,7 @@ struct AutomationsSettingsView: View {
           .pickerStyle(.segmented)
           .labelsHidden()
           .fixedSize()
-          .help(L10n.Automations.editorStyleHelp)
+          .tip(L10n.Automations.editorStyleHelp)
           .accessibilityLabel(L10n.Automations.editorStyleLabel)
         }
         .textCase(nil)
@@ -322,7 +322,7 @@ private struct AutomationRow: View {
         if automation.externalInvocation {
           Image(systemName: "link")
             .imageScale(.small)
-            .help(L10n.Automations.externalBadge)
+            .tip(L10n.Automations.externalBadge)
             .accessibilityLabel(L10n.Automations.externalBadge)
         }
         Text(automation.summary)
@@ -394,7 +394,7 @@ private struct AutomationRow: View {
         .labelsHidden()
         .toggleStyle(.switch)
         .controlSize(.small)
-        .help(L10n.Common.enabled)
+        .tip(L10n.Common.enabled)
         .accessibilityLabel(L10n.Common.enabled)
 
       Menu {
@@ -412,7 +412,7 @@ private struct AutomationRow: View {
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .fixedSize()
-      .help(L10n.Automations.moreActions)
+      .tip(L10n.Automations.moreActions)
       .accessibilityLabel(L10n.Automations.moreActions)
     }
     .animation(.easeOut(duration: 0.15), value: isHovering)

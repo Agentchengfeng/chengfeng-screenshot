@@ -105,7 +105,7 @@ private struct PredicateRow: View {
           Image(systemName: "minus.circle")
         }
         .buttonStyle(.borderless)
-        .help(L10n.Common.delete)
+        .tip(L10n.Common.delete)
         .accessibilityLabel(L10n.Common.delete)
       }
       editor

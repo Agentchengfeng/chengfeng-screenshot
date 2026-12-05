@@ -124,6 +124,10 @@ enum PreferencesKeys {
   /// Open the left sidebar (background, mockup, combine) when the editor window opens. Default on.
   static let annotateShowsSidebarOnOpen = "annotate.showsSidebarOnOpen"
   static let annotateLastUsedTool = "annotate.lastUsedTool"
+  /// Mosaic style used last (`BlurType` raw value, default pixelated).
+  static let annotateLastBlurType = "annotate.lastBlurType"
+  /// Vertical dock edge for the floating quick-properties inspector (`top` / `bottom`).
+  static let annotateInspectorPlacement = "annotate.inspectorPlacement"
   static let annotateCloseAfterDrag = "annotate.closeAfterDrag"
   static let annotateBringForwardAfterDrag = "annotate.bringForwardAfterDrag"
   static let annotatePrimaryColor = "annotate.primaryColor.v1"

@@ -127,7 +127,7 @@ struct AnnotateImageAdjustmentsSection: View {
               .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
-          .help(L10n.AnnotateAdjust.groupResetHelp)
+          .tip(L10n.AnnotateAdjust.groupResetHelp)
           .accessibilityLabel(L10n.AnnotateAdjust.groupResetHelp)
         }
       }
@@ -208,7 +208,7 @@ struct AnnotateImageAdjustmentsResetBar: View {
     .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
     .disabled(!canReset)
     .opacity(canReset ? 1 : 0.5)
-    .help(L10n.AnnotateAdjust.resetHelp)
+    .tip(L10n.AnnotateAdjust.resetHelp)
   }
 }
 
@@ -276,7 +276,7 @@ struct AdjustmentSliderRow: View {
           .font(Typography.labelSmall)
           .foregroundColor(displayedValue == neutral ? SidebarColors.labelSecondary : SidebarColors.labelPrimary)
           .onTapGesture(count: 2) { onChange(neutral, .committed) }
-          .help(L10n.AnnotateAdjust.sliderResetHelp)
+          .tip(L10n.AnnotateAdjust.sliderResetHelp)
         Spacer(minLength: 0)
         valueField
       }
@@ -506,7 +506,7 @@ private struct ImageFilterPresetTile: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovering = $0 }
-    .help(preset.displayName)
+    .tip(preset.displayName)
     .accessibilityLabel(preset.displayName)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }

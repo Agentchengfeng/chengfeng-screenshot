@@ -175,7 +175,7 @@ struct RockshotOnboardingInstructionPanel: View {
       .contentShape(cardShape)
     }
     .buttonStyle(RockshotPromptCardButtonStyle())
-    .help(L10n.Onboarding.demoTooltip)
+    .tip(L10n.Onboarding.demoTooltip)
   }
 
   private var cardShape: RoundedRectangle {

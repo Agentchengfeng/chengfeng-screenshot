@@ -60,7 +60,7 @@ struct ToolbarMicToggleButton: View {
       height: ToolbarConstants.iconButtonSize
     )
     .onHover { isHovered = $0 }
-    .help(tooltipText)
+    .tip(tooltipText)
     .accessibilityLabel(accessibilityLabel)
     .accessibilityHint(L10n.Microphone.chooseInput)
     .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {

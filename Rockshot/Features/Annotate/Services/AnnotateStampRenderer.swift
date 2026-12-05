@@ -141,13 +141,19 @@ nonisolated enum AnnotateStampRenderer {
       )
       drawSymbol(sticker.symbolName, weight: .heavy, color: sticker.foreground, in: iconRect, deviceScale: deviceScale, context: context)
       if let line = StampBadgeLayout.textLine(for: sticker, height: height, color: foreground) {
-        let font = StampBadgeLayout.roundedHeavyFont(size: height * StampBadgeLayout.fontSize)
-        let capHeight = CTFontGetCapHeight(font)
+        let glyphBounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let baselineY: CGFloat
+        if !glyphBounds.isEmpty {
+          baselineY = rect.midY - (glyphBounds.minY + glyphBounds.height / 2)
+        } else {
+          let font = StampBadgeLayout.badgeFont(for: sticker, size: height * StampBadgeLayout.fontSize(for: sticker))
+          baselineY = rect.midY - CTFontGetCapHeight(font) / 2
+        }
         context.saveGState()
         context.textMatrix = .identity
         context.textPosition = CGPoint(
           x: iconRect.maxX + height * StampBadgeLayout.iconGap,
-          y: rect.midY - capHeight / 2
+          y: baselineY
         )
         CTLineDraw(line, context)
         context.restoreGState()

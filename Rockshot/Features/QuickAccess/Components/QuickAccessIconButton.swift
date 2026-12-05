@@ -34,7 +34,7 @@ struct QuickAccessIconButton: View {
       withAnimation(.easeOut(duration: 0.12)) { isHovering = isEnabled && hovering }
       if isEnabled, hovering { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
     }
-    .help(helpText ?? "")
+    .tip(helpText ?? "")
   }
 
   private var fill: Color {

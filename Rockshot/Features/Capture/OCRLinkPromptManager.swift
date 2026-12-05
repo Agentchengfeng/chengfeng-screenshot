@@ -226,7 +226,7 @@ private struct OCRLinkPromptView: View {
               )
             }
             .buttonStyle(.plain)
-            .help(L10n.OCR.openAllLinks)
+            .tip(L10n.OCR.openAllLinks)
           }
 
           // Close button
@@ -349,7 +349,7 @@ private struct OCRLinkRowCard: View {
         .onHover { hovering in
           isHoveringCopy = hovering
         }
-        .help(L10n.OCR.copyLink)
+        .tip(L10n.OCR.copyLink)
 
         // Open Button
         Button(action: onOpen) {
@@ -372,7 +372,7 @@ private struct OCRLinkRowCard: View {
         .onHover { hovering in
           isHoveringOpen = hovering
         }
-        .help(L10n.OCR.openLinkAccessibility(link.absoluteString))
+        .tip(L10n.OCR.openLinkAccessibility(link.absoluteString))
       }
     }
     .padding(.horizontal, 10)

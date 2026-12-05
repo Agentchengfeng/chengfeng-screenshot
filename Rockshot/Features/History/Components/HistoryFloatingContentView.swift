@@ -686,7 +686,7 @@ struct HistoryFloatingContentView: View {
         .liquidGlassControl(isActive: isActive, in: Circle(), showsRestingSurface: true)
     }
     .buttonStyle(.plain)
-    .help(help)
+    .tip(help)
   }
 
   /// One-click "Clear History" — hidden while there is nothing to clear so the header

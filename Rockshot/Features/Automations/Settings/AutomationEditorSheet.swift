@@ -223,14 +223,14 @@ struct AutomationEditorSheet: View {
         } label: {
           Label(L10n.Automations.canvasOpenInCanvas, systemImage: "point.3.connected.trianglepath.dotted")
         }
-        .help(L10n.Automations.canvasOpenInCanvasHelp)
+        .tip(L10n.Automations.canvasOpenInCanvasHelp)
       }
       Button(L10n.Common.cancel, role: .cancel, action: onCancel)
         .keyboardShortcut(.cancelAction)
       Button(L10n.Common.save, action: save)
         .keyboardShortcut(.defaultAction)
         .disabled(issues.contains(where: \.blocksRun))
-        .help(issues.contains(where: \.blocksRun) ? L10n.Automations.saveBlockedHelp : "")
+        .tip(issues.contains(where: \.blocksRun) ? L10n.Automations.saveBlockedHelp : "")
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)

@@ -368,7 +368,12 @@ final class AnnotateState: ObservableObject {
   @Published var strokeColor: Color = .red
   @Published var fillColor: Color = .clear
   @Published var rectangleCornerRadius: CGFloat = 0
-  @Published var blurType: BlurType = .pixelated
+  @Published var blurType: BlurType = .pixelated {
+    didSet {
+      guard blurType != oldValue else { return }
+      defaults.set(blurType.rawValue, forKey: PreferencesKeys.annotateLastBlurType)
+    }
+  }
   @Published var arrowStyle: ArrowStyle = .straight
   @Published var arrowType: ArrowType = .tapered
   @Published var arrowBendDirection: ArrowBendDirection = .primary
@@ -966,7 +971,7 @@ final class AnnotateState: ObservableObject {
   /// 有记忆用最近用过的背景，没有就用「自动」配色 + 自动平衡 + 建议边距。用户随时可点「无」回到原图。
   func applyDefaultBackdropIfNeeded() {
     guard backgroundStyle == .none, !isCombineMode, editorMode == .annotate, hasImage else { return }
-    assignCanvasPayload(AnnotateBeautifyStyle.payload(for: CGSize(width: imageWidth, height: imageHeight)))
+    assignCanvasPayload(AnnotateBeautifyStyle.payload(for: CGSize(width: imageWidth, height: imageHeight), defaults: defaults))
     hasUnsavedChanges = true
   }
 
@@ -1400,6 +1405,7 @@ final class AnnotateState: ObservableObject {
     }
   }
   @Published private(set) var canvasPresets: [AnnotateCanvasPreset] = []
+  @Published private(set) var recentBackdropPayload: AnnotateCanvasPresetPayload?
   @Published var selectedCanvasPresetId: UUID?
   @Published private(set) var isSelectedCanvasPresetDirty: Bool = false
   @Published private(set) var defaultCanvasPresetId: UUID?
@@ -1449,6 +1455,47 @@ final class AnnotateState: ObservableObject {
       && abs(shadowIntensity) <= 0.0001
       && abs(cornerRadius) <= 0.0001
       && aspectRatio == .auto
+  }
+
+  var isRecentBackdropActive: Bool {
+    guard !isNoneCanvasEffectsActive,
+          selectedCanvasPresetId == nil,
+          let recentBackdropPayload,
+          let currentPayload = currentCanvasPresetPayload() else {
+      return false
+    }
+    let imageSize = CGSize(width: imageWidth, height: imageHeight)
+    let expectedPayload: AnnotateCanvasPresetPayload
+    if AnnotateBeautifyStyle.remembered(defaults: defaults) != nil, imageSize.width > 0, imageSize.height > 0 {
+      expectedPayload = AnnotateBeautifyStyle.payload(for: imageSize, defaults: defaults)
+    } else {
+      expectedPayload = recentBackdropPayload
+    }
+    return currentPayload.approximatelyEquals(expectedPayload)
+  }
+
+  var showsSavePresetHint: Bool {
+    guard !isNoneCanvasEffectsActive else { return false }
+    if isSelectedCanvasPresetDirty {
+      return true
+    }
+    guard selectedCanvasPresetId == nil,
+          hasExplicitCanvasStyling,
+          let currentPayload = currentCanvasPresetPayload() else {
+      return false
+    }
+    return canvasPresets.contains(where: { $0.payload.approximatelyEquals(currentPayload) }) == false
+  }
+
+  /// Untouched captures open with default shadowIntensity (0.3) and cornerRadius (0) on a `.none`
+  /// backdrop; only surface the save-preset bookmark when an actual canvas style is configured.
+  private var hasExplicitCanvasStyling: Bool {
+    backgroundStyle != .none
+      || abs(padding) > 0.0001
+      || abs(cornerRadius) > 0.0001
+      || abs(inset) > 0.0001
+      || frameStyle != .none
+      || aspectRatio != .auto
   }
 
   var canvasEffectsSnapshot: AnnotationCanvasEffects {
@@ -1613,6 +1660,28 @@ final class AnnotateState: ObservableObject {
     }
   }
 
+  func applyRecentBackdrop() {
+    guard let recentBackdropPayload else { return }
+    let beforePayload = currentCanvasPresetPayload()
+    let imageSize = CGSize(width: imageWidth, height: imageHeight)
+    let targetPayload: AnnotateCanvasPresetPayload
+    if AnnotateBeautifyStyle.remembered(defaults: defaults) != nil, imageSize.width > 0, imageSize.height > 0 {
+      targetPayload = AnnotateBeautifyStyle.payload(for: imageSize, defaults: defaults)
+    } else {
+      targetPayload = recentBackdropPayload
+    }
+    assignCanvasPayload(targetPayload)
+    selectedCanvasPresetId = nil
+    isSelectedCanvasPresetDirty = false
+    isDefaultCanvasPresetAutoApplied = false
+
+    if let beforePayload,
+       let afterPayload = currentCanvasPresetPayload(),
+       beforePayload.approximatelyEquals(afterPayload) == false {
+      hasUnsavedChanges = true
+    }
+  }
+
   @discardableResult
   func saveCurrentCanvasAsPreset(name: String) -> CanvasPresetMutationResult {
     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1692,6 +1761,21 @@ final class AnnotateState: ObservableObject {
     return true
   }
 
+  @discardableResult
+  func renameCanvasPreset(id: UUID, name: String) -> Bool {
+    let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmedName.isEmpty == false,
+          let index = canvasPresets.firstIndex(where: { $0.id == id }) else {
+      return false
+    }
+
+    let uniqueName = uniqueCanvasPresetName(from: trimmedName, excludingId: id)
+    canvasPresets[index].name = uniqueName
+    canvasPresets[index].updatedAt = Date()
+    persistCanvasPresets()
+    return true
+  }
+
   func recomputeCanvasPresetDirtyState() {
     guard let selectedPreset = selectedCanvasPreset else {
       isSelectedCanvasPresetDirty = false
@@ -1721,7 +1805,11 @@ final class AnnotateState: ObservableObject {
     rememberBackdropWork?.cancel()
     let work = DispatchWorkItem { [weak self] in
       guard let self, !self.isCombineMode, let payload = self.currentCanvasPresetPayload() else { return }
-      AnnotateBeautifyStyle.remember(payload, imageSize: CGSize(width: self.imageWidth, height: self.imageHeight))
+      let imageSize = CGSize(width: self.imageWidth, height: self.imageHeight)
+      AnnotateBeautifyStyle.remember(payload, imageSize: imageSize, defaults: self.defaults)
+      if payload.backgroundStyle.kind != .none, imageSize.width > 0, imageSize.height > 0 {
+        self.recentBackdropPayload = payload
+      }
     }
     rememberBackdropWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
@@ -1780,6 +1868,14 @@ final class AnnotateState: ObservableObject {
   /// Backdrop for the active style, or nil when the style is not a gradient preset.
   var resolvedBackdropSpec: BackdropSpec? {
     guard case .gradient(let preset) = backgroundStyle else { return nil }
+    return resolvedBackdropSpec(for: preset)
+  }
+
+  /// Resolves the gradient backdrop spec for a saved/recent preset thumbnail card.
+  func resolvedBackdropSpec(for payload: AnnotateCanvasPresetPayload) -> BackdropSpec? {
+    guard case .gradient(let preset) = payload.backgroundStyle.toBackgroundStyle() else {
+      return nil
+    }
     return resolvedBackdropSpec(for: preset)
   }
 
@@ -2214,6 +2310,8 @@ final class AnnotateState: ObservableObject {
     self.measureAxis = defaults.string(forKey: PreferencesKeys.annotateMeasureAxis).flatMap(MeasureAxis.init(rawValue:)) ?? .both
     self.magnifierStyle = Self.loadMagnifierStyle(from: defaults)
     self.measureUnit = defaults.string(forKey: PreferencesKeys.annotateMeasureUnit).flatMap(MeasureUnit.init(rawValue:)) ?? .points
+    self.blurType = defaults.string(forKey: PreferencesKeys.annotateLastBlurType).flatMap(BlurType.init(rawValue:)) ?? .pixelated
+    self.recentBackdropPayload = AnnotateBeautifyStyle.remembered(defaults: defaults)?.payload
     loadSharedAnnotationColor()
     loadSharedAnnotationParameterDefaults()
     loadAnnotationToolProperties()
@@ -2244,6 +2342,8 @@ final class AnnotateState: ObservableObject {
     self.measureAxis = defaults.string(forKey: PreferencesKeys.annotateMeasureAxis).flatMap(MeasureAxis.init(rawValue:)) ?? .both
     self.magnifierStyle = Self.loadMagnifierStyle(from: defaults)
     self.measureUnit = defaults.string(forKey: PreferencesKeys.annotateMeasureUnit).flatMap(MeasureUnit.init(rawValue:)) ?? .points
+    self.blurType = defaults.string(forKey: PreferencesKeys.annotateLastBlurType).flatMap(BlurType.init(rawValue:)) ?? .pixelated
+    self.recentBackdropPayload = AnnotateBeautifyStyle.remembered(defaults: defaults)?.payload
     loadSharedAnnotationColor()
     loadSharedAnnotationParameterDefaults()
     loadAnnotationToolProperties()
@@ -5836,9 +5936,9 @@ final class AnnotateState: ObservableObject {
     let blurAnnotations = selectedBlurAnnotations
     if !blurAnnotations.isEmpty {
       blurAnnotations.forEach { updateBlurType(id: $0.id, blurType: type) }
-    } else {
-      blurType = type
     }
+    // 改选中项也记为下次默认：马赛克样式记住上次的选择。
+    blurType = type
   }
 
   var activeWatermarkStyle: WatermarkStyle {

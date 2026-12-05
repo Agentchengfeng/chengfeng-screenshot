@@ -12,11 +12,13 @@
 import Foundation
 
 /// 同一类意图的工具。工具栏为每个家族只放一个槽位。
+/// 马赛克与聚光灯各占一个槽位：两者都是一级高频操作，图标固定，不随上次用过的变体变化。
 nonisolated enum AnnotateToolFamily: String, CaseIterable, Hashable, Identifiable {
   case shape
   case line
   case text
   case redact
+  case spotlight
   case counter
   case draw
 
@@ -31,7 +33,8 @@ nonisolated enum AnnotateToolFamily: String, CaseIterable, Hashable, Identifiabl
     case .shape: return [.rectangle, .filledRectangle, .oval]
     case .line: return [.arrow, .line]
     case .text: return [.text]
-    case .redact: return [.blur, .spotlight]
+    case .redact: return [.blur]
+    case .spotlight: return [.spotlight]
     case .counter: return [.counter]
     case .draw: return [.pencil, .highlighter]
     }

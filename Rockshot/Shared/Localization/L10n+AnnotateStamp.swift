@@ -97,6 +97,11 @@ extension L10n {
       defaultValue: "Badges",
       comment: "Stamp picker section: text badges"
     )
+    static let chineseBadges = L10n.string(
+      "annotate.stamp.chinese-badges",
+      defaultValue: "Chinese Badges",
+      comment: "Stamp picker section: Chinese common and annotation badges"
+    )
     static let icons = L10n.string(
       "annotate.stamp.icons",
       defaultValue: "Icons",
@@ -236,6 +241,66 @@ extension L10n {
       "annotate.stamp.sticker.fire",
       defaultValue: "Fire",
       comment: "Stamp picker: name of a sticker, shown as its tooltip"
+    )
+    static let stickerZhReceived = L10n.string(
+      "annotate.stamp.sticker.zh-received",
+      defaultValue: "Received",
+      comment: "Stamp picker: name of Chinese sticker 收到"
+    )
+    static let stickerZhAwesome = L10n.string(
+      "annotate.stamp.sticker.zh-awesome",
+      defaultValue: "Awesome",
+      comment: "Stamp picker: name of Chinese sticker 牛逼"
+    )
+    static let stickerZhApproved = L10n.string(
+      "annotate.stamp.sticker.zh-approved",
+      defaultValue: "Approved (CN)",
+      comment: "Stamp picker: name of Chinese sticker 通过"
+    )
+    static let stickerZhDone = L10n.string(
+      "annotate.stamp.sticker.zh-done",
+      defaultValue: "Resolved",
+      comment: "Stamp picker: name of Chinese sticker 已解决"
+    )
+    static let stickerZhKeyPoint = L10n.string(
+      "annotate.stamp.sticker.zh-key-point",
+      defaultValue: "Look Here",
+      comment: "Stamp picker: name of Chinese sticker 看这里"
+    )
+    static let stickerZhHighlight = L10n.string(
+      "annotate.stamp.sticker.zh-highlight",
+      defaultValue: "Key Point",
+      comment: "Stamp picker: name of Chinese sticker 划重点"
+    )
+    static let stickerZhNeedsFix = L10n.string(
+      "annotate.stamp.sticker.zh-needs-fix",
+      defaultValue: "Needs Fix",
+      comment: "Stamp picker: name of Chinese sticker 待修改"
+    )
+    static let stickerZhQuestion = L10n.string(
+      "annotate.stamp.sticker.zh-question",
+      defaultValue: "Question",
+      comment: "Stamp picker: name of Chinese sticker 有疑问"
+    )
+    static let stickerZhUrgent = L10n.string(
+      "annotate.stamp.sticker.zh-urgent",
+      defaultValue: "Urgent",
+      comment: "Stamp picker: name of Chinese sticker 紧急"
+    )
+    static let stickerZhRecommend = L10n.string(
+      "annotate.stamp.sticker.zh-recommend",
+      defaultValue: "Recommended",
+      comment: "Stamp picker: name of Chinese sticker 强烈推荐"
+    )
+    static let stickerZhPitfall = L10n.string(
+      "annotate.stamp.sticker.zh-pitfall",
+      defaultValue: "Avoid Pitfall",
+      comment: "Stamp picker: name of Chinese sticker 避坑"
+    )
+    static let stickerZhPlusOne = L10n.string(
+      "annotate.stamp.sticker.zh-plus-one",
+      defaultValue: "Agreed",
+      comment: "Stamp picker: name of Chinese sticker 赞同"
     )
   }
 }

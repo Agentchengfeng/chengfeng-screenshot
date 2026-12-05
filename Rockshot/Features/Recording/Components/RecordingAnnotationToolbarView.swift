@@ -82,7 +82,7 @@ struct RecordingAnnotationToolbarView: View {
         }
       }
       .animation(.easeInOut(duration: 0.15), value: state.isShortcutModeActive)
-      .help(shortcutHelpText(for: tool))
+      .tip(shortcutHelpText(for: tool))
     }
   }
 

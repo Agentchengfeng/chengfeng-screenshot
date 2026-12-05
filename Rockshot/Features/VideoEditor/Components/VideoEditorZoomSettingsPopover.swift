@@ -196,7 +196,7 @@ struct ZoomSettingsPopover: View {
               .contentShape(Radius.controlRect(forHeight: 22))
           }
           .buttonStyle(.plain)
-          .help(preset.name)
+          .tip(preset.name)
         }
       }
       .padding(2)

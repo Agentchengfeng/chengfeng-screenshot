@@ -289,7 +289,7 @@ private struct QuickAccessOptimizeRowView: View {
     }
     .buttonStyle(.plain)
     .onHover(perform: onHover)
-    .help(tooltip)
+    .tip(tooltip)
     .accessibilityLabel(tooltip)
     .accessibilityAddTraits(isCurrent ? .isSelected : [])
   }

@@ -276,7 +276,7 @@ struct VideoCustomWallpaperButton: View {
             .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
         }
         .buttonStyle(.plain)
-        .help(L10n.AnnotateUI.removeCustomWallpaper)
+        .tip(L10n.AnnotateUI.removeCustomWallpaper)
         .offset(x: -4, y: -4)
         .transition(.opacity.combined(with: .scale(scale: 0.8)))
       }

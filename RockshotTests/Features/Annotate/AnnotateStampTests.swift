@@ -146,7 +146,7 @@ final class AnnotateStampTests: XCTestCase {
   // MARK: - Rendering
 
   func testRenderingDrawsOpaquePixelsInsideBounds() throws {
-    for content in [StampContent.sticker(.approved), .sticker(.heart), .emoji("😀"), .image(try pngStampImage())] {
+    for content in [StampContent.sticker(.approved), .sticker(.zhReceived), .sticker(.zhRecommend), .sticker(.heart), .emoji("😀"), .image(try pngStampImage())] {
       let context = try XCTUnwrap(CGContext(
         data: nil, width: 120, height: 120, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -187,5 +187,14 @@ final class AnnotateStampTests: XCTestCase {
     XCTAssertEqual(state.annotations[0].bounds, CGRect(x: 50, y: 50, width: 150, height: 150))
     state.undo()
     XCTAssertEqual(state.annotations[0].bounds, item.bounds)
+  }
+
+  func testChineseBadgesHaveValidAspectsAndFontMapping() {
+    XCTAssertEqual(StampSticker.chineseBadges.count, 12)
+    for sticker in StampSticker.chineseBadges {
+      XCTAssertTrue(sticker.isChineseBadge)
+      XCTAssertGreaterThan(sticker.aspectRatio, 1.5, sticker.rawValue)
+      XCTAssertGreaterThan(StampBadgeLayout.fontSize(for: sticker), 0, sticker.rawValue)
+    }
   }
 }

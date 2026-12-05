@@ -125,7 +125,7 @@ private struct AnnotateToolbarContent: View, Equatable {
       ) {
         state.beginCropInteraction()
       }
-      .help(AnnotateToolbarHelp.text(L10n.AnnotateUI.crop, tool: .crop))
+      .tip(AnnotateToolbarHelp.text(L10n.AnnotateUI.crop, tool: .crop))
       .accessibilityLabel(L10n.AnnotateUI.crop)
 
       ToolbarButton(
@@ -136,11 +136,11 @@ private struct AnnotateToolbarContent: View, Equatable {
       ) {
         state.toggleSidebarVisibility()
       }
-      .help(L10n.AnnotateBackdrop.backgroundTool)
+      .tip(L10n.AnnotateBackdrop.backgroundTool)
       .accessibilityLabel(L10n.AnnotateBackdrop.backgroundTool)
 
       AnnotateImageToolbarMenuButton(state: state, isCutOutSelected: snapshot.selectedTool == .cutOut)
-        .help(L10n.AnnotateUI.imageMenu)
+        .tip(L10n.AnnotateUI.imageMenu)
         .accessibilityLabel(L10n.AnnotateUI.imageMenu)
     }
   }
@@ -174,7 +174,7 @@ private struct AnnotateToolbarContent: View, Equatable {
     ) {
       state.activateTool(tool)
     }
-    .help(AnnotateToolbarHelp.text(tool.displayName, tool: tool))
+    .tip(AnnotateToolbarHelp.text(tool.displayName, tool: tool))
     .accessibilityLabel(tool.displayName)
     .disabled(snapshot.editorMode == .mockup && tool != .selection)
     .opacity(snapshot.editorMode == .mockup && tool != .selection ? 0.4 : 1)
@@ -185,14 +185,14 @@ private struct AnnotateToolbarContent: View, Equatable {
       ToolbarButton(icon: "lucide.undo-2", isSelected: false) {
         state.undo()
       }
-      .help("\(L10n.Common.undo)  ⌘Z")
+      .tip("\(L10n.Common.undo)  ⌘Z")
       .accessibilityLabel(L10n.Common.undo)
       .disabled(!snapshot.canUndo)
 
       ToolbarButton(icon: "lucide.redo-2", isSelected: false) {
         state.redo()
       }
-      .help("\(L10n.Common.redo)  ⇧⌘Z")
+      .tip("\(L10n.Common.redo)  ⇧⌘Z")
       .accessibilityLabel(L10n.Common.redo)
       .disabled(!snapshot.canRedo)
     }
@@ -244,7 +244,7 @@ private struct AnnotateToolbarContent: View, Equatable {
         state.revertCropToOriginalBounds()
       }
       .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
-      .help("\(L10n.Common.restore) \(L10n.Common.original)")
+      .tip("\(L10n.Common.restore) \(L10n.Common.original)")
 
       Button(L10n.Common.cancel) {
         state.cancelCrop()
@@ -408,7 +408,7 @@ private struct AnnotateToolbarCollapsibleRow<Leading: View, Item: View, Trailing
               collapsedCount: collapsed.count,
               selectedTool: selectedTool
             )
-            .help(L10n.Common.more)
+            .tip(L10n.Common.more)
             .accessibilityLabel(L10n.Common.more)
           }
 

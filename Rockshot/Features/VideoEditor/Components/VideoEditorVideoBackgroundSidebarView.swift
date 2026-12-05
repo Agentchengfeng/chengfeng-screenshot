@@ -322,7 +322,7 @@ struct VideoBackgroundSidebarView: View {
     .labelsHidden()
     .controlSize(.mini)
     .fixedSize(horizontal: true, vertical: false)
-    .help(L10n.AnnotateUI.toggleAspectRatioOrientation)
+    .tip(L10n.AnnotateUI.toggleAspectRatioOrientation)
   }
 
   private var selectedAspectRatioOption: AspectRatioOption? {

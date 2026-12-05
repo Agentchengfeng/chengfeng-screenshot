@@ -74,7 +74,7 @@ struct ShortcutOverlayView: View {
           .foregroundColor(.secondary.opacity(0.85))
       }
       .buttonStyle(.plain)
-      .help(L10n.ShortcutOverlay.closeHelp)
+      .tip(L10n.ShortcutOverlay.closeHelp)
     }
     .padding(.horizontal, 20)
     .padding(.vertical, 16)

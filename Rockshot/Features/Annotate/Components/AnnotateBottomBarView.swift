@@ -293,7 +293,7 @@ struct AnnotateBottomBarView: View {
         Text(modeTitle(for: mode))
           .lineLimit(1)
       }
-      .help(modeTitle(for: mode))
+      .tip(modeTitle(for: mode))
     }
   }
 
@@ -365,7 +365,7 @@ struct AnnotateBottomBarView: View {
       }
       .animation(LiquidGlassTokens.hoverSpring, value: dragState)
       .animation(LiquidGlassTokens.hoverSpring, value: isDragHovering)
-      .help(L10n.AnnotateUI.dragToAppHelp)
+      .tip(L10n.AnnotateUI.dragToAppHelp)
   }
 
   private var dragGrip: some View {

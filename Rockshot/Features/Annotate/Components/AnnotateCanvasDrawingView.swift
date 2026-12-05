@@ -326,6 +326,8 @@ final class DrawingCanvasNSView: NSView {
   private var magnifierHoverItem: AnnotationItem?
   private var drawingStartDisplayPoint: CGPoint?
   private var drawingDragDistance: CGFloat = 0
+  /// The press blurred an existing selection; release without a drag creates nothing.
+  private var pressOnlyDeselects = false
   /// The drawing-tool press in progress: set once on mouseDown, cleared once
   /// when the gesture ends on mouseUp. The Selection tool never sets it.
   private var drawingToolGesture: DrawingToolGesture?
@@ -1166,8 +1168,18 @@ final class DrawingCanvasNSView: NSView {
     state.updateLiveCanvas(including: footprints)
   }
 
+  /// True while the current press blurred an existing selection and hasn't crossed
+  /// the drag threshold yet — suppress live preview so a plain click never flashes a phantom item.
+  private var isSuppressingBlankClickDeselectPreview: Bool {
+    guard pressOnlyDeselects, let start = dragStart else { return false }
+    let threshold = state.selectedTool == .measure ? Self.measureClickThreshold : Self.drawingCommitDragThreshold
+    let end = currentPath.last ?? drawingRawEndPoint ?? start
+    return maxDrawingDistance(from: start, to: end, path: currentPath) < threshold
+  }
+
   /// The item the current drawing would commit, for sizing the live canvas.
   private func drawingPreviewItemForCanvasGrowth() -> AnnotationItem? {
+    guard !isSuppressingBlankClickDeselectPreview else { return nil }
     guard let start = dragStart else { return nil }
     let tool = state.selectedTool
     let end: CGPoint
@@ -1355,7 +1367,18 @@ final class DrawingCanvasNSView: NSView {
     case .draw:
       // Blank-canvas clicks should blur the active item while leaving the
       // current drawing tool active, matching toolbar reactivation semantics.
+      // With something selected, a click (not a drag) on blank canvas only
+      // deselects: it never drops a stray magnifier, measure span or text box.
+      let hadSelection = state.hasSelectedAnnotations
       state.deselectAnnotation()
+      if hadSelection, Self.blankClickOnlyDeselects(tool: state.selectedTool) {
+        if state.selectedTool == .text {
+          // Text is created on press, so stop here.
+          invalidateDrawing()
+          return
+        }
+        pressOnlyDeselects = true
+      }
     }
 
     // Start drawing for other tools (in image coordinates)
@@ -1386,6 +1409,17 @@ final class DrawingCanvasNSView: NSView {
   /// and edge hits (D-3). Selection and Crop keep their own handling.
   static func drawingToolOptionDraws(tool: AnnotationToolType, optionHeld: Bool) -> Bool {
     optionHeld && tool != .selection && tool != .crop
+  }
+
+  /// 选中某项时在空白处单击：只取消选中，所有绘制工具一致。
+  /// 序号取「现有最大号 + 1」，取消选中那一下不会跳号。
+  static func blankClickOnlyDeselects(tool: AnnotationToolType) -> Bool {
+    switch tool {
+    case .selection, .crop, .cutOut, .mockup:
+      return false
+    default:
+      return true
+    }
   }
 
   /// Pure press routing for drawing tools. `edgeHit` is the topmost item whose
@@ -2101,6 +2135,18 @@ final class DrawingCanvasNSView: NSView {
       }
     }
 
+    // The press only blurred the previous selection: a click creates nothing,
+    // a real drag still draws.
+    if pressOnlyDeselects {
+      let threshold = tool == .measure ? Self.measureClickThreshold : Self.drawingCommitDragThreshold
+      if maxDrawingDistance(from: start, to: endPoint, path: pathToSave) < threshold {
+        resetDrawingInteraction()
+        updateCursor(for: event)
+        invalidateDrawing()
+        return
+      }
+    }
+
     // Text-snapped highlights commit the snapped bars instead of the raw path,
     // so the result matches the preview the user released on.
     if tool == .highlighter {
@@ -2236,6 +2282,7 @@ final class DrawingCanvasNSView: NSView {
 
   private func resetDrawingInteraction() {
     isDrawing = false
+    pressOnlyDeselects = false
     dragStart = nil
     drawingRawEndPoint = nil
     drawingStartDisplayPoint = nil
@@ -2642,6 +2689,7 @@ final class DrawingCanvasNSView: NSView {
       return
     }
     guard isDrawing, let start = dragStart else { return }
+    guard !isSuppressingBlankClickDeselectPreview else { return }
     let renderer = makeRenderer(sourceImage: sourceImage, sourceCGImage: sourceCGImage, in: context)
 
     if state.selectedTool == .counter {

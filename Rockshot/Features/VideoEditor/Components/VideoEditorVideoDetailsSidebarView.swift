@@ -162,7 +162,7 @@ private struct DetailRow: View {
         .foregroundColor(SidebarColors.labelPrimary)
         .lineLimit(1)
         .truncationMode(.middle)
-        .help(value)
+        .tip(value)
     }
   }
 }

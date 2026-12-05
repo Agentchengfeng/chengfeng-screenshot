@@ -47,7 +47,7 @@ struct VideoEditorCameraTimelineTrack: View, Equatable {
           guard duration > 0 else { return }
           state.hideCamera(atSequence: value.location.x / timelineWidth * duration)
         })
-        .help(L10n.VideoEditor.cameraTrackHint)
+        .tip(L10n.VideoEditor.cameraTrackHint)
       HStack(spacing: 4) {
         Image(systemName: "person.crop.square").font(.system(size: 9))
         Text(L10n.VideoEditor.cameraSection).font(.system(size: 9, weight: .medium))

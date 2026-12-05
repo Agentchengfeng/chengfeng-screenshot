@@ -289,7 +289,7 @@ struct AnnotateAIDockOrb: View {
     .onHover { hovering in
       withAnimation(LiquidGlassTokens.hoverSpring) { isHovered = hovering }
     }
-    .help(isExpanded ? L10n.Common.close : (help ?? label))
+    .tip(isExpanded ? L10n.Common.close : (help ?? label))
     .accessibilityLabel(label)
     .accessibilityAddTraits(isExpanded ? .isSelected : [])
   }
@@ -385,7 +385,7 @@ private struct AnnotateAIDockAskItem: View {
         if shimmerStart == start { shimmerStart = nil }
       }
     }
-    .help(help)
+    .tip(help)
     .accessibilityLabel(L10n.AnnotateAI.askHelp)
   }
 
@@ -532,7 +532,7 @@ private struct AnnotateAIDockPromptRow: View {
     }
     .buttonStyle(AnnotateAIDockItemStyle())
     .disabled(agent.isRunning)
-    .help(L10n.AnnotateAI.back)
+    .tip(L10n.AnnotateAI.back)
     .accessibilityLabel(L10n.AnnotateAI.back)
   }
 
@@ -550,7 +550,7 @@ private struct AnnotateAIDockPromptRow: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help(L10n.AnnotateAI.clearSelection)
+      .tip(L10n.AnnotateAI.clearSelection)
     }
     .foregroundStyle(Color.accentColor)
     .padding(.horizontal, 8)
@@ -661,7 +661,7 @@ private struct AnnotateAIDockTranslateStatusRow: View {
         )
         .frame(height: AnnotateAIDockView.itemHeight)
         .padding(.horizontal, 4)
-        .help(L10n.AnnotateTranslate.cancelHint)
+        .tip(L10n.AnnotateTranslate.cancelHint)
         .accessibilityHidden(true)
 
       AnnotateAIDockRoundButton(symbol: "stop.fill", isProminent: false, help: L10n.Common.cancel) {
@@ -765,7 +765,7 @@ struct AnnotateAIDockRoundButton: View {
     .onHover { hovering in
       withAnimation(LiquidGlassTokens.hoverSpring) { isHovered = hovering && isEnabled }
     }
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 }
@@ -1032,7 +1032,7 @@ private struct AnnotateAIDockItem: View {
       .padding(.horizontal, 11)
     }
     .buttonStyle(AnnotateAIDockItemStyle(isActive: isActive))
-    .help(help)
+    .tip(help)
   }
 }
 
@@ -1054,7 +1054,7 @@ struct AnnotateAIDockMenuButton<Label: View>: View {
     }
     .buttonStyle(AnnotateAIDockItemStyle(isActive: isOpen, itemHeight: itemHeight))
     .background(MenuAnchorView(anchor: anchor))
-    .help(help)
+    .tip(help)
   }
 
   private func present() {

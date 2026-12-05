@@ -298,7 +298,7 @@ private struct MenuBarIconTile: View {
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
-    .help(title)
+    .tip(title)
     .accessibilityLabel(title)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }

@@ -119,14 +119,14 @@ struct VideoEditorToolbarView: View {
       }
       .disabled(!state.canUndo)
       .keyboardShortcut("z", modifiers: [.command])
-      .help(L10n.VideoEditor.undoShortcutHint)
+      .tip(L10n.VideoEditor.undoShortcutHint)
 
       ToolbarButton(icon: "arrow.uturn.forward", isSelected: false) {
         state.redo()
       }
       .disabled(!state.canRedo)
       .keyboardShortcut("z", modifiers: [.command, .shift])
-      .help(L10n.VideoEditor.redoShortcutHint)
+      .tip(L10n.VideoEditor.redoShortcutHint)
     }
   }
 
@@ -135,7 +135,7 @@ struct VideoEditorToolbarView: View {
       ToolbarButton(icon: "folder", isSelected: false) {
         state.openInFinder()
       }
-      .help(L10n.Common.openInFinder)
+      .tip(L10n.Common.openInFinder)
 
       ToolbarButton(
         icon: "info.circle",
@@ -146,7 +146,7 @@ struct VideoEditorToolbarView: View {
         state.toggleVideoInfoSidebar()
       }
       .keyboardShortcut(aiChrome.allowsPlainKeyShortcuts ? KeyboardShortcut("i", modifiers: []) : nil)
-      .help(state.isVideoInfoSidebarVisible ? L10n.VideoEditor.hideVideoInfoHint : L10n.VideoEditor.showVideoInfoHint)
+      .tip(state.isVideoInfoSidebarVisible ? L10n.VideoEditor.hideVideoInfoHint : L10n.VideoEditor.showVideoInfoHint)
       .popover(isPresented: $state.isVideoInfoSidebarVisible, arrowEdge: .bottom) {
         VideoDetailsSidebarView(state: state)
           .frame(width: 320)
@@ -164,7 +164,7 @@ struct VideoEditorToolbarView: View {
       state.toggleLeftSidebar()
     }
     .keyboardShortcut("b", modifiers: [.command])
-    .help(state.isLeftSidebarVisible ? L10n.VideoEditor.hideLeftSidebarHint : L10n.VideoEditor.showLeftSidebarHint)
+    .tip(state.isLeftSidebarVisible ? L10n.VideoEditor.hideLeftSidebarHint : L10n.VideoEditor.showLeftSidebarHint)
   }
 
   // MARK: - Center Section
@@ -202,7 +202,7 @@ struct VideoEditorToolbarView: View {
         ) {
           startRename()
         }
-        .help(L10n.Common.renameFile)
+        .tip(L10n.Common.renameFile)
       }
 
       if let error = renameError {
@@ -255,7 +255,7 @@ struct VideoEditorToolbarView: View {
           .allowsHitTesting(false)
       }
     }
-    .help(shortcuts.helpText(L10n.VideoEditorAI.togglePanelHelp, for: .aiPrompt))
+    .tip(shortcuts.helpText(L10n.VideoEditorAI.togglePanelHelp, for: .aiPrompt))
     .accessibilityLabel(L10n.VideoEditorAI.togglePanelHelp)
   }
 

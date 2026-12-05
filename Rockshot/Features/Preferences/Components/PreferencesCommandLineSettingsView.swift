@@ -154,7 +154,7 @@ private struct CommandLineToolBadge: View {
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
-    .help("\(L10n.CommandLine.toolTitle): \(stateDescription)")
+    .tip("\(L10n.CommandLine.toolTitle): \(stateDescription)")
     .accessibilityLabel(L10n.CommandLine.toolTitle)
     .popover(isPresented: $isPresented, arrowEdge: .bottom) {
       popoverContent
@@ -285,7 +285,7 @@ private struct CommandLineAllowedAppRow: View {
 
       Button(L10n.CommandLine.removeAppButton, action: onRemove)
     }
-    .help(caller.path)
+    .tip(caller.path)
   }
 
   private var subtitle: String {

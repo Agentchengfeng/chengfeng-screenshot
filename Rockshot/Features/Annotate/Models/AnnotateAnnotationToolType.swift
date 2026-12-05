@@ -70,7 +70,7 @@ nonisolated enum AnnotationToolType: String, CaseIterable, Identifiable {
     case .line: return "lucide.slash"
     case .text: return "lucide.type"
     case .highlighter: return "lucide.highlighter"
-    case .blur: return "lucide.eye-off"
+    case .blur: return "lucide.mosaic"
     case .spotlight: return "lucide.focus"
     case .counter: return "lucide.circle-one"
     case .watermark: return "lucide.stamp"

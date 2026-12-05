@@ -109,13 +109,13 @@ private struct VideoEditorAIPanelHeader: View {
         withAnimation(.easeInOut(duration: 0.2)) { agent.startNewConversation() }
       }
       .disabled(agent.isRunning || !agent.hasMessages)
-      .help(L10n.VideoEditorAI.newConversation)
+      .tip(L10n.VideoEditorAI.newConversation)
       .accessibilityLabel(L10n.VideoEditorAI.newConversation)
       // Ends the toolbar line at the window's trailing padding, where the AI toggle was.
       ToolbarButton(icon: "xmark", isSelected: false) {
         agent.dismissPrompt()
       }
-      .help(VideoEditorShortcutManager.shared.helpText(L10n.Common.close, for: .aiPrompt))
+      .tip(VideoEditorShortcutManager.shared.helpText(L10n.Common.close, for: .aiPrompt))
       .accessibilityLabel(L10n.Common.close)
     }
     .padding(.leading, 16)
@@ -279,7 +279,7 @@ private struct VideoEditorAISuggestionRow: View {
     .onHover { hovering in
       withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
     }
-    .help(title)
+    .tip(title)
   }
 }
 
@@ -510,7 +510,7 @@ private struct VideoEditorAIStepRow: View {
     .buttonStyle(.plain)
     .disabled(step.time == nil)
     .onHover { hovering in isHovered = hovering }
-    .help(step.time != nil ? L10n.VideoEditorAI.jumpHelp : step.title)
+    .tip(step.time != nil ? L10n.VideoEditorAI.jumpHelp : step.title)
   }
 }
 
@@ -546,7 +546,7 @@ private struct VideoEditorAIComposer: View {
           }
           .buttonStyle(.plain)
           .foregroundStyle(.secondary)
-          .help(L10n.Common.close)
+          .tip(L10n.Common.close)
         }
         .font(.system(size: 11))
         .transition(.opacity)

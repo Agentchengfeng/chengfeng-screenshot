@@ -243,4 +243,67 @@ final class AnnotateTextScaleTests: XCTestCase {
     XCTAssertTrue(state.annotations.isEmpty)
     XCTAssertTrue(state.selectedAnnotationIds.isEmpty)
   }
+
+  // ------------------------------------------------------------
+  // Round 3: 马赛克记忆、空白点击取消选中、检查器停靠边距、Tooltip 屏幕贴边
+  // ------------------------------------------------------------
+
+  func testMosaicBlurTypeDefaultsToPixelatedAndPersistsAcrossInstances() throws {
+    let suite = "RockshotTests.Mosaic.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let first = AnnotateState(defaults: defaults)
+    Self.retainedAnnotateStates.append(first)
+    XCTAssertEqual(first.blurType, .pixelated)
+
+    first.setActiveBlurType(.gaussian)
+    XCTAssertEqual(first.blurType, .gaussian)
+
+    let second = AnnotateState(defaults: defaults)
+    Self.retainedAnnotateStates.append(second)
+    XCTAssertEqual(second.blurType, .gaussian)
+  }
+
+  func testBlankClickOnlyDeselectsAllDrawableToolsWithoutSkippingCounter() throws {
+    for tool in AnnotationToolType.drawableTools {
+      XCTAssertTrue(DrawingCanvasNSView.blankClickOnlyDeselects(tool: tool), "\(tool)")
+    }
+    XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .selection))
+    XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .crop))
+    XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .cutOut))
+    XCTAssertFalse(DrawingCanvasNSView.blankClickOnlyDeselects(tool: .mockup))
+
+    let (state, _) = try makeIsolatedState()
+    state.selectedTool = .counter
+    XCTAssertEqual(state.nextCounterValue(), 1)
+    let firstCounter = AnnotationItem(
+      type: .counter(1),
+      bounds: CGRect(x: 20, y: 20, width: 24, height: 24),
+      properties: AnnotationProperties()
+    )
+    state.annotations = [firstCounter]
+    state.setSelectedAnnotationIds([firstCounter.id])
+    state.setSelectedAnnotationIds([])
+    XCTAssertEqual(state.nextCounterValue(), 2)
+  }
+
+  func testViewportLayoutReservesInspectorClearanceAndFlipsDirection() {
+    let topInsets = AnnotateCanvasViewportLayout.insets(for: .top)
+    XCTAssertGreaterThan(topInsets.top, topInsets.bottom)
+    XCTAssertGreaterThan(topInsets.verticalCenterShift, 0)
+
+    let bottomInsets = AnnotateCanvasViewportLayout.insets(for: .bottom)
+    XCTAssertGreaterThan(bottomInsets.bottom, bottomInsets.top)
+    XCTAssertEqual(bottomInsets.verticalCenterShift, -topInsets.verticalCenterShift, accuracy: 0.001)
+  }
+
+  func testTooltipFrameFlipsWithinVisibleScreen() {
+    let visible = CGRect(x: 0, y: 0, width: 800, height: 600)
+    let size = CGSize(width: 120, height: 30)
+    let nearBottomRight = TooltipController.frame(size: size, mouse: CGPoint(x: 780, y: 10), visible: visible)
+    XCTAssertTrue(visible.contains(nearBottomRight))
+    XCTAssertLessThan(nearBottomRight.maxX, 780)
+    XCTAssertGreaterThan(nearBottomRight.minY, 10)
+  }
 }

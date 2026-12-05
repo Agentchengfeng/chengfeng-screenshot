@@ -665,7 +665,7 @@ struct QuickAccessCardView: View {
       .onTapGesture {
         manager.togglePin(id: item.id, entranceFrom: cardAnchor.screenFrame)
       }
-      .help(item.isPinned ? L10n.PreferencesQuickAccess.unpinAction : L10n.PreferencesQuickAccess.pinToScreenAction)
+      .tip(item.isPinned ? L10n.PreferencesQuickAccess.unpinAction : L10n.PreferencesQuickAccess.pinToScreenAction)
   }
 
   private var hoverOverlay: some View {
@@ -695,7 +695,7 @@ struct QuickAccessCardView: View {
     QuickAccessTextButton(label: actionTitle(for: action)) {
       performAction(action)
     }
-      .help(actionHelpText(for: action))
+      .tip(actionHelpText(for: action))
       .background(optimizeAnchor(for: action))
       .disabled(!isActionEnabled(action))
   }

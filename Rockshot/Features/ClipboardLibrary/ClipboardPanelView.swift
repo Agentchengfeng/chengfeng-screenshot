@@ -138,7 +138,7 @@ struct ClipboardPanelView: View {
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .fixedSize()
-      .help(L10n.ClipboardLibrary.settings)
+      .tip(L10n.ClipboardLibrary.settings)
     }
     .padding(.horizontal, 12)
     .frame(height: 52)
@@ -158,7 +158,7 @@ struct ClipboardPanelView: View {
         )
     }
     .buttonStyle(ClipPressStyle())
-    .help(help)
+    .tip(help)
   }
 
   // ============================================================
@@ -388,7 +388,7 @@ struct ClipboardPanelView: View {
             .foregroundStyle(.tertiary)
         }
         .buttonStyle(.plain)
-        .help(L10n.ClipboardLibrary.clearFilters)
+        .tip(L10n.ClipboardLibrary.clearFilters)
       }
     }
     .padding(.horizontal, 10)
@@ -451,7 +451,7 @@ struct ClipboardPanelView: View {
     .menuStyle(.borderlessButton)
     .menuIndicator(.hidden)
     .fixedSize()
-    .help(L10n.ClipboardLibrary.filterSource)
+    .tip(L10n.ClipboardLibrary.filterSource)
   }
 
   private var selectedAppTitle: String {

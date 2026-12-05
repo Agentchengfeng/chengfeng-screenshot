@@ -96,7 +96,7 @@ struct AutomationSecretsSection: View {
           .menuStyle(.borderlessButton)
           .menuIndicator(.hidden)
           .fixedSize()
-          .help(L10n.Automations.moreActions)
+          .tip(L10n.Automations.moreActions)
           .accessibilityLabel(L10n.Automations.moreActions)
         }
       }

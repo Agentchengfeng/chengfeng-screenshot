@@ -514,7 +514,7 @@ struct RockshotMockSystemSettingsWindow: View {
       }
       .buttonStyle(.plain)
       .onHover { h in isOpenSettingsHovered = h }
-      .help("Open macOS System Settings → Keyboard → Keyboard Shortcuts → Screenshots")
+      .tip("Open macOS System Settings → Keyboard → Keyboard Shortcuts → Screenshots")
 
       Spacer()
 

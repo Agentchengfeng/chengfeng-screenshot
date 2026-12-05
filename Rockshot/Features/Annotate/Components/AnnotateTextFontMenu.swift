@@ -76,7 +76,7 @@ struct AnnotateTextFontMenu: View {
     .menuStyle(.borderlessButton)
     .menuIndicator(.hidden)
     .fixedSize()
-    .help(L10n.AnnotateUI.textFont)
+    .tip(L10n.AnnotateUI.textFont)
     .accessibilityLabel(L10n.AnnotateUI.textFont)
   }
 }

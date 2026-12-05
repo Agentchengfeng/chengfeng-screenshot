@@ -85,7 +85,7 @@ struct ShortcutRecorderView: View {
       .buttonStyle(ShortcutKeycapButtonStyle(isRecording: isRecording))
       .shortcutValidationHighlight(issue: validationIssue, onSwap: onSwap)
       .disabled(!isInteractionEnabled)
-      .help(isInteractionEnabled ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
+      .tip(isInteractionEnabled ? L10n.ShortcutRecorder.clickToRecord : L10n.ShortcutRecorder.turnOnToEdit)
 
       if showsOptionsMenu {
         ShortcutOptionsMenuButton(
@@ -226,7 +226,7 @@ struct ShortcutOptionsMenuButton: View {
     .menuIndicator(.hidden)
     .fixedSize()
     .disabled(isBusy)
-    .help(L10n.Common.options)
+    .tip(L10n.Common.options)
     .accessibilityLabel(L10n.Common.options)
   }
 }
@@ -308,7 +308,7 @@ private struct ShortcutValidationPopoverContent: View {
           .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
           .fixedSize()
           .keyboardShortcut(.defaultAction)
-        .help(L10n.ShortcutRecorder.swapHelp)
+        .tip(L10n.ShortcutRecorder.swapHelp)
       }
     }
     .padding(.horizontal, 10)

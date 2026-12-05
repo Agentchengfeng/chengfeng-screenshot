@@ -49,7 +49,7 @@ struct QuickAccessOptimizePresetsSection: View {
             Image(systemName: "pencil")
           }
           .buttonStyle(.borderless)
-          .help(L10n.Common.edit)
+          .tip(L10n.Common.edit)
 
           Button {
             store.deletePreset(id: preset.id)
@@ -57,7 +57,7 @@ struct QuickAccessOptimizePresetsSection: View {
             Image(systemName: "trash")
           }
           .buttonStyle(.borderless)
-          .help(L10n.Common.delete)
+          .tip(L10n.Common.delete)
         }
         .padding(.vertical, 2)
       }

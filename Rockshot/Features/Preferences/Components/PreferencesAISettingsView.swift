@@ -355,7 +355,7 @@ private struct AISettingsEndpointRow: View {
       }
       .disabled(isTesting)
     }
-    .help(model.baseURL)
+    .tip(model.baseURL)
     .onChange(of: model) { updated in
       capabilities = AgentEndpointCapabilityStore(defaults: .standard).capabilities(for: updated)
       errorMessage = nil
@@ -397,7 +397,7 @@ private struct AISettingsCapabilityBadge: View {
     .padding(.horizontal, 6)
     .frame(height: 18)
     .background(Capsule(style: .continuous).fill(tint.opacity(0.12)))
-    .help("\(title): \(stateText)")
+    .tip("\(title): \(stateText)")
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(title): \(stateText)")
   }
@@ -521,7 +521,7 @@ private struct AISettingsCLIRow: View {
             .foregroundStyle(isCustomPathInvalid ? Color.red : Color.secondary)
             .lineLimit(1)
             .truncationMode(.middle)
-            .help(customPath.isEmpty ? (path ?? "") : customPath)
+            .tip(customPath.isEmpty ? (path ?? "") : customPath)
           if !customPath.isEmpty {
             Button {
               customPath = ""
@@ -531,7 +531,7 @@ private struct AISettingsCLIRow: View {
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
-            .help(L10n.AnnotateAI.settingsCLIPathPlaceholder)
+            .tip(L10n.AnnotateAI.settingsCLIPathPlaceholder)
           }
           Button(L10n.AnnotateAI.settingsChoose, action: choosePath)
         }
@@ -570,7 +570,7 @@ private struct AISettingsCLIRow: View {
           AISettingsStatusDot(isOn: path != nil)
         }
       }
-      .help(path ?? "")
+      .tip(path ?? "")
       .contentShape(Rectangle())
       .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
     }

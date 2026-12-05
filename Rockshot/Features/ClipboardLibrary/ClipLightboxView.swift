@@ -97,7 +97,7 @@ struct ClipLightboxView: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(ClipPressStyle())
-    .help(help)
+    .tip(help)
     .accessibilityLabel(help)
   }
 

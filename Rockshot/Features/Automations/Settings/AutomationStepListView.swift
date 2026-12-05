@@ -54,7 +54,7 @@ struct AutomationStepListView: View {
       } label: {
         Image(systemName: "arrow.triangle.branch")
       }
-      .help(L10n.Automations.routeByApp)
+      .tip(L10n.Automations.routeByApp)
       .accessibilityLabel(L10n.Automations.routeByApp)
       .disabled(automation.steps.count + 3 > Automation.maxSteps)
       .sheet(isPresented: $isRouteByAppPresented) {
@@ -67,18 +67,18 @@ struct AutomationStepListView: View {
       Button(action: deleteSelected) {
         Image(systemName: "minus")
       }
-      .help(L10n.Common.delete)
+      .tip(L10n.Common.delete)
       .accessibilityLabel(L10n.Common.delete)
       .disabled(selectedIndex == nil)
       Spacer()
       Button { move(by: -1) } label: { Image(systemName: "chevron.up") }
         .keyboardShortcut(.upArrow, modifiers: .command)
-        .help(L10n.Automations.moveUp)
+        .tip(L10n.Automations.moveUp)
         .accessibilityLabel(L10n.Automations.moveUp)
         .disabled(selectedIndex.map { $0 == 0 } ?? true)
       Button { move(by: 1) } label: { Image(systemName: "chevron.down") }
         .keyboardShortcut(.downArrow, modifiers: .command)
-        .help(L10n.Automations.moveDown)
+        .tip(L10n.Automations.moveDown)
         .accessibilityLabel(L10n.Automations.moveDown)
         .disabled(selectedIndex.map { $0 >= automation.steps.count - 1 } ?? true)
     }
@@ -235,7 +235,7 @@ private struct AutomationStepRow: View {
         if let issue {
           Image(systemName: issue.blocksRun ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
             .foregroundStyle(issue.blocksRun ? .red : .orange)
-            .help(issue.message)
+            .tip(issue.message)
             .accessibilityLabel(issue.message)
         }
         Toggle("", isOn: $step.isEnabled)
@@ -273,7 +273,7 @@ private struct AutomationAddStepMenu: View {
     }
     .menuIndicator(.hidden)
     .fixedSize()
-    .help(L10n.Automations.addStep)
+    .tip(L10n.Automations.addStep)
     .accessibilityLabel(L10n.Automations.addStep)
   }
 }

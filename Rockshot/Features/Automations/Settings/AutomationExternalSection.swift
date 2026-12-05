@@ -83,7 +83,7 @@ struct AutomationExternalSection: View {
         Image(systemName: "doc.on.doc")
       }
       .buttonStyle(.borderless)
-      .help(L10n.Automations.copyToClipboard)
+      .tip(L10n.Automations.copyToClipboard)
       .accessibilityLabel(L10n.Automations.copyToClipboard)
     }
   }
