@@ -21171,6 +21171,210 @@
           }
         }
       }
+    },
+    "video-editor.output-format": {
+      "comment": "Label for export output format row in the video editor settings drawer",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出格式"
+          }
+        }
+      }
+    },
+    "video-editor.format-original-video": {
+      "comment": "Option label for exporting in video format",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原视频"
+          }
+        }
+      }
+    },
+    "video-editor.format-convert-to-gif": {
+      "comment": "Option label for converting a video to GIF",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转为 GIF"
+          }
+        }
+      }
+    },
+    "video-editor.export-as-gif": {
+      "comment": "Primary button title when converting a video to GIF in the editor",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export GIF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转为 GIF"
+          }
+        }
+      }
+    },
+    "video-editor.gif-compression": {
+      "comment": "Tab label for GIF compression presets in the video editor bottom bar",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "压缩"
+          }
+        }
+      }
+    },
+    "video-editor.gif-compression-lossless": {
+      "comment": "Option label for keeping original GIF quality with lossless optimization",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lossless"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原样无损"
+          }
+        }
+      }
+    },
+    "video-editor.gif-compression-lossless-summary": {
+      "comment": "Description for lossless GIF export option",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep original frames with lossless -O3 optimization"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留原始画质并执行无损 -O3 体积优化"
+          }
+        }
+      }
+    },
+    "video-editor.file-size-badge-tooltip-changed": {
+      "comment": "Tooltip for bottom-bar file size summary badge when changes alter estimated size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current size: %@ · Estimated output: %@ (click to adjust quality or format)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前文件大小：%@ · 预估导出：%@（点击调整画质或导出格式）"
+          }
+        }
+      }
+    },
+    "video-editor.file-size-badge-tooltip": {
+      "comment": "Tooltip for bottom-bar file size summary badge",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current size: %@ (click to adjust quality, dimensions, or convert to GIF)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前文件大小：%@（点击可调节画质、尺寸或转为 GIF）"
+          }
+        }
+      }
+    },
+    "video-editor.save-edited-gif-title": {
+      "comment": "Alert title when saving an edited or compressed GIF",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Edited GIF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存编辑后的 GIF"
+          }
+        }
+      }
+    },
+    "video-editor.save-edited-gif-message": {
+      "comment": "Alert message when saving an edited or compressed GIF",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes to \"%@\"? (%@ → %@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要保存对“%@”的修改吗？（%@ → %@）"
+          }
+        }
+      }
+    },
+    "video-editor.no-gif-changes-to-save": {
+      "comment": "Alert message shown when saving an unmodified GIF",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No timeline edits, dimension changes, or compression changes to save."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有时间轴剪辑、尺寸或压缩改动可保存。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -8759,6 +8759,78 @@ nonisolated enum L10n {
       defaultValue: "Aspect Ratio",
       comment: "Field label for aspect ratio in the video editor metadata sidebar"
     )
+    static let outputFormat = string(
+      "video-editor.output-format",
+      defaultValue: "Format",
+      comment: "Label for export output format row in the video editor settings drawer"
+    )
+    static let formatOriginalVideo = string(
+      "video-editor.format-original-video",
+      defaultValue: "Video",
+      comment: "Option label for exporting in video format"
+    )
+    static let formatConvertToGIF = string(
+      "video-editor.format-convert-to-gif",
+      defaultValue: "GIF",
+      comment: "Option label for converting a video to GIF"
+    )
+    static let exportAsGIF = string(
+      "video-editor.export-as-gif",
+      defaultValue: "Export GIF",
+      comment: "Primary button title when converting a video to GIF in the editor"
+    )
+    static let gifCompression = string(
+      "video-editor.gif-compression",
+      defaultValue: "Compress",
+      comment: "Tab label for GIF compression presets in the video editor bottom bar"
+    )
+    static let gifCompressionLossless = string(
+      "video-editor.gif-compression-lossless",
+      defaultValue: "Lossless",
+      comment: "Option label for keeping original GIF quality with lossless optimization"
+    )
+    static let gifCompressionLosslessSummary = string(
+      "video-editor.gif-compression-lossless-summary",
+      defaultValue: "Keep original frames with lossless -O3 optimization",
+      comment: "Description for lossless GIF export option"
+    )
+    static func fileSizeBadgeTooltip(current: String, estimated: String, hasChanges: Bool) -> String {
+      if hasChanges {
+        return format(
+          "video-editor.file-size-badge-tooltip-changed",
+          defaultValue: "Current size: %@ · Estimated output: %@ (click to adjust quality or format)",
+          comment: "Tooltip for bottom-bar file size summary badge when changes alter estimated size",
+          current,
+          estimated
+        )
+      }
+      return format(
+        "video-editor.file-size-badge-tooltip",
+        defaultValue: "Current size: %@ (click to adjust quality, dimensions, or convert to GIF)",
+        comment: "Tooltip for bottom-bar file size summary badge",
+        current
+      )
+    }
+    static let saveEditedGIFTitle = string(
+      "video-editor.save-edited-gif-title",
+      defaultValue: "Save Edited GIF",
+      comment: "Alert title when saving an edited or compressed GIF"
+    )
+    static func saveEditedGIFMessage(_ filename: String, _ current: String, _ estimated: String) -> String {
+      format(
+        "video-editor.save-edited-gif-message",
+        defaultValue: "Save changes to \"%@\"? (%@ → %@)",
+        comment: "Alert message when saving an edited or compressed GIF",
+        filename,
+        current,
+        estimated
+      )
+    }
+    static let noGIFChangesToSave = string(
+      "video-editor.no-gif-changes-to-save",
+      defaultValue: "No timeline edits, dimension changes, or compression changes to save.",
+      comment: "Alert message shown when saving an unmodified GIF"
+    )
   }
 
   enum ScrollingCapture {

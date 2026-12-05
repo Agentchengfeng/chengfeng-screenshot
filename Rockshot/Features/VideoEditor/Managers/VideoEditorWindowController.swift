@@ -286,6 +286,12 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   private func showSaveConfirmation() {
     guard let window, let state else { return }
 
+    // Video -> GIF conversion always opens a GIF export save panel.
+    if !state.isGIF, state.exportSettings.outputFormat == .gif {
+      performVideoConvertToGIF()
+      return
+    }
+
     // A temporary capture stays under Quick Access ownership. Save commits
     // the edit to that same file; Quick Access Save handles promotion later.
     if saveTarget == .quickAccessTemp {
@@ -297,7 +303,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       return
     }
 
-    // GIF mode: resize export
+    // GIF mode: resize, timeline edits, or compression preset
     if state.isGIF {
       showGIFSaveConfirmation()
       return
@@ -336,11 +342,12 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     let targetSize = state.exportSettings.exportSize(from: state.naturalSize)
     let isResizing = Int(targetSize.width) != Int(state.naturalSize.width)
       || Int(targetSize.height) != Int(state.naturalSize.height)
+    let hasGIFChanges = isResizing || state.hasGIFClipOrCompressionChanges
 
-    guard isResizing else {
+    guard hasGIFChanges else {
       let alert = NSAlert()
       alert.messageText = L10n.VideoEditor.noChangesTitle
-      alert.informativeText = L10n.VideoEditor.gifDimensionsNotChanged
+      alert.informativeText = L10n.VideoEditor.noGIFChangesToSave
       alert.alertStyle = .informational
       alert.addButton(withTitle: L10n.Common.ok)
       alert.beginSheetModal(for: window)
@@ -348,21 +355,30 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // Temporary GIF captures follow the same Quick Access session contract as
-    // videos: resize into staging, then replace the current temp file.
+    // videos: resize/edit/compress into staging, then replace the current temp file.
     if saveTarget == .quickAccessTemp {
       performGIFReplaceOriginal()
       return
     }
 
     let alert = NSAlert()
-    alert.messageText = L10n.VideoEditor.saveResizedGIFTitle
-    alert.informativeText = L10n.VideoEditor.resizeGifMessage(
-      state.filename,
-      Int(state.naturalSize.width),
-      Int(state.naturalSize.height),
-      Int(targetSize.width),
-      Int(targetSize.height)
-    )
+    if isResizing && !state.hasGIFClipOrCompressionChanges {
+      alert.messageText = L10n.VideoEditor.saveResizedGIFTitle
+      alert.informativeText = L10n.VideoEditor.resizeGifMessage(
+        state.filename,
+        Int(state.naturalSize.width),
+        Int(state.naturalSize.height),
+        Int(targetSize.width),
+        Int(targetSize.height)
+      )
+    } else {
+      alert.messageText = L10n.VideoEditor.saveEditedGIFTitle
+      alert.informativeText = L10n.VideoEditor.saveEditedGIFMessage(
+        state.filename,
+        state.fileSizeString,
+        state.formattedEstimatedFileSize
+      )
+    }
     alert.alertStyle = .informational
 
     alert.addButton(withTitle: L10n.VideoEditor.replaceOriginal)
@@ -408,6 +424,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
           sourceURL: state.editingSourceURL,
           clips: state.clips,
           targetSize: targetSize,
+          qualityPreset: state.exportSettings.gifQualityPreset,
           outputURL: tempURL
         ) { progress in
           Task { @MainActor in
@@ -442,6 +459,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
           return
         }
         state.markAsSaved()
+        state.refreshSourceFileSize()
         state.isExporting = false
         if let quickAccessItemID {
           await QuickAccessManager.shared.refreshItemThumbnail(id: quickAccessItemID)
@@ -498,6 +516,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
           sourceURL: state.editingSourceURL,
           clips: state.clips,
           targetSize: targetSize,
+          qualityPreset: state.exportSettings.gifQualityPreset,
           outputURL: outputURL
         ) { progress in
           Task { @MainActor in
@@ -511,6 +530,85 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         NSWorkspace.shared.activateFileViewerSelecting([outputURL])
       } catch {
         DiagnosticLogger.shared.logError(.export, error, "GIF save as copy failed")
+        state.isExporting = false
+        showExportError(error)
+      }
+    }
+  }
+
+  private func performVideoConvertToGIF() {
+    guard let state, let window else { return }
+
+    let savePanel = NSSavePanel()
+    savePanel.title = L10n.VideoEditor.exportAsGIF
+    savePanel.message = L10n.VideoEditor.chooseWhereToSaveFile
+    savePanel.nameFieldLabel = L10n.VideoEditor.fileNameLabel
+    let baseName = state.sourceURL.deletingPathExtension().lastPathComponent
+    savePanel.nameFieldStringValue = "\(baseName).gif"
+    savePanel.allowedContentTypes = [.gif]
+    savePanel.canCreateDirectories = true
+
+    savePanel.beginSheetModal(for: window) { [weak self] response in
+      guard response == .OK, let outputURL = savePanel.url else { return }
+      self?.exportVideoToGIF(outputURL: outputURL)
+    }
+  }
+
+  private func exportVideoToGIF(outputURL: URL) {
+    guard let state else { return }
+
+    let preset = state.exportSettings.effectiveConversionGIFPreset
+    let progressOperation: VideoEditorProgressOperation = .exportGIF
+    state.progressOperation = progressOperation
+    state.isExporting = true
+    state.exportProgress = 0
+    state.exportStatusMessage = L10n.VideoEditor.processingVideo
+
+    let workDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rockshot-v2gif-\(UUID().uuidString)", isDirectory: true)
+    let intermediateMov = workDir.appendingPathComponent("edited.mov")
+
+    Task {
+      defer { try? FileManager.default.removeItem(at: workDir) }
+      do {
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        try await VideoEditorExporter.exportTrimmed(state: state, to: intermediateMov) { progress in
+          Task { @MainActor in
+            state.exportProgress = progress * 0.55
+            state.exportStatusMessage = L10n.VideoEditor.processingVideo
+          }
+        }
+
+        let generatedGIF = try await GIFConverter.convert(
+          videoURL: intermediateMov,
+          options: GIFConverter.Options.preset(preset)
+        ) { progress in
+          Task { @MainActor in
+            state.exportProgress = Float(0.55 + progress * 0.45)
+            state.exportStatusMessage = progress < 0.9 ? L10n.VideoEditor.encodingFrames : L10n.VideoEditor.finalizing
+          }
+        }
+
+        let outputDirAccess = SandboxFileAccessManager.shared.beginAccessingURL(outputURL.deletingLastPathComponent())
+        defer { outputDirAccess.stop() }
+        let scopedOutputURL = outputDirAccess.url.appendingPathComponent(outputURL.lastPathComponent)
+        try? FileManager.default.removeItem(at: scopedOutputURL)
+        do {
+          try FileManager.default.moveItem(at: generatedGIF, to: scopedOutputURL)
+        } catch {
+          try FileManager.default.copyItem(at: generatedGIF, to: scopedOutputURL)
+          try? FileManager.default.removeItem(at: generatedGIF)
+        }
+
+        state.isExporting = false
+        state.cloudURL = nil
+        state.cloudKey = nil
+        state.markAsSaved()
+
+        NSWorkspace.shared.activateFileViewerSelecting([scopedOutputURL])
+        self.offerPostExportUpload(for: scopedOutputURL) {}
+      } catch {
+        DiagnosticLogger.shared.logError(.export, error, "Video to GIF conversion failed")
         state.isExporting = false
         showExportError(error)
       }
@@ -548,6 +646,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
           return
         }
         state.markAsSaved()
+        state.refreshSourceFileSize()
         state.isExporting = false
         if let quickAccessItemID {
           await QuickAccessManager.shared.refreshItemThumbnail(id: quickAccessItemID)

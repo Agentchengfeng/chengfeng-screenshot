@@ -165,6 +165,45 @@ final class GIFResizerTests: XCTestCase {
     XCTAssertEqual(edited.totalDuration, 1.5, accuracy: 0.15)
   }
 
+  func testGIFFrameTimeline_compressionPresetScalesAndTracksStateChanges() async throws {
+    let delays = Array(repeating: 0.1, count: 10)
+    let sourceURL = try makeGIF(size: CGSize(width: 800, height: 400), delays: delays, loopCount: 0)
+    let state = VideoEditorState(url: sourceURL)
+    await state.loadMetadata()
+    state.recalculateEstimatedFileSize(immediate: true)
+    try await Task.sleep(nanoseconds: 150_000_000)
+
+    XCTAssertFalse(state.hasUnsavedChanges)
+    XCTAssertFalse(state.hasSizeImpactingChanges)
+    let baselineEstimate = state.estimatedFileSize
+    XCTAssertGreaterThan(baselineEstimate, 0)
+    XCTAssertGreaterThan(state.sourceFileSize, 0)
+
+    var settings = state.exportSettings
+    settings.gifQualityPreset = .compact
+    state.updateExportSettings(settings)
+    state.recalculateEstimatedFileSize(immediate: true)
+    try await Task.sleep(nanoseconds: 150_000_000)
+
+    XCTAssertTrue(state.hasUnsavedChanges)
+    XCTAssertTrue(state.hasSizeImpactingChanges)
+    XCTAssertTrue(state.hasGIFClipOrCompressionChanges)
+    XCTAssertLessThan(state.estimatedFileSize, baselineEstimate)
+
+    let outURL = directory.appendingPathComponent("compressed.gif")
+    try await GIFFrameTimeline.exportEditedGIF(
+      sourceURL: sourceURL,
+      clips: state.clips,
+      targetSize: state.exportSettings.exportSize(from: state.naturalSize),
+      qualityPreset: state.exportSettings.gifQualityPreset,
+      outputURL: outURL
+    ) { _ in }
+
+    let edited = try XCTUnwrap(GIFFrameTimeline.load(url: outURL))
+    XCTAssertLessThanOrEqual(edited.naturalSize.width, GIFQualityPreset.compact.maxWidth)
+    XCTAssertEqual(edited.totalDuration, 1.0, accuracy: 0.15)
+  }
+
   // MARK: - Helpers
 
   private func makeGIF(size: CGSize, delays: [Double], loopCount: Int) throws -> URL {

@@ -374,6 +374,7 @@ final class VideoEditorState: ObservableObject {
       sourceSizeTask?.cancel()
       sourceSizeTask = nil
       cachedSourceFileSize = nil
+      sourceFileSize = 0
       recalculateEstimatedFileSize()
     }
   }
@@ -822,6 +823,7 @@ final class VideoEditorState: ObservableObject {
   // MARK: - Export Settings
 
   @Published var exportSettings: ExportSettings = .init()
+  @Published private(set) var sourceFileSize: Int64 = 0
   @Published private(set) var estimatedFileSize: Int64 = 0
 
   // MARK: - Unsaved Changes
@@ -978,6 +980,9 @@ final class VideoEditorState: ObservableObject {
   }
 
   var fileSizeString: String {
+    if sourceFileSize > 0 {
+      return VideoEditorFileSizeEstimator.formatBytes(sourceFileSize)
+    }
     let size: Int64? = SandboxFileAccessManager.shared.withScopedAccess(to: sourceURL) {
       guard let attrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path),
             let size = attrs[.size] as? Int64
@@ -985,7 +990,35 @@ final class VideoEditorState: ObservableObject {
       return size
     }
     guard let size else { return "—" }
-    return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+    return VideoEditorFileSizeEstimator.formatBytes(size)
+  }
+
+  var formattedEstimatedFileSize: String {
+    guard estimatedFileSize > 0 else { return "—" }
+    return "~" + VideoEditorFileSizeEstimator.formatBytes(estimatedFileSize)
+  }
+
+  var fileSizeDeltaPercent: Int? {
+    VideoEditorFileSizeEstimator.deltaPercent(current: sourceFileSize, estimated: estimatedFileSize)
+  }
+
+  var hasSizeImpactingChanges: Bool {
+    if isGIF {
+      return exportSettings.dimensionPreset != .original
+        || clips != initialClips
+        || exportSettings.gifQualityPreset != nil
+    }
+    return exportSettings.outputFormat == .gif
+      || exportSettings.quality != .high
+      || exportSettings.dimensionPreset != .original
+      || exportSettings.audioMode == .mute
+      || backgroundStyle != .none
+      || clips != initialClips
+      || !speedSegments.isEmpty
+  }
+
+  var hasGIFClipOrCompressionChanges: Bool {
+    isGIF && (clips != initialClips || exportSettings.gifQualityPreset != nil)
   }
 
   var fileCreationDate: Date? {
@@ -1157,11 +1190,12 @@ final class VideoEditorState: ObservableObject {
 
         if !restoreSessionIfNeeded(primaryDuration: timeline.totalDuration) {
           let seed = TimelineClip(source: .primary, sourceDuration: timeline.totalDuration)
+          initialClips = [seed]
           clips = [seed]
-          initialClips = clips
           selectedClipId = seed.id
           activeClipId = seed.id
           activeItemSource = .primary
+          updateHasUnsavedChanges()
         }
         updateGIFFrame(atTimelineTime: 0)
         recalculateEstimatedFileSize()
@@ -3778,6 +3812,15 @@ final class VideoEditorState: ObservableObject {
     if backgroundAspectRatio != settings.aspectRatio { backgroundAspectRatio = settings.aspectRatio }
   }
 
+  /// Refresh cached source file size from disk (called after replacing original file).
+  func refreshSourceFileSize() {
+    sourceSizeTask?.cancel()
+    sourceSizeTask = nil
+    cachedSourceFileSize = nil
+    sourceFileSize = 0
+    recalculateEstimatedFileSize(immediate: true)
+  }
+
   /// Recalculate estimated file size based on current settings
   func recalculateEstimatedFileSize(immediate: Bool = false) {
     guard !isPerformanceWorkClosed else { return }
@@ -3802,6 +3845,7 @@ final class VideoEditorState: ObservableObject {
         let size = await sourceSizeTask?.value
         guard !Task.isCancelled, estimateRevision == revision, sourceURL == sourceSnapshot else { return }
         cachedSourceFileSize = size
+        if sourceFileSize != (size ?? 0) { sourceFileSize = size ?? 0 }
         if size == nil { sourceSizeTask = nil }
       }
       guard !Task.isCancelled, estimateRevision == revision else { return }
@@ -3814,56 +3858,22 @@ final class VideoEditorState: ObservableObject {
   private func calculateEstimatedFileSize(sourceSize: Int64) -> Int64 {
     let interval = PerfSignpost.VideoEditor.beginInterval("Estimate")
     defer { PerfSignpost.VideoEditor.endInterval(interval) }
-    guard sourceSize > 0 else { return 0 }
-
-    // GIF mode: estimate based on pixel ratio and edited clip duration ratio
-    if isGIF {
-      let exportSize = exportSettings.exportSize(from: naturalSize)
-      let originalPixels = naturalSize.width * naturalSize.height
-      let newPixels = exportSize.width * exportSize.height
-      let pixelRatio = originalPixels > 0 ? newPixels / originalPixels : 1.0
-      let durationRatio = gifDuration > 0 && !clips.isEmpty ? min(1.0, sequenceDuration / gifDuration) : 1.0
-      let estimated = Double(sourceSize) * pixelRatio * durationRatio
-      return Int64(max(estimated, 1024))
-    }
-
-    let sourceDuration = CMTimeGetSeconds(duration)
-    guard sourceDuration > 0 else { return 0 }
-
-    // Whole sequence after trim, deletions, and speed scaling.
-    let outputSeconds = sequenceMap.outputDuration
-    let trimRatio = outputSeconds / sourceDuration
-
-    // Calculate dimension ratio (including background padding)
-    let exportSize = exportSettings.exportSize(from: naturalSize)
-    let originalPixels = naturalSize.width * naturalSize.height
-
-    // Include background padding in canvas size calculation
-    let canvasWidth: CGFloat
-    let canvasHeight: CGFloat
-    if backgroundStyle != .none, backgroundPadding > 0 {
-      canvasWidth = exportSize.width + (backgroundPadding * 2)
-      canvasHeight = exportSize.height + (backgroundPadding * 2)
-    } else {
-      canvasWidth = exportSize.width
-      canvasHeight = exportSize.height
-    }
-    let canvasPixels = canvasWidth * canvasHeight
-    let dimensionRatio = originalPixels > 0 ? canvasPixels / originalPixels : 1.0
-
-    // Apply quality multiplier
-    let qualityMultiplier = Double(exportSettings.quality.bitrateMultiplier)
-
-    // Audio adjustment (rough estimate: audio is ~10% of file)
-    let audioMultiplier = switch exportSettings.audioMode {
-    case .mute: 0.9 // Remove audio portion
-    case .keep, .custom: 1.0
-    }
-
-    // Primary estimate
-    let estimated = Double(sourceSize) * trimRatio * dimensionRatio * qualityMultiplier * audioMultiplier
-
-    return Int64(max(estimated, 1024)) // Minimum 1KB
+    let sourceSeconds = isGIF ? gifDuration : CMTimeGetSeconds(duration)
+    let outputSeconds = isGIF
+      ? (clips.isEmpty ? gifDuration : sequenceDuration)
+      : sequenceMap.outputDuration
+    return VideoEditorFileSizeEstimator.estimateBytes(
+      VideoEditorFileSizeEstimator.Input(
+        isGIF: isGIF,
+        sourceFileSize: sourceSize,
+        naturalSize: naturalSize,
+        sourceDuration: sourceSeconds,
+        outputDuration: outputSeconds,
+        exportSettings: exportSettings,
+        hasBackground: backgroundStyle != .none,
+        backgroundPadding: backgroundPadding
+      )
+    )
   }
 
   // MARK: - Private Methods
@@ -4165,12 +4175,13 @@ final class VideoEditorState: ObservableObject {
   }
 
   func updateHasUnsavedChanges(currentZoomSegments: [ZoomSegment]? = nil) {
-    // GIF mode: track dimension changes and timeline clip edits (trim / split / delete)
+    // GIF mode: track dimension changes, compression preset, and timeline clip edits (trim / split / delete)
     if isGIF {
       let dimensionChanged = exportSettings.dimensionPreset != initialExportSettings.dimensionPreset
         || exportSettings.customWidth != initialExportSettings.customWidth
         || exportSettings.customHeight != initialExportSettings.customHeight
-      let changed = dimensionChanged || clips != initialClips
+      let compressionChanged = exportSettings.gifQualityPreset != initialExportSettings.gifQualityPreset
+      let changed = dimensionChanged || compressionChanged || clips != initialClips
       if hasUnsavedChanges != changed { hasUnsavedChanges = changed }
       return
     }

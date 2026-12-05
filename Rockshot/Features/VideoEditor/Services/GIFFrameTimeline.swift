@@ -186,12 +186,13 @@ nonisolated final class GIFFrameTimeline: @unchecked Sendable {
     return plan
   }
 
-  /// Exports a GIF reflecting clip trims/splits/deletions and target dimensions, then applies lossless `-O3` if `gifsicle` is present.
+  /// Exports a GIF reflecting clip trims/splits/deletions, target dimensions, and optional compression preset.
   @MainActor
   static func exportEditedGIF(
     sourceURL: URL,
     clips: [TimelineClip],
     targetSize: CGSize,
+    qualityPreset: GIFQualityPreset? = nil,
     outputURL: URL,
     onProgress: @escaping @Sendable (Double) -> Void
   ) async throws {
@@ -211,7 +212,8 @@ nonisolated final class GIFFrameTimeline: @unchecked Sendable {
       let effectiveClips = clips.isEmpty
         ? [TimelineClip(source: .primary, sourceDuration: timeline.totalDuration)]
         : clips
-      let plan = exportPlan(slices: timeline.slices, clips: effectiveClips)
+      let rawPlan = exportPlan(slices: timeline.slices, clips: effectiveClips)
+      let plan = decimatePlan(rawPlan, maxFrames: qualityPreset?.maxFrames)
       guard !plan.isEmpty else {
         throw GIFResizeError.noFrames
       }
@@ -243,8 +245,18 @@ nonisolated final class GIFFrameTimeline: @unchecked Sendable {
       ]
       CGImageDestinationSetProperties(destination, destGIFProps as CFDictionary)
 
-      let targetWidth = max(2, Int(targetSize.width.rounded()))
-      let targetHeight = max(2, Int(targetSize.height.rounded()))
+      let clampedSize: CGSize
+      if let preset = qualityPreset, targetSize.width > preset.maxWidth, targetSize.width > 0 {
+        let ratio = preset.maxWidth / targetSize.width
+        clampedSize = VideoEditorExportLayout.evenSize(
+          CGSize(width: preset.maxWidth, height: targetSize.height * ratio)
+        )
+      } else {
+        clampedSize = targetSize
+      }
+
+      let targetWidth = max(2, Int(clampedSize.width.rounded()))
+      let targetHeight = max(2, Int(clampedSize.height.rounded()))
       let needsResize = targetWidth != Int(timeline.naturalSize.width) || targetHeight != Int(timeline.naturalSize.height)
       let srgb = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
@@ -298,8 +310,8 @@ nonisolated final class GIFFrameTimeline: @unchecked Sendable {
       _ = GIFPostEncodeOptimizer.optimize(
         inputURL: rawOut,
         outputURL: optimizedURL,
-        targetMaxBytes: nil,
-        ladder: [GIFEncodeLadderStage(colors: 256, lossy: 0, scale: 1.0)],
+        targetMaxBytes: qualityPreset?.targetMaxBytes,
+        ladder: qualityPreset?.encodeLadder ?? [GIFEncodeLadderStage(colors: 256, lossy: 0, scale: 1.0)],
         loopCount: loopCount
       )
 
@@ -311,5 +323,30 @@ nonisolated final class GIFFrameTimeline: @unchecked Sendable {
       try FileManager.default.moveItem(at: optimizedURL, to: outputURL)
       onProgress(1.0)
     }.value
+  }
+
+  /// Uniformly decimates `plan` down to `maxFrames` while preserving total GIF playback duration.
+  private static func decimatePlan(_ plan: [ExportFramePlan], maxFrames: Int?) -> [ExportFramePlan] {
+    guard let maxFrames, maxFrames > 0, plan.count > maxFrames else {
+      return plan
+    }
+
+    var keepMask = Array(repeating: false, count: plan.count)
+    for slot in 0..<maxFrames {
+      let idx = min(plan.count - 1, slot * plan.count / maxFrames)
+      keepMask[idx] = true
+    }
+
+    var result: [ExportFramePlan] = []
+    result.reserveCapacity(maxFrames)
+    for (idx, item) in plan.enumerated() {
+      if keepMask[idx] || result.isEmpty {
+        result.append(item)
+      } else {
+        let last = result.removeLast()
+        result.append(ExportFramePlan(sourceIndex: last.sourceIndex, delay: last.delay + item.delay))
+      }
+    }
+    return result
   }
 }

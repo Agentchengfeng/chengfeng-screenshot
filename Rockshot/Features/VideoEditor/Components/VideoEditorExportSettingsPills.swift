@@ -13,6 +13,7 @@ import SwiftUI
 
 enum VideoEditorExportSettingsTab: Hashable {
   case quality
+  case gifCompression
   case dimensions
   case audio
   case gifInfo
@@ -20,6 +21,7 @@ enum VideoEditorExportSettingsTab: Hashable {
   var title: String {
     switch self {
     case .quality: L10n.Common.quality
+    case .gifCompression: L10n.VideoEditor.gifCompression
     case .dimensions: L10n.Common.dimensions
     case .audio: L10n.Common.audio
     case .gifInfo: L10n.VideoEditor.gifInfo
@@ -28,7 +30,8 @@ enum VideoEditorExportSettingsTab: Hashable {
 
   var icon: String {
     switch self {
-    case .quality: "sparkles.tv"
+    case .quality: "slider.horizontal.3"
+    case .gifCompression: "slider.horizontal.3"
     case .dimensions: "aspectratio"
     case .audio: "speaker.wave.2"
     case .gifInfo: "info.circle"
@@ -38,13 +41,18 @@ enum VideoEditorExportSettingsTab: Hashable {
   func summary(state: VideoEditorState) -> String {
     switch self {
     case .quality:
-      state.exportSettings.quality.localizedLabel
+      if state.exportSettings.outputFormat == .gif {
+        return "\(L10n.VideoEditor.formatConvertToGIF) · \(state.exportSettings.effectiveConversionGIFPreset.displayName)"
+      }
+      return state.exportSettings.quality.localizedLabel
+    case .gifCompression:
+      return state.exportSettings.gifQualityPreset?.displayName ?? L10n.VideoEditor.gifCompressionLossless
     case .dimensions:
-      dimensionsSummary(state: state)
+      return dimensionsSummary(state: state)
     case .audio:
-      audioSummary(state: state)
+      return audioSummary(state: state)
     case .gifInfo:
-      gifInfoSummary(state: state)
+      return gifInfoSummary(state: state)
     }
   }
 
@@ -54,17 +62,13 @@ enum VideoEditorExportSettingsTab: Hashable {
   var showsHeaderSummary: Bool {
     switch self {
     case .dimensions: false
-    case .quality, .audio, .gifInfo: true
+    case .quality, .gifCompression, .audio, .gifInfo: true
     }
   }
 
-  /// Whether this tab's drawer header shows the size readout next to the close control.
-  /// Audio and GIF Info have no size summary.
+  /// Every drawer tab exposes the live size readout next to the close control.
   var showsSizeSummary: Bool {
-    switch self {
-    case .quality, .dimensions: true
-    case .audio, .gifInfo: false
-    }
+    true
   }
 
   /// Sections shown in the drawer for this tab.
@@ -73,6 +77,8 @@ enum VideoEditorExportSettingsTab: Hashable {
     switch self {
     case .quality:
       QualitySection(state: state)
+    case .gifCompression:
+      GIFCompressionSection(state: state)
     case .dimensions:
       DimensionsEditor(state: state)
     case .audio:
@@ -136,7 +142,7 @@ func gifInfoSummary(state: VideoEditorState) -> String {
 /// The tabs each editor mode exposes.
 func videoEditorSettingsTabs(isGIF: Bool) -> [VideoEditorExportSettingsTab] {
   isGIF
-    ? [.dimensions, .gifInfo]
+    ? [.gifCompression, .dimensions, .gifInfo]
     : [.quality, .dimensions, .audio]
 }
 
@@ -150,10 +156,13 @@ struct VideoEditorExportSettingsBar: View {
   var body: some View {
     HStack(spacing: 8) {
       ForEach(videoEditorSettingsTabs(isGIF: state.isGIF), id: \.self) { tab in
+        let isAudioDisabledForGIFExport = tab == .audio && !state.isGIF && state.exportSettings.outputFormat == .gif
         VideoEditorSettingsPillButton(
           icon: tab.icon,
           title: tab.title,
-          isActive: expandedTab == tab
+          isActive: expandedTab == tab,
+          isDisabled: isAudioDisabledForGIFExport,
+          tooltipOverride: isAudioDisabledForGIFExport ? L10n.RecordingToolbar.gifNoAudioHint : nil
         ) {
           withAnimation(LiquidGlassTokens.settleSpring) {
             expandedTab = expandedTab == tab ? nil : tab
@@ -211,20 +220,20 @@ struct VideoEditorExportSettingsDrawer: View {
 
       Spacer(minLength: 12)
 
-      // Estimated size sits next to the close control — the readout the inline quality
-      // row and the old dimensions footer used to show, now in one place.
+      // Current size + estimated output size sit next to the close control across all tabs.
       if tab.showsSizeSummary {
         HStack(spacing: 10) {
-          if state.isGIF {
-            sizeValue(label: L10n.Common.currentSize, value: state.fileSizeString, color: .primary)
-          }
-          if !state.isGIF || showsEstimatedSize {
-            sizeValue(
-              label: L10n.Common.estimatedSize,
-              value: estimatedFileSizeText(state: state),
-              color: state.isGIF ? .green : .primary
-            )
-          }
+          sizeValue(label: L10n.Common.currentSize, value: state.fileSizeString, color: .secondary)
+
+          Image(systemName: "arrow.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundColor(.secondary)
+
+          sizeValue(
+            label: L10n.Common.estimatedSize,
+            value: estimatedFileSizeText(state: state),
+            color: estimatedColor
+          )
         }
       }
 
@@ -240,15 +249,25 @@ struct VideoEditorExportSettingsDrawer: View {
     }
   }
 
-  private var showsEstimatedSize: Bool {
-    state.exportSettings.dimensionPreset != .original && state.estimatedFileSize > 0
+  private var estimatedColor: Color {
+    guard state.hasSizeImpactingChanges, let delta = state.fileSizeDeltaPercent else {
+      return .primary
+    }
+    if delta <= -2 { return .green }
+    if delta >= 2 { return .orange }
+    return .primary
   }
 }
 
 /// Format helper shared by the header size readout.
 private func estimatedFileSizeText(state: VideoEditorState) -> String {
   guard state.estimatedFileSize > 0 else { return "—" }
-  return "~" + ByteCountFormatter.string(fromByteCount: state.estimatedFileSize, countStyle: .file)
+  let base = "~" + ByteCountFormatter.string(fromByteCount: state.estimatedFileSize, countStyle: .file)
+  if state.hasSizeImpactingChanges, let delta = state.fileSizeDeltaPercent, abs(delta) >= 2 {
+    let badge = delta < 0 ? "−\(abs(delta))%" : "+\(delta)%"
+    return "\(base) (\(badge))"
+  }
+  return base
 }
 
 private func sizeValue(label: String, value: String, color: Color) -> some View {
@@ -330,18 +349,112 @@ private struct QualitySection: View {
   @ObservedObject var state: VideoEditorState
 
   var body: some View {
-    HStack(spacing: 6) {
-      ForEach(ExportQuality.allCases) { quality in
-        ExportOptionPill(
-          title: quality.localizedLabel,
-          icon: nil,
-          isSelected: state.exportSettings.quality == quality
-        ) {
-          var settings = state.exportSettings
-          settings.quality = quality
-          state.updateExportSettings(settings)
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Text(L10n.VideoEditor.outputFormat)
+          .font(.system(size: 11))
+          .foregroundColor(.secondary)
+          .frame(minWidth: 52, alignment: .leading)
+
+        HStack(spacing: 6) {
+          ForEach(ExportOutputFormat.allCases) { format in
+            ExportOptionPill(
+              title: format.localizedLabel,
+              icon: format == .gif ? "photo.stack" : "film",
+              isSelected: state.exportSettings.outputFormat == format
+            ) {
+              var settings = state.exportSettings
+              settings.outputFormat = format
+              state.updateExportSettings(settings)
+            }
+          }
         }
       }
+
+      HStack(spacing: 8) {
+        Text(L10n.Common.quality)
+          .font(.system(size: 11))
+          .foregroundColor(.secondary)
+          .frame(minWidth: 52, alignment: .leading)
+
+        if state.exportSettings.outputFormat == .gif {
+          HStack(spacing: 6) {
+            ForEach(GIFQualityPreset.allCases) { preset in
+              ExportOptionPill(
+                title: preset.displayName,
+                icon: nil,
+                isSelected: state.exportSettings.effectiveConversionGIFPreset == preset
+              ) {
+                var settings = state.exportSettings
+                settings.gifQualityPreset = preset
+                state.updateExportSettings(settings)
+              }
+            }
+          }
+        } else {
+          HStack(spacing: 6) {
+            ForEach(ExportQuality.allCases) { quality in
+              ExportOptionPill(
+                title: quality.localizedLabel,
+                icon: nil,
+                isSelected: state.exportSettings.quality == quality
+              ) {
+                var settings = state.exportSettings
+                settings.quality = quality
+                state.updateExportSettings(settings)
+              }
+            }
+          }
+        }
+      }
+
+      if state.exportSettings.outputFormat == .gif {
+        Text(state.exportSettings.effectiveConversionGIFPreset.specSummary)
+          .font(.system(size: 10))
+          .foregroundColor(.secondary)
+          .padding(.leading, 60)
+      }
+    }
+  }
+}
+
+// MARK: - GIF Compression Section
+
+private struct GIFCompressionSection: View {
+  @ObservedObject var state: VideoEditorState
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 6) {
+        ExportOptionPill(
+          title: L10n.VideoEditor.gifCompressionLossless,
+          icon: nil,
+          isSelected: state.exportSettings.gifQualityPreset == nil
+        ) {
+          var settings = state.exportSettings
+          settings.gifQualityPreset = nil
+          state.updateExportSettings(settings)
+        }
+
+        ForEach(GIFQualityPreset.allCases) { preset in
+          ExportOptionPill(
+            title: preset.displayName,
+            icon: nil,
+            isSelected: state.exportSettings.gifQualityPreset == preset
+          ) {
+            var settings = state.exportSettings
+            settings.gifQualityPreset = preset
+            state.updateExportSettings(settings)
+          }
+        }
+      }
+
+      Text(
+        state.exportSettings.gifQualityPreset?.specSummary
+          ?? L10n.VideoEditor.gifCompressionLosslessSummary
+      )
+      .font(.system(size: 10))
+      .foregroundColor(.secondary)
     }
   }
 }
@@ -351,26 +464,42 @@ private struct QualitySection: View {
 private struct GIFInfoSection: View {
   @ObservedObject var state: VideoEditorState
 
+  private var displayDuration: Double {
+    if state.gifDuration > 0, !state.clips.isEmpty {
+      return state.sequenceDuration
+    }
+    return state.gifDuration
+  }
+
+  private var displayFrameCount: Int {
+    guard state.gifDuration > 0, state.gifFrameCount > 0, !state.clips.isEmpty else {
+      return state.gifFrameCount
+    }
+    let ratio = min(1.0, max(0.0, state.sequenceDuration / state.gifDuration))
+    return max(1, Int((Double(state.gifFrameCount) * ratio).rounded()))
+  }
+
   var body: some View {
     HStack(spacing: 8) {
-      if state.naturalSize.width > 0 {
+      let targetSize = state.exportSettings.exportSize(from: state.naturalSize)
+      if targetSize.width > 0 {
         metadataBadge(
           systemName: "photo",
-          text: "\(Int(state.naturalSize.width)) × \(Int(state.naturalSize.height))"
+          text: "\(Int(targetSize.width)) × \(Int(targetSize.height))"
         )
       }
 
-      if state.gifFrameCount > 0 {
+      if displayFrameCount > 0 {
         metadataBadge(
           systemName: "square.stack.3d.down.right",
-          text: L10n.VideoEditor.framesCount(state.gifFrameCount)
+          text: L10n.VideoEditor.framesCount(displayFrameCount)
         )
       }
 
-      if state.gifDuration > 0 {
+      if displayDuration > 0 {
         metadataBadge(
           systemName: "clock",
-          text: String(format: "%.1fs", state.gifDuration)
+          text: String(format: "%.1fs", displayDuration)
         )
       }
     }

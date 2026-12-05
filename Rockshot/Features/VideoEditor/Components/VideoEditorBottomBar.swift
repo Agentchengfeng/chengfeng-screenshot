@@ -31,6 +31,17 @@ struct VideoEditorBottomBar: View {
     state.cloudURL != nil
   }
 
+  private var effectivePrimaryActionTitle: String {
+    if !state.isGIF, state.exportSettings.outputFormat == .gif {
+      return L10n.VideoEditor.exportAsGIF
+    }
+    return primaryActionTitle
+  }
+
+  private var targetFileSizeTab: VideoEditorExportSettingsTab {
+    state.isGIF ? .gifCompression : .quality
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       Divider()
@@ -64,10 +75,19 @@ struct VideoEditorBottomBar: View {
             .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
 
           // Export settings pills (Quality / Dimensions / Audio for video,
-          // Dimensions / GIF Info for GIF) — each toggles its drawer section.
+          // Compress / Dimensions / GIF Info for GIF) — each toggles its drawer section.
           VideoEditorExportSettingsBar(state: state, expandedTab: $expandedSettingsTab)
 
-          Spacer()
+          Spacer(minLength: 8)
+
+          VideoEditorFileSizeBadge(
+            state: state,
+            isActive: expandedSettingsTab == targetFileSizeTab
+          ) {
+            withAnimation(LiquidGlassTokens.settleSpring) {
+              expandedSettingsTab = expandedSettingsTab == targetFileSizeTab ? nil : targetFileSizeTab
+            }
+          }
 
           if shouldShowCloudButton {
             let tooltip = alreadyUploadedToCloud
@@ -88,7 +108,7 @@ struct VideoEditorBottomBar: View {
           }
 
           // Primary action button (right) - always enabled
-          Button(primaryActionTitle, action: onConvert)
+          Button(effectivePrimaryActionTitle, action: onConvert)
             .buttonStyle(.liquidGlass(emphasis: .primary, capsule: true))
             .keyboardShortcut("s", modifiers: [.command])
         }
@@ -126,6 +146,13 @@ struct VideoEditorBottomBar: View {
         showOverwriteConfirmation = true
       } else {
         handleCloudUpload()
+      }
+    }
+    .onChange(of: state.exportSettings.outputFormat) { format in
+      if format == .gif, expandedSettingsTab == .audio {
+        withAnimation(LiquidGlassTokens.settleSpring) {
+          expandedSettingsTab = nil
+        }
       }
     }
   }
@@ -220,6 +247,97 @@ struct VideoEditorBottomBar: View {
         )
       }
     }
+  }
+}
+
+// MARK: - File Size Summary Badge
+
+/// Always-visible compact file size readout showing current file size and live
+/// estimated output size when edits, compression, or Video→GIF conversion are active.
+private struct VideoEditorFileSizeBadge: View {
+  @ObservedObject var state: VideoEditorState
+  let isActive: Bool
+  let action: () -> Void
+
+  @State private var isHovered = false
+
+  private var showsEstimate: Bool {
+    state.hasSizeImpactingChanges && state.estimatedFileSize > 0
+  }
+
+  private var deltaText: String? {
+    guard showsEstimate, let delta = state.fileSizeDeltaPercent, abs(delta) >= 2 else {
+      return nil
+    }
+    return delta < 0 ? "−\(abs(delta))%" : "+\(delta)%"
+  }
+
+  private var deltaColor: Color {
+    guard let delta = state.fileSizeDeltaPercent else { return .secondary }
+    return delta <= 0 ? .green : .orange
+  }
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 5) {
+        if !state.isGIF, state.exportSettings.outputFormat == .gif {
+          Text("GIF")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(.accentColor)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Color.accentColor.opacity(0.14), in: Capsule(style: .continuous))
+        } else {
+          Image(systemName: "doc")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundColor(.secondary)
+        }
+
+        Text(state.fileSizeString)
+          .font(.system(size: 11, weight: .medium))
+          .foregroundColor(showsEstimate ? .secondary : .primary)
+
+        if showsEstimate {
+          Image(systemName: "arrow.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundColor(.secondary)
+
+          Text(state.formattedEstimatedFileSize)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(.primary)
+
+          if let deltaText {
+            Text(deltaText)
+              .font(.system(size: 10, weight: .semibold))
+              .foregroundColor(deltaColor)
+          }
+        }
+      }
+      .monospacedDigit()
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 6)
+      .liquidGlassChrome(
+        shape: Capsule(style: .continuous),
+        isVisible: isHovered || isActive,
+        isActive: isActive
+      )
+      .animation(LiquidGlassTokens.hoverSpring, value: isHovered)
+      .animation(LiquidGlassTokens.hoverSpring, value: isActive)
+      .contentShape(Capsule(style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering in
+      withAnimation(LiquidGlassTokens.hoverSpring) { isHovered = hovering }
+    }
+    .tip(
+      L10n.VideoEditor.fileSizeBadgeTooltip(
+        current: state.fileSizeString,
+        estimated: state.formattedEstimatedFileSize,
+        hasChanges: showsEstimate
+      )
+    )
   }
 }
 

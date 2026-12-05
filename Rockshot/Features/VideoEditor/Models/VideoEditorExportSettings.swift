@@ -93,6 +93,24 @@ nonisolated enum VideoEditorExportLayout {
   }
 }
 
+// MARK: - Export Output Format
+
+nonisolated enum ExportOutputFormat: String, CaseIterable, Identifiable, Codable, Sendable {
+  case video = "Video"
+  case gif = "GIF"
+
+  var id: String {
+    rawValue
+  }
+
+  var localizedLabel: String {
+    switch self {
+    case .video: L10n.VideoEditor.formatOriginalVideo
+    case .gif: L10n.VideoEditor.formatConvertToGIF
+    }
+  }
+}
+
 // MARK: - Export Quality
 
 nonisolated enum ExportQuality: String, CaseIterable, Identifiable, Codable {
@@ -383,6 +401,47 @@ nonisolated struct ExportSettings: Equatable, Codable {
   var audioVolume: Float = 1.0 // Mixed/fallback track, 0.0 to 2.0 (0% to 200%)
   var systemAudioVolume: Float = 1.0 // First Rockshot recording audio track
   var microphoneAudioVolume: Float = 1.0 // Second Rockshot recording audio track
+  var outputFormat: ExportOutputFormat = .video
+  var gifQualityPreset: GIFQualityPreset? = nil
+
+  var isConvertingToGIF: Bool {
+    outputFormat == .gif
+  }
+
+  var effectiveConversionGIFPreset: GIFQualityPreset {
+    gifQualityPreset ?? .balanced
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case quality
+    case dimensionPreset
+    case customWidth
+    case customHeight
+    case aspectRatioLocked
+    case audioMode
+    case audioVolume
+    case systemAudioVolume
+    case microphoneAudioVolume
+    case outputFormat
+    case gifQualityPreset
+  }
+
+  init() {}
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    quality = try container.decodeIfPresent(ExportQuality.self, forKey: .quality) ?? .high
+    dimensionPreset = try container.decodeIfPresent(ExportDimensionPreset.self, forKey: .dimensionPreset) ?? .original
+    customWidth = try container.decodeIfPresent(Int.self, forKey: .customWidth) ?? 1920
+    customHeight = try container.decodeIfPresent(Int.self, forKey: .customHeight) ?? 1080
+    aspectRatioLocked = try container.decodeIfPresent(Bool.self, forKey: .aspectRatioLocked) ?? true
+    audioMode = try container.decodeIfPresent(AudioExportMode.self, forKey: .audioMode) ?? .keep
+    audioVolume = try container.decodeIfPresent(Float.self, forKey: .audioVolume) ?? 1.0
+    systemAudioVolume = try container.decodeIfPresent(Float.self, forKey: .systemAudioVolume) ?? 1.0
+    microphoneAudioVolume = try container.decodeIfPresent(Float.self, forKey: .microphoneAudioVolume) ?? 1.0
+    outputFormat = try container.decodeIfPresent(ExportOutputFormat.self, forKey: .outputFormat) ?? .video
+    gifQualityPreset = try container.decodeIfPresent(GIFQualityPreset.self, forKey: .gifQualityPreset)
+  }
 
   /// Compute actual export dimensions for VIDEO CONTENT ONLY
   /// Note: Background padding is applied separately during rendering
