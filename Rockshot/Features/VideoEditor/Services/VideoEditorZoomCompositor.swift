@@ -2,8 +2,12 @@
 //  VideoEditorZoomCompositor.swift
 //  Rockshot
 //
-//  Applies zoom effects to video during export using AVVideoComposition
-//
+/**
+ * [INPUT]: 依赖 AVFoundation、CoreImage、CoreVideo、SwiftUI，以及 ZoomSegment、VideoEditorAutoFocusEngine、VideoEditorMotionBlurEngine 与 AnnotateBackdropRenderer。
+ * [OUTPUT]: 提供 ZoomCompositor、ZoomVideoCompositionInstruction 与 ZoomVideoCompositorClass（离线导出逐帧弹簧缩放、全采样快门动态模糊、圆角背景与 Studio 图层合成）。
+ * [POS]: VideoEditor/Services 的导出视频合成器，实现 AVVideoCompositing 协议。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AVFoundation
 import CoreImage
@@ -405,7 +409,8 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
       segments: instruction.zooms,
       autoFocusPaths: instruction.autoFocusPaths,
       transitionDuration: instruction.transitionDuration,
-      settings: instruction.motionBlur
+      settings: instruction.motionBlur,
+      budget: .export
     )
     let needsCanvasFit = abs(sourceSize.width - instruction.renderSize.width) > 0.5
       || abs(sourceSize.height - instruction.renderSize.height) > 0.5
@@ -769,42 +774,5 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     let offsetY = (scaled.extent.height - targetSize.height) / 2
     return scaled.cropped(to: CGRect(x: offsetX, y: offsetY, width: targetSize.width, height: targetSize.height))
       .transformed(by: CGAffineTransform(translationX: -offsetX, y: -offsetY))
-  }
-
-  private func applyZoom(
-    to sourceBuffer: CVPixelBuffer,
-    zoomLevel: CGFloat,
-    center: CGPoint,
-    renderSize _: CGSize
-  ) -> CVPixelBuffer? {
-    // Create CIImage from source buffer
-    let sourceImage = CIImage(cvPixelBuffer: sourceBuffer)
-    let sourceExtent = sourceImage.extent
-
-    // Calculate crop rect
-    let cropRect = ZoomCalculator.calculateCropRect(
-      center: center,
-      zoomLevel: zoomLevel,
-      frameSize: CGSize(width: sourceExtent.width, height: sourceExtent.height)
-    )
-
-    // Crop the image
-    let croppedImage = sourceImage.cropped(to: cropRect)
-
-    // Scale back to original size
-    let scaleX = sourceExtent.width / cropRect.width
-    let scaleY = sourceExtent.height / cropRect.height
-    let scaledImage = croppedImage
-      .transformed(by: CGAffineTransform(translationX: -cropRect.origin.x, y: -cropRect.origin.y))
-      .transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
-
-    // Create output buffer
-    guard let renderContext else { return nil }
-    guard let outputBuffer = renderContext.newPixelBuffer() else { return nil }
-
-    // Render to output buffer
-    ciContext.render(scaledImage, to: outputBuffer)
-
-    return outputBuffer
   }
 }
