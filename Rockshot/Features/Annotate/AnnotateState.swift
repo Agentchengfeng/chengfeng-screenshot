@@ -2654,7 +2654,7 @@ final class AnnotateState: ObservableObject {
       } catch {
         guard let self, self.finishOCRExtraction(operationID: operationID, imageID: imageID) else { return }
         DiagnosticLogger.shared.logError(.ocr, error, "Annotate OCR failed")
-        OCRResultNotifier.shared.report(.failed(errorDescription: error.localizedDescription))
+        OCRResultNotifier.shared.report(.failure(for: error))
       }
     }
   }
