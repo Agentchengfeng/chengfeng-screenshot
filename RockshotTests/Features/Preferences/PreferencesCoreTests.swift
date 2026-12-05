@@ -15,8 +15,8 @@ final class PreferencesCoreTests: XCTestCase {
   /// Swift concurrency runtime.
   private static var retainedNavigationStates: [PreferencesNavigationState] = []
 
-  private func makeNavigationState(initialTab: PreferencesTab) -> PreferencesNavigationState {
-    let navigation = PreferencesNavigationState(initialTab: initialTab)
+  private func makeNavigationState(initialSection: PreferencesSection = .general) -> PreferencesNavigationState {
+    let navigation = PreferencesNavigationState(initialSection: initialSection)
     Self.retainedNavigationStates.append(navigation)
     return navigation
   }
@@ -143,12 +143,17 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertEqual(PreferencesTab.allCases.count, 16)
   }
 
-  func testPreferencesTabSidebar_coversAllCasesExactlyOnce() {
-    let order = PreferencesTab.sidebarOrder
-    XCTAssertEqual(order.count, PreferencesTab.allCases.count)
-    XCTAssertEqual(Set(order).count, PreferencesTab.allCases.count)
-    XCTAssertEqual(PreferencesTab.groups.count, 4)
-    XCTAssertEqual(order.last, .about)
+  func testPreferencesSections_coverAllTabsExactlyOnce() {
+    let orderedTabs = PreferencesSection.allCases.flatMap(\.tabs)
+    XCTAssertEqual(orderedTabs.count, PreferencesTab.allCases.count)
+    XCTAssertEqual(Set(orderedTabs).count, PreferencesTab.allCases.count)
+    XCTAssertEqual(PreferencesSection.allCases.count, 7)
+    XCTAssertEqual(PreferencesSection.allCases.last, .about)
+
+    for tab in PreferencesTab.allCases {
+      XCTAssertTrue(tab.section.tabs.contains(tab))
+      XCTAssertEqual(tab.isPrimary, tab.section.tabs.first == tab)
+    }
   }
 
   func testPreferencesTab_symbolsAndTitlesAreNonEmpty() {
@@ -159,63 +164,52 @@ final class PreferencesCoreTests: XCTestCase {
     }
   }
 
-  func testPreferencesNavigationState_historyStackAndNavigation() {
-    let navigation = makeNavigationState(initialTab: .general)
-    XCTAssertEqual(navigation.selectedTab, .general)
-    XCTAssertFalse(navigation.canGoBack)
-    XCTAssertFalse(navigation.canGoForward)
+  func testPreferencesNavigationState_sectionSelectionRevealAndToggle() throws {
+    let previousSection = UserDefaults.standard.object(forKey: PreferencesSection.storageKey)
+    defer {
+      if let previousSection {
+        UserDefaults.standard.set(previousSection, forKey: PreferencesSection.storageKey)
+      } else {
+        UserDefaults.standard.removeObject(forKey: PreferencesSection.storageKey)
+      }
+    }
 
-    // Selecting current tab should not push history
-    navigation.select(.general)
-    XCTAssertFalse(navigation.canGoBack)
+    let navigation = makeNavigationState(initialSection: .general)
+    XCTAssertEqual(navigation.selectedSection, .general)
+    XCTAssertTrue(navigation.isExpanded(.general))
+    XCTAssertFalse(navigation.isExpanded(.menuBar))
+    XCTAssertNil(navigation.revealRequest)
 
-    // Navigate to capture
-    navigation.select(.capture)
-    XCTAssertEqual(navigation.selectedTab, .capture)
-    XCTAssertTrue(navigation.canGoBack)
-    XCTAssertFalse(navigation.canGoForward)
-    XCTAssertEqual(navigation.backStack, [.general])
-
-    // Navigate to annotate
+    // Selecting a non-primary tab opens its section, expands it, and requests a scroll
     navigation.select(.annotate)
-    XCTAssertEqual(navigation.selectedTab, .annotate)
-    XCTAssertEqual(navigation.backStack, [.general, .capture])
+    XCTAssertEqual(navigation.selectedSection, .capture)
+    XCTAssertTrue(navigation.isExpanded(.annotate))
+    XCTAssertEqual(navigation.revealRequest?.tab, .annotate)
 
-    // Go back to capture
-    navigation.goBack()
-    XCTAssertEqual(navigation.selectedTab, .capture)
-    XCTAssertTrue(navigation.canGoBack)
-    XCTAssertTrue(navigation.canGoForward)
-    XCTAssertEqual(navigation.forwardStack, [.annotate])
+    // Selecting a section clears pending reveal requests
+    navigation.select(section: .shortcuts)
+    XCTAssertEqual(navigation.selectedSection, .shortcuts)
+    XCTAssertNil(navigation.revealRequest)
 
-    // Go back to general
-    navigation.goBack()
-    XCTAssertEqual(navigation.selectedTab, .general)
-    XCTAssertFalse(navigation.canGoBack)
-    XCTAssertTrue(navigation.canGoForward)
-    XCTAssertEqual(navigation.forwardStack, [.annotate, .capture])
+    // Non-primary tabs toggle open and closed; primary tabs stay open
+    navigation.toggle(.menuBar)
+    XCTAssertTrue(navigation.isExpanded(.menuBar))
+    navigation.toggle(.menuBar)
+    XCTAssertFalse(navigation.isExpanded(.menuBar))
+    navigation.toggle(.general)
+    XCTAssertTrue(navigation.isExpanded(.general))
 
-    // Go forward to capture
-    navigation.goForward()
-    XCTAssertEqual(navigation.selectedTab, .capture)
-    XCTAssertTrue(navigation.canGoBack)
-    XCTAssertTrue(navigation.canGoForward)
-    XCTAssertEqual(navigation.backStack, [.general])
-    XCTAssertEqual(navigation.forwardStack, [.annotate])
+    // Revealing a specific pane and setting highlights it once scrolled
+    navigation.reveal(tab: .capture, pane: "ocr", setting: "Language")
+    XCTAssertEqual(navigation.selectedSection, .capture)
+    let request = try XCTUnwrap(navigation.revealRequest)
+    XCTAssertEqual(request.tab, .capture)
+    XCTAssertEqual(request.pane, "ocr")
+    XCTAssertEqual(request.setting, "Language")
 
-    // A new selection clears the forward stack
-    navigation.select(.shortcuts)
-    XCTAssertEqual(navigation.selectedTab, .shortcuts)
-    XCTAssertFalse(navigation.canGoForward)
-    XCTAssertEqual(navigation.backStack, [.general, .capture])
-  }
-
-  func testPreferencesNavigationState_heroPagesLeaveHeaderUntitled() {
-    let navigation = makeNavigationState(initialTab: .general)
-    XCTAssertEqual(navigation.title, PreferencesTab.general.title)
-
-    navigation.select(.shortcuts)
-    XCTAssertEqual(navigation.title, "", "The hero already names the page")
+    navigation.didReveal(request)
+    XCTAssertNil(navigation.revealRequest)
+    XCTAssertEqual(navigation.highlightedSetting, "Language")
   }
 
   func testAboutContributor_propertiesAndCollections() {
