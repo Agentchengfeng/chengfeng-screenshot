@@ -144,35 +144,32 @@ struct AfterCaptureCustomizeRow: View {
   @State private var editing: CaptureType?
   @State private var resetting: CaptureType?
 
+  private var nonMatrixTypes: [CaptureType] {
+    CaptureType.allCases.filter { store.defaultAutomation(for: $0).hasNonMatrixSteps }
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ForEach(CaptureType.allCases.filter { store.defaultAutomation(for: $0).isCustomizedSystemDefault }) { type in
-        HStack(spacing: 8) {
-          Image(systemName: "slider.horizontal.3")
-            .foregroundStyle(.secondary)
-          VStack(alignment: .leading, spacing: 1) {
-            Text(L10n.Automations.systemDefaultCustomSummary(type.displayName))
-            Text(store.defaultAutomation(for: type).systemDefaultSummary)
-              .font(.caption)
+    if !nonMatrixTypes.isEmpty {
+      VStack(alignment: .leading, spacing: 6) {
+        ForEach(nonMatrixTypes) { type in
+          HStack(spacing: 8) {
+            Image(systemName: "slider.horizontal.3")
               .foregroundStyle(.secondary)
-              .lineLimit(2)
-          }
-          Spacer()
-          Button(L10n.Automations.systemDefaultReset) { resetting = type }
-            .buttonStyle(.borderless)
-          Button(L10n.Automations.systemDefaultEdit) { editing = type }
-        }
-      }
-      HStack {
-        Spacer()
-        Menu(L10n.Automations.systemDefaultCustomize) {
-          ForEach(CaptureType.allCases) { type in
-            Button(type.displayName) { editing = type }
+            VStack(alignment: .leading, spacing: 1) {
+              Text(L10n.Automations.systemDefaultCustomSummary(type.displayName))
+              Text(store.defaultAutomation(for: type).systemDefaultSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            }
+            Spacer()
+            Button(L10n.Automations.systemDefaultReset) { resetting = type }
+              .buttonStyle(.borderless)
+            Button(L10n.Automations.systemDefaultEdit) { editing = type }
           }
         }
-        .fixedSize()
       }
+      .systemDefaultEditor(editing: $editing, resetting: $resetting)
     }
-    .systemDefaultEditor(editing: $editing, resetting: $resetting)
   }
 }

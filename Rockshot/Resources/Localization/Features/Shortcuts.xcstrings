@@ -2787,7 +2787,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Global Shortcuts"
+            "value": "More Global Shortcuts (Unbound by Default)"
           }
         },
         "es": {
@@ -2835,7 +2835,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全局快捷键"
+            "value": "更多全局快捷键（默认留空）"
           }
         },
         "zh-Hant": {
@@ -3287,7 +3287,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In-App Shortcuts"
+            "value": "In-App Shortcuts (No Cross-App Conflict)"
           }
         },
         "es": {
@@ -3335,7 +3335,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用内快捷键"
+            "value": "应用内快捷键（不与其他软件冲突）"
           }
         },
         "zh-Hant": {
@@ -9387,6 +9387,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "僅在影片編輯器視窗處於使用中時生效的快速鍵。⌘Z、⌘S、⌘U、⌘B 等編輯器內建按鍵無法重新指定。"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.core-global-section": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essential Global Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常用全局快捷键"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.core-global-section-description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only these 8 high-frequency global shortcuts (⌘⇧1–7 & ⌘⇧V) are enabled by default to avoid conflicting with other apps."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认仅启用 8 个高频全局快捷键（⌘⇧1–7 与 ⌘⇧V），其他辅助动作默认留空，避免抢占其他软件快捷键。"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.optional-global-hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondary global shortcuts ship unbound by default to avoid conflicting with other apps. Click any field to assign one if needed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以下非常用全局快捷键默认留空以防与常用软件冲突；下方「应用内快捷键」仅在 Rockshot 聚焦时生效。"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.inline-section-title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.manage-all-shortcuts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage All Shortcuts…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理全部快捷键…"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.capture-scrolling-description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guided session for long screenshots"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动滚动长截图引导会话"
+          }
+        }
+      }
+    },
+    "preferences-shortcuts.capture-cutout-description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an area, isolate the subject, and optionally auto-crop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "框选区域并自动抠取主体（可选自动裁边）"
           }
         }
       }

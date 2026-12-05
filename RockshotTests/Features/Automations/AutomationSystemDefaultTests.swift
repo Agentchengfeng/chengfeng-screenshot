@@ -334,4 +334,25 @@ final class AutomationSystemDefaultTests: XCTestCase {
     XCTAssertEqual(store.automations.map(\.name), ["Mine"])
     XCTAssertTrue(store.defaultAutomation(for: .recording).steps.isEmpty)
   }
+
+  func testHasNonMatrixSteps_distinguishesMatrixEquivalentsFromCustomPipelines() {
+    var automation = AutomationSystemDefault.make(
+      for: .screenshot,
+      matrix: [.save: true, .copyFile: true, .showQuickAccess: true, .openAnnotate: true]
+    )
+    XCTAssertFalse(automation.hasNonMatrixSteps)
+
+    // Reordered / copyImage variant still consists strictly of matrix actions.
+    automation.steps = [
+      AutomationStep(.copyImage),
+      AutomationStep(.openAnnotate),
+      AutomationStep(.showQuickAccess),
+    ]
+    XCTAssertTrue(automation.isCustomizedSystemDefault)
+    XCTAssertFalse(automation.hasNonMatrixSteps)
+
+    // Adding an upload or OCR step introduces non-matrix behavior.
+    automation.steps.append(AutomationStep(.upload(AutomationUploadConfig())))
+    XCTAssertTrue(automation.hasNonMatrixSteps)
+  }
 }

@@ -49,7 +49,7 @@ struct CaptureSettingsView: View {
   @State private var livePassthroughAccessibilityGranted = true
   @AppStorage(PreferencesKeys.screenshotShowSelectionAreaOverlay) private var showSelectionAreaOverlay = true
   @AppStorage(PreferencesKeys.screenshotReverseMagnifierZoomDirection) private var reverseMagnifierZoomDirection = false
-  @AppStorage(PreferencesKeys.screenshotAutoDetectWindowUnderCursor) private var autoDetectWindowUnderCursor = false
+  @AppStorage(PreferencesKeys.screenshotAutoDetectWindowUnderCursor) private var autoDetectWindowUnderCursor = true
   @AppStorage(PreferencesKeys.screenshotAutoDetectElementUnderCursor) private var autoDetectElementUnderCursor = false
   @AppStorage(PreferencesKeys.screenshotShowMagnifierByDefault) private var showMagnifierByDefault = false
   @AppStorage(PreferencesKeys.screenshotShowMagnifierColorPanel) private var showMagnifierColorPanel = true
@@ -74,7 +74,7 @@ struct CaptureSettingsView: View {
   private var recordingFileNameTemplate = CaptureOutputKind.recording.defaultTemplate
   @AppStorage(PreferencesKeys.recordingFPS) private var fps = 30
   @AppStorage(PreferencesKeys.recordingQuality) private var quality = "high"
-  @AppStorage(PreferencesKeys.recordingGIFQuality) private var gifQuality = GIFQualityPreset.balanced.rawValue
+  @AppStorage(PreferencesKeys.recordingGIFQuality) private var gifQuality = GIFQualityPreset.wechat.rawValue
   @AppStorage(PreferencesKeys.recordingMaxResolution) private var maxResolution = "auto"
   @AppStorage(PreferencesKeys.recordingCaptureAudio) private var captureAudio = true
   @AppStorage(PreferencesKeys.recordingCaptureMicrophone) private var captureMicrophone = false
@@ -141,43 +141,22 @@ struct CaptureSettingsView: View {
           PrefSection(L10n.PreferencesCapture.afterCaptureSection) {
             AfterCaptureMatrixView()
             AfterCaptureCustomizeRow()
-
-            Text(L10n.PreferencesCapture.removeBackground)
-              .font(.caption)
-              .foregroundColor(.secondary)
-
-            SettingRow(
-              title: L10n.PreferencesCapture.autoCropSubjectTitle,
-              description: L10n.PreferencesCapture.autoCropSubjectDescription
-            ) {
-              Toggle("", isOn: $backgroundCutoutAutoCropEnabled)
-                .labelsHidden()
-            }
           }
 
-          PrefSection(L10n.PreferencesCapture.appWindowsSection) {
+          PrefSection(L10n.PreferencesCapture.selectionDesktopSection) {
             SettingRow(
-              title: L10n.PreferencesCapture.includeInScreenshotsTitle,
-              description: L10n.PreferencesCapture.includeInScreenshotsDescription
+              title: L10n.PreferencesCapture.autoDetectWindowUnderCursorTitle,
+              description: L10n.PreferencesCapture.autoDetectWindowUnderCursorDescription
             ) {
-              Toggle("", isOn: $includeOwnAppInScreenshots)
+              Toggle("", isOn: $autoDetectWindowUnderCursor)
                 .labelsHidden()
+                .onChange(of: autoDetectWindowUnderCursor) { isOn in
+                  if !isOn {
+                    autoDetectElementUnderCursor = false
+                  }
+                }
             }
 
-            SettingRow(
-              title: L10n.PreferencesCapture.includeInRecordingsTitle,
-              description: L10n.PreferencesCapture.includeInRecordingsDescription
-            ) {
-              Toggle("", isOn: $includeOwnAppInRecordings)
-                .labelsHidden()
-            }
-          }
-        }
-
-        // MARK: - Desktop
-
-        if selectedPane == .general {
-          PrefSection(L10n.PreferencesCapture.desktopSection) {
             SettingRow(
               title: L10n.PreferencesCapture.hideDesktopIconsTitle,
               description: L10n.PreferencesCapture.hideDesktopIconsDescription
@@ -195,154 +174,143 @@ struct CaptureSettingsView: View {
             }
           }
 
-          PrefSection(L10n.PreferencesCapture.overlaySection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.showSelectionAreaOverlayTitle,
-              description: L10n.PreferencesCapture.showSelectionAreaOverlayDescription
-            ) {
-              Toggle("", isOn: $showSelectionAreaOverlay)
-                .labelsHidden()
+          PrefAdvancedDisclosure(title: L10n.PreferencesCapture.moreGeneralOptions) {
+            PrefSection(L10n.PreferencesCapture.overlaySection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.showSelectionAreaOverlayTitle,
+                description: L10n.PreferencesCapture.showSelectionAreaOverlayDescription
+              ) {
+                Toggle("", isOn: $showSelectionAreaOverlay)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.autoDetectElementUnderCursorTitle,
+                description: L10n.PreferencesCapture.autoDetectElementUnderCursorDescription
+              ) {
+                Toggle("", isOn: $autoDetectElementUnderCursor)
+                  .labelsHidden()
+                  .disabled(!autoDetectWindowUnderCursor)
+              }
             }
 
-            SettingRow(
-              title: L10n.PreferencesCapture.autoDetectWindowUnderCursorTitle,
-              description: L10n.PreferencesCapture.autoDetectWindowUnderCursorDescription
-            ) {
-              Toggle("", isOn: $autoDetectWindowUnderCursor)
-                .labelsHidden()
-                .onChange(of: autoDetectWindowUnderCursor) { isOn in
-                  if !isOn {
-                    autoDetectElementUnderCursor = false
+            PrefSection(L10n.PreferencesCapture.magnifierZoomSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.showMagnifierByDefaultTitle,
+                description: L10n.PreferencesCapture.showMagnifierByDefaultDescription
+              ) {
+                Toggle("", isOn: $showMagnifierByDefault)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.reverseMagnifierZoomDirectionTitle,
+                description: L10n.PreferencesCapture.reverseMagnifierZoomDirectionDescription
+              ) {
+                Toggle("", isOn: $reverseMagnifierZoomDirection)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.showMagnifierColorPanelTitle,
+                description: L10n.PreferencesCapture.showMagnifierColorPanelDescription
+              ) {
+                Toggle("", isOn: $showMagnifierColorPanel)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.magnifierSizeTitle,
+                description: L10n.PreferencesCapture.magnifierSizeDescription
+              ) {
+                Picker("", selection: $magnifierSize) {
+                  ForEach(MagnifierSizeOption.allCases) { option in
+                    Text(option.displayName).tag(option.rawValue)
                   }
                 }
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.autoDetectElementUnderCursorTitle,
-              description: L10n.PreferencesCapture.autoDetectElementUnderCursorDescription
-            ) {
-              Toggle("", isOn: $autoDetectElementUnderCursor)
                 .labelsHidden()
-                .disabled(!autoDetectWindowUnderCursor)
-            }
-          }
-
-          PrefSection(L10n.PreferencesCapture.magnifierZoomSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.showMagnifierByDefaultTitle,
-              description: L10n.PreferencesCapture.showMagnifierByDefaultDescription
-            ) {
-              Toggle("", isOn: $showMagnifierByDefault)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.reverseMagnifierZoomDirectionTitle,
-              description: L10n.PreferencesCapture.reverseMagnifierZoomDirectionDescription
-            ) {
-              Toggle("", isOn: $reverseMagnifierZoomDirection)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.showMagnifierColorPanelTitle,
-              description: L10n.PreferencesCapture.showMagnifierColorPanelDescription
-            ) {
-              // Independent of "show magnifier by default": the panel also shows on a
-              // magnifier opened with ⌘+scroll.
-              Toggle("", isOn: $showMagnifierColorPanel)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.magnifierSizeTitle,
-              description: L10n.PreferencesCapture.magnifierSizeDescription
-            ) {
-              Picker("", selection: $magnifierSize) {
-                ForEach(MagnifierSizeOption.allCases) { option in
-                  Text(option.displayName).tag(option.rawValue)
-                }
+                .pickerStyle(.menu)
               }
-              .labelsHidden()
-              .pickerStyle(.menu)
+            }
+
+            PrefSection(L10n.PreferencesCapture.outputNamingSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.screenshotTemplateTitle,
+                description: L10n.PreferencesCapture.screenshotTemplateDescription
+              ) {
+                TextField("", text: $screenshotFileNameTemplate)
+                  .textFieldStyle(.roundedBorder)
+                  .frame(width: 260)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.recordingTemplateTitle,
+                description: L10n.PreferencesCapture.recordingTemplateDescription
+              ) {
+                TextField("", text: $recordingFileNameTemplate)
+                  .textFieldStyle(.roundedBorder)
+                  .frame(width: 260)
+              }
+
+              HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "info.circle")
+                  .foregroundColor(.secondary)
+                  .font(.system(size: 12))
+                  .padding(.top, 1)
+                Text(L10n.PreferencesCapture.availableTokens)
+                  .font(.system(size: 11))
+                  .foregroundColor(.secondary)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+              .padding(.vertical, 2)
+
+              VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.PreferencesCapture.screenshotPreview(screenshotFilenamePreview))
+                Text(L10n.PreferencesCapture.recordingPreview(recordingFilenamePreview))
+              }
+              .font(.system(size: 11))
+              .foregroundColor(.secondary)
+              .padding(.top, 2)
+
+              HStack {
+                Spacer()
+                Button(L10n.PreferencesCapture.resetNamingDefaults) {
+                  resetOutputNamingDefaults()
+                }
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .buttonStyle(.plain)
+              }
+            }
+
+            PrefSection(L10n.PreferencesCapture.appWindowsSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.includeInScreenshotsTitle,
+                description: L10n.PreferencesCapture.includeInScreenshotsDescription
+              ) {
+                Toggle("", isOn: $includeOwnAppInScreenshots)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.includeInRecordingsTitle,
+                description: L10n.PreferencesCapture.includeInRecordingsDescription
+              ) {
+                Toggle("", isOn: $includeOwnAppInRecordings)
+                  .labelsHidden()
+              }
             }
           }
         }
 
-        // MARK: - Screenshot Format
+        // MARK: - Screenshot
 
         if selectedPane == .screenshot {
-          PrefSection(L10n.PreferencesCapture.screenshotFormatSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.showCursorTitle,
-              description: L10n.PreferencesCapture.showCursorDescription
-            ) {
-              Toggle("", isOn: $screenshotShowCursor)
-                .labelsHidden()
-            }
+          PreferencesInlineShortcutSection(
+            kinds: [.area, .fullscreen, .scrollingCapture, .areaAnnotate, .objectCutout]
+          )
 
-            SettingRow(
-              title: L10n.PreferencesCapture.includeWindowShadowTitle,
-              description: L10n.PreferencesCapture.includeWindowShadowDescription
-            ) {
-              Toggle("", isOn: $captureIncludeWindowShadow)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.freezeAreaTitle,
-              description: L10n.PreferencesCapture.freezeAreaDescription
-            ) {
-              Toggle("", isOn: $freezeAreaCapture)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.delayedCaptureTitle,
-              description: L10n.PreferencesCapture.delayedCaptureDescription
-            ) {
-              Picker("", selection: $delayedCaptureSeconds) {
-                ForEach(CaptureDelayOption.allCases) { option in
-                  Text(option.displayName).tag(option.seconds)
-                }
-              }
-              .labelsHidden()
-              .pickerStyle(.menu)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.livePassthroughTitle,
-              description: L10n.PreferencesCapture.livePassthroughDescription
-            ) {
-              Toggle("", isOn: $livePassthrough)
-                .labelsHidden()
-            }
-
-            if livePassthrough, !livePassthroughAccessibilityGranted {
-              HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                  .foregroundColor(.orange)
-                  .font(.system(size: 12))
-                  .padding(.top, 1)
-                Text(L10n.PreferencesCapture.livePassthroughPermissionHint)
-                  .font(.system(size: 11))
-                  .foregroundColor(.orange)
-                  .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button(L10n.Common.openSettings) {
-                  if let url =
-                    URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                    NSWorkspace.shared.open(url)
-                  }
-                }
-                .controlSize(.regular)
-              }
-              .padding(.vertical, 4)
-              .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                livePassthroughAccessibilityGranted = AXIsProcessTrusted()
-              }
-            }
-
+          PrefSection(L10n.PreferencesCapture.screenshotOptionsSection) {
             SettingRow(
               title: L10n.PreferencesCapture.imageFormatTitle,
               description: L10n.PreferencesCapture.imageFormatDescription
@@ -405,53 +373,133 @@ struct CaptureSettingsView: View {
             }
 
             SettingRow(
-              title: L10n.PreferencesCapture.clipboardContentTitle,
-              description: L10n.PreferencesCapture.clipboardContentDescription
+              title: L10n.PreferencesCapture.includeWindowShadowTitle,
+              description: L10n.PreferencesCapture.includeWindowShadowDescription
             ) {
-              Picker("", selection: $clipboardImageContent) {
-                ForEach(ClipboardImageContentOption.allCases) { option in
-                  Text(option.displayName).tag(option.rawValue)
+              Toggle("", isOn: $captureIncludeWindowShadow)
+                .labelsHidden()
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.showCursorTitle,
+              description: L10n.PreferencesCapture.showCursorDescription
+            ) {
+              Toggle("", isOn: $screenshotShowCursor)
+                .labelsHidden()
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.freezeAreaTitle,
+              description: L10n.PreferencesCapture.freezeAreaDescription
+            ) {
+              Toggle("", isOn: $freezeAreaCapture)
+                .labelsHidden()
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.delayedCaptureTitle,
+              description: L10n.PreferencesCapture.delayedCaptureDescription
+            ) {
+              Picker("", selection: $delayedCaptureSeconds) {
+                ForEach(CaptureDelayOption.allCases) { option in
+                  Text(option.displayName).tag(option.seconds)
                 }
               }
               .labelsHidden()
               .pickerStyle(.menu)
             }
           }
-        }
 
-        if selectedPane == .screenshot {
           PrefSection(L10n.PreferencesCapture.screenshotPresetSection) {
             PreferencesScreenshotDefaultPresetPicker()
           }
-        }
 
-        if selectedPane == .screenshot {
-          PrefSection(L10n.PreferencesCapture.scrollingCaptureSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.showSessionHintsTitle,
-              description: L10n.PreferencesCapture.showSessionHintsDescription
-            ) {
-              Toggle("", isOn: $scrollingCaptureShowHints)
+          PrefAdvancedDisclosure(title: L10n.PreferencesCapture.moreScreenshotOptions) {
+            PrefSection {
+              SettingRow(
+                title: L10n.PreferencesCapture.clipboardContentTitle,
+                description: L10n.PreferencesCapture.clipboardContentDescription
+              ) {
+                Picker("", selection: $clipboardImageContent) {
+                  ForEach(ClipboardImageContentOption.allCases) { option in
+                    Text(option.displayName).tag(option.rawValue)
+                  }
+                }
                 .labelsHidden()
+                .pickerStyle(.menu)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.livePassthroughTitle,
+                description: L10n.PreferencesCapture.livePassthroughDescription
+              ) {
+                Toggle("", isOn: $livePassthrough)
+                  .labelsHidden()
+              }
+
+              if livePassthrough, !livePassthroughAccessibilityGranted {
+                HStack(alignment: .top, spacing: 6) {
+                  Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+                    .font(.system(size: 12))
+                    .padding(.top, 1)
+                  Text(L10n.PreferencesCapture.livePassthroughPermissionHint)
+                    .font(.system(size: 11))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                  Spacer()
+                  Button(L10n.Common.openSettings) {
+                    if let url =
+                      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                      NSWorkspace.shared.open(url)
+                    }
+                  }
+                  .controlSize(.regular)
+                }
+                .padding(.vertical, 4)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                  livePassthroughAccessibilityGranted = AXIsProcessTrusted()
+                }
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.autoCropSubjectTitle,
+                description: L10n.PreferencesCapture.autoCropSubjectDescription
+              ) {
+                Toggle("", isOn: $backgroundCutoutAutoCropEnabled)
+                  .labelsHidden()
+              }
             }
 
-            HStack(alignment: .top, spacing: 6) {
-              Image(systemName: "info.circle.fill")
-                .foregroundColor(.blue)
-                .font(.system(size: 12))
-                .padding(.top, 1)
-              Text(L10n.PreferencesCapture.scrollingCaptureInfo)
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            PrefSection(L10n.PreferencesCapture.scrollingCaptureSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.showSessionHintsTitle,
+                description: L10n.PreferencesCapture.showSessionHintsDescription
+              ) {
+                Toggle("", isOn: $scrollingCaptureShowHints)
+                  .labelsHidden()
+              }
+
+              HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "info.circle.fill")
+                  .foregroundColor(.blue)
+                  .font(.system(size: 12))
+                  .padding(.top, 1)
+                Text(L10n.PreferencesCapture.scrollingCaptureInfo)
+                  .font(.system(size: 11))
+                  .foregroundColor(.secondary)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+              .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
           }
         }
 
         // MARK: - OCR
 
         if selectedPane == .ocr {
+          PreferencesInlineShortcutSection(kinds: [.ocr])
+
           PreferencesOCRModelListView()
 
           PrefSection(L10n.PreferencesCapture.ocrNotificationsSection) {
@@ -477,65 +525,14 @@ struct CaptureSettingsView: View {
                 .labelsHidden()
             }
           }
-
-        }
-
-        if selectedPane == .general {
-          PrefSection(L10n.PreferencesCapture.outputNamingSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.screenshotTemplateTitle,
-              description: L10n.PreferencesCapture.screenshotTemplateDescription
-            ) {
-              TextField("", text: $screenshotFileNameTemplate)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 260)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.recordingTemplateTitle,
-              description: L10n.PreferencesCapture.recordingTemplateDescription
-            ) {
-              TextField("", text: $recordingFileNameTemplate)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 260)
-            }
-
-            HStack(alignment: .top, spacing: 6) {
-              Image(systemName: "info.circle")
-                .foregroundColor(.secondary)
-                .font(.system(size: 12))
-                .padding(.top, 1)
-              Text(L10n.PreferencesCapture.availableTokens)
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 2)
-
-            VStack(alignment: .leading, spacing: 2) {
-              Text(L10n.PreferencesCapture.screenshotPreview(screenshotFilenamePreview))
-              Text(L10n.PreferencesCapture.recordingPreview(recordingFilenamePreview))
-            }
-            .font(.system(size: 11))
-            .foregroundColor(.secondary)
-            .padding(.top, 2)
-
-            HStack {
-              Spacer()
-              Button(L10n.PreferencesCapture.resetNamingDefaults) {
-                resetOutputNamingDefaults()
-              }
-              .font(.system(size: 11))
-              .foregroundColor(.secondary)
-              .buttonStyle(.plain)
-            }
-          }
         }
 
         // MARK: - Recording
 
         if selectedPane == .recording {
-          PrefSection(L10n.PreferencesCapture.recordingFormatSection) {
+          PreferencesInlineShortcutSection(kinds: [.recording, .pauseResumeRecording])
+
+          PrefSection(L10n.PreferencesCapture.recordingFormatQualitySection) {
             SettingRow(
               title: L10n.PreferencesCapture.videoFormatTitle,
               description: L10n.PreferencesCapture.videoFormatDescription
@@ -547,11 +544,7 @@ struct CaptureSettingsView: View {
               .labelsHidden()
               .pickerStyle(.menu)
             }
-          }
-        }
 
-        if selectedPane == .recording {
-          PrefSection(L10n.PreferencesCapture.recordingQualitySection) {
             SettingRow(
               title: L10n.PreferencesCapture.frameRateTitle,
               description: L10n.PreferencesCapture.frameRateDescription
@@ -592,7 +585,7 @@ struct CaptureSettingsView: View {
 
             SettingRow(
               title: L10n.PreferencesCapture.gifQualityTitle,
-              description: (GIFQualityPreset(rawValue: gifQuality) ?? .balanced).specSummary
+              description: (GIFQualityPreset(rawValue: gifQuality) ?? .wechat).specSummary
             ) {
               Picker("", selection: $gifQuality) {
                 ForEach(GIFQualityPreset.allCases) { option in
@@ -603,9 +596,7 @@ struct CaptureSettingsView: View {
               .pickerStyle(.menu)
             }
           }
-        }
 
-        if selectedPane == .recording {
           PrefSection(L10n.PreferencesCapture.recordingBehaviorSection) {
             SettingRow(
               title: L10n.PreferencesCapture.showCursorTitle,
@@ -613,15 +604,6 @@ struct CaptureSettingsView: View {
             ) {
               Toggle("", isOn: $recordingShowCursor)
                 .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.recordingStudioModeTitle,
-              description: L10n.PreferencesCapture.recordingStudioModeDescription
-            ) {
-              Toggle("", isOn: $recordingStudioMode)
-                .labelsHidden()
-                .disabled(!recordingShowCursor)
             }
 
             SettingRow(
@@ -648,141 +630,7 @@ struct CaptureSettingsView: View {
                 .labelsHidden()
             }
           }
-        }
 
-        // MARK: - Recording Controls
-
-        if selectedPane == .recording {
-          PrefSection(L10n.PreferencesCapture.recordingControlsSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.hoverBarVisibleTitle,
-              description: L10n.PreferencesCapture.hoverBarVisibleDescription
-            ) {
-              Toggle("", isOn: $recordingHoverBarVisible)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.menuBarTimeTitle,
-              description: L10n.PreferencesCapture.menuBarTimeDescription
-            ) {
-              Toggle("", isOn: $recordingShowTimeOnMenuBar)
-                .labelsHidden()
-            }
-          }
-        }
-
-        // MARK: - Recording Overlays
-
-        if selectedPane == .recording {
-          PrefSection(L10n.PreferencesCapture.mouseHighlightSection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.highlightSizeTitle,
-              description: L10n.PreferencesCapture.highlightSizeDescription(Int(mouseHighlightSize))
-            ) {
-              Slider(value: $mouseHighlightSize.stepped(by: 2, in: 30 ... 100), in: 30 ... 100)
-                .frame(width: 140)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.animationDurationTitle,
-              description: L10n.PreferencesCapture.animationDurationDescription(
-                String(format: "%.1f", mouseHighlightAnimDuration)
-              )
-            ) {
-              Slider(value: $mouseHighlightAnimDuration.stepped(by: 0.1, in: 0.3 ... 2.0), in: 0.3 ... 2.0)
-                .frame(width: 140)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.rippleCountTitle,
-              description: L10n.PreferencesCapture.rippleCountDescription
-            ) {
-              Picker("", selection: $mouseHighlightRippleCount) {
-                ForEach(1 ... 5, id: \.self) { count in
-                  Text("\(count)").tag(count)
-                }
-              }
-              .labelsHidden()
-              .pickerStyle(.menu)
-              .frame(width: 80)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.highlightColorTitle,
-              description: L10n.PreferencesCapture.highlightColorDescription
-            ) {
-              ColorPicker("", selection: mouseHighlightSwiftColor, supportsOpacity: false)
-                .labelsHidden()
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.opacityTitle,
-              description: L10n.PreferencesCapture.opacityDescription(Int(mouseHighlightOpacity * 100))
-            ) {
-              Slider(value: $mouseHighlightOpacity.stepped(by: 0.05, in: 0.2 ... 1.0), in: 0.2 ... 1.0)
-                .frame(width: 140)
-            }
-
-            HStack {
-              Spacer()
-              Button(L10n.Common.resetToDefault) {
-                resetMouseHighlightDefaults()
-              }
-              .font(.system(size: 11))
-              .foregroundColor(.secondary)
-              .buttonStyle(.plain)
-            }
-          }
-        }
-
-        if selectedPane == .recording {
-          PrefSection(L10n.PreferencesCapture.keystrokeOverlaySection) {
-            SettingRow(
-              title: L10n.PreferencesCapture.fontSizeTitle,
-              description: L10n.PreferencesCapture.fontSizeDescription(Int(keystrokeFontSize))
-            ) {
-              Slider(value: $keystrokeFontSize.stepped(by: 1, in: 12 ... 32), in: 12 ... 32)
-                .frame(width: 140)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.positionTitle,
-              description: L10n.PreferencesCapture.positionDescription
-            ) {
-              Picker("", selection: $keystrokePosition) {
-                ForEach(KeystrokeOverlayPosition.allCases) { pos in
-                  Text(pos.displayName).tag(pos.rawValue)
-                }
-              }
-              .labelsHidden()
-              .pickerStyle(.menu)
-              .frame(width: 140)
-            }
-
-            SettingRow(
-              title: L10n.PreferencesCapture.displayDurationTitle,
-              description: L10n.PreferencesCapture.displayDurationDescription(
-                String(format: "%.1f", keystrokeDisplayDuration)
-              )
-            ) {
-              Slider(value: $keystrokeDisplayDuration.stepped(by: 0.5, in: 0.5 ... 5.0), in: 0.5 ... 5.0)
-                .frame(width: 140)
-            }
-
-            HStack {
-              Spacer()
-              Button(L10n.Common.resetToDefault) {
-                resetKeystrokeDefaults()
-              }
-              .font(.system(size: 11))
-              .foregroundColor(.secondary)
-              .buttonStyle(.plain)
-            }
-          }
-        }
-
-        if selectedPane == .recording {
           PrefSection(L10n.PreferencesCapture.audioSection) {
             SettingRow(
               title: L10n.PreferencesCapture.systemAudioTitle,
@@ -822,7 +670,140 @@ struct CaptureSettingsView: View {
               .frame(width: 220)
             }
           }
-        .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
+
+          PrefAdvancedDisclosure(title: L10n.PreferencesCapture.moreRecordingOptions) {
+            PrefSection(L10n.PreferencesCapture.recordingControlsSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.recordingStudioModeTitle,
+                description: L10n.PreferencesCapture.recordingStudioModeDescription
+              ) {
+                Toggle("", isOn: $recordingStudioMode)
+                  .labelsHidden()
+                  .disabled(!recordingShowCursor)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.hoverBarVisibleTitle,
+                description: L10n.PreferencesCapture.hoverBarVisibleDescription
+              ) {
+                Toggle("", isOn: $recordingHoverBarVisible)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.menuBarTimeTitle,
+                description: L10n.PreferencesCapture.menuBarTimeDescription
+              ) {
+                Toggle("", isOn: $recordingShowTimeOnMenuBar)
+                  .labelsHidden()
+              }
+            }
+
+            PrefSection(L10n.PreferencesCapture.mouseHighlightSection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.highlightSizeTitle,
+                description: L10n.PreferencesCapture.highlightSizeDescription(Int(mouseHighlightSize))
+              ) {
+                Slider(value: $mouseHighlightSize.stepped(by: 2, in: 30 ... 100), in: 30 ... 100)
+                  .frame(width: 140)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.animationDurationTitle,
+                description: L10n.PreferencesCapture.animationDurationDescription(
+                  String(format: "%.1f", mouseHighlightAnimDuration)
+                )
+              ) {
+                Slider(value: $mouseHighlightAnimDuration.stepped(by: 0.1, in: 0.3 ... 2.0), in: 0.3 ... 2.0)
+                  .frame(width: 140)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.rippleCountTitle,
+                description: L10n.PreferencesCapture.rippleCountDescription
+              ) {
+                Picker("", selection: $mouseHighlightRippleCount) {
+                  ForEach(1 ... 5, id: \.self) { count in
+                    Text("\(count)").tag(count)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 80)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.highlightColorTitle,
+                description: L10n.PreferencesCapture.highlightColorDescription
+              ) {
+                ColorPicker("", selection: mouseHighlightSwiftColor, supportsOpacity: false)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.opacityTitle,
+                description: L10n.PreferencesCapture.opacityDescription(Int(mouseHighlightOpacity * 100))
+              ) {
+                Slider(value: $mouseHighlightOpacity.stepped(by: 0.05, in: 0.2 ... 1.0), in: 0.2 ... 1.0)
+                  .frame(width: 140)
+              }
+
+              HStack {
+                Spacer()
+                Button(L10n.Common.resetToDefault) {
+                  resetMouseHighlightDefaults()
+                }
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .buttonStyle(.plain)
+              }
+            }
+
+            PrefSection(L10n.PreferencesCapture.keystrokeOverlaySection) {
+              SettingRow(
+                title: L10n.PreferencesCapture.fontSizeTitle,
+                description: L10n.PreferencesCapture.fontSizeDescription(Int(keystrokeFontSize))
+              ) {
+                Slider(value: $keystrokeFontSize.stepped(by: 1, in: 12 ... 32), in: 12 ... 32)
+                  .frame(width: 140)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.positionTitle,
+                description: L10n.PreferencesCapture.positionDescription
+              ) {
+                Picker("", selection: $keystrokePosition) {
+                  ForEach(KeystrokeOverlayPosition.allCases) { pos in
+                    Text(pos.displayName).tag(pos.rawValue)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 140)
+              }
+
+              SettingRow(
+                title: L10n.PreferencesCapture.displayDurationTitle,
+                description: L10n.PreferencesCapture.displayDurationDescription(
+                  String(format: "%.1f", keystrokeDisplayDuration)
+                )
+              ) {
+                Slider(value: $keystrokeDisplayDuration.stepped(by: 0.5, in: 0.5 ... 5.0), in: 0.5 ... 5.0)
+                  .frame(width: 140)
+              }
+
+              HStack {
+                Spacer()
+                Button(L10n.Common.resetToDefault) {
+                  resetKeystrokeDefaults()
+                }
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .buttonStyle(.plain)
+              }
+            }
+          }
+          .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
             Button(L10n.Common.openSystemSettings) {
               openMicrophoneSettings()
             }

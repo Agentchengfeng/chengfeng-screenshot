@@ -135,3 +135,61 @@ private struct PrefCardLayout: _VariadicView_MultiViewRoot {
     }
   }
 }
+
+// ============================================================
+// MARK: - 高级折叠面板：收纳低频选项，默认折叠保持清爽
+// ============================================================
+
+struct PrefAdvancedDisclosure<Content: View>: View {
+  let title: String
+  @ViewBuilder let content: () -> Content
+
+  @State private var isExpanded = false
+  @State private var isHovering = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Button {
+        withAnimation(.easeInOut(duration: 0.18)) {
+          isExpanded.toggle()
+        }
+      } label: {
+        HStack(spacing: 10) {
+          Image(systemName: "slider.horizontal.3")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.secondary)
+          Text(title)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.right")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(
+          Radius.rect(Radius.controlM)
+            .fill(Color.primary.opacity(isHovering ? 0.055 : 0.03))
+        )
+        .overlay(
+          Radius.rect(Radius.controlM)
+            .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+        )
+        .contentShape(Radius.rect(Radius.controlM))
+      }
+      .buttonStyle(.plain)
+      .onHover { isHovering = $0 }
+
+      if isExpanded {
+        VStack(alignment: .leading, spacing: 18) {
+          content()
+        }
+        .padding(.leading, 4)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}

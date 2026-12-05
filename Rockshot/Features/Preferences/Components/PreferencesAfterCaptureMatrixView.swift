@@ -62,12 +62,12 @@ struct AfterCaptureMatrixView: View {
 
   @ViewBuilder
   private func columnHeader(for type: CaptureType) -> some View {
-    let isCustom = automations.defaultAutomation(for: type).isCustomizedSystemDefault
+    let showsCustomBadge = automations.defaultAutomation(for: type).hasNonMatrixSteps
     VStack(spacing: 2) {
       Text(type.displayName)
         .font(.caption2)
         .foregroundColor(.secondary)
-      if isCustom {
+      if showsCustomBadge {
         Text(L10n.Automations.systemDefaultCustomBadge)
           .font(.system(size: 9, weight: .semibold))
           .padding(.horizontal, 5)
@@ -81,15 +81,10 @@ struct AfterCaptureMatrixView: View {
 
   @ViewBuilder
   private func toggleColumn(captureType: CaptureType, action: AfterCaptureAction, type: CaptureType) -> some View {
-    let isCustom = action != .save && automations.defaultAutomation(for: type).isCustomizedSystemDefault
-    let isDisabled = isCustom
     Toggle("", isOn: binding(for: action, type: type))
       .labelsHidden()
       .accessibilityLabel(L10n.AfterCapture.accessibilityLabel(action.displayName, captureKind: captureType.displayName))
       .frame(width: 70)
-      .disabled(isDisabled)
-      .opacity(isDisabled ? 0.35 : 1)
-      .tip(isCustom ? L10n.Automations.systemDefaultCustomSummary(type.displayName) : "")
   }
 
   private func iconName(for action: AfterCaptureAction) -> String {

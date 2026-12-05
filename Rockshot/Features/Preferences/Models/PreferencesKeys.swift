@@ -63,6 +63,7 @@ enum PreferencesKeys {
   static let shortcutListShortcut = "shortcutListShortcut"
   static let disabledGlobalShortcuts = "shortcuts.disabledGlobalActions"
   static let clearedGlobalShortcuts = "shortcuts.clearedGlobalActions"
+  static let shortcutsOccamMigrationV1 = "shortcuts.occamMigrationV1"
   static let disabledAnnotateActionShortcuts = "shortcuts.disabledAnnotateActionShortcuts"
   static let disabledAnnotateToolShortcuts = "shortcuts.disabledAnnotateToolShortcuts"
   static let disabledVideoEditorActionShortcuts = "shortcuts.disabledVideoEditorActionShortcuts"

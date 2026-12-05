@@ -216,7 +216,7 @@ final class InlineAreaAnnotateSession: ObservableObject {
   /// `PreferencesCaptureSettingsView`) — shares its key with plain area screenshot capture so
   /// both entry points behave identically.
   var autoDetectWindowUnderCursor: Bool {
-    defaults.object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor) as? Bool ?? false
+    defaults.object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor) as? Bool ?? true
   }
 
   /// The "also detect specific elements" preference, layered on top of the window-level one —

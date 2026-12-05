@@ -257,4 +257,13 @@ extension Automation {
     guard let type = systemCaptureType else { return false }
     return AutomationSystemDefault.project(self, type: type) == nil
   }
+
+  /// True when the default automation contains enabled steps outside the simple
+  /// post-capture matrix (`copyFile`/`copyImage`, `showQuickAccess`, `openAnnotate`).
+  var hasNonMatrixSteps: Bool {
+    steps.contains { step in
+      guard step.isEnabled, let kind = step.action?.kind else { return false }
+      return ![.copyFile, .copyImage, .showQuickAccess, .openAnnotate].contains(kind)
+    }
+  }
 }

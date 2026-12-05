@@ -58,7 +58,7 @@ enum RecordingToolbarPreferences {
     guard let qualityString = defaults.string(forKey: PreferencesKeys.recordingGIFQuality),
           let quality = GIFQualityPreset(rawValue: qualityString)
     else {
-      return .balanced
+      return .wechat
     }
     return quality
   }

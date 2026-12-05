@@ -11,9 +11,9 @@ struct AnnotateSettingsView: View {
   @AppStorage(PreferencesKeys.annotateClipboardImageOpenBehavior)
   private var annotateClipboardImageOpenBehavior = AnnotateClipboardImageBehavior.ask.rawValue
   @AppStorage(PreferencesKeys.annotateDefaultTool)
-  private var annotateDefaultTool = AnnotationToolType.selection.rawValue
+  private var annotateDefaultTool = AnnotationToolType.rectangle.rawValue
   @AppStorage(PreferencesKeys.annotateRememberLastTool)
-  private var annotateRememberLastTool = false
+  private var annotateRememberLastTool = true
   @AppStorage(PreferencesKeys.annotateCloseAfterDrag) private var annotateCloseAfterDrag = true
   @AppStorage(PreferencesKeys.annotateBringForwardAfterDrag)
   private var annotateBringForwardAfterDrag = false
@@ -35,6 +35,14 @@ struct AnnotateSettingsView: View {
     PrefForm {
       PrefSection(L10n.PreferencesAnnotate.toolsSection) {
         SettingRow(
+          title: L10n.PreferencesAnnotate.rememberLastToolTitle,
+          description: L10n.PreferencesAnnotate.rememberLastToolDescription
+        ) {
+          Toggle("", isOn: $annotateRememberLastTool)
+            .labelsHidden()
+        }
+
+        SettingRow(
           title: L10n.PreferencesAnnotate.defaultToolTitle,
           description: L10n.PreferencesAnnotate.defaultToolDescription
         ) {
@@ -48,48 +56,12 @@ struct AnnotateSettingsView: View {
           .fixedSize()
           .frame(width: 180, alignment: .trailing)
         }
-        .disabled(annotateRememberLastTool)
-        .opacity(annotateRememberLastTool ? 0.5 : 1)
-
-        SettingRow(
-          title: L10n.PreferencesAnnotate.rememberLastToolTitle,
-          description: L10n.PreferencesAnnotate.rememberLastToolDescription
-        ) {
-          Toggle("", isOn: $annotateRememberLastTool)
-            .labelsHidden()
-        }
 
         SettingRow(
           title: L10n.PreferencesAnnotate.quickPropertiesSyncTitle,
           description: L10n.PreferencesAnnotate.quickPropertiesSyncDescription
         ) {
           Toggle("", isOn: $annotateQuickPropertiesSyncEnabled)
-            .labelsHidden()
-        }
-      }
-
-      PrefSection(L10n.PreferencesAnnotate.interfaceSection) {
-        SettingRow(
-          title: L10n.PreferencesAnnotate.showSidebarOnOpenTitle,
-          description: L10n.PreferencesAnnotate.showSidebarOnOpenDescription
-        ) {
-          Toggle("", isOn: $annotateShowsSidebarOnOpen)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.PreferencesAnnotate.showAIDockTitle,
-          description: L10n.PreferencesAnnotate.showAIDockDescription
-        ) {
-          Toggle("", isOn: $annotateShowsAIDock)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.PreferencesAnnotate.showModeSwitcherTitle,
-          description: L10n.PreferencesAnnotate.showModeSwitcherDescription
-        ) {
-          Toggle("", isOn: $annotateShowsModeSwitcher)
             .labelsHidden()
         }
       }
@@ -145,23 +117,51 @@ struct AnnotateSettingsView: View {
         }
       }
 
-      PrefSection(L10n.PreferencesAnnotate.dragSection) {
-        SettingRow(
-          title: L10n.PreferencesAnnotate.closeAfterDragTitle,
-          description: L10n.PreferencesAnnotate.closeAfterDragDescription
-        ) {
-          Toggle("", isOn: $annotateCloseAfterDrag)
-            .labelsHidden()
+      PrefAdvancedDisclosure(title: L10n.PreferencesAnnotate.moreAnnotateOptions) {
+        PrefSection(L10n.PreferencesAnnotate.interfaceSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.showSidebarOnOpenTitle,
+            description: L10n.PreferencesAnnotate.showSidebarOnOpenDescription
+          ) {
+            Toggle("", isOn: $annotateShowsSidebarOnOpen)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.PreferencesAnnotate.showAIDockTitle,
+            description: L10n.PreferencesAnnotate.showAIDockDescription
+          ) {
+            Toggle("", isOn: $annotateShowsAIDock)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.PreferencesAnnotate.showModeSwitcherTitle,
+            description: L10n.PreferencesAnnotate.showModeSwitcherDescription
+          ) {
+            Toggle("", isOn: $annotateShowsModeSwitcher)
+              .labelsHidden()
+          }
         }
 
-        SettingRow(
-          title: L10n.PreferencesAnnotate.bringForwardAfterDragTitle,
-          description: L10n.PreferencesAnnotate.bringForwardAfterDragDescription
-        ) {
-          Toggle("", isOn: $annotateBringForwardAfterDrag)
-            .labelsHidden()
+        PrefSection(L10n.PreferencesAnnotate.dragSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.closeAfterDragTitle,
+            description: L10n.PreferencesAnnotate.closeAfterDragDescription
+          ) {
+            Toggle("", isOn: $annotateCloseAfterDrag)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.PreferencesAnnotate.bringForwardAfterDragTitle,
+            description: L10n.PreferencesAnnotate.bringForwardAfterDragDescription
+          ) {
+            Toggle("", isOn: $annotateBringForwardAfterDrag)
+              .labelsHidden()
+          }
+          .disabled(annotateCloseAfterDrag)
         }
-        .disabled(annotateCloseAfterDrag)
       }
     }
   }

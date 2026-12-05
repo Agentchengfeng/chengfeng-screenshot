@@ -775,8 +775,8 @@ nonisolated enum L10n {
     )
     static let showQuickAccessOverlay = string(
       "action.show-quick-access-overlay",
-      defaultValue: "Show Quick Access Overlay",
-      comment: "Action title for showing the quick access overlay"
+      defaultValue: "Show Floating Preview",
+      comment: "Action title for showing the floating preview card after capture"
     )
     static let openHistory = string(
       "action.open-history",
@@ -3578,7 +3578,7 @@ nonisolated enum L10n {
     )
     static let afterCaptureSection = string(
       "preferences-capture.section-after-capture",
-      defaultValue: "After Capture",
+      defaultValue: "After Capture & Recording",
       comment: "Capture preferences section title"
     )
 
@@ -4341,6 +4341,36 @@ nonisolated enum L10n {
       defaultValue: "Prompt (optional)",
       comment: "Field label for the custom OCR endpoint prompt override"
     )
+    static let selectionDesktopSection = string(
+      "preferences-capture.section-selection-desktop",
+      defaultValue: "Selection & Desktop",
+      comment: "Capture preferences section title for window detection and desktop visibility"
+    )
+    static let moreGeneralOptions = string(
+      "preferences-capture.more-general-options",
+      defaultValue: "More General Options (Magnifier, Naming & App Windows)",
+      comment: "Collapsible group label for secondary general capture preferences"
+    )
+    static let screenshotOptionsSection = string(
+      "preferences-capture.section-screenshot-options",
+      defaultValue: "Screenshot Options",
+      comment: "Capture preferences section title for screenshot options"
+    )
+    static let moreScreenshotOptions = string(
+      "preferences-capture.more-screenshot-options",
+      defaultValue: "More Screenshot Options",
+      comment: "Collapsible group label for secondary screenshot preferences"
+    )
+    static let recordingFormatQualitySection = string(
+      "preferences-capture.section-recording-format-quality",
+      defaultValue: "Format & Quality",
+      comment: "Capture preferences section title for recording format, frame rate, and quality"
+    )
+    static let moreRecordingOptions = string(
+      "preferences-capture.more-recording-options",
+      defaultValue: "More Recording & Overlay Options (Studio, Effects, Keystrokes)",
+      comment: "Collapsible group label for advanced recording and overlay preferences"
+    )
   }
 
   enum PreferencesAnnotate {
@@ -4366,12 +4396,12 @@ nonisolated enum L10n {
     )
     static let defaultToolTitle = string(
       "preferences-capture.annotate-default-tool-title",
-      defaultValue: "Default Tool",
+      defaultValue: "Fallback Tool",
       comment: "Annotate preferences setting title for the initial screenshot annotation tool"
     )
     static let defaultToolDescription = string(
       "preferences-capture.annotate-default-tool-description",
-      defaultValue: "Tool selected when remembering the last tool is turned off",
+      defaultValue: "Used on first launch or when remembering the last drawing tool is off",
       comment: "Annotate preferences setting description for the initial screenshot annotation tool"
     )
     static let interfaceSection = string(
@@ -4428,6 +4458,11 @@ nonisolated enum L10n {
       "preferences-capture.annotate-quick-properties-sync-description",
       defaultValue: "Use one set of defaults for compatible annotation tools. Turn off to keep each tool's color, stroke, radius, text size, and watermark values separate.",
       comment: "Annotate preferences setting description for synchronizing quick annotation properties"
+    )
+    static let moreAnnotateOptions = string(
+      "preferences-capture.more-annotate-options",
+      defaultValue: "More Editor Options (Interface & Drag Behavior)",
+      comment: "Collapsible group label for secondary annotate preferences"
     )
     static let combineSaveAsEditTitle = string(
       "preferences-capture.combine-save-as-edit-title",
@@ -4903,6 +4938,41 @@ nonisolated enum L10n {
       "preferences-shortcuts.annotate-reference-page-description",
       defaultValue: "Built-in editor keys, for reference.",
       comment: "Shortcuts overview card subtitle"
+    )
+    static let coreGlobalSection = string(
+      "preferences-shortcuts.core-global-section",
+      defaultValue: "Essential Global Shortcuts",
+      comment: "Shortcuts preferences section title for the 8 core global shortcuts"
+    )
+    static let coreGlobalSectionDescription = string(
+      "preferences-shortcuts.core-global-section-description",
+      defaultValue: "Only these 8 high-frequency global shortcuts (⌘⇧1–7 & ⌘⇧V) are enabled by default to avoid conflicting with other apps.",
+      comment: "Shortcuts preferences section description for the core global shortcuts"
+    )
+    static let optionalGlobalHint = string(
+      "preferences-shortcuts.optional-global-hint",
+      defaultValue: "Secondary global shortcuts ship unbound by default to avoid conflicting with other apps. Click any field to assign one if needed.",
+      comment: "Hint explaining why secondary global shortcuts are unbound by default"
+    )
+    static let inlineSectionTitle = string(
+      "preferences-shortcuts.inline-section-title",
+      defaultValue: "Shortcuts",
+      comment: "Section title for inline shortcuts shown inside capture/recording/OCR preference tabs"
+    )
+    static let manageAllShortcuts = string(
+      "preferences-shortcuts.manage-all-shortcuts",
+      defaultValue: "Manage All Shortcuts…",
+      comment: "Button label to jump to the full Shortcuts preferences tab"
+    )
+    static let captureScrollingDescription = string(
+      "preferences-shortcuts.capture-scrolling-description",
+      defaultValue: "Guided session for long screenshots",
+      comment: "Description for scrolling capture shortcut"
+    )
+    static let captureCutoutDescription = string(
+      "preferences-shortcuts.capture-cutout-description",
+      defaultValue: "Select an area, isolate the subject, and optionally auto-crop",
+      comment: "Description for object cutout capture shortcut"
     )
   }
 
@@ -9780,12 +9850,12 @@ nonisolated enum L10n {
   enum AfterCapture {
     static let copyFileAction = string(
       "after-capture.copy-file-action",
-      defaultValue: "Copy File",
+      defaultValue: "Copy to Clipboard",
       comment: "After capture action title"
     )
     static let saveAction = string(
       "after-capture.save-action",
-      defaultValue: "Save",
+      defaultValue: "Save to Folder",
       comment: "After capture action title"
     )
     static let openAnnotateAction = string(
@@ -9796,22 +9866,22 @@ nonisolated enum L10n {
 
     static let showQuickAccessDescription = string(
       "after-capture.show-quick-access-description",
-      defaultValue: "Display overlay with quick actions",
+      defaultValue: "Show a corner preview card for quick copy, edit, or drag",
       comment: "After capture action description"
     )
     static let copyFileDescription = string(
       "after-capture.copy-file-description",
-      defaultValue: "Copy to clipboard automatically",
+      defaultValue: "Copy screenshots as images and recordings as files for instant ⌘V",
       comment: "After capture action description"
     )
     static let saveDescription = string(
       "after-capture.save-description",
-      defaultValue: "Save to export location",
+      defaultValue: "Save directly to your export folder; turn off to keep temporary",
       comment: "After capture action description"
     )
     static let openAnnotateDescription = string(
       "after-capture.open-annotate-description",
-      defaultValue: "Open Annotate or Video/GIF editor after capture",
+      defaultValue: "Open screenshots in Annotate and recordings/GIFs in Editor",
       comment: "After capture action description"
     )
 

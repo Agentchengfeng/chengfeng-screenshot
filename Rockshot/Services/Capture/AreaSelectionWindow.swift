@@ -3232,7 +3232,7 @@ final class AreaSelectionOverlayView: NSView {
     magnifier.reverseZoomDirection = UserDefaults.standard
       .object(forKey: PreferencesKeys.screenshotReverseMagnifierZoomDirection) as? Bool ?? false
     autoDetectWindowUnderCursor = UserDefaults.standard
-      .object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor) as? Bool ?? false
+      .object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor) as? Bool ?? true
     autoDetectElementUnderCursor = UserDefaults.standard
       .object(forKey: PreferencesKeys.screenshotAutoDetectElementUnderCursor) as? Bool ?? false
     pendingWindowDetectionStartPoint = nil
