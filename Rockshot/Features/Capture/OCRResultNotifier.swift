@@ -4,6 +4,12 @@
 //
 //  Announces the outcome of an OCR capture, preferring a native macOS notification
 //
+/**
+ * [INPUT]: 依赖 SystemNotificationService 投递通知；依赖 OCRNotificationContent 生成文案；依赖 OCRDelivery.swift 的 OCRStructuredDelivery
+ * [OUTPUT]: 导出 OCRResultNotifier.shared（report 报告一次 OCR 结果）
+ * [POS]: Features/Capture 的 OCR 结果出口。成功复制后，若文本背后是表格或代码，再交给 OCRStructuredDelivery 弹出一键复制卡；散文只发通知。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
@@ -30,6 +36,9 @@ final class OCRResultNotifier {
   /// Announce `outcome`. Delivery runs detached so a first-run authorization prompt never
   /// stalls the rest of the OCR flow (clipboard write, link detection).
   func report(_ outcome: OCRCaptureOutcome) {
+    if case .copied(let text) = outcome {
+      OCRStructuredDelivery.offer(forCopiedText: text)
+    }
     guard Self.isEnabled() else {
       showFallback(for: outcome, notificationsEnabled: false)
       return
