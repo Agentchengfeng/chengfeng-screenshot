@@ -28,11 +28,7 @@ final class QuickAccessPinWindowState: ObservableObject {
   // ---- 超级钉图 ----
   /// 钉图图像的透明度，范围见 QuickAccessPinOpacity。
   @Published var opacity: Double = 1
-  /// 穿透临摹模式：窗口整体放行鼠标，只有右上角药丸接收点击。
-  @Published var isGhost = false
-  /// 穿透中按住 ⌥ 且指针在钉图上：窗口临时可交互，并亮出全部控件。
-  @Published var isGhostRevealed = false
-  /// 已折叠到屏幕边缘。
+  /// 已收纳到右侧堆叠栈。
   @Published var isCollapsed = false
   /// 显式开启钉图划词取字（Live Text）模式。
   @Published var isLiveTextActive = false
@@ -40,15 +36,16 @@ final class QuickAccessPinWindowState: ObservableObject {
   @Published var isCommandHeldForLiveText = false
   /// 钉图表面原地快速标注模式。
   @Published var isQuickAnnotating = false
+  /// 是否开启边框美化（记住上次选择，默认关闭）。
+  @Published var isBeautifyEnabled = false
   /// 当前显示的玻璃 HUD 胶囊。
   @Published var hud: QuickAccessPinHUD?
 
   var isLiveTextInteractive: Bool {
     let prefEnabled = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
-    guard prefEnabled, !isLocked, !isGhost, !isCollapsed, !isQuickAnnotating else { return false }
+    guard prefEnabled, !isLocked, !isCollapsed, !isQuickAnnotating else { return false }
     return isLiveTextActive || isCommandHeldForLiveText
   }
-  var ghostSession = QuickAccessPinGhostSession()
   var hudToken = 0
 
   private(set) var baseSize: CGSize
@@ -58,21 +55,45 @@ final class QuickAccessPinWindowState: ObservableObject {
   static let maximumZoomFactor: CGFloat = 4
 
   static func windowFollowsImageDisplaySize(baseSize: CGSize, zoomFactor: CGFloat) -> CGSize {
+    guard baseSize.width > 0, baseSize.height > 0 else {
+      return QuickAccessPinWindowSizing.minimumInteractiveSize
+    }
     let factor = min(max(zoomFactor, minimumZoomFactor), maximumZoomFactor)
-    let minimumSize = QuickAccessPinWindowSizing.minimumInteractiveSize
+    let shortEdge = min(baseSize.width, baseSize.height)
+    let longEdge = max(baseSize.width, baseSize.height)
+    let minShort = min(shortEdge, QuickAccessPinWindowSizing.minimumResizedShortEdge)
+    let minLong = min(longEdge, QuickAccessPinWindowSizing.minimumResizedLongEdge)
+    let minScale = max(minShort / shortEdge, minLong / longEdge)
+    let effectiveScale = max(factor, minScale)
     return CGSize(
-      width: max(baseSize.width * factor, minimumSize.width),
-      height: max(baseSize.height * factor, minimumSize.height)
+      width: max((baseSize.width * effectiveScale).rounded(), 1),
+      height: max((baseSize.height * effectiveScale).rounded(), 1)
     )
   }
 
-  init(id: UUID, url: URL, image: NSImage, thumbnail: NSImage, baseSize: CGSize, zoomMode: QuickAccessPinZoomMode = .defaultMode) {
+  /// 当前窗口允许手动拖拽缩到的最小与最大宽度（严格保持 baseSize 宽高比）。
+  var manualResizeWidthRange: ClosedRange<CGFloat> {
+    let minSize = Self.windowFollowsImageDisplaySize(baseSize: baseSize, zoomFactor: Self.minimumZoomFactor)
+    let maxWidth = max((baseSize.width * Self.maximumZoomFactor).rounded(), minSize.width)
+    return minSize.width...maxWidth
+  }
+
+  init(
+    id: UUID,
+    url: URL,
+    image: NSImage,
+    thumbnail: NSImage,
+    baseSize: CGSize,
+    zoomMode: QuickAccessPinZoomMode = .defaultMode,
+    isBeautifyEnabled: Bool = false
+  ) {
     self.id = id
     self.url = url
     self.image = image
     self.thumbnail = thumbnail
     self.baseSize = baseSize
     self.zoomMode = zoomMode
+    self.isBeautifyEnabled = isBeautifyEnabled
   }
 
   nonisolated deinit {}
@@ -85,11 +106,10 @@ final class QuickAccessPinWindowState: ObservableObject {
 
   var imageDisplaySize: CGSize {
     if zoomMode == .windowFollowsImage {
-      let fittedSize = QuickAccessPinImageGeometry.fittedContentSize(
+      return QuickAccessPinImageGeometry.fittedContentSize(
         imageSize: image.size,
-        viewportSize: baseSize
+        viewportSize: displaySize
       )
-      return CGSize(width: fittedSize.width * zoomFactor, height: fittedSize.height * zoomFactor)
     }
     return QuickAccessPinImageGeometry.fixedViewportContentSize(
       imageSize: image.size,
@@ -167,6 +187,19 @@ final class QuickAccessPinWindowState: ObservableObject {
     panOffset = clampedPanOffset(panOffset)
     if zoomMode == .windowFollowsImage {
       onWindowResize?(displaySize, CGPoint(x: 0.5, y: 0.5))
+    }
+  }
+
+  /// 用户手动拖拽钉图四边或四角后，把窗口新尺寸回写到状态，保持图窗同步与百分比 HUD 一致。
+  func applyManualResize(displaySize newSize: CGSize) {
+    guard newSize.width > 0, newSize.height > 0 else { return }
+    if zoomMode == .windowFollowsImage {
+      let ratio = newSize.width / max(baseSize.width, 1)
+      zoomFactor = clampedZoomFactor(ratio)
+      panOffset = .zero
+    } else {
+      baseSize = newSize
+      panOffset = clampedPanOffset(panOffset)
     }
   }
 

@@ -15,8 +15,20 @@ final class QuickAccessPinWindowManager {
   static let shared = QuickAccessPinWindowManager()
 
   private var controllers: [UUID: QuickAccessPinWindowController] = [:]
+  private var controllerOrder: [UUID] = []
 
   private init() {}
+
+  var activePinCount: Int { controllers.count }
+
+  /// 把所有当前活跃的钉图（含已收纳进右侧栈的）以干净原图合入同一个多图自由画布中编辑。
+  func combineAllPinsToCanvas() {
+    let items: [QuickAccessPinShelfItem] = controllerOrder.compactMap { id in
+      controllers[id]?.makeShelfSnapshot()
+    }
+    guard items.count >= 2 else { return }
+    QuickAccessPinShelfController.shared.openInCanvas(items: items)
+  }
 
   /// - Parameter entranceFrom: The region the pinned image should grow out of — the Quick Access
   ///   card it was pinned from, when the gesture came from a card. Falls back to the captured
@@ -38,9 +50,11 @@ final class QuickAccessPinWindowManager {
     let controller = QuickAccessPinWindowController(item: item, entranceFrom: entranceFrom)
     controller.onUserClose = { [weak self] id in
       self?.controllers[id] = nil
+      self?.controllerOrder.removeAll { $0 == id }
       onUserClose(id)
     }
     controllers[item.id] = controller
+    controllerOrder.append(item.id)
     controller.show()
     return true
   }
@@ -53,7 +67,19 @@ final class QuickAccessPinWindowManager {
     for controller in controllers.values { controller.setZoomMode(mode) }
   }
 
+  /// 全局美化样式变更后，实时刷新所有已开启边框美化的钉图。
+  func refreshBeautifiedPins(enablingFor id: UUID? = nil) {
+    for (controllerID, controller) in controllers {
+      if controllerID == id {
+        controller.setBeautifyEnabled(true, forceReRender: true)
+      } else {
+        controller.refreshBeautifyIfEnabled()
+      }
+    }
+  }
+
   func close(id: UUID) {
+    controllerOrder.removeAll { $0 == id }
     controllers.removeValue(forKey: id)?.close()
   }
 
@@ -62,6 +88,7 @@ final class QuickAccessPinWindowManager {
       controller.close()
     }
     controllers.removeAll()
+    controllerOrder.removeAll()
   }
 
   func suspendAllMouseMonitors() {
@@ -97,6 +124,8 @@ private final class QuickAccessPinWindowController {
   private let state: QuickAccessPinWindowState
   private let window: QuickAccessPinWindow
   private var superPin: QuickAccessSuperPinController?
+  private var resolvedImages: QuickAccessPinBeautifyResolver.ResolvedImages
+  private var cachedBeautifiedImage: NSImage?
   /// Fills the window, so the frame change AppKit performs on every `setFrame` lands here instead of
   /// on the view that holds the laid-out content.
   private let contentHost = NSView(frame: .zero)
@@ -122,7 +151,13 @@ private final class QuickAccessPinWindowController {
   init(item: QuickAccessItem, entranceFrom: NSRect? = nil) {
     id = item.id
 
-    let image = Self.loadImage(for: item)
+    let resolved = QuickAccessPinBeautifyResolver.resolveImages(item: item)
+    resolvedImages = resolved
+    let beautifyEnabled = QuickAccessPinBeautifyStore.shared.isEnabled
+    let image = QuickAccessPinBeautifyResolver.render(from: resolved, beautifyEnabled: beautifyEnabled)
+    if beautifyEnabled { cachedBeautifiedImage = image }
+    let thumbnail = QuickAccessPinBeautifyResolver.makeThumbnail(from: image)
+
     let origin = CaptureOriginStore.shared.origin(for: item.url)
     entranceOrigin = entranceFrom ?? origin
     // The display the capture came from, not the one the pointer happens to be on: after a
@@ -134,9 +169,10 @@ private final class QuickAccessPinWindowController {
       id: item.id,
       url: item.url,
       image: image,
-      thumbnail: item.thumbnail,
+      thumbnail: thumbnail,
       baseSize: baseSize,
-      zoomMode: mode
+      zoomMode: mode,
+      isBeautifyEnabled: beautifyEnabled
     )
 
     let restingSize = state.displaySize
@@ -154,7 +190,10 @@ private final class QuickAccessPinWindowController {
     let superPin = QuickAccessSuperPinController(
       window: window,
       state: state,
-      onBeforeGeometryChange: { [weak self] in self?.completeFlight() }
+      onBeforeGeometryChange: { [weak self] in self?.completeFlight() },
+      onToggleBeautify: { [weak self] in self?.toggleBeautify() },
+      cleanImageProvider: { [weak self] in self?.resolvedImages.cleanImage ?? image },
+      onShelfCloseRequested: { [weak self] in self?.handleUserClose() }
     )
     self.superPin = superPin
     installContent()
@@ -166,6 +205,9 @@ private final class QuickAccessPinWindowController {
     }
     window.onBackgroundDragBegan = { [weak superPin] in
       superPin?.beginTrackingBackgroundDrag()
+    }
+    window.onManualResize = { [weak self] targetFrame in
+      self?.applyManualResize(to: targetFrame)
     }
   }
 
@@ -333,16 +375,83 @@ private final class QuickAccessPinWindowController {
   }
 
   func update(item: QuickAccessItem, imageOverride: NSImage? = nil) {
-    let image = imageOverride ?? Self.loadImage(for: item)
+    let resolved = QuickAccessPinBeautifyResolver.resolveImages(item: item, imageOverride: imageOverride)
+    resolvedImages = resolved
+    cachedBeautifiedImage = nil
+    let image = displayImage(forBeautifyEnabled: state.isBeautifyEnabled)
+    let thumbnail = QuickAccessPinBeautifyResolver.makeThumbnail(from: image)
     let screen = window.screen ?? ScreenUtility.activeScreen()
     let baseSize = QuickAccessPinWindowSizing.size(for: image.size, visibleSize: screen.visibleFrame.size, mode: state.zoomMode)
     let newSize = state.update(
       url: item.url,
       image: image,
-      thumbnail: item.thumbnail,
+      thumbnail: thumbnail,
       baseSize: baseSize
     )
     resize(to: newSize, animated: false)
+    superPin?.syncShelfItemIfCollapsed()
+  }
+
+  func toggleBeautify() {
+    setBeautifyEnabled(!state.isBeautifyEnabled, forceReRender: false)
+  }
+
+  func setBeautifyEnabled(_ enabled: Bool, forceReRender: Bool) {
+    QuickAccessPinBeautifyStore.shared.setEnabled(enabled)
+    let didChangeToggle = state.isBeautifyEnabled != enabled
+    state.isBeautifyEnabled = enabled
+    if forceReRender { cachedBeautifiedImage = nil }
+    let image = displayImage(forBeautifyEnabled: enabled)
+    let thumbnail = QuickAccessPinBeautifyResolver.makeThumbnail(from: image)
+    let screen = window.screen ?? ScreenUtility.activeScreen()
+    let baseSize = QuickAccessPinWindowSizing.size(for: image.size, visibleSize: screen.visibleFrame.size, mode: state.zoomMode)
+    let newSize = state.update(
+      url: state.url,
+      image: image,
+      thumbnail: thumbnail,
+      baseSize: baseSize
+    )
+    resize(to: newSize, animated: false)
+    superPin?.syncShelfItemIfCollapsed()
+    if didChangeToggle {
+      state.flashHUD(.beautify(enabled: enabled))
+    }
+  }
+
+  func refreshBeautifyIfEnabled() {
+    guard state.isBeautifyEnabled else { return }
+    setBeautifyEnabled(true, forceReRender: true)
+  }
+
+  func makeShelfSnapshot() -> QuickAccessPinShelfItem {
+    QuickAccessPinShelfItem(
+      id: state.id,
+      url: state.url,
+      displayImage: state.image,
+      cleanImage: resolvedImages.cleanImage,
+      thumbnail: state.thumbnail,
+      isBeautifyEnabled: state.isBeautifyEnabled,
+      tuckedAt: Date()
+    )
+  }
+
+  private func displayImage(forBeautifyEnabled enabled: Bool) -> NSImage {
+    guard enabled else { return resolvedImages.cleanImage }
+    if let cachedBeautifiedImage { return cachedBeautifiedImage }
+    let rendered = QuickAccessPinBeautifyResolver.render(from: resolvedImages, beautifyEnabled: true)
+    cachedBeautifiedImage = rendered
+    return rendered
+  }
+
+  private func applyManualResize(to targetFrame: NSRect) {
+    completeFlight()
+    guard window.frame != targetFrame else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    window.setFrame(targetFrame, display: false)
+    contentContainer.frame = NSRect(origin: .zero, size: targetFrame.size)
+    CATransaction.commit()
+    state.applyManualResize(displaySize: targetFrame.size)
   }
 
   /// Dismiss the pin along the path it came from. A close that arrives mid-entrance lands the pin
@@ -500,14 +609,11 @@ private final class QuickAccessPinWindowController {
       to: size,
       preservingAnchorFraction: fraction
     )
-    window.setFrame(frame, display: true, animate: animated)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    window.setFrame(frame, display: animated, animate: animated)
     contentContainer.frame = NSRect(origin: .zero, size: size)
+    CATransaction.commit()
     window.updateMousePassthrough()
-  }
-
-  private static func loadImage(for item: QuickAccessItem) -> NSImage {
-    let access = SandboxFileAccessManager.shared.beginAccessingURL(item.url)
-    defer { access.stop() }
-    return NSImage(contentsOf: item.url) ?? item.thumbnail
   }
 }

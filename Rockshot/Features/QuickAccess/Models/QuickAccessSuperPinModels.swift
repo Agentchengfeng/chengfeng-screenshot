@@ -1,8 +1,7 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 的 CGRect/CGPoint 与 AppKit 的 NSEvent.ModifierFlags；不依赖任何窗口或视图。
- * [OUTPUT]: 提供 QuickAccessPinOpacity、QuickAccessPinGhostSession、QuickAccessPinLoupe、
- *           QuickAccessPinScrollZoom、QuickAccessPinEdge、QuickAccessPinEdgeLayout、
- *           QuickAccessPinKeyCommand、QuickAccessPinHUD 与 QuickAccessPinGhostMetrics。
+ * [OUTPUT]: 提供 QuickAccessPinOpacity、QuickAccessPinLoupe、QuickAccessPinScrollZoom、
+ *           QuickAccessPinEdge、QuickAccessPinEdgeLayout、QuickAccessPinKeyCommand 与 QuickAccessPinHUD。
  * [POS]: 超级钉图的纯规则层。QuickAccessPinWindowState、QuickAccessPinWindow、
  *        QuickAccessSuperPinController 与钉图视图都从这里取数值与判定，测试只测这一层即可锁住行为。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -21,8 +20,6 @@ nonisolated enum QuickAccessPinOpacity {
   static let maximum: Double = 1
   /// `[` / `]` 与鼠标滚轮每格的步长。
   static let step: Double = 0.05
-  /// 进入穿透模式时，满不透明的钉图降到这个值。
-  static let ghostDefault: Double = 0.5
 
   static func clamped(_ value: Double) -> Double {
     guard value.isFinite else { return maximum }
@@ -45,46 +42,6 @@ nonisolated enum QuickAccessPinOpacity {
       return min(max(Double(deltaY) * 0.005, -0.2), 0.2)
     }
     return deltaY > 0 ? step : -step
-  }
-}
-
-// ============================================================================
-// MARK: - 穿透临摹会话
-// ============================================================================
-
-/// 穿透临摹模式的进出账本：进入时记住原透明度，退出时原样归还。
-nonisolated struct QuickAccessPinGhostSession: Equatable {
-  private(set) var restoreOpacity: Double?
-
-  var isActive: Bool { restoreOpacity != nil }
-
-  /// 进入穿透。返回进入后应使用的透明度：满不透明降到 50%，已调低的保持原值。
-  mutating func enter(currentOpacity: Double) -> Double {
-    let current = QuickAccessPinOpacity.clamped(currentOpacity)
-    if restoreOpacity == nil { restoreOpacity = current }
-    return current >= 0.999 ? QuickAccessPinOpacity.ghostDefault : current
-  }
-
-  /// 退出穿透。返回进入前的透明度；未处于穿透时原样返回当前值。
-  mutating func exit(currentOpacity: Double) -> Double {
-    defer { restoreOpacity = nil }
-    return restoreOpacity ?? QuickAccessPinOpacity.clamped(currentOpacity)
-  }
-}
-
-/// 穿透模式下右上角解锁药丸的热区。窗口在热区内不穿透，药丸画在热区里。
-nonisolated enum QuickAccessPinGhostMetrics {
-  static let hotZone = CGSize(width: 72, height: 40)
-  static let pillInset: CGFloat = 8
-
-  /// 热区在屏幕坐标中的位置（AppKit 原点在左下）。
-  static func hotZoneRect(inWindowFrame frame: CGRect) -> CGRect {
-    CGRect(
-      x: frame.maxX - hotZone.width,
-      y: frame.maxY - hotZone.height,
-      width: hotZone.width,
-      height: hotZone.height
-    )
   }
 }
 
@@ -306,7 +263,7 @@ nonisolated enum QuickAccessPinEdgeLayout {
 
 /// 钉图获得焦点时的单键命令。
 nonisolated enum QuickAccessPinKeyCommand: Equatable {
-  case toggleGhost
+  case toggleBeautify
   case opacityDown
   case opacityUp
   case collapse
@@ -320,12 +277,9 @@ nonisolated enum QuickAccessPinKeyCommand: Equatable {
   static func resolve(characters: String?, modifiers: NSEvent.ModifierFlags) -> Self? {
     guard let key = characters?.lowercased(), key.count == 1 else { return nil }
     let flags = modifiers.intersection([.command, .shift, .option, .control])
-    if flags == [.command, .shift] {
-      return key == "t" ? .toggleGhost : nil
-    }
     guard flags.isEmpty else { return nil }
     switch key {
-    case "t": return .toggleGhost
+    case "b": return .toggleBeautify
     case "[": return .opacityDown
     case "]": return .opacityUp
     case "e": return .collapse
@@ -335,12 +289,6 @@ nonisolated enum QuickAccessPinKeyCommand: Equatable {
     default: return nil
     }
   }
-
-  /// 钉图未获焦点（穿透中）时，只有带修饰键的切换命令可以从全局监听生效，
-  /// 单字母会同时打进前台应用，不能抢。
-  var isSafeFromGlobalMonitor: Bool {
-    self == .toggleGhost
-  }
 }
 
 // ============================================================================
@@ -349,8 +297,9 @@ nonisolated enum QuickAccessPinKeyCommand: Equatable {
 
 /// 钉图上方短暂出现的玻璃胶囊。
 nonisolated enum QuickAccessPinHUD: Equatable {
-  case opacity(percent: Int, isGhost: Bool)
+  case opacity(percent: Int)
   case zoom(percent: Int, isPixelMode: Bool)
+  case beautify(enabled: Bool)
   case recognizing
   case copiedText(lineCount: Int)
   case noText
@@ -362,7 +311,7 @@ nonisolated enum QuickAccessPinHUD: Equatable {
     switch self {
     case .recognizing: return nil
     case .copiedText, .noText, .liveTextActive, .annotated: return 1.6
-    case .opacity, .zoom: return 1.1
+    case .opacity, .zoom, .beautify: return 1.1
     }
   }
 }

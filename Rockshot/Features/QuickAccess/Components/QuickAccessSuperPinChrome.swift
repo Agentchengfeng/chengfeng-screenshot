@@ -1,8 +1,8 @@
 /**
  * [INPUT]: 依赖 LiquidGlass 设计系统的 liquidGlassControl / liquidGlassChrome 与 LiquidGlassTokens；
- *          依赖 QuickAccessSuperPinModels 的 QuickAccessPinHUD 与 QuickAccessPinGhostMetrics；依赖 L10n.SuperPin 文案。
- * [OUTPUT]: 提供 QuickAccessPinChromeButton（钉图圆形玻璃按钮）、QuickAccessPinToolColumn（穿透 / OCR / 折叠竖排工具）、
- *           QuickAccessPinGhostPill（穿透解锁药丸）与 QuickAccessPinHUDCapsule（透明度 / 缩放 / OCR 玻璃胶囊）。
+ *          依赖 QuickAccessSuperPinModels 的 QuickAccessPinHUD；依赖 L10n.SuperPin 文案。
+ * [OUTPUT]: 提供 QuickAccessPinChromeButton（钉图圆形玻璃按钮）、QuickAccessPinToolColumn（边框美化 / OCR / 收纳栈竖排工具）
+ *           与 QuickAccessPinHUDCapsule（透明度 / 缩放 / 美化 / OCR 玻璃胶囊）。
  * [POS]: 钉图浮层控件库。QuickAccessPinWindowView 负责摆放与显隐，这里只负责长相与点击。
  *        隐藏时用缩放而非透明度，玻璃背板不脱落（Rule 2）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -53,11 +53,11 @@ struct QuickAccessPinChromeButton: View {
 // MARK: - 超级钉图工具列
 // ============================================================================
 
-/// 锁定按钮下方的竖排工具：穿透临摹、识别文字、折叠到边缘。
-/// 竖排贴右边，最窄 240pt 的钉图上也不会与底部拖拽把手相撞。
+/// 锁定按钮下方的竖排工具：边框美化、识别文字、收纳到右侧栈。
+/// 竖排贴右边，紧凑的钉图上也不会与底部拖拽把手相撞。
 struct QuickAccessPinToolColumn: View {
   let isRevealed: Bool
-  let isGhost: Bool
+  let isBeautifyEnabled: Bool
   var isLiveTextActive = false
   var isQuickAnnotating = false
   let onCommand: (QuickAccessPinKeyCommand) -> Void
@@ -65,11 +65,11 @@ struct QuickAccessPinToolColumn: View {
   var body: some View {
     VStack(spacing: 6) {
       QuickAccessPinChromeButton(
-        systemName: "cursorarrow.rays",
-        help: isGhost ? L10n.SuperPin.ghostExit : L10n.SuperPin.ghostEnter,
+        systemName: "photo.artframe",
+        help: isBeautifyEnabled ? L10n.SuperPin.beautifyOff : L10n.SuperPin.beautifyOn,
         isRevealed: isRevealed,
-        isActive: isGhost
-      ) { onCommand(.toggleGhost) }
+        isActive: isBeautifyEnabled
+      ) { onCommand(.toggleBeautify) }
 
       QuickAccessPinChromeButton(
         systemName: "text.viewfinder",
@@ -91,7 +91,7 @@ struct QuickAccessPinToolColumn: View {
       ) { onCommand(.toggleQuickAnnotate) }
 
       QuickAccessPinChromeButton(
-        systemName: "rectangle.righthalf.inset.filled.arrow.right",
+        systemName: "square.stack.3d.up",
         help: L10n.SuperPin.collapse,
         isRevealed: isRevealed
       ) { onCommand(.collapse) }
@@ -100,63 +100,19 @@ struct QuickAccessPinToolColumn: View {
 }
 
 // ============================================================================
-// MARK: - 穿透解锁药丸
-// ============================================================================
-
-/// 穿透模式下右上角常驻的小药丸。它所在的热区不放行鼠标，点一下就退出穿透。
-struct QuickAccessPinGhostPill: View {
-  let opacityPercent: Int
-  var isVisible = true
-  let action: () -> Void
-
-  @State private var isHovering = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 4) {
-        Image(systemName: "cursorarrow.rays")
-          .font(.system(size: 10, weight: .bold))
-        Text("\(opacityPercent)%")
-          .font(.system(size: 10, weight: .semibold))
-          .monospacedDigit()
-      }
-      .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isVisible ? (isHovering ? 1 : 0.86) : 0))
-      .padding(.horizontal, 8)
-      .frame(height: 24)
-      .liquidGlassChrome(
-        shape: Capsule(style: .continuous),
-        isVisible: isVisible,
-        isActive: isHovering,
-        emphasis: .overlay
-      )
-      .shadow(color: Color.black.opacity(isVisible ? 0.18 : 0), radius: 5, x: 0, y: 2)
-    }
-    .buttonStyle(.plain)
-    .fixedSize()
-    .scaleEffect(isVisible ? (isHovering ? 1.04 : 1) : QuickAccessPinChromeButton.hiddenScale)
-    .allowsHitTesting(isVisible)
-    .animation(reduceMotion ? nil : LiquidGlassTokens.hoverSpring, value: isVisible)
-    .alwaysHover { hovering in
-      withAnimation(reduceMotion ? nil : LiquidGlassTokens.hoverSpring) { isHovering = hovering }
-    }
-    .accessibilityLabel(L10n.SuperPin.ghostExit)
-    .tip(L10n.SuperPin.ghostExit)
-  }
-}
-
-// ============================================================================
 // MARK: - HUD 胶囊
 // ============================================================================
 
 extension QuickAccessPinHUD {
-  /// 胶囊文案，例如「65% · 穿透」「300% · 像素」「已复制文字」。
+  /// 胶囊文案，例如「65%」「300% · 像素」「已开启边框美化」「已复制文字」。
   var title: String {
     switch self {
-    case let .opacity(percent, isGhost):
-      return isGhost ? "\(percent)% · \(L10n.SuperPin.ghostShort)" : "\(percent)%"
+    case let .opacity(percent):
+      return "\(percent)%"
     case let .zoom(percent, isPixelMode):
       return isPixelMode ? "\(percent)% · \(L10n.SuperPin.pixelShort)" : "\(percent)%"
+    case let .beautify(enabled):
+      return enabled ? L10n.SuperPin.beautifyEnabledHUD : L10n.SuperPin.beautifyDisabledHUD
     case .recognizing:
       return L10n.SuperPin.recognizing
     case .copiedText:
@@ -174,6 +130,7 @@ extension QuickAccessPinHUD {
     switch self {
     case .opacity: return "circle.lefthalf.filled"
     case .zoom(_, let isPixelMode): return isPixelMode ? "square.grid.3x3" : "plus.magnifyingglass"
+    case .beautify: return "photo.artframe"
     case .recognizing: return "text.viewfinder"
     case .copiedText: return "checkmark"
     case .noText: return "text.badge.xmark"

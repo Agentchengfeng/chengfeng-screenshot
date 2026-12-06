@@ -66,18 +66,47 @@ enum AnnotateImageDropLoader {
       return true
     }
 
-    guard provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) else {
+    if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+      provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+        guard error == nil, let url else {
+          completion(nil)
+          return
+        }
+
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard let data = try? Data(contentsOf: url),
+              let image = NSImage(data: data) else {
+          completion(nil)
+          return
+        }
+        completion(AnnotateDroppedImage(image: image, data: data))
+      }
+      return true
+    }
+
+    guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) else {
       return false
     }
 
-    provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
-      guard error == nil, let url else {
+    provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+      guard error == nil else {
         completion(nil)
         return
       }
+      let resolvedURL: URL?
+      if let data = item as? Data {
+        resolvedURL = URL(dataRepresentation: data, relativeTo: nil)
+      } else if let url = item as? URL {
+        resolvedURL = url
+      } else if let nsurl = item as? NSURL {
+        resolvedURL = nsurl as URL
+      } else {
+        resolvedURL = nil
+      }
 
-      defer { try? FileManager.default.removeItem(at: url) }
-      guard let data = try? Data(contentsOf: url),
+      guard let url = resolvedURL,
+            AnnotateCanvasView.isValidImageFile(url: url),
+            let data = try? Data(contentsOf: url),
             let image = NSImage(data: data) else {
         completion(nil)
         return
@@ -878,8 +907,6 @@ struct AnnotateCanvasView: View {
       }
       if didAccept {
         acceptedCount += 1
-        // Without a positional target keep the original one-image-per-drop behaviour.
-        if target == nil { break }
       } else {
         batch.pending -= 1
       }
