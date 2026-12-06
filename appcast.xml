@@ -5,6 +5,22 @@
     <link>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Version 2.4.2</title>
+      <sparkle:version>253</sparkle:version>
+      <sparkle:shortVersionString>2.4.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 05:13:53 GMT</pubDate>
+      <description><![CDATA[
+        <style>:root { color-scheme: light dark; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; padding: 8px 16px; } h3 { font-size: 14px; margin: 12px 0 6px; } ul { padding-left: 20px; margin: 4px 0; } li { margin: 3px 0; }</style>
+        <h3>核心更新（v2.4.2 · Apple 芯片 + Intel 通用版）</h3><ul><li><strong>修复区域截图十字准星残留</strong>：开启放大鼠标指针等系统软件光标时，松手快照自动剔除光标层级窗口，截图右下角不再混入十字准星。</li><li><strong>修复剪贴板图片缺缩略图</strong>：微信等应用复制图片但临时文件不可读时，自动回退读取剪贴板位图字节并为历史旧条目后台补齐预览图。</li><li><strong>CLI 与新装开机自启默认就绪</strong>：<code>rockshot</code> 命令行工具免管理员密码自动软链至 <code>~/.local/bin/rockshot</code>；全新安装移入「应用程序」后默认开启开机启动（尊重老用户已有设置）。</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/joeseesun/rockshot/releases/download/v2.4.2/Rockshot-v2.4.2.dmg"
+        sparkle:edSignature="PDFxdSu2Yml+pxVHwagVVBLGiFz8tXPyr7pJotZT9yfdnAPlnKhKOcYqmrh1ClZZI0V4/h/7N20QX6NjslKWCA=="
+        length="88996331"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 2.4.1</title>
       <sparkle:version>252</sparkle:version>
       <sparkle:shortVersionString>2.4.1</sparkle:shortVersionString>
