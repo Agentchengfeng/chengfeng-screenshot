@@ -10,7 +10,7 @@
 ClipRecord.swift: ClipKind 七类与 GRDB 记录 clipRecord；标签以 ",a,b," 存储，ClipTagNormalizer 统一小写连字符
 ClipboardSnapshot.swift: 一次剪贴板内容的全部表示与 SHA256 contentHash；Reader 跳过 dyn. 与 promise 类型，图片文件优先读真实图像像素尺寸（避开 Finder 文件图标），单表示 32MB、单次 64MB 上限
 ClipClassifier.swift: 分类顺序 文件/图片 → 链接 → 代码打分 → 颜色 → 富文本 → 纯文本；IDE/终端来源代码分 +3；含 ClipColorParser 与 ClipTitleBuilder
-ClipPayloadStore.swift: 磁盘层，manifest.json + .bin + 480px thumb.png/thumb.jpg（图片文件优先读原文件）；imageRepresentationURLs 按非 TIFF 优先返回图片文件清单；materializeEditorImageURL 为复制图片物化标注源文件；write(id:to:) 回写表示并在含 PNG 时略过冗余 TIFF 避免黑角
+ClipPayloadStore.swift: 磁盘层，manifest.json + .bin + 480px thumb.png/thumb.jpg；缩略图来源逐个试：图片文件 → 剪贴板图像表示（非 TIFF 优先、跨全部 item），文件解不出时回退字节（微信给临时文件 URL + TIFF，文件常读不出）；ensureThumbnail 为旧条目在后台补缩略图；imageRepresentationURLs 按非 TIFF 优先返回图片文件清单；materializeEditorImageURL 为复制图片物化标注源文件；write(id:to:) 回写表示并在含 PNG 时略过冗余 TIFF 避免黑角
 ClipLibraryStore.swift: MainActor 单例，ValueObservation 驱动 @Published records/captureTexts/favoriteCaptureIDs；delete/clearAll 后同步 refreshRecords() 立即刷新侧栏计数；按 hash 去重并刷新 createdAt；维护截图收藏表 captureFavorite（联动 CaptureHistoryStore 清理保护）与识别文本清理 clearCaptureText
 ClipboardMonitor.swift: 0.5s 轮询 changeCount；仅在 readAccess == .allowed 或本进程刚写入时读内容；按 RockshotPasteboardWrites.shouldSkipClipboardLibrary 跳过面板回写及已入截图历史的写入，跳过 nspasteboard.org 隐私类型、非自写的排除名单应用；支持暂停与忽略下一次
 ClipboardAccess.swift: macOS 15.4+ 剪贴板隐私的唯一出口；读 accessBehavior 不触发询问；首次点按读一次触发系统询问，其余打开「粘贴」隐私设置。引导、面板横幅、偏好设置共用

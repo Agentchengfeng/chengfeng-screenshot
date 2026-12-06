@@ -7,6 +7,7 @@
 //  [OUTPUT]: ClipVisualStyle（图标、色相、类型名、尺寸文案）、ClipThumbnailCache（缩略图/模糊底图/App 图标缓存）
 //  [POS]: 剪贴板面板的视觉规则与缓存层，从 ClipCardView.swift 拆出。
 //         侧栏、卡片、列表行、预览与灯箱共用同一份类型名与缩略图缓存。
+//         图片剪贴缺缩略图时，loadThumbnailIfNeeded 在后台调 ClipPayloadStore.ensureThumbnail 补一次。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -234,6 +235,8 @@ final class ClipThumbnailCache {
   private let icons = NSCache<NSString, NSImage>()
   private var videoDurations: [UUID: TimeInterval] = [:]
   private var videoResolutions: [UUID: String] = [:]
+  /// 已尝试补过缩略图的剪贴，避免解不出的条目每次出现都重解原图。
+  private var thumbnailRepairAttempted: Set<UUID> = []
 
   /// 模糊底图的边长。放大显示时双线性插值自然发虚，等于免费的模糊。
   static let backdropPixelSize = 20
@@ -315,8 +318,13 @@ final class ClipThumbnailCache {
         if let res = extracted.resolution { videoResolutions[item.id] = res }
         resolvedImage = extracted.image
       } else {
-        let url = ClipLibraryStore.shared.payloads.thumbnailURL(for: record.id)
+        let payloads = ClipLibraryStore.shared.payloads
+        let id = record.id
+        // 图片类缺缩略图时（旧版入库只试文件）在后台补一张；每条只补一次，失败不反复解码。
+        let fileURLs = ClipVisualStyle.isImage(item) && !thumbnailRepairAttempted.contains(id) ? record.fileURLs : nil
+        if fileURLs != nil { thumbnailRepairAttempted.insert(id) }
         resolvedImage = await Task.detached(priority: .utility) {
+          let url = fileURLs.map { payloads.ensureThumbnail(id: id, fileURLs: $0) } ?? payloads.thumbnailURL(for: id)
           guard let url else { return nil }
           return NSImage(contentsOf: url)
         }.value

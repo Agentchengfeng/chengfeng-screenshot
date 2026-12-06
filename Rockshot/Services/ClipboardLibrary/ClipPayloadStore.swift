@@ -3,9 +3,14 @@
 //  Rockshot
 //
 //  [INPUT]: ClipboardSnapshot 的原始表示；ImageIO 生成缩略图；RockshotPasteboardWrites 标记自写
-//  [OUTPUT]: ClipPayloadStore（存盘、读回、图片表示文件清单 imageRepresentationURLs、写回剪贴板、缩略图、删除、占用统计）
+//  [OUTPUT]: ClipPayloadStore（存盘、读回、图片表示文件清单 imageRepresentationURLs、写回剪贴板、缩略图、
+//            缺图自愈 ensureThumbnail、删除、占用统计）
 //  [POS]: ClipboardLibrary 服务的磁盘层。数据库只存索引字段，原始字节都在这里。
-//         ClipLibraryStore 入库/删除时调用它；ClipPasteService 复制时调用 write(to:)。
+//         ClipLibraryStore 入库/删除时调用它；ClipPasteService 复制时调用 write(to:)；
+//         ClipThumbnailCache 发现缺缩略图时在后台调用 ensureThumbnail。
+//         缩略图来源按 thumbnailCandidates 逐个试：图片文件 → 剪贴板图像表示（非 TIFF 优先、跨全部 item）。
+//         原因：微信等 Qt 应用同时给临时文件 URL 和 TIFF，文件常读不出（他人容器的 App 数据保护、临时文件被清），
+//         只试文件会让卡片永远没有预览。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -14,7 +19,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import os.log
 
-private let logger = Logger(subsystem: "Rockshot", category: "ClipPayloadStore")
+private nonisolated let logger = Logger(subsystem: "Rockshot", category: "ClipPayloadStore")
 
 /// 每条剪贴一个目录：
 /// ```
@@ -25,15 +30,15 @@ private let logger = Logger(subsystem: "Rockshot", category: "ClipPayloadStore")
 final class ClipPayloadStore: @unchecked Sendable {
   static let shared = ClipPayloadStore()
 
-  static let thumbnailMaxPixel = 480
+  nonisolated static let thumbnailMaxPixel = 480
 
-  private struct ManifestEntry: Codable {
+  private nonisolated struct ManifestEntry: Codable {
     let type: String
     let file: String
   }
 
-  let rootURL: URL
-  private let fileManager = FileManager.default
+  nonisolated let rootURL: URL
+  private nonisolated var fileManager: FileManager { .default }
 
   init(rootURL: URL? = nil) {
     if let rootURL {
@@ -46,11 +51,11 @@ final class ClipPayloadStore: @unchecked Sendable {
     }
   }
 
-  func directory(for id: UUID) -> URL {
+  nonisolated func directory(for id: UUID) -> URL {
     rootURL.appendingPathComponent(id.uuidString, isDirectory: true)
   }
 
-  func thumbnailURL(for id: UUID) -> URL? {
+  nonisolated func thumbnailURL(for id: UUID) -> URL? {
     let dir = directory(for: id)
     let pngURL = dir.appendingPathComponent("thumb.png")
     if fileManager.fileExists(atPath: pngURL.path) { return pngURL }
@@ -79,33 +84,68 @@ final class ClipPayloadStore: @unchecked Sendable {
     let manifestData = try JSONEncoder().encode(manifest)
     try manifestData.write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
 
-    if let source = thumbnailSource(for: snapshot) {
-      writeThumbnail(from: source, in: dir)
-    }
+    writeThumbnail(fileURLs: snapshot.fileURLs, items: snapshot.items, in: dir)
   }
 
-  /// 单个图片文件优先读原文件（避免把 Finder 写入剪贴板的 512×512 文件图标当成原图）；否则读剪贴板图像字节。
-  private func thumbnailSource(for snapshot: ClipboardSnapshot) -> CGImageSource? {
-    if let url = snapshot.fileURLs.first,
-       UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
-       let fileSource = CGImageSourceCreateWithURL(url as CFURL, nil) {
-      return fileSource
+  // ============================================================
+  // MARK: - Thumbnail
+  // ============================================================
+
+  /// 缩略图来源，按优先级：
+  /// 1. 单个图片文件（避免把 Finder 写入剪贴板的 512×512 文件图标当成原图）；
+  /// 2. 剪贴板图像表示，非 TIFF 在前（TIFF 常是冗余大副本），遍历全部 item。
+  /// 前一个解不出缩略图时继续试下一个。
+  nonisolated static func thumbnailCandidates(
+    fileURLs: [URL],
+    items: [[ClipRepresentation]]
+  ) -> [() -> CGImageSource?] {
+    var candidates: [() -> CGImageSource?] = []
+    if let url = fileURLs.first, UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+      candidates.append { CGImageSourceCreateWithURL(url as CFURL, nil) }
     }
-    if let rep = snapshot.items.first?.first(where: { ClipboardSnapshotReader.imageTypes.contains($0.type) }) {
-      return CGImageSourceCreateWithData(rep.data as CFData, nil)
+    let tiff = NSPasteboard.PasteboardType.tiff.rawValue
+    let reps = items.flatMap { $0 }.filter { ClipboardSnapshotReader.imageTypes.contains($0.type) && !$0.data.isEmpty }
+    for rep in reps.filter({ $0.type != tiff }) + reps.filter({ $0.type == tiff }) {
+      candidates.append { CGImageSourceCreateWithData(rep.data as CFData, nil) }
+    }
+    return candidates
+  }
+
+  /// 第一个能解出缩略图的来源给出的缩略图。
+  nonisolated static func makeThumbnail(fileURLs: [URL], items: [[ClipRepresentation]]) -> CGImage? {
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: thumbnailMaxPixel,
+    ]
+    for candidate in thumbnailCandidates(fileURLs: fileURLs, items: items) {
+      guard let source = candidate(),
+            let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { continue }
+      return thumb
     }
     return nil
   }
 
-  private func writeThumbnail(from source: CGImageSource, in dir: URL) {
-    let options: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceThumbnailMaxPixelSize: Self.thumbnailMaxPixel,
-    ]
-    guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+  /// 已存条目缺缩略图时，用磁盘上的表示补一张（旧版只试文件、失败即放弃留下的空卡片）。
+  /// 读整条表示，调用方须在后台线程执行。返回缩略图 URL；仍做不出时返回 nil。
+  @discardableResult
+  nonisolated func ensureThumbnail(id: UUID, fileURLs: [URL]) -> URL? {
+    if let existing = thumbnailURL(for: id) { return existing }
+    let dir = directory(for: id)
+    guard fileManager.fileExists(atPath: dir.path) else { return nil }
+    writeThumbnail(fileURLs: fileURLs, items: load(id: id), in: dir)
+    return thumbnailURL(for: id)
+  }
+
+  private nonisolated func writeThumbnail(fileURLs: [URL], items: [[ClipRepresentation]], in dir: URL) {
+    guard let thumb = Self.makeThumbnail(fileURLs: fileURLs, items: items) else {
+      logger.debug("No decodable thumbnail source in \(dir.lastPathComponent)")
       return
     }
+    writeThumbnail(thumb, in: dir)
+  }
+
+  private nonisolated func writeThumbnail(_ thumb: CGImage, in dir: URL) {
     let hasTransparency = ImageEncoderSupport.hasTransparentPixels(thumb)
     let targetURL = dir.appendingPathComponent(hasTransparency ? "thumb.png" : "thumb.jpg")
     let staleURL = dir.appendingPathComponent(hasTransparency ? "thumb.jpg" : "thumb.png")
@@ -131,7 +171,7 @@ final class ClipPayloadStore: @unchecked Sendable {
   // ============================================================
 
   /// 读回全部表示。目录缺失时返回空数组。
-  func load(id: UUID) -> [[ClipRepresentation]] {
+  nonisolated func load(id: UUID) -> [[ClipRepresentation]] {
     let dir = directory(for: id)
     guard let data = try? Data(contentsOf: dir.appendingPathComponent("manifest.json")),
           let manifest = try? JSONDecoder().decode([[ManifestEntry]].self, from: data)
@@ -172,11 +212,13 @@ final class ClipPayloadStore: @unchecked Sendable {
     return nil
   }
 
-  /// 为剪贴图片物化可供标注编辑器直接打开的本地文件 URL（已有磁盘图片直接复用，内存位图写入条目目录内 editor-source.png）。
+  /// 为剪贴图片物化可供标注编辑器直接打开的本地文件 URL（已有可读磁盘图片直接复用，内存位图写入条目目录内 editor-source.png）。
   func materializeEditorImageURL(id: UUID, fallbackFileURL: URL? = nil) -> URL? {
     if let fallbackFileURL,
        fileManager.fileExists(atPath: fallbackFileURL.path),
-       UTType(filenameExtension: fallbackFileURL.pathExtension)?.conforms(to: .image) == true {
+       UTType(filenameExtension: fallbackFileURL.pathExtension)?.conforms(to: .image) == true,
+       let source = CGImageSourceCreateWithURL(fallbackFileURL as CFURL, nil),
+       CGImageSourceGetCount(source) > 0 {
       return fallbackFileURL
     }
     let dir = directory(for: id)

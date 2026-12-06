@@ -12,7 +12,7 @@ ClipboardPanelView.swift: 顶栏 = 搜索框（含智能令牌提示）+ 来源 
 ClipboardPanelResizeHandles.swift: 无边框窗口的缩放层。四边 6pt、四角 16pt 的近透明抓手（alpha 0 会点穿），自算新尺寸、钉住对边，松手写回记住的窗口
 ClipboardPanelGeometry.swift: 纯几何规则：默认/最小尺寸、唤出位置（恢复或夹到屏内）、卡片最小宽 210 切列，1–6 列
 ClipCardView.swift: 网格卡片、ClipCardActions、ClipSelectionCheckbox（可点击多选框）、ClipHoverButton（支持悬停高亮色）、ClipPressStyle（面板所有按钮的按压态：缩放 + 压暗）、⌘1…⌘9 键帽（ClipShortcutHint）、就地复制反馈（ClipCopiedBadge）、标签胶囊、来源应用图标、拖出提供者。卡片主体（onTapGesture + onDrag）与右上角复制/收藏/删除按钮、左上角复选框、右下角放大/播放按钮在 ZStack 中互为兄弟层，避免手势劫持按钮点击。图片与复制视频均由 ClipImageThumbnail 画（视频带左下角时长胶囊与右下角悬停播放按钮）：同图缩到 20px 再放大作模糊底（ClipThumbnailCache.backdrop），原图等比整张显示；长图改为宽度铺满、从顶部显示；底部显示时长 · 尺寸 · 大小
-ClipVisualStyle.swift: 从 ClipCardView.swift 拆出的视觉规则与缩略图缓存（ClipVisualStyle、ClipThumbnailCache，监听 captureHistoryFileDidChange 自动失效；未缓存的截图/视频/GIF 走后台 HistoryThumbnailGenerator 或 AVAssetImageGenerator 异步抽帧并缓存视频时长与分辨率，零主线程 5K 解码）
+ClipVisualStyle.swift: 从 ClipCardView.swift 拆出的视觉规则与缩略图缓存（ClipVisualStyle、ClipThumbnailCache，监听 captureHistoryFileDidChange 自动失效；未缓存的截图/视频/GIF 走后台 HistoryThumbnailGenerator 或 AVAssetImageGenerator 异步抽帧并缓存视频时长与分辨率，零主线程 5K 解码；图片剪贴缺缩略图时后台调 ClipPayloadStore.ensureThumbnail 补一次）
 ClipRowView.swift: 剪贴板列表行视图（从 ClipCardView.swift 拆出），采用相同 ZStack 兄弟层架构，支持图片与复制视频缩略图、行首多选框与右侧悬停复制/收藏/删除按钮
 ClipPreviewView.swift: 空格与点击播放按钮打开的大预览（支持录屏与任意复制视频文件的自动内联 AVPlayer 播放及上下键切视频、一键在编辑器中打开、文本、颜色值、普通文件、识别文字）与标签编辑器
 ClipLightboxView.swift: 图片灯箱，盖住整个面板。空格或卡片右下角放大按钮打开；← → 在当前结果的图片间切换；双击或按钮在适合窗口与实际大小（按屏幕缩放折算）间切换；原图在后台线程解码，先显示缩略图

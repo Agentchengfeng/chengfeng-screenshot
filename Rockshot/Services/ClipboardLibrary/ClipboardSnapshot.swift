@@ -19,7 +19,7 @@ import UniformTypeIdentifiers
 // ============================================================
 
 /// 一种表示：pasteboard 类型标识 + 原始字节。
-struct ClipRepresentation: Equatable {
+nonisolated struct ClipRepresentation: Equatable, Sendable {
   let type: String
   let data: Data
 }
@@ -63,7 +63,7 @@ enum ClipboardSnapshotReader {
   /// 一次剪贴的总上限；超出时只保留核心表示。
   static let maxSnapshotBytes = 64 * 1024 * 1024
 
-  static let imageTypes: Set<String> = [
+  nonisolated static let imageTypes: Set<String> = [
     NSPasteboard.PasteboardType.png.rawValue,
     NSPasteboard.PasteboardType.tiff.rawValue,
     UTType.jpeg.identifier, UTType.heic.identifier, UTType.webP.identifier, UTType.gif.identifier,

@@ -2,7 +2,10 @@
 //  AppCoordinator.swift
 //  Rockshot
 //
-//  App lifecycle orchestration for startup, notifications, and shutdown.
+//  [INPUT]: AppEnvironment、RockshotRecommendedDefaults、RockshotDefaultOnFeatures、CLIServer、AutomationStore、SparkleUpdater
+//  [OUTPUT]: AppCoordinator（应用启动编排、默认开启项落地、配置同步与退出清理）
+//  [POS]: Rockshot/App 的生命周期总管，由 AppDelegate 驱动，统一串联首启引导、推荐默认值、CLI 服务与自动化快捷键注册
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -51,7 +54,14 @@ final class AppCoordinator {
     let defaults = UserDefaults.standard
     RockshotRecommendedDefaults.registerDefaults(defaults)
 
+    let isFreshInstall = RockshotDefaultOnFeatures.isFreshInstall(defaults)
     let configurationAutoImportResult = applyUserConfigurationIfNeeded()
+    if isFreshInstall {
+      RockshotDefaultOnFeatures.noteFreshInstall(
+        hasUserConfigFile: configurationAutoImportResult.status != .skippedMissingFile,
+        defaults: defaults
+      )
+    }
     let didMigrateRecommendedDefaults = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
     startConfigurationSync(
       after: configurationAutoImportResult,
@@ -80,6 +90,8 @@ final class AppCoordinator {
     )
 
     CLIServer.shared.startIfEnabled()
+    // 开机启动（仅新装）与 rockshot 命令默认开启，用户关过的不覆盖。
+    RockshotDefaultOnFeatures.applyIfNeeded(defaults: defaults)
     // Shortcuts / Spotlight list automations by name; refresh when they change.
     automationShortcutsSubscription = AutomationStore.shared.$automations
       .map { automations in automations.map { [$0.id.uuidString, $0.displayName, "\($0.externalInvocation)", "\($0.isEnabled)"] } }

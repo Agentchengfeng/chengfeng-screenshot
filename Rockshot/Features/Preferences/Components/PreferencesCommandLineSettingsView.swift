@@ -2,8 +2,11 @@
 //  PreferencesCommandLineSettingsView.swift
 //  Rockshot
 //
-//  Command Line settings tab: turn the `rockshot` command on or off, put it on
-//  PATH, and review the apps that asked to use it.
+//  [INPUT]: CLIToolInstaller、CLIAuthorizationStore、PreferencesKeys.cliEnabled、RockshotDefaultOnFeatures.Keys
+//  [OUTPUT]: CommandLineSettingsView
+//  [POS]: 偏好设置 ▸ 命令行。开关 rockshot 命令、装到 ~/.local/bin、审查调用过它的 app。
+//         卸载写 cli.linkOptOut，默认安装从此不再补装；安装清掉它。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -89,7 +92,7 @@ struct CommandLineSettingsView: View {
   private var toolStateDescription: String {
     switch toolState {
     case .installed:
-      L10n.CommandLine.toolInstalled(CLIToolInstaller.linkPath)
+      L10n.CommandLine.toolInstalled(CLIToolInstaller.installedLinkPath)
     case .notInstalled:
       L10n.CommandLine.toolNotInstalled
     case .pointsElsewhere(let destination):
@@ -116,6 +119,7 @@ struct CommandLineSettingsView: View {
         } else {
           try await CLIToolInstaller.uninstall()
         }
+        UserDefaults.standard.set(!install, forKey: RockshotDefaultOnFeatures.Keys.cliLinkOptOut)
       } catch CLIToolInstaller.InstallError.cancelled {
         // The user dismissed the password prompt; nothing to report.
       } catch {
@@ -210,6 +214,12 @@ private struct CommandLineToolBadge: View {
         .font(.system(size: 11))
         .foregroundColor(.secondary)
         .fixedSize(horizontal: false, vertical: true)
+
+      Text(L10n.CommandLine.pathHint(CLIToolInstaller.pathExportLine))
+        .font(.system(size: 11))
+        .foregroundColor(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
 
       HStack {
         Spacer(minLength: 0)

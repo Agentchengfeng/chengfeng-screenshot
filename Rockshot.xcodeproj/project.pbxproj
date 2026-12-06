@@ -70,6 +70,8 @@
 				Services/AppIdentity/CLAUDE.md,
 				Services/Capture/CLAUDE.md,
 				Services/ClipboardLibrary/CLAUDE.md,
+				Services/CommandLine/CLAUDE.md,
+				Services/Configuration/CLAUDE.md,
 				Services/Shortcuts/CLAUDE.md,
 			);
 			target = A36462A22F18EEDA0003453D /* Rockshot */;

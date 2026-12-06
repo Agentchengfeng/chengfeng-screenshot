@@ -2,8 +2,10 @@
 //  L10n+CommandLine.swift
 //  Rockshot
 //
-//  Strings for the `rockshot` command line integration: the permission
-//  prompt, the capture toast, the Settings section and installer errors.
+//  [INPUT]: L10n 基础格式化与 CommandLine.xcstrings 多语言分片
+//  [OUTPUT]: L10n.CommandLine（rockshot 命令行授权弹窗、PATH 提示、设置页文案与安装错误）
+//  [POS]: Shared/Localization 的命令行文案入口，供 PreferencesCommandLineSettingsView 与 CLI 授权层调用
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import Foundation
@@ -155,6 +157,15 @@ extension L10n {
         defaultValue: "%@ captured the screen with the rockshot command",
         comment: "Toast when another app captured the screen via the rockshot command; %@ is the app name",
         appName
+      )
+    }
+
+    static func pathHint(_ exportLine: String) -> String {
+      format(
+        "command-line.path-hint",
+        defaultValue: "If Terminal can’t find rockshot, add this line to ~/.zshrc: %@",
+        comment: "Popover hint for putting ~/.local/bin on PATH; %@ is the shell line, keep it verbatim",
+        exportLine
       )
     }
 

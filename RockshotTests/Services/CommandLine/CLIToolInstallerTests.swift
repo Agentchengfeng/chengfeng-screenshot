@@ -2,8 +2,10 @@
 //  CLIToolInstallerTests.swift
 //  RockshotTests
 //
-//  Link-state detection and shell quoting for installing the rockshot command.
-//  Never touches /usr/local/bin.
+//  [INPUT]: CLIToolInstaller（状态判定、~/.local/bin 与旧 /usr/local/bin 路径兼容、shell 转义）
+//  [OUTPUT]: CLIToolInstallerTests（CLI 符号链接状态检测回归测试）
+//  [POS]: Services/CommandLine 的纯文件沙盒单测，不触碰宿主真实 /usr/local/bin 或 ~/.local/bin
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 @testable import Rockshot
@@ -118,6 +120,28 @@ final class CLIToolInstallerTests: XCTestCase {
     XCTAssertEqual(CLIToolInstaller.state(linkPath: link, helperPath: helper), .installed)
   }
 
+  func testLegacyUsrLocalLinkCountsAsInstalled() throws {
+    let helper = try makeHelper(in: "Rockshot.app")
+    let legacy = directory.appendingPathComponent("legacy-rockshot").path
+    try FileManager.default.createSymbolicLink(atPath: legacy, withDestinationPath: helper)
+
+    XCTAssertEqual(
+      CLIToolInstaller.state(helperPath: helper, caskInstalled: false, linkPath: link, legacyLinkPath: legacy, homebrewLinkPaths: []),
+      .installed
+    )
+    // 新位置被别的东西占着时，照实报告，不被旧链接掩盖。
+    FileManager.default.createFile(atPath: link, contents: Data())
+    XCTAssertEqual(
+      CLIToolInstaller.state(helperPath: helper, caskInstalled: false, linkPath: link, legacyLinkPath: legacy, homebrewLinkPaths: []),
+      .blockedByFile
+    )
+  }
+
+  func testLinkLivesInUserLocalBin() {
+    XCTAssertTrue(CLIToolInstaller.linkPath.hasSuffix("/.local/bin/" + CLIToolInstaller.commandName))
+    XCTAssertFalse(CLIToolInstaller.linkPath.hasPrefix("/usr/local/"))
+  }
+
   func testReplaceableLinks() throws {
     let otherTool = try makeHelper(in: "Other.app")
     let release = try makeHelper(in: "Rockshot.app")
@@ -146,7 +170,8 @@ final class CLIToolInstallerTests: XCTestCase {
   func testDebugBuildLinksItsOwnName() {
     // Tests run inside the Debug app.
     XCTAssertTrue(CLIToolInstaller.isDebugBuild)
-    XCTAssertEqual(CLIToolInstaller.linkPath, "/usr/local/bin/rockshot-debug")
+    XCTAssertTrue(CLIToolInstaller.linkPath.hasSuffix("/.local/bin/rockshot-debug"))
+    XCTAssertEqual(CLIToolInstaller.legacyLinkPath, "/usr/local/bin/rockshot-debug")
   }
 
   func testTemporaryLocations() {
