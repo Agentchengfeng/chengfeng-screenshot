@@ -182,66 +182,74 @@ struct AnnotateSettingsView: View {
         }
 
         SettingRow(
-          title: L10n.PreferencesAnnotate.quickPropertiesSyncTitle,
-          description: L10n.PreferencesAnnotate.quickPropertiesSyncDescription
+          title: L10n.PreferencesAnnotate.closeAfterDragTitle,
+          description: L10n.PreferencesAnnotate.closeAfterDragDescription
         ) {
-          Toggle("", isOn: $annotateQuickPropertiesSyncEnabled)
-            .labelsHidden()
-        }
-      }
-
-      PrefSection(L10n.PreferencesAnnotate.drawingSection) {
-        SettingRow(
-          title: L10n.AnnotateUI.autoExpandCanvas,
-          description: L10n.AnnotateUI.autoExpandCanvasDescription
-        ) {
-          Toggle("", isOn: $annotateAutoExpandCanvasEnabled)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.AnnotateUI.cropSnapToEdges,
-          description: L10n.AnnotateUI.cropSnapToEdgesDescription
-        ) {
-          Toggle("", isOn: $annotateCropSnapToEdgesEnabled)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.AnnotateUI.highlighterTextSnapping,
-          description: L10n.AnnotateUI.highlighterTextSnappingDescription
-        ) {
-          Toggle("", isOn: $annotateHighlighterTextSnappingEnabled)
-            .labelsHidden()
-        }
-      }
-
-      PrefSection(L10n.PreferencesAnnotate.openSaveSection) {
-        SettingRow(
-          title: L10n.PreferencesAnnotate.clipboardTitle,
-          description: L10n.PreferencesAnnotate.clipboardDescription
-        ) {
-          Picker("", selection: $annotateClipboardImageOpenBehavior) {
-            ForEach(AnnotateClipboardImageBehavior.allCases) { behavior in
-              Text(behavior.displayName).tag(behavior.rawValue)
-            }
-          }
-          .labelsHidden()
-          .pickerStyle(.menu)
-          .fixedSize()
-          .frame(width: 180, alignment: .trailing)
-        }
-
-        SettingRow(
-          title: L10n.PreferencesAnnotate.combineSaveAsEditTitle,
-          description: L10n.PreferencesAnnotate.combineSaveAsEditDescription
-        ) {
-          Toggle("", isOn: $annotateCombineSaveAsEdit)
+          Toggle("", isOn: $annotateCloseAfterDrag)
             .labelsHidden()
         }
       }
 
       PrefAdvancedDisclosure(title: L10n.PreferencesAnnotate.moreAnnotateOptions) {
+        PrefSection(L10n.PreferencesAnnotate.drawingSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.quickPropertiesSyncTitle,
+            description: L10n.PreferencesAnnotate.quickPropertiesSyncDescription
+          ) {
+            Toggle("", isOn: $annotateQuickPropertiesSyncEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.autoExpandCanvas,
+            description: L10n.AnnotateUI.autoExpandCanvasDescription
+          ) {
+            Toggle("", isOn: $annotateAutoExpandCanvasEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.cropSnapToEdges,
+            description: L10n.AnnotateUI.cropSnapToEdgesDescription
+          ) {
+            Toggle("", isOn: $annotateCropSnapToEdgesEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.highlighterTextSnapping,
+            description: L10n.AnnotateUI.highlighterTextSnappingDescription
+          ) {
+            Toggle("", isOn: $annotateHighlighterTextSnappingEnabled)
+              .labelsHidden()
+          }
+        }
+
+        PrefSection(L10n.PreferencesAnnotate.openSaveSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.clipboardTitle,
+            description: L10n.PreferencesAnnotate.clipboardDescription
+          ) {
+            Picker("", selection: $annotateClipboardImageOpenBehavior) {
+              ForEach(AnnotateClipboardImageBehavior.allCases) { behavior in
+                Text(behavior.displayName).tag(behavior.rawValue)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .frame(width: 180, alignment: .trailing)
+          }
+
+          SettingRow(
+            title: L10n.PreferencesAnnotate.combineSaveAsEditTitle,
+            description: L10n.PreferencesAnnotate.combineSaveAsEditDescription
+          ) {
+            Toggle("", isOn: $annotateCombineSaveAsEdit)
+              .labelsHidden()
+          }
+        }
+
         PrefSection(L10n.PreferencesAnnotate.interfaceSection) {
           SettingRow(
             title: L10n.PreferencesAnnotate.showSidebarOnOpenTitle,
@@ -264,16 +272,6 @@ struct AnnotateSettingsView: View {
             description: L10n.PreferencesAnnotate.showModeSwitcherDescription
           ) {
             Toggle("", isOn: $annotateShowsModeSwitcher)
-              .labelsHidden()
-          }
-        }
-
-        PrefSection(L10n.PreferencesAnnotate.dragSection) {
-          SettingRow(
-            title: L10n.PreferencesAnnotate.closeAfterDragTitle,
-            description: L10n.PreferencesAnnotate.closeAfterDragDescription
-          ) {
-            Toggle("", isOn: $annotateCloseAfterDrag)
               .labelsHidden()
           }
 

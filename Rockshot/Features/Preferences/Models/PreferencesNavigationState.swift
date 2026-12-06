@@ -69,7 +69,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable, Hashable {
     switch self {
     case .general: return [.general, .permissions, .menuBar]
     case .capture: return [.capture, .quickAccess, .annotate]
-    case .clipboard: return [.clipboard, .history]
+    case .clipboard: return [.clipboard]
     case .shortcuts: return [.shortcuts]
     case .ai: return [.ai, .translate]
     case .advanced: return [.advanced, .cloud, .automations, .commandLine]
@@ -168,7 +168,8 @@ enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
   }
 
   var section: PreferencesSection {
-    PreferencesSection.allCases.first { $0.tabs.contains(self) } ?? .general
+    if self == .history { return .clipboard }
+    return PreferencesSection.allCases.first { $0.tabs.contains(self) } ?? .general
   }
 
   /// 分区的第一个块常开，没有折叠标题。

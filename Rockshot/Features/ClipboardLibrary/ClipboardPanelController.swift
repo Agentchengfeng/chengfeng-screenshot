@@ -102,6 +102,15 @@ final class ClipboardPanelController {
     isVisible ? hide() : show()
   }
 
+  /// 打开剪贴板并定位到指定分类（如 `⇧⌘H` 直达「截图」分类）；若已处于该分类则收起。
+  func toggle(category: ClipFeedCategory) {
+    if isVisible && viewModel.category == category {
+      hide()
+    } else {
+      show(category: category)
+    }
+  }
+
   /// Entry point for the global clipboard shortcut: opens & arms hold/repeat cycling when hidden,
   /// steps to the next item if triggered while modifiers remain held, or closes otherwise.
   func handleShortcutTrigger() {
@@ -136,14 +145,17 @@ final class ClipboardPanelController {
     }
   }
 
-  func show() {
+  func show(category: ClipFeedCategory = .all) {
     idleReclaimTask?.cancel()
     idleReclaimTask = nil
+    if category == .captures, !ClipboardLibraryPreferences.includeCaptures() {
+      UserDefaults.standard.set(true, forKey: PreferencesKeys.clipboardLibraryIncludeCaptures)
+    }
     NotificationCenter.default.post(name: .clipboardPanelWillShow, object: nil)
     let panel = panel ?? makePanel()
     panel.updateWindowLevel(isPinned: viewModel.isPinned)
-    // 每次唤出都从“全部”和空搜索开始；先把窗口零延迟弹出，再异步对账外删文件。
-    viewModel.category = .all
+    // 每次唤出都切到目标分类（默认“全部”）和空搜索；先把窗口零延迟弹出，再异步对账外删文件。
+    viewModel.category = category
     viewModel.clearFilters()
     viewModel.clearSelection()
     panel.setFrame(ClipboardPanelGeometry.frame(saved: savedFrame, visible: mouseScreenVisibleFrame), display: true)

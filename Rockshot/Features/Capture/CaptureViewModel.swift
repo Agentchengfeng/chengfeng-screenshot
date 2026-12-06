@@ -451,7 +451,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     case .openShortcutList:
       ShortcutOverlayManager.shared.toggle()
     case .openHistory:
-      HistoryFloatingManager.shared.toggle()
+      ClipboardPanelController.shared.toggle(category: .captures)
     case .openClipboard:
       ClipboardPanelController.shared.handleShortcutTrigger()
     case .pickColor:

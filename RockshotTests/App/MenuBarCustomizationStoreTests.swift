@@ -232,6 +232,18 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     XCTAssertFalse(MenuBarItemKind.composeBento.settingsTitle.isEmpty)
   }
 
+  func testPrimaryMenuBarItems_keepTopLevelCompactAndFoldSecondaryTools() {
+    let primary = MenuBarItemKind.allCases.filter(\.isPrimaryMenuItem)
+    XCTAssertEqual(
+      Set(primary),
+      [.captureArea, .scrollingCapture, .captureOCR, .captureTranslate, .automations,
+       .recordScreen, .openClipboard, .openAnnotate, .composeBento]
+    )
+    XCTAssertFalse(MenuBarItemKind.openHistory.isPrimaryMenuItem)
+    XCTAssertFalse(MenuBarItemKind.captureDelayed.isPrimaryMenuItem)
+    XCTAssertFalse(MenuBarItemKind.pickColor.isPrimaryMenuItem)
+  }
+
   // MARK: - Helpers
 
   private func makeIsolatedDefaults() -> UserDefaults {

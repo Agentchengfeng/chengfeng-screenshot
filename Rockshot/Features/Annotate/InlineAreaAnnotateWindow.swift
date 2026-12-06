@@ -2933,15 +2933,6 @@ private struct InlineAreaBlurTypePicker: View {
           .tip(blurType.displayName)
           .accessibilityLabel(blurType.displayName)
         }
-
-        BlurOverflowMenuButton(
-          selectedType: $selection,
-          width: 32,
-          height: InlineAreaChrome.propertyControlHeight,
-          glyphSize: 13,
-          activeInk: Color.primary,
-          inactiveInk: InlineAreaChrome.secondaryText
-        )
       }
     }
   }

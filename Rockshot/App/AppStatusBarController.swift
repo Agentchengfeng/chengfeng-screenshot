@@ -580,18 +580,45 @@ final class AppStatusBarController: ObservableObject {
       break
     }
 
-    // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
-    // items filtered out, separators only between non-empty groups.
+    // Customizable groups (Capture → Recording → Tools):
+    // 一级菜单只露核心高频项（~9 行），其余衍生与低频入口自动收纳进「更多工具 ▸」子菜单，
+    // 兼顾第一眼利落与全量能力可达。
+    var secondaryGroups: [[MenuBarItemKind]] = []
     for group in MenuBarItemGroup.allCases {
       let visibleKinds = menuBarCustomizationStore.orderedVisibleItems(for: group)
         .filter { $0 != .automations || !AutomationStore.shared.automations(for: .menuBar).isEmpty }
-      guard !visibleKinds.isEmpty else { continue }
-      for kind in visibleKinds {
+        .filter { $0 != .openHistory } // 截图历史已彻底合并进剪贴板资料库（⇧⌘H 直达截图分类）
+
+      let primaryKinds = visibleKinds.filter(\.isPrimaryMenuItem)
+      let secondaryKinds = visibleKinds.filter { !$0.isPrimaryMenuItem }
+      if !secondaryKinds.isEmpty {
+        secondaryGroups.append(secondaryKinds)
+      }
+
+      guard !primaryKinds.isEmpty else { continue }
+      for kind in primaryKinds {
         menu?.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
         if kind == .openClipboard, ClipboardLibraryPreferences.isEnabled() {
           menu?.addItem(makeClipboardGuardMenuItem())
         }
       }
+      if group == .tools, !secondaryGroups.isEmpty {
+        menu?.addItem(makeMoreToolsMenuItem(
+          groups: secondaryGroups,
+          viewModel: viewModel,
+          shortcutManager: shortcutManager
+        ))
+        secondaryGroups.removeAll()
+      }
+      menu?.addItem(NSMenuItem.separator())
+    }
+
+    if !secondaryGroups.isEmpty {
+      menu?.addItem(makeMoreToolsMenuItem(
+        groups: secondaryGroups,
+        viewModel: viewModel,
+        shortcutManager: shortcutManager
+      ))
       menu?.addItem(NSMenuItem.separator())
     }
 
@@ -1232,6 +1259,28 @@ final class AppStatusBarController: ObservableObject {
     }
   }
 
+  private func makeMoreToolsMenuItem(
+    groups: [[MenuBarItemKind]],
+    viewModel: ScreenCaptureViewModel,
+    shortcutManager: KeyboardShortcutManager
+  ) -> NSMenuItem {
+    let submenu = NSMenu(title: L10n.Common.more)
+    submenu.autoenablesItems = false
+    for (index, kinds) in groups.enumerated() {
+      if index > 0 {
+        submenu.addItem(NSMenuItem.separator())
+      }
+      for kind in kinds {
+        submenu.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
+      }
+    }
+    let item = NSMenuItem(title: L10n.Common.more, action: nil, keyEquivalent: "")
+    item.image = MenuBarItemImage.symbol("ellipsis.circle")
+    item.submenu = submenu
+    item.isEnabled = true
+    return item
+  }
+
   @objc private func openClipboardAction() {
     logMenuAction("openClipboard")
     ClipboardPanelController.shared.toggle()
@@ -1239,7 +1288,7 @@ final class AppStatusBarController: ObservableObject {
 
   @objc private func openHistoryAction() {
     logMenuAction("openHistory")
-    HistoryFloatingManager.shared.toggle()
+    ClipboardPanelController.shared.toggle(category: .captures)
   }
 
   @objc private func showShortcutListAction() {

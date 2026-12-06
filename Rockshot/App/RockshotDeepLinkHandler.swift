@@ -166,7 +166,7 @@ struct RockshotDeepLinkHandler {
         NSApp.activate(ignoringOtherApps: true)
       }
     case .openHistory:
-      HistoryFloatingManager.shared.toggle()
+      ClipboardPanelController.shared.toggle(category: .captures)
     case .openClipboard:
       ClipboardPanelController.shared.toggle()
     case .pickColor:

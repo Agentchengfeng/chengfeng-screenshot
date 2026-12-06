@@ -83,6 +83,18 @@ enum MenuBarItemKind: String, CaseIterable {
   /// Items the user can hide but not move from their default position.
   var isHideableOnly: Bool { self == .checkForUpdates }
 
+  /// 一级菜单默认直出的高频核心项（其余未隐藏项自动收纳进「更多工具 ▸」子菜单，避免 30 行平铺）。
+  var isPrimaryMenuItem: Bool {
+    switch self {
+    case .captureArea, .scrollingCapture, .captureOCR, .captureTranslate, .automations,
+         .recordScreen,
+         .openClipboard, .openAnnotate, .composeBento:
+      return true
+    default:
+      return false
+    }
+  }
+
   /// Title shown in the settings list. Reuses the same L10n keys as the menu.
   var settingsTitle: String {
     switch self {

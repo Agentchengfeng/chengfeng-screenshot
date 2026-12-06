@@ -207,12 +207,15 @@ final class PreferencesCoreTests: XCTestCase {
 
   func testPreferencesSections_coverAllTabsExactlyOnce() {
     let orderedTabs = PreferencesSection.allCases.flatMap(\.tabs)
-    XCTAssertEqual(orderedTabs.count, PreferencesTab.allCases.count)
-    XCTAssertEqual(Set(orderedTabs).count, PreferencesTab.allCases.count)
+    let visibleTabs = PreferencesTab.allCases.filter { $0 != .history }
+    XCTAssertEqual(orderedTabs.count, visibleTabs.count)
+    XCTAssertEqual(Set(orderedTabs).count, visibleTabs.count)
     XCTAssertEqual(PreferencesSection.allCases.count, 7)
     XCTAssertEqual(PreferencesSection.allCases.last, .about)
+    XCTAssertEqual(PreferencesTab.history.section, .clipboard)
+    XCTAssertFalse(PreferencesSection.clipboard.tabs.contains(.history))
 
-    for tab in PreferencesTab.allCases {
+    for tab in visibleTabs {
       XCTAssertTrue(tab.section.tabs.contains(tab))
       XCTAssertEqual(tab.isPrimary, tab.section.tabs.first == tab)
     }
