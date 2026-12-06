@@ -30,7 +30,7 @@ final class EnvelopeContractTests: XCTestCase {
 
     XCTAssertEqual(
       try json(request),
-      #"{"id":1,"method":"hello","params":{"cliVersion":"2.1.0","pid":42,"protocolVersion":"1.1"}}"#
+      #"{"id":1,"method":"hello","params":{"cliVersion":"2.1.0","pid":42,"protocolVersion":"1.2"}}"#
     )
   }
 
@@ -262,6 +262,7 @@ final class EnvelopeContractTests: XCTestCase {
         "record.screen", "record.window", "record.area", "record.stop", "record.status",
         "automation.list", "automation.run",
         "agent.tools", "agent.call",
+        "image.annotate",
       ]
     )
   }

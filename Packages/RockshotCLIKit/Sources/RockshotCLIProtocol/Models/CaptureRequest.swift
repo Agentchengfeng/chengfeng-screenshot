@@ -54,19 +54,27 @@ public struct CaptureOptions: Codable, Sendable, Equatable {
   public let showCursor: Bool
   /// Window captures only.
   public let windowShadow: Bool
+  /// Optional headless canvas backdrop (`auto`, gradient preset name, or `#HEX`).
+  public let beautify: String?
+  /// Optional window frame treatment (`none`, `macos`, `macos-dark`, `arc`, `glass`, `hairline`).
+  public let windowChrome: String?
 
   public init(
     format: CLIImageFormat = .png,
     quality: Double? = nil,
     maxDimension: Int? = nil,
     showCursor: Bool = false,
-    windowShadow: Bool = true
+    windowShadow: Bool = true,
+    beautify: String? = nil,
+    windowChrome: String? = nil
   ) {
     self.format = format
     self.quality = quality
     self.maxDimension = maxDimension
     self.showCursor = showCursor
     self.windowShadow = windowShadow
+    self.beautify = beautify
+    self.windowChrome = windowChrome
   }
 }
 

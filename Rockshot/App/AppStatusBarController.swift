@@ -567,18 +567,18 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(NSMenuItem.separator())
     }
 
-    // What's New
-    if let campaign = FeatureIntroManager.shared.getPendingCampaign() {
-      let whatsNewItem = NSMenuItem(
-        title: campaign.menuTitle ?? "What's New",
-        action: #selector(showPendingFeatureIntroAction),
-        keyEquivalent: ""
-      )
-      whatsNewItem.target = self
-      whatsNewItem.image = MenuBarItemImage.symbol("bell.badge")
-      whatsNewItem.isEnabled = true
-      menu?.addItem(whatsNewItem)
-    }
+    // Release Notes & Check for Updates
+    let releaseNotesItem = NSMenuItem(
+      title: PreferencesUpdateStatus.shared.hasUpdate ? "有新版本可用 · 查看更新说明…" : "版本更新说明…",
+      action: #selector(showReleaseNotesAction),
+      keyEquivalent: ""
+    )
+    releaseNotesItem.target = self
+    releaseNotesItem.image = MenuBarItemImage.symbol(
+      PreferencesUpdateStatus.shared.hasUpdate ? "arrow.down.circle.fill" : "doc.text"
+    )
+    releaseNotesItem.isEnabled = true
+    menu?.addItem(releaseNotesItem)
 
     // Check for Updates (hideable, fixed position)
     if !menuBarCustomizationStore.isHidden(.checkForUpdates) {
@@ -1176,10 +1176,12 @@ final class AppStatusBarController: ObservableObject {
     UpdaterManager.shared.checkForUpdates()
   }
 
-  @objc private func showPendingFeatureIntroAction() {
-    logMenuAction("showPendingFeatureIntro")
-    if let campaign = FeatureIntroManager.shared.getPendingCampaign() {
-      FeatureIntroManager.shared.showCampaign(campaign)
+  @objc private func showReleaseNotesAction() {
+    logMenuAction("showReleaseNotes")
+    if PreferencesUpdateStatus.shared.hasUpdate {
+      UpdaterManager.shared.checkForUpdates()
+    } else {
+      ReleaseNotesWindowController.shared.show(section: .changelog)
     }
   }
 

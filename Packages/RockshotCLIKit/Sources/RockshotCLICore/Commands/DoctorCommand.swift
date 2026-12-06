@@ -138,7 +138,7 @@ enum Doctor {
   static func installHint(for executable: URL?, commandName: String = CommandName.release) -> String {
     let helper = executable?.path ?? "/Applications/Rockshot.app/Contents/Helpers/rockshot"
     let quoted = "'" + helper.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    return "sudo mkdir -p /usr/local/bin && sudo ln -sfn \(quoted) /usr/local/bin/\(commandName)"
+    return "mkdir -p ~/.local/bin && ln -sfn \(quoted) ~/.local/bin/\(commandName)"
   }
 
   static let homebrewHint = "Rockshot came from Homebrew, which links rockshot: run `brew reinstall --cask rockshot`"

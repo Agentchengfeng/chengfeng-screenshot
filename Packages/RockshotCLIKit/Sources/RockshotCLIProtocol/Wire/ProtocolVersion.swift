@@ -9,11 +9,14 @@
 import Foundation
 
 public struct ProtocolVersion: Codable, Sendable, Hashable, Comparable, CustomStringConvertible {
-  /// 1.1 added `automation.list` and `automation.run`.
-  public static let current = ProtocolVersion(major: 1, minor: 1)
+  /// 1.1 added `automation.*`; 1.2 added `image.annotate` and `capture --beautify`.
+  public static let current = ProtocolVersion(major: 1, minor: 2)
 
   /// First version that serves `automation.*`.
   public static let automations = ProtocolVersion(major: 1, minor: 1)
+
+  /// First version that serves `image.annotate`.
+  public static let annotate = ProtocolVersion(major: 1, minor: 2)
 
   public let major: Int
   public let minor: Int

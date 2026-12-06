@@ -2,9 +2,14 @@
 //  UpdaterManager.swift
 //  Rockshot
 //
-//  Shared Sparkle updater manager — singleton, starts updater once, logs lifecycle via DiagnosticLogger
+//  [INPUT]: Sparkle（SPUStandardUpdaterController / SPUUpdaterDelegate / SPUStandardUserDriverDelegate）、
+//           PreferencesUpdateStatus、AppToastManager、ReleaseNotesCatalog、ReleaseNotesWindowController
+//  [OUTPUT]: UpdateChannel、UpdaterManager（Gentle Reminders 无打扰后台提醒、默认静默预下载、升级后更新说明轻提示）
+//  [POS]: Services/Updates 的唯一 Sparkle 协调中心，保证菜单栏常驻应用后台检查不抢焦点、更新丝滑且升级后可查阅更新内容
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
+import Foundation
 import Sparkle
 
 /// Sparkle update channel. Stable is the default; beta opts into pre-release builds.
@@ -13,8 +18,11 @@ enum UpdateChannel: String, CaseIterable {
   case beta
 }
 
-final class UpdaterManager: NSObject, SPUUpdaterDelegate {
+final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
   static let shared = UpdaterManager()
+
+  /// Sparkle's own UserDefaults key for `automaticallyDownloadsUpdates`.
+  private static let sparkleAutoDownloadKey = "SUAutomaticallyUpdate"
 
   /// Current channel from UserDefaults; missing or invalid value resolves to stable.
   static var channel: UpdateChannel {
@@ -32,9 +40,59 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
     controller = SPUStandardUpdaterController(
       startingUpdater: true,
       updaterDelegate: self,
-      userDriverDelegate: nil
+      userDriverDelegate: self
     )
-    DiagnosticLogger.shared.log(.info, .update, "Updater initialized")
+    applyDefaultSilentDownloadIfNeeded()
+    DiagnosticLogger.shared.log(.info, .update, "Updater initialized with gentle reminders")
+  }
+
+  /// 默认开启一次后台自动预下载（用户未显式配置过时），让更新在后台静默下好、点击即可秒级重启替换。
+  func applyDefaultSilentDownloadIfNeeded(defaults: UserDefaults = .standard) {
+    guard !defaults.bool(forKey: PreferencesKeys.autoDownloadDefaultApplied) else { return }
+    defaults.set(true, forKey: PreferencesKeys.autoDownloadDefaultApplied)
+    if defaults.object(forKey: Self.sparkleAutoDownloadKey) == nil {
+      updater.automaticallyDownloadsUpdates = true
+      DiagnosticLogger.shared.log(.info, .update, "Enabled default background update pre-download")
+    }
+  }
+
+  /// 启动后检查是否刚完成版本升级；老用户升到新版本时以非抢焦点轻提示展示「查看更新说明」。
+  @MainActor
+  func announcePostUpdateIfNeeded(defaults: UserDefaults = .standard) {
+    let current = ReleaseNotesCatalog.currentShortVersion
+    let lastSeen = defaults.string(forKey: PreferencesKeys.lastSeenAppVersion)
+    let onboardingCompleted = defaults.bool(forKey: PreferencesKeys.onboardingCompleted)
+
+    if !onboardingCompleted {
+      // 新装用户引导尚未完成：静默记下当前版本，避免引导结束后误弹“已更新”。
+      defaults.set(current, forKey: PreferencesKeys.lastSeenAppVersion)
+      return
+    }
+
+    guard let upgradedVersion = ReleaseNotesCatalog.upgradeVersionToAnnounce(
+      currentVersion: current,
+      lastSeenVersion: lastSeen,
+      onboardingCompleted: onboardingCompleted
+    ) else {
+      return
+    }
+
+    defaults.set(upgradedVersion, forKey: PreferencesKeys.lastSeenAppVersion)
+    DiagnosticLogger.shared.log(.info, .update, "Post-update banner triggered for v\(upgradedVersion)")
+
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+      AppToastManager.shared.show(
+        message: "已更新至 Rockshot v\(upgradedVersion)",
+        style: .success,
+        position: .topCenter,
+        duration: 7.0,
+        variant: .regular,
+        actionTitle: "查看更新说明",
+        action: {
+          ReleaseNotesWindowController.shared.show(section: .changelog)
+        }
+      )
+    }
   }
 
   func checkForUpdates() {
@@ -42,7 +100,61 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
     updater.checkForUpdates()
   }
 
+  // ============================================================
+  // MARK: - SPUStandardUserDriverDelegate (Gentle Reminders)
+  // ============================================================
+
+  var supportsGentleScheduledUpdateReminders: Bool {
+    true
+  }
+
+  func standardUserDriverShouldHandleShowingScheduledUpdate(
+    _ update: SUAppcastItem,
+    andInImmediateFocus immediateFocus: Bool
+  ) -> Bool {
+    let version = update.displayVersionString
+    Task { @MainActor in
+      PreferencesUpdateStatus.shared.didFind(version: version)
+    }
+    // 后台常驻菜单栏时绝不强行弹出模态更新窗打断用户，改为顶部轻巧非抢焦点提示。
+    guard !immediateFocus else { return true }
+
+    DiagnosticLogger.shared.log(.info, .update, "Gentle update reminder shown for v\(version)")
+    Task { @MainActor in
+      AppToastManager.shared.show(
+        message: "发现新版本 Rockshot v\(version)",
+        style: .info,
+        position: .topCenter,
+        duration: 6.5,
+        variant: .regular,
+        actionTitle: "查看更新",
+        action: {
+          UpdaterManager.shared.checkForUpdates()
+        }
+      )
+    }
+    return false
+  }
+
+  func standardUserDriverWillHandleShowingUpdate(
+    _ handleShowingUpdate: Bool,
+    forUpdate update: SUAppcastItem,
+    state: SPUUserUpdateState
+  ) {
+    let version = update.displayVersionString
+    DiagnosticLogger.shared.log(
+      .info, .update,
+      "User driver showing update=\(handleShowingUpdate) for v\(version) (downloaded=\(state.stage == .downloaded))"
+    )
+  }
+
+  func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+    DiagnosticLogger.shared.log(.debug, .update, "User attended to update v\(update.displayVersionString)")
+  }
+
+  // ============================================================
   // MARK: - SPUUpdaterDelegate
+  // ============================================================
 
   func allowedChannels(for updater: SPUUpdater) -> Set<String> {
     let channel = Self.channel
@@ -59,13 +171,17 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
     let version = item.displayVersionString
     let build = item.versionString
     DiagnosticLogger.shared.log(.info, .update, "Update available: v\(version) (\(build))")
-    PreferencesUpdateStatus.shared.didFind(version: version)
+    Task { @MainActor in
+      PreferencesUpdateStatus.shared.didFind(version: version)
+    }
   }
 
   func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
     DiagnosticLogger.shared.log(.warning, .update, "No update found: \(error.localizedDescription) [code=\((error as NSError).code), domain=\((error as NSError).domain)]")
-    // SUNoUpdateError (1001) 表示已是最新；其余代码是网络或 appcast 失败。
-    PreferencesUpdateStatus.shared.didNotFind(isError: (error as NSError).code != 1001)
+    let isRealError = (error as NSError).code != 1001
+    Task { @MainActor in
+      PreferencesUpdateStatus.shared.didNotFind(isError: isRealError)
+    }
   }
 
   func updater(_ updater: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {

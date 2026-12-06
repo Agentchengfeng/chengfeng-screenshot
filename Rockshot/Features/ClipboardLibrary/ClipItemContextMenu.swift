@@ -36,6 +36,30 @@ struct ClipItemContextMenu: View {
     Button(L10n.ClipboardLibrary.copyPlain) { viewModel.copy(item, plainText: true) }
     if viewModel.canCopyAIImage(item) {
       Button(L10n.ClipboardLibrary.aiCopyImage) { viewModel.copyAIOptimizedImage(item) }
+      Menu("发送到 AI") {
+        ForEach(AISendService.installedTargets()) { target in
+          Button("发送至 \(target.displayName)") {
+            AISendService.sendClipItem(item, to: target) {
+              ClipboardPanelController.shared.hide()
+            }
+          }
+        }
+        if case .capture(let record, _, _) = item, record.fileExists {
+          Divider()
+          Button("复制 Agent 读图路径 (@path)") {
+            AISendService.copyAgentCLIReference(for: record.fileURL)
+          }
+        } else if case .clip(let record) = item,
+                  let materialized = ClipLibraryStore.shared.payloads.materializeEditorImageURL(
+                    id: record.id,
+                    fallbackFileURL: record.fileURLs.first
+                  ) {
+          Divider()
+          Button("复制 Agent 读图路径 (@path)") {
+            AISendService.copyAgentCLIReference(for: materialized)
+          }
+        }
+      }
     }
     if Self.offersMarkdown(item) {
       Button(L10n.ClipboardLibrary.aiCopyMarkdown) { viewModel.copyMarkdown(item) }

@@ -124,6 +124,8 @@ struct RockshotDeepLinkHandler {
       ShortcutOverlayManager.shared.toggle()
     case .openSettings(let tab):
       AppStatusBarController.shared.openPreferencesWindow(tab: tab)
+    case .openReleaseNotes(let evolution):
+      ReleaseNotesWindowController.shared.show(section: evolution ? .snapzyEvolution : .changelog)
     case .runAutomation(let ref):
       runAutomation(ref, url: url)
     case .importAutomation(let remote):
@@ -175,6 +177,7 @@ enum RockshotDeepLinkAction: Equatable {
   case measureScreen
   case showShortcuts
   case openSettings(PreferencesTab?)
+  case openReleaseNotes(Bool)
   case runAutomation(AutomationRef)
   /// `rockshot://automation/import?url=https://…` (milestone 6).
   case importAutomation(URL)
@@ -243,6 +246,9 @@ enum RockshotDeepLinkAction: Equatable {
       self = .measureScreen
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
       self = .showShortcuts
+    case "release-notes", "whats-new", "changelog", "open/release-notes":
+      let evolution = components?.queryItems?.first(where: { $0.name == "tab" })?.value == "snapzy"
+      self = .openReleaseNotes(evolution)
     case "automation/run", "automations/run", "workflow/run":
       guard let ref = Self.automationRef(from: components) else { return nil }
       self = .runAutomation(ref)
@@ -293,6 +299,7 @@ enum RockshotDeepLinkAction: Equatable {
     case .measureScreen: return "measureScreen"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"
+    case .openReleaseNotes: return "openReleaseNotes"
     case .runAutomation: return "runAutomation"
     case .importAutomation: return "importAutomation"
     }

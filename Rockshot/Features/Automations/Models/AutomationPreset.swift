@@ -21,6 +21,7 @@ enum AutomationPreset: String, CaseIterable {
   case designRouter = "design-router"
   // Milestone 6
   case safeShare = "safe-share"
+  case sendToAI = "send-to-ai"
 
   /// Bundle ids Design Router sends to the design folder (Figma, Sketch).
   static let designAppBundleIDs = ["com.figma.Desktop", "com.bohemiancoding.sketch3"]
@@ -40,6 +41,7 @@ enum AutomationPreset: String, CaseIterable {
     case .shareMenu: "Share Menu"
     case .designRouter: "Design Router"
     case .safeShare: "Safe Share"
+    case .sendToAI: "Send to AI"
     }
   }
 
@@ -53,6 +55,7 @@ enum AutomationPreset: String, CaseIterable {
     case .shareMenu: L10n.Automations.presetShareMenu
     case .designRouter: L10n.Automations.presetDesignRouter
     case .safeShare: L10n.Automations.presetSafeShare
+    case .sendToAI: "发给 AI 应用"
     }
   }
 
@@ -66,6 +69,7 @@ enum AutomationPreset: String, CaseIterable {
     case .shareMenu: "list.bullet.rectangle"
     case .designRouter: "arrow.triangle.branch"
     case .safeShare: "eye.slash.circle"
+    case .sendToAI: "cpu"
     }
   }
 
@@ -151,6 +155,15 @@ enum AutomationPreset: String, CaseIterable {
         AutomationStep(.copyLink(AutomationLinkTemplate(style: .url))),
         AutomationStep(.notify),
       ]
+    case .sendToAI:
+      let preferred = AISendService.preferredPresetApp()
+      source = .capture(AutomationCaptureSpec(mode: .area, saveToExportDirectory: false))
+      steps = [
+        AutomationStep(.resize(AutomationResizeConfig(mode: .maxDimension, maxDimension: 1568))),
+        AutomationStep(.copyImage),
+        AutomationStep(.openInApp(AutomationOpenInAppConfig(appBundleID: preferred.bundleID, appName: preferred.name))),
+        AutomationStep(.notify),
+      ]
     }
     return Automation(
       name: storedName,
@@ -198,7 +211,7 @@ extension AutomationPreset {
     case .quickCopy, .cloudShare, .shareMenu: .sharing
     case .docsShot, .designRouter: .docsAndDesign
     case .gifShare: .support
-    case .translateSnip: .reading
+    case .translateSnip, .sendToAI: .reading
     case .safeShare: .privacy
     }
   }
@@ -213,6 +226,7 @@ extension AutomationPreset {
     case .shareMenu: L10n.Automations.galleryShareMenu
     case .designRouter: L10n.Automations.galleryDesignRouter
     case .safeShare: L10n.Automations.gallerySafeShare
+    case .sendToAI: "框选截图自动压缩至 ≤1568px 复制并唤起 Claude / ChatGPT 等 AI 应用直接对话。"
     }
   }
 }

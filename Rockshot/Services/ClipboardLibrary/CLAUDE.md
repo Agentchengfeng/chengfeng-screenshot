@@ -24,6 +24,7 @@ ClipOCRIndexer.swift: 串行队列，只用本机 Vision，为图片 Clip 与截
 
 ClipSmartQueryParser.swift: 智能搜索令牌层（ClipSmartQuery / ClipSmartFilter / ClipSmartQueryParser），解析 /shot /img /code /link /color /file /fav /today /yesterday /wide /tall、app:、>1000 尺寸过滤及斜杠补全，叠在 ClipSearchQuery 之上并与全文+OCR 同时匹配
 ClipAIExport.swift: AI 导出与 ClipPasteService 扩展；ClipAIImageDownscaler 后台线程用 ImageIO 等比缩到长边 ≤ 1568px（不放大）并自写标记写入剪贴板；ClipMarkdownExporter 按条目类型生成 Markdown
+AISendService.swift: 自动探测本机已装桌面 AI 应用（Claude、ChatGPT、Antigravity、Cursor、Cherry Studio、Windsurf、豆包），将截图压缩至 ≤1568px 写入剪贴板并激活目标应用自动粘贴（无辅助功能时弹轻提示），同时支持复制终端 Agent `@路径`
 PasteQueueManager.swift: 连续粘贴栈状态机（FIFO/LIFO、入队去重、上膛与 ⌘V 消费、无辅助功能退回复制、跳过/清空/收尾、连续收集订阅新剪贴与截图）
 PasteQueueKeyMonitor.swift: PasteQueueKeyObserving 的系统实现；仅在 AXIsProcessTrusted() 时安装全局 ⌘V 监听（不拦截、不主动弹窗）
 

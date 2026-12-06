@@ -2,7 +2,10 @@
 //  AppToastManager.swift
 //  Rockshot
 //
-//  Global lightweight toast presenter for non-blocking user feedback.
+//  [INPUT]: AppKit NSPanel、SwiftUI、CaptureChromeWindowRegistry
+//  [OUTPUT]: AppToastManager、AppToastStyle、AppToastPosition、AppToastVariant、AppToastHandle
+//  [POS]: Services/Diagnostics 的全局非抢焦点轻提示浮层，支持纯文本状态反馈与带单按钮动作胶囊的无打扰提示
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -169,11 +172,13 @@ private struct AppToastPresentation: Equatable {
   let style: AppToastStyle
   let variant: AppToastVariant
   let iconMode: AppToastIconMode
+  let actionTitle: String?
 }
 
 @MainActor
 private final class AppToastViewModel: ObservableObject {
   @Published private(set) var presentation: AppToastPresentation
+  var onAction: (@MainActor () -> Void)?
 
   init(presentation: AppToastPresentation) {
     self.presentation = presentation
@@ -230,7 +235,9 @@ final class AppToastManager {
     position: AppToastPosition = .bottomCenter,
     duration: TimeInterval? = 2.5,
     variant: AppToastVariant = .regular,
-    iconMode: AppToastIconMode = .symbol
+    iconMode: AppToastIconMode = .symbol,
+    actionTitle: String? = nil,
+    action: (@MainActor () -> Void)? = nil
   ) -> AppToastHandle? {
     let handle = AppToastHandle(id: UUID())
     guard present(
@@ -240,6 +247,8 @@ final class AppToastManager {
       duration: duration,
       variant: variant,
       iconMode: iconMode,
+      actionTitle: action != nil ? actionTitle : nil,
+      action: action,
       presentationID: handle.id
     ) else {
       return nil
@@ -266,6 +275,8 @@ final class AppToastManager {
       duration: duration,
       variant: resolvedVariant,
       iconMode: iconMode,
+      actionTitle: nil,
+      action: nil,
       presentationID: handle.id
     )
   }
@@ -284,11 +295,20 @@ final class AppToastManager {
     duration: TimeInterval?,
     variant: AppToastVariant,
     iconMode: AppToastIconMode,
+    actionTitle: String?,
+    action: (@MainActor () -> Void)?,
     presentationID: UUID
   ) -> Bool {
     let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return false }
-    guard let frame = frameForToast(message: trimmed, position: position, variant: variant) else { return false }
+    let cleanActionTitle = actionTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let effectiveActionTitle = (cleanActionTitle?.isEmpty == false && action != nil) ? cleanActionTitle : nil
+    guard let frame = frameForToast(
+      message: trimmed,
+      actionTitle: effectiveActionTitle,
+      position: position,
+      variant: variant
+    ) else { return false }
 
     dismissTask?.cancel()
     dismissTask = nil
@@ -299,12 +319,24 @@ final class AppToastManager {
       message: trimmed,
       style: style,
       variant: variant,
-      iconMode: iconMode
+      iconMode: iconMode,
+      actionTitle: effectiveActionTitle
     )
     let viewModel = resolveViewModel(for: presentation)
+    if let action, effectiveActionTitle != nil {
+      viewModel.onAction = { [weak self] in
+        self?.dismissTask?.cancel()
+        self?.dismissTask = nil
+        self?.dismissIfNeeded(presentationID: presentationID)
+        action()
+      }
+    } else {
+      viewModel.onAction = nil
+    }
     let isExistingPanelVisible = panel?.isVisible == true
 
     if let panel {
+      panel.ignoresMouseEvents = (effectiveActionTitle == nil)
       if !panel.isVisible {
         // The panel is reused across toasts; pick up "Include Rockshot" pref changes.
         CaptureChromeWindowRegistry.configureAppWindow(panel)
@@ -316,6 +348,7 @@ final class AppToastManager {
       }
     } else {
       let newPanel = Self.makeToastPanel(contentRect: frame)
+      newPanel.ignoresMouseEvents = (effectiveActionTitle == nil)
       newPanel.contentView = NSHostingView(rootView: AppToastView(viewModel: viewModel))
       newPanel.alphaValue = 0
       newPanel.orderFrontRegardless()
@@ -369,13 +402,14 @@ final class AppToastManager {
 
   private func frameForToast(
     message: String,
+    actionTitle: String?,
     position: AppToastPosition,
     variant: AppToastVariant
   ) -> CGRect? {
     guard let screen = targetScreen() else { return nil }
     let visibleFrame = screen.visibleFrame
-    let maxWidth = min(560, visibleFrame.width - 32)
-    let size = measuredToastSize(for: message, maxWidth: maxWidth, variant: variant)
+    let maxWidth = min(620, visibleFrame.width - 32)
+    let size = measuredToastSize(for: message, actionTitle: actionTitle, maxWidth: maxWidth, variant: variant)
 
     let x = visibleFrame.midX - size.width / 2
     let y: CGFloat
@@ -391,12 +425,20 @@ final class AppToastManager {
 
   private func measuredToastSize(
     for message: String,
+    actionTitle: String?,
     maxWidth: CGFloat,
     variant: AppToastVariant
   ) -> CGSize {
     let font = NSFont.systemFont(ofSize: variant.textFontSize, weight: variant.measurementWeight)
     let iconFrameWidth = variant.iconFontSize + 8
-    let horizontalChrome = (variant.horizontalPadding * 2) + iconFrameWidth + variant.contentSpacing
+    var actionWidth: CGFloat = 0
+    if let actionTitle, !actionTitle.isEmpty {
+      let btnFont = NSFont.systemFont(ofSize: max(11, variant.textFontSize - 1), weight: .semibold)
+      let btnBounds = NSAttributedString(string: actionTitle, attributes: [.font: btnFont])
+        .boundingRect(with: NSSize(width: 220, height: 40), options: [.usesLineFragmentOrigin])
+      actionWidth = ceil(btnBounds.width) + 24 + variant.contentSpacing
+    }
+    let horizontalChrome = (variant.horizontalPadding * 2) + iconFrameWidth + variant.contentSpacing + actionWidth
     let maxTextWidth = max(120, maxWidth - horizontalChrome)
     let attributed = NSAttributedString(string: message, attributes: [.font: font])
     let textBounds = attributed.boundingRect(
@@ -432,6 +474,20 @@ private struct AppToastView: View {
         .foregroundColor(.primary)
         .lineLimit(presentation.variant.lineLimit)
         .multilineTextAlignment(.leading)
+
+      if let actionTitle = presentation.actionTitle {
+        Button {
+          viewModel.onAction?()
+        } label: {
+          Text(actionTitle)
+            .font(.system(size: max(11, presentation.variant.textFontSize - 1), weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule(style: .continuous).fill(Color.accentColor))
+        }
+        .buttonStyle(.plain)
+      }
     }
     .padding(.horizontal, presentation.variant.horizontalPadding)
     .padding(.vertical, presentation.variant.verticalPadding)

@@ -784,6 +784,7 @@ struct QuickAccessCardView: View {
 
       if action == .edit, !item.isVideo {
         entries.append(contentsOf: composerContextMenuEntries)
+        entries.append(sendToAIContextMenuEntry)
       }
 
       if action == .uploadToCloud, let automationsEntry = runAutomationContextMenuEntry {
@@ -793,7 +794,7 @@ struct QuickAccessCardView: View {
 
     if !contextActions.contains(.edit), !item.isVideo {
       let destructiveIndex = entries.firstIndex { if case .separator = $0 { return true } else { return false } }
-      entries.insert(contentsOf: composerContextMenuEntries, at: destructiveIndex ?? entries.endIndex)
+      entries.insert(contentsOf: composerContextMenuEntries + [sendToAIContextMenuEntry], at: destructiveIndex ?? entries.endIndex)
     }
 
     if !contextActions.contains(.uploadToCloud), let automationsEntry = runAutomationContextMenuEntry {
@@ -833,6 +834,39 @@ struct QuickAccessCardView: View {
         action: { ComposerWindowController.shared.openBento(imageURLs: allImageURLs) }
       ),
     ]
+  }
+
+  /// One-click "Send to AI" submenu for screenshot cards: installed AI desktop apps + CLI `@path` copy.
+  private var sendToAIContextMenuEntry: QuickAccessContextMenuEntry {
+    let imageURL = item.url
+    return .submenu(
+      title: "发送到 AI",
+      systemImage: "cpu",
+      isEnabled: true,
+      makeEntries: {
+        let targets = AISendService.installedTargets()
+        var subEntries: [QuickAccessContextMenuEntry] = targets.map { target in
+          .action(
+            title: "发送至 \(target.displayName)",
+            systemImage: "arrow.up.forward.app",
+            isEnabled: true,
+            action: { AISendService.sendImage(from: [imageURL], to: target) }
+          )
+        }
+        if !subEntries.isEmpty {
+          subEntries.append(.separator)
+        }
+        subEntries.append(
+          .action(
+            title: "复制 Agent 读图路径 (@path)",
+            systemImage: "terminal",
+            isEnabled: true,
+            action: { AISendService.copyAgentCLIReference(for: imageURL) }
+          )
+        )
+        return subEntries
+      }
+    )
   }
 
   /// "Run Automation" submenu: automations marked for Quick Access whose steps

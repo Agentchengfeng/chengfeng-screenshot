@@ -81,15 +81,15 @@ final class DoctorTests: XCTestCase {
   func testInstallHintQuotesThisBinary() {
     XCTAssertEqual(
       Doctor.installHint(for: URL(fileURLWithPath: "/tmp/Rockshot's.app/Contents/Helpers/rockshot")),
-      "sudo mkdir -p /usr/local/bin && sudo ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/rockshot' /usr/local/bin/rockshot"
+      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/rockshot' ~/.local/bin/rockshot"
     )
     XCTAssertEqual(
       Doctor.installHint(
         for: URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/rockshot"),
         commandName: CommandName.debug
       ),
-      "sudo mkdir -p /usr/local/bin && sudo ln -sfn '/tmp/Rockshot Debug.app/Contents/Helpers/rockshot' "
-        + "/usr/local/bin/rockshot-debug"
+      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot Debug.app/Contents/Helpers/rockshot' "
+        + "~/.local/bin/rockshot-debug"
     )
   }
 

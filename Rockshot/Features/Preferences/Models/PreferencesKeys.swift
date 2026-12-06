@@ -335,4 +335,10 @@ enum PreferencesKeys {
   static let automationsEditorStyle = "automations.editorStyle"
   /// Milestone 7: stop every event trigger (capture saved, image copied, folder watch). Off by default.
   static let automationsEventTriggersPaused = "automations.eventTriggersPaused"
+
+  // Updates & Release Notes
+  /// Last CFBundleShortVersionString whose post-update banner was recorded or shown.
+  nonisolated static let lastSeenAppVersion = "updates.lastSeenAppVersion"
+  /// One-time bootstrap marker for enabling Sparkle silent background update downloads.
+  nonisolated static let autoDownloadDefaultApplied = "defaults.defaultOn.autoDownloadApplied"
 }
