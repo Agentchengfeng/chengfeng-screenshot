@@ -11,6 +11,8 @@
 import Foundation
 
 enum AutomationPreset: String, CaseIterable {
+  /// 成峰截图：框选 → 存 ~/Pictures/截图 → 剪贴板只放路径（并入原「路径截图」应用）。排第一个。
+  case pathShot = "path-shot"
   case quickCopy = "quick-copy"
   case cloudShare = "cloud-share"
   case docsShot = "docs-shot"
@@ -33,6 +35,7 @@ enum AutomationPreset: String, CaseIterable {
   /// untouched preset (shown localized) from one the user renamed.
   var storedName: String {
     switch self {
+    case .pathShot: "Path Shot"
     case .quickCopy: "Quick Copy"
     case .cloudShare: "Cloud Share"
     case .docsShot: "Docs Shot"
@@ -47,6 +50,7 @@ enum AutomationPreset: String, CaseIterable {
 
   var localizedName: String {
     switch self {
+    case .pathShot: "路径截图"
     case .quickCopy: L10n.Automations.presetQuickCopy
     case .cloudShare: L10n.Automations.presetCloudShare
     case .docsShot: L10n.Automations.presetDocsShot
@@ -61,6 +65,7 @@ enum AutomationPreset: String, CaseIterable {
 
   var symbol: String {
     switch self {
+    case .pathShot: "arrow.down.doc"
     case .quickCopy: "doc.on.clipboard"
     case .cloudShare: "link"
     case .docsShot: "doc.richtext"
@@ -84,7 +89,23 @@ enum AutomationPreset: String, CaseIterable {
     let source: AutomationSource
     let steps: [AutomationStep]
     var isEnabled = true
+    // Offered on Quick Access cards and History items; existing users keep their own setup.
+    var triggers: [AutomationTrigger] = [.quickAccessAction, .historyAction]
     switch self {
+    case .pathShot:
+      // 成峰截图：给 Agent 的截图。文件名同原「路径截图」：年-月-日_时-分-秒.png。
+      source = .capture(AutomationCaptureSpec(mode: .area, saveToExportDirectory: false))
+      let folder = PathShotService.registeredFolder()
+      steps = [
+        AutomationStep(.saveToFolder(AutomationSaveToFolderConfig(
+          folder: folder.ref,
+          folderPath: folder.path,
+          nameTemplate: PathShotService.nameTemplate
+        ))),
+        AutomationStep(.copyText(AutomationTextTemplate(template: PathShotService.pathTemplate))),
+        AutomationStep(.notify),
+      ]
+      triggers = [.hotkey(PathShotService.defaultHotkey), .menuBar]
     case .quickCopy:
       source = .capture(AutomationCaptureSpec(mode: .area, saveToExportDirectory: false))
       steps = [AutomationStep(.copyImage), AutomationStep(.notify)]
@@ -169,8 +190,7 @@ enum AutomationPreset: String, CaseIterable {
       name: storedName,
       symbol: symbol,
       isEnabled: isEnabled,
-      // Offered on Quick Access cards and History items; existing users keep their own setup.
-      triggers: [.quickAccessAction, .historyAction],
+      triggers: triggers,
       source: source,
       steps: steps,
       presetID: rawValue
@@ -208,7 +228,7 @@ enum AutomationRecipePersona: CaseIterable, Identifiable {
 extension AutomationPreset {
   var persona: AutomationRecipePersona {
     switch self {
-    case .quickCopy, .cloudShare, .shareMenu: .sharing
+    case .pathShot, .quickCopy, .cloudShare, .shareMenu: .sharing
     case .docsShot, .designRouter: .docsAndDesign
     case .gifShare: .support
     case .translateSnip, .sendToAI: .reading
@@ -218,6 +238,7 @@ extension AutomationPreset {
 
   var galleryDescription: String {
     switch self {
+    case .pathShot: "框选截图存进 ~/Pictures/截图（年-月-日_时-分-秒.png），剪贴板只放文件路径，直接贴给终端里的 Agent。"
     case .quickCopy: L10n.Automations.galleryQuickCopy
     case .cloudShare: L10n.Automations.galleryCloudShare
     case .docsShot: L10n.Automations.galleryDocsShot

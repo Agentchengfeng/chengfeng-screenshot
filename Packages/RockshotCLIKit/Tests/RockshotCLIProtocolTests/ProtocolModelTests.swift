@@ -102,32 +102,32 @@ final class ProtocolModelTests: XCTestCase {
 
   func testSocketLocation_prefersApplicationSupport() {
     let path = SocketLocation.path(
-      forAppBundleID: "ai.qiaomu.rockshot",
+      forAppBundleID: "com.chengfeng.screenshot",
       environment: [:],
       homeDirectory: URL(fileURLWithPath: "/Users/dev", isDirectory: true),
       userTemporaryDirectory: URL(fileURLWithPath: "/var/folders/xy/T", isDirectory: true)
     )
 
-    XCTAssertEqual(path, "/Users/dev/Library/Application Support/Rockshot/CLI/ai.qiaomu.rockshot.sock")
+    XCTAssertEqual(path, "/Users/dev/Library/Application Support/Rockshot/CLI/com.chengfeng.screenshot.sock")
   }
 
   func testSocketLocation_fallsBackForLongHomePaths() {
     let longHome = URL(fileURLWithPath: "/Users/" + String(repeating: "a", count: 60), isDirectory: true)
 
     let path = SocketLocation.path(
-      forAppBundleID: "ai.qiaomu.rockshot.debug",
+      forAppBundleID: "com.chengfeng.screenshot.debug",
       environment: [:],
       homeDirectory: longHome,
       userTemporaryDirectory: URL(fileURLWithPath: "/var/folders/xy/T", isDirectory: true)
     )
 
-    XCTAssertEqual(path, "/var/folders/xy/T/rockshot-cli/ai.qiaomu.rockshot.debug.sock")
+    XCTAssertEqual(path, "/var/folders/xy/T/rockshot-cli/com.chengfeng.screenshot.debug.sock")
     XCTAssertLessThanOrEqual(path.utf8.count, SocketLocation.maxPathByteCount)
   }
 
   func testSocketLocation_environmentOverrideWins() {
     let path = SocketLocation.path(
-      forAppBundleID: "ai.qiaomu.rockshot",
+      forAppBundleID: "com.chengfeng.screenshot",
       environment: [SocketLocation.environmentOverrideKey: "/tmp/s.sock"],
       homeDirectory: URL(fileURLWithPath: "/Users/dev", isDirectory: true),
       userTemporaryDirectory: nil

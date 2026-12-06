@@ -3,37 +3,30 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 PreferencesUpdateStatus（在线更新状态）、UpdaterManager（Sparkle 开关与通道）、
- *           Assets 里的 AboutWechatQR / AboutRewardQR、PrefForm / PrefSection / SettingRow
+ * [INPUT]: PrefForm、ReleaseNotesWindowController、ReleaseNotesCatalog
  * [OUTPUT]: 对外提供 AboutSettingsView
- * [POS]: 「关于」分区的唯一内容：身份与在线更新、更新选项、公众号与赞赏二维码、链接、隐私说明。
- *        打开时静默查一次 appcast；点「检查更新」或「立即更新」交给 Sparkle 的标准窗口下载安装。
+ * [POS]: 「关于」分区的唯一内容：身份、自动更新已关闭的说明、仓库链接、隐私说明与原作者版权声明（成峰截图改过）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import AppKit
-import Sparkle
 import SwiftUI
 
 struct AboutSettingsView: View {
-  @ObservedObject private var updateStatus = PreferencesUpdateStatus.shared
-  @AppStorage(PreferencesKeys.updateChannel) private var updateChannel = UpdateChannel.stable.rawValue
-
-  private var updater: SPUUpdater { UpdaterManager.shared.updater }
+  /// 成峰截图：这个仓库。关于页只放它，不放原作者的官网、二维码和赞赏。
+  static let repositoryURL = "https://github.com/Agentchengfeng/chengfeng-screenshot"
 
   var body: some View {
     PrefForm {
       identity
-      updateOptions
-      qrCards
+      updateNote
       links
       footer
     }
-    .onAppear { updateStatus.checkSilentlyIfStale() }
   }
 
   // ============================================================
-  // MARK: - 身份与更新状态
+  // MARK: - 身份
   // ============================================================
 
   private var identity: some View {
@@ -45,68 +38,26 @@ struct AboutSettingsView: View {
 
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Text(verbatim: "Rockshot")
+          Text(verbatim: "成峰截图")
             .font(.system(size: 20, weight: .bold))
           Text(verbatim: Self.versionText)
             .font(.system(size: 12).monospacedDigit())
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
         }
-        Text(L10n.PreferencesShell.aboutTagline)
+        Text(verbatim: "截图、录屏、标注、给 Agent 用的路径截图。由 Rockshot 改出来的自用版本。")
           .font(.system(size: 12))
           .foregroundStyle(.secondary)
-        statusLine
       }
 
       Spacer(minLength: 12)
 
-      HStack(spacing: 8) {
-        Button("更新说明") {
-          ReleaseNotesWindowController.shared.show(section: .changelog)
-        }
-        .buttonStyle(.bordered)
-        updateButton
+      Button("更新说明") {
+        ReleaseNotesWindowController.shared.show(section: .changelog)
       }
+      .buttonStyle(.bordered)
     }
     .padding(.top, 4)
-  }
-
-  @ViewBuilder
-  private var statusLine: some View {
-    switch updateStatus.state {
-    case .idle:
-      EmptyView()
-    case .checking:
-      HStack(spacing: 6) {
-        ProgressView().controlSize(.mini)
-        Text(L10n.PreferencesShell.updateChecking)
-      }
-      .font(.system(size: 11))
-      .foregroundStyle(.secondary)
-    case .upToDate:
-      Label(L10n.PreferencesShell.updateUpToDate, systemImage: "checkmark.circle.fill")
-        .font(.system(size: 11))
-        .foregroundStyle(.green)
-    case .available(let version):
-      Label(L10n.PreferencesShell.updateAvailableVersion(version), systemImage: "arrow.down.circle.fill")
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Color.accentColor)
-    case .failed:
-      Label(L10n.PreferencesShell.updateFailed, systemImage: "exclamationmark.triangle.fill")
-        .font(.system(size: 11))
-        .foregroundStyle(.orange)
-    }
-  }
-
-  @ViewBuilder
-  private var updateButton: some View {
-    if updateStatus.hasUpdate {
-      Button(L10n.PreferencesShell.updateNow) { updateStatus.checkInteractively() }
-        .buttonStyle(.borderedProminent)
-    } else {
-      Button(L10n.PreferencesAbout.checkForUpdates) { updateStatus.checkInteractively() }
-        .buttonStyle(.bordered)
-    }
   }
 
   private static var versionText: String {
@@ -116,81 +67,17 @@ struct AboutSettingsView: View {
   }
 
   // ============================================================
-  // MARK: - 更新选项
+  // MARK: - 更新
   // ============================================================
 
-  private var updateOptions: some View {
-    PrefSection {
-      SettingRow(
-        title: L10n.PreferencesGeneral.checkAutomaticallyTitle,
-        description: L10n.PreferencesGeneral.checkAutomaticallyDescription
-      ) {
-        Toggle("", isOn: Binding(
-          get: { updater.automaticallyChecksForUpdates },
-          set: {
-            updater.automaticallyChecksForUpdates = $0
-            RockshotConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-          }
-        ))
-        .labelsHidden()
-      }
-
-      SettingRow(
-        title: L10n.PreferencesGeneral.downloadAutomaticallyTitle,
-        description: L10n.PreferencesGeneral.downloadAutomaticallyDescription
-      ) {
-        Toggle("", isOn: Binding(
-          get: { updater.automaticallyDownloadsUpdates },
-          set: {
-            updater.automaticallyDownloadsUpdates = $0
-            RockshotConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-          }
-        ))
-        .labelsHidden()
-      }
-
-      SettingRow(
-        title: L10n.PreferencesAbout.updateChannelTitle,
-        description: L10n.PreferencesAbout.updateChannelDescription
-      ) {
-        Picker("", selection: $updateChannel) {
-          Text(L10n.PreferencesAbout.updateChannelStable).tag(UpdateChannel.stable.rawValue)
-          Text(L10n.PreferencesAbout.updateChannelBeta).tag(UpdateChannel.beta.rawValue)
-        }
-        .labelsHidden()
-        .fixedSize()
-      }
-    } header: {
-      Text(L10n.PreferencesGeneral.updatesSection)
-    } footer: {
-      if updateChannel == UpdateChannel.beta.rawValue {
-        Label(L10n.PreferencesAbout.updateChannelBetaWarning, systemImage: "exclamationmark.triangle.fill")
-          .foregroundStyle(.orange)
-      }
-    }
-    .onChange(of: updateChannel) { _ in
-      RockshotConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-      updateStatus.checkInteractively()
-    }
-  }
-
-  // ============================================================
-  // MARK: - 公众号与赞赏
-  // ============================================================
-
-  private var qrCards: some View {
-    HStack(spacing: 12) {
-      QRCard(
-        imageName: "AboutWechatQR",
-        title: L10n.PreferencesShell.followTitle,
-        detail: L10n.PreferencesShell.followDetail
-      )
-      QRCard(
-        imageName: "AboutRewardQR",
-        title: L10n.PreferencesShell.tipTitle,
-        detail: L10n.PreferencesShell.tipDetail
-      )
-    }
+  private var updateNote: some View {
+    Label(
+      "自动更新已关闭。新版从 GitHub 仓库编译后重新安装，不会被自动升级成原版 Rockshot。",
+      systemImage: "arrow.triangle.2.circlepath"
+    )
+    .font(.system(size: 12))
+    .foregroundStyle(.secondary)
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   // ============================================================
@@ -199,11 +86,8 @@ struct AboutSettingsView: View {
 
   private var links: some View {
     HStack(spacing: 16) {
-      AboutLink(title: L10n.PreferencesShell.linkWebsite, url: "https://rockshot.qiaomu.ai")
-      AboutLink(title: L10n.PreferencesShell.linkBlog, url: "https://blog.qiaomu.ai")
-      AboutLink(title: "GitHub", url: "https://github.com/joeseesun/rockshot")
-      AboutLink(title: L10n.PreferencesShell.linkFeedback, url: "https://github.com/joeseesun/rockshot/issues/new")
-      AboutLink(title: "X @vista8", url: "https://x.com/vista8")
+      AboutLink(title: "GitHub", url: Self.repositoryURL)
+      AboutLink(title: L10n.PreferencesShell.linkFeedback, url: Self.repositoryURL + "/issues/new")
       Button {
         ReleaseNotesWindowController.shared.show(section: .snapzyEvolution)
       } label: {
@@ -216,53 +100,23 @@ struct AboutSettingsView: View {
     .font(.system(size: 12))
   }
 
+  /// BSD-3-Clause 要求保留原版权声明；这里照留 Rockshot 与 Snapzy 两位作者的版权，
+  /// 只说明来源，不用他们的名字为本版本背书。
   private var footer: some View {
     VStack(alignment: .leading, spacing: 4) {
       Divider().padding(.bottom, 6)
       Text(L10n.PreferencesShell.privacyNote)
+      Text(verbatim: "© 2026 成峰 · BSD-3-Clause")
       HStack(spacing: 6) {
-        Text(verbatim: "© \(String(Calendar.current.component(.year, from: Date()))) 向阳乔木 · BSD-3-Clause · 基于开源项目")
-        AboutLink(title: "Snapzy (Trong Duong Duc)", url: ReleaseNotesCatalog.snapzyRepositoryURL)
-        Text("深度演进")
+        Text(verbatim: "基于开源项目")
+        AboutLink(title: "Rockshot（© 2026 乔木）", url: "https://github.com/joeseesun/rockshot")
+        Text(verbatim: "与")
+        AboutLink(title: "Snapzy（© 2026 Trong Duong Duc）", url: ReleaseNotesCatalog.snapzyRepositoryURL)
+        Text(verbatim: "修改而来，原作者不为本版本背书。")
       }
     }
     .font(.system(size: 11))
     .foregroundStyle(.secondary)
-  }
-}
-
-// ============================================================
-// MARK: - 二维码卡片
-// ============================================================
-
-private struct QRCard: View {
-  let imageName: String
-  let title: String
-  let detail: String
-
-  var body: some View {
-    HStack(spacing: 14) {
-      Image(imageName)
-        .resizable()
-        .interpolation(.high)
-        .scaledToFit()
-        .frame(width: 96, height: 96)
-        .background(Color.white)
-        .clipShape(Radius.rect(Radius.controlS))
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title)
-          .font(.system(size: 13, weight: .semibold))
-        Text(detail)
-          .font(.system(size: 11))
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(12)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Radius.rect(Radius.controlM).fill(Color.primary.opacity(0.035)))
-    .overlay(Radius.rect(Radius.controlM).strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
   }
 }
 

@@ -13,7 +13,7 @@
 		C11CL1012FB0000000CLI003 /* RockshotCLIProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = C11CL1012FB0000000CLI002 /* RockshotCLIProtocol */; };
 		C11CL1012FB0000000CLI016 /* RockshotCLICore in Frameworks */ = {isa = PBXBuildFile; productRef = C11CL1012FB0000000CLI015 /* RockshotCLICore */; };
 		C11CL1012FB0000000MSR002 /* RockshotMeasureCore in Frameworks */ = {isa = PBXBuildFile; productRef = C11CL1012FB0000000MSR001 /* RockshotMeasureCore */; };
-		C11CL1012FB0000000CLI01E /* rockshot in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = C11CL1012FB0000000CLI010 /* rockshot */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		C11CL1012FB0000000CLI01E /* cfshot in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = C11CL1012FB0000000CLI010 /* cfshot */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -40,7 +40,7 @@
 			dstPath = Contents/Helpers;
 			dstSubfolderSpec = 1;
 			files = (
-				C11CL1012FB0000000CLI01E /* rockshot in Embed Command Line Tool */,
+				C11CL1012FB0000000CLI01E /* cfshot in Embed Command Line Tool */,
 			);
 			name = "Embed Command Line Tool";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -51,7 +51,7 @@
 		A36462A32F18EEDA0003453D /* Rockshot Debug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Rockshot Debug.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D00100012F9F000000000001 /* RockshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RockshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D00110022F9F000000000002 /* Rockshot.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = Rockshot.xctestplan; sourceTree = "<group>"; };
-		C11CL1012FB0000000CLI010 /* rockshot */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = rockshot; sourceTree = BUILT_PRODUCTS_DIR; };
+		C11CL1012FB0000000CLI010 /* cfshot */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = cfshot; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -147,7 +147,7 @@
 			children = (
 				A36462A32F18EEDA0003453D /* Rockshot Debug.app */,
 				D00100012F9F000000000001 /* RockshotTests.xctest */,
-				C11CL1012FB0000000CLI010 /* rockshot */,
+				C11CL1012FB0000000CLI010 /* cfshot */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -226,8 +226,8 @@
 			packageProductDependencies = (
 				C11CL1012FB0000000CLI015 /* RockshotCLICore */,
 			);
-			productName = rockshot;
-			productReference = C11CL1012FB0000000CLI010 /* rockshot */;
+			productName = cfshot;
+			productReference = C11CL1012FB0000000CLI010 /* cfshot */;
 			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
@@ -504,21 +504,21 @@
 				EXECUTABLE_NAME = Rockshot;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rockshot/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Rockshot Debug";
+				INFOPLIST_KEY_CFBundleDisplayName = "成峰截图 Debug";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 成峰. 基于 Rockshot（© 2026 乔木）与 Snapzy（© 2026 Trong Duong Duc），BSD-3-Clause";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.4.3;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.debug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot.debug;
 				PRODUCT_MODULE_NAME = Rockshot;
 				PRODUCT_NAME = "Rockshot Debug";
 				REGISTER_APP_GROUPS = YES;
-				ROCKSHOT_BUNDLE_NAME = "Rockshot Debug";
+				ROCKSHOT_BUNDLE_NAME = "成峰截图 Debug";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -545,10 +545,10 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Rockshot/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Rockshot;
+				INFOPLIST_KEY_CFBundleDisplayName = "成峰截图";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 成峰. 基于 Rockshot（© 2026 乔木）与 Snapzy（© 2026 Trong Duong Duc），BSD-3-Clause";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -556,11 +556,11 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.4.3;
 				EXECUTABLE_NAME = Rockshot;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot;
 				PRODUCT_MODULE_NAME = Rockshot;
-				PRODUCT_NAME = Rockshot;
+				PRODUCT_NAME = "成峰截图";
 				REGISTER_APP_GROUPS = YES;
-				ROCKSHOT_BUNDLE_NAME = Rockshot;
+				ROCKSHOT_BUNDLE_NAME = "成峰截图";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -585,7 +585,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.12.1;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -611,14 +611,14 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.12.1;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rockshot.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Rockshot";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/成峰截图.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Rockshot";
 			};
 			name = Release;
 		};
@@ -633,9 +633,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.4.3;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.debug.cli;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot.debug.cli;
 				PRODUCT_MODULE_NAME = RockshotCLIMain;
-				PRODUCT_NAME = rockshot;
+				PRODUCT_NAME = cfshot;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 6.0;
 			};
@@ -652,9 +652,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 2.4.3;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.cli;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengfeng.screenshot.cli;
 				PRODUCT_MODULE_NAME = RockshotCLIMain;
-				PRODUCT_NAME = rockshot;
+				PRODUCT_NAME = cfshot;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 6.0;
 			};

@@ -1,4 +1,4 @@
-"NSMicrophoneUsageDescription" = "Rockshot זקוקה לגישה למיקרופון כדי להקליט שמע יחד עם הקלטות המסך שלך.";
-"NSCameraUsageDescription" = "Rockshot זקוקה לגישה למצלמה כדי להוסיף שכבת מצלמה להקלטות המסך שלך.";
-"NSScreenCaptureUsageDescription" = "Rockshot זקוקה להרשאת הקלטת מסך כדי לצלם מסך ולהקליט את המסך שלך.";
-"NSSpeechRecognitionUsageDescription" = "‏Rockshot מתמללת את ההקלטות שלכם במק הזה כשאתם שואלים את ה-AI של עורך הווידאו על מה שנאמר.";
+"NSMicrophoneUsageDescription" = "成峰截图 זקוקה לגישה למיקרופון כדי להקליט שמע יחד עם הקלטות המסך שלך.";
+"NSCameraUsageDescription" = "成峰截图 זקוקה לגישה למצלמה כדי להוסיף שכבת מצלמה להקלטות המסך שלך.";
+"NSScreenCaptureUsageDescription" = "成峰截图 זקוקה להרשאת הקלטת מסך כדי לצלם מסך ולהקליט את המסך שלך.";
+"NSSpeechRecognitionUsageDescription" = "‏成峰截图 מתמללת את ההקלטות שלכם במק הזה כשאתם שואלים את ה-AI של עורך הווידאו על מה שנאמר.";

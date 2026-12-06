@@ -18,7 +18,7 @@ struct RecordScreenCommand: AsyncParsableCommand {
   @OptionGroup var global: GlobalOptions
   @OptionGroup var output: RecordingOutputOptions
 
-  @Option(help: "main or a display ID from `rockshot list displays`.")
+  @Option(help: "main or a display ID from `cfshot list displays`.")
   var display: DisplaySelector = .main
 
   mutating func validate() throws {
@@ -77,7 +77,7 @@ struct RecordAreaCommand: AsyncParsableCommand {
 struct RecordStopCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "stop",
-    abstract: "Stop the rockshot recording and print its file.",
+    abstract: "Stop the cfshot recording and print its file.",
     discussion: """
     The file goes to the --output the recording was started with, unless -o is \
     given here. Also collects a recording that was stopped from the menu bar.
@@ -86,7 +86,7 @@ struct RecordStopCommand: AsyncParsableCommand {
 
   @OptionGroup var global: GlobalOptions
 
-  @Option(help: "Recording ID from `rockshot record status`; defaults to the current one.")
+  @Option(help: "Recording ID from `cfshot record status`; defaults to the current one.")
   var id: String?
 
   @Option(name: [.short, .long], help: "Where to write the video instead of the start command's --output.")
@@ -125,7 +125,7 @@ struct RecordStopCommand: AsyncParsableCommand {
 struct RecordStatusCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "status",
-    abstract: "Show the rockshot recording in progress, if any."
+    abstract: "Show the cfshot recording in progress, if any."
   )
 
   @OptionGroup var global: GlobalOptions

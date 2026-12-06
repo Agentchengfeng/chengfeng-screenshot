@@ -24,7 +24,7 @@ final class CheckForUpdatesViewModel: ObservableObject {
   }
 
   func checkForUpdates() {
-    updater.checkForUpdates()
+    UpdaterManager.shared.checkForUpdates()
   }
 }
 

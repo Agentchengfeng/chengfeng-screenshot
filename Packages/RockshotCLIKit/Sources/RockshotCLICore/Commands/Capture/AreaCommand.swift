@@ -12,7 +12,7 @@ struct AreaCommand: AsyncParsableCommand {
     abstract: "Capture a rectangle of the screen.",
     discussion: """
     Coordinates are global points with the origin at the top-left of the main \
-    display, the same space as the frames printed by `rockshot list`.
+    display, the same space as the frames printed by `cfshot list`.
     """
   )
 

@@ -31,8 +31,8 @@ public final class CLIClient {
     guard response.protocolVersion.isCompatible(with: .current) else {
       throw CLIError(
         .versionMismatch,
-        "Rockshot speaks CLI protocol \(response.protocolVersion), this rockshot command speaks \(ProtocolVersion.current)",
-        hint: "Use the rockshot command from the running Rockshot.app (Contents/Helpers/rockshot) or update Rockshot"
+        "Rockshot speaks CLI protocol \(response.protocolVersion), this cfshot command speaks \(ProtocolVersion.current)",
+        hint: "Use the cfshot command from the running Rockshot.app (Contents/Helpers/cfshot) or update Rockshot"
       )
     }
     hello = response
@@ -120,7 +120,7 @@ public final class CLIClient {
       CLIError(
         .appUnavailable,
         "Rockshot did not answer \(method.rawValue) in time",
-        hint: "Retry with a larger --timeout, or run `rockshot doctor`"
+        hint: "Retry with a larger --timeout, or run `cfshot doctor`"
       )
     case .closedByPeer:
       CLIError(.appUnavailable, "Rockshot closed the connection during \(method.rawValue)")

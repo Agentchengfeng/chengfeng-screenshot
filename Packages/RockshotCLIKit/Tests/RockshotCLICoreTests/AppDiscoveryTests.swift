@@ -40,7 +40,7 @@ final class AppLocatorTests: XCTestCase {
   func testEnclosingAppBundle() {
     XCTAssertEqual(
       AppLocator
-        .enclosingAppBundle(forExecutableAt: URL(fileURLWithPath: "/Applications/Rockshot.app/Contents/Helpers/rockshot"))?
+        .enclosingAppBundle(forExecutableAt: URL(fileURLWithPath: "/Applications/Rockshot.app/Contents/Helpers/cfshot"))?
         .path,
       "/Applications/Rockshot.app",
       "must not depend on whether Rockshot is installed on the test machine"
@@ -51,11 +51,11 @@ final class AppLocatorTests: XCTestCase {
   }
 
   func testLocate_followsSymlinkToEnclosingApp() throws {
-    let app = try makeApp("Rockshot.app", bundleID: "ai.qiaomu.rockshot.debug")
+    let app = try makeApp("Rockshot.app", bundleID: "com.chengfeng.screenshot.debug")
     let link = directory.appendingPathComponent("rockshot")
     try FileManager.default.createSymbolicLink(
       at: link,
-      withDestinationURL: app.appendingPathComponent("Contents/Helpers/rockshot")
+      withDestinationURL: app.appendingPathComponent("Contents/Helpers/cfshot")
     )
 
     let location = try AppLocator.locate(environment: [:], executableURL: link) { _ in
@@ -63,7 +63,7 @@ final class AppLocatorTests: XCTestCase {
       return nil
     }
 
-    XCTAssertEqual(location.bundleID, "ai.qiaomu.rockshot.debug")
+    XCTAssertEqual(location.bundleID, "com.chengfeng.screenshot.debug")
     XCTAssertEqual(location.appURL.resolvingSymlinksInPath(), app.resolvingSymlinksInPath())
   }
 
@@ -73,7 +73,7 @@ final class AppLocatorTests: XCTestCase {
 
     let location = try AppLocator.locate(
       environment: [AppLocator.appPathEnvironmentKey: override.path],
-      executableURL: enclosing.appendingPathComponent("Contents/Helpers/rockshot")
+      executableURL: enclosing.appendingPathComponent("Contents/Helpers/cfshot")
     ) { _ in nil }
 
     XCTAssertEqual(location.bundleID, "com.example.enclosing")
@@ -119,7 +119,7 @@ final class AppLocatorTests: XCTestCase {
 final class AppLauncherTests: XCTestCase {
   private let location = AppLocation(
     appURL: URL(fileURLWithPath: "/Applications/Rockshot.app"),
-    bundleID: "ai.qiaomu.rockshot"
+    bundleID: "com.chengfeng.screenshot"
   )
 
   private final class Recorder: @unchecked Sendable {

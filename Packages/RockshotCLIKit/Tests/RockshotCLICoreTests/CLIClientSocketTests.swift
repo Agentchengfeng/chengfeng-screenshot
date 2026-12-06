@@ -84,7 +84,7 @@ private final class FakeRockshotServer: @unchecked Sendable {
         protocolVersion: protocolVersion,
         appVersion: "2.1.0",
         appBuild: "42",
-        bundleID: "ai.qiaomu.rockshot"
+        bundleID: "com.chengfeng.screenshot"
       )
     ))
   }

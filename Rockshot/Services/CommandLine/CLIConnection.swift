@@ -248,7 +248,7 @@ final nonisolated class CLIConnection: @unchecked Sendable {
       let error = CLIError(
         .versionMismatch,
         "This rockshot command speaks CLI protocol \(probe.params.protocolVersion), Rockshot speaks \(ProtocolVersion.current)",
-        hint: "Use the rockshot command bundled with this Rockshot (Contents/Helpers/rockshot)"
+        hint: "Use the cfshot command bundled with this app (Contents/Helpers/cfshot)"
       )
       send(CLIRequestRouter.encode(error, id: header.id))
       closeOnQueue(reason: "protocol mismatch")

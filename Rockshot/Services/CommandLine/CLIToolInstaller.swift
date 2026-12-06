@@ -75,7 +75,7 @@ enum CLIToolInstaller {
   static let homebrewUpgradeCommand = "brew reinstall --cask rockshot"
 
   static func helperURL(appBundleURL: URL = Bundle.main.bundleURL) -> URL {
-    appBundleURL.appendingPathComponent("Contents/Helpers/rockshot")
+    appBundleURL.appendingPathComponent("Contents/Helpers/cfshot")
   }
 
   nonisolated static func state(linkPath: String = linkPath, helperPath: String) -> State {
@@ -98,8 +98,8 @@ enum CLIToolInstaller {
   /// left by a Debug build from before Debug had its own name.
   nonisolated static func isReplaceable(_ destination: String, isDebugBuild: Bool = isDebugBuild) -> Bool {
     let pattern = isDebugBuild
-      ? #"/Rockshot Debug[^/]*\.app/Contents/Helpers/rockshot$"#
-      : #"/Rockshot[^/]*\.app/Contents/Helpers/rockshot$"#
+      ? #"/Rockshot Debug[^/]*\.app/Contents/Helpers/cfshot$"#
+      : #"/成峰截图[^/]*\.app/Contents/Helpers/cfshot$"#
     let isRockshotHelper = destination.range(of: pattern, options: .regularExpression) != nil
     return isRockshotHelper || !FileManager.default.fileExists(atPath: destination)
   }

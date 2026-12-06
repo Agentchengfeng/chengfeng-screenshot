@@ -2,7 +2,7 @@
 //  RecordCommandTests.swift
 //  RockshotCLICoreTests
 //
-//  `rockshot record`: argument parsing, the attached wait loop, and delivering
+//  `cfshot record`: argument parsing, the attached wait loop, and delivering
 //  the staged video to the starter's or the stopper's --output.
 //
 
@@ -261,7 +261,7 @@ final class RecordDeliveryTests: XCTestCase {
     let status = CLIRecordingStatus(recording: nil, interactiveRecordingActive: true)
     XCTAssertEqual(
       try OutputRenderer(mode: .human).render(status),
-      "No rockshot recording. Rockshot is recording from its own toolbar.\n"
+      "No cfshot recording. Rockshot is recording from its own toolbar.\n"
     )
   }
 }

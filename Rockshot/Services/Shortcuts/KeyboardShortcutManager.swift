@@ -748,7 +748,13 @@ final class KeyboardShortcutManager {
   // Hotkey IDs
   /// Optional global shortcuts left unbound by default (Occam's razor) so only
   /// the 8 high-frequency global combos (⌘⇧1–7 + ⌘⇧V) claim system-wide hotkeys.
-  static let occamOptionalGlobalKinds: Set<GlobalShortcutKind> = [
+  ///
+  /// 成峰截图：全部留空。原版默认占 ⌘⇧1–7 和 ⌘⇧V，会抢别的应用的快捷键、跟 CleanShot X 撞；
+  /// 我们只预置「路径截图」自动化的快捷键，其它要用的在偏好设置里自己绑。
+  static let occamOptionalGlobalKinds: Set<GlobalShortcutKind> = Set(GlobalShortcutKind.allCases)
+
+  /// 原版的可选集合，留着方便以后合并上游时对照。
+  static let upstreamOccamOptionalGlobalKinds: Set<GlobalShortcutKind> = [
     .pauseResumeRecording,
     .togglePenRecording,
     .restartRecording,

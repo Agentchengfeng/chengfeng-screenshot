@@ -37,8 +37,10 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverD
 
   private override init() {
     super.init()
+    // 成峰截图：自动更新关掉。不启动 Sparkle，Info.plist 里也去掉了更新源和公钥，
+    // 防止被自动升级成原版 Rockshot、盖掉我们的改动。更新靠从 GitHub 仓库重新编译。
     controller = SPUStandardUpdaterController(
-      startingUpdater: true,
+      startingUpdater: false,
       updaterDelegate: self,
       userDriverDelegate: self
     )
@@ -82,7 +84,7 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverD
 
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
       AppToastManager.shared.show(
-        message: "已更新至 Rockshot v\(upgradedVersion)",
+        message: "已更新至成峰截图 v\(upgradedVersion)",
         style: .success,
         position: .topCenter,
         duration: 7.0,
@@ -96,8 +98,14 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverD
   }
 
   func checkForUpdates() {
-    DiagnosticLogger.shared.log(.info, .update, "Manual check for updates triggered")
-    updater.checkForUpdates()
+    // 成峰截图：Sparkle 没启动、也没有更新源，这里不去查，只提示一句怎么更新。
+    DiagnosticLogger.shared.log(.info, .update, "Manual check for updates ignored: updates are off in this build")
+    Task { @MainActor in
+      AppToastManager.shared.show(
+        message: "自动更新已关闭：新版从 GitHub 仓库 Agentchengfeng/chengfeng-screenshot 编译安装",
+        style: .warning
+      )
+    }
   }
 
   // ============================================================

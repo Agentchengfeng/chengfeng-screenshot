@@ -10,8 +10,8 @@ import Foundation
 import Security
 
 nonisolated enum AppBundleIdentity {
-  static let releaseIdentifier = "ai.qiaomu.rockshot"
-  static let debugIdentifier = "ai.qiaomu.rockshot.debug"
+  static let releaseIdentifier = "com.chengfeng.screenshot"
+  static let debugIdentifier = "com.chengfeng.screenshot.debug"
 
   #if DEBUG
   static let isDebugBuild = true

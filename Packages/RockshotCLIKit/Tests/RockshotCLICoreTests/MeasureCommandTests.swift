@@ -2,7 +2,7 @@
 //  MeasureCommandTests.swift
 //  RockshotCLICoreTests
 //
-//  `rockshot measure`: parsing, the pure runner on synthetic images, JSON and
+//  `cfshot measure`: parsing, the pure runner on synthetic images, JSON and
 //  text output, file errors, and the capture path with a fake capture.
 //
 

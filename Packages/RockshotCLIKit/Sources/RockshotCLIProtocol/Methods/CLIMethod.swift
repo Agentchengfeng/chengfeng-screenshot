@@ -46,7 +46,7 @@ public enum CLIMethod: String, Codable, Sendable, CaseIterable {
   case automationList = "automation.list"
   /// Waits for the run to finish, including an interactive area selection.
   case automationRun = "automation.run"
-  /// Annotate AI tools for `rockshot mcp`; authorized by a session token (CLIAgentModels).
+  /// Annotate AI tools for `cfshot mcp`; authorized by a session token (CLIAgentModels).
   case agentTools = "agent.tools"
   case agentCall = "agent.call"
   /// Protocol 1.2: headless canvas beautify and step/box/callout markup on an image file.

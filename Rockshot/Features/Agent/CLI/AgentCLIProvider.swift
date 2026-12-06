@@ -55,7 +55,7 @@ final class AgentCLIProvider: AgentProvider {
   }
 
   static var helperPath: String {
-    Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/rockshot").path
+    Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/cfshot").path
   }
 
   // MARK: - Run

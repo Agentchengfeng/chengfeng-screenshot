@@ -8,8 +8,8 @@
 //
 
 public enum CommandName {
-  public static let release = "rockshot"
-  public static let debug = "rockshot-debug"
+  public static let release = "cfshot"
+  public static let debug = "cfshot-debug"
 
   public static func forAppBundleID(_ bundleID: String?) -> String {
     isDebugBundleID(bundleID) ? debug : release

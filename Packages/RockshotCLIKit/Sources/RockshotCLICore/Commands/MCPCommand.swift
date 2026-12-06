@@ -2,7 +2,7 @@
 //  MCPCommand.swift
 //  RockshotCLICore
 //
-//  `rockshot mcp` — the stdio MCP server Rockshot hands to an agent CLI it spawns
+//  `cfshot mcp` — the stdio MCP server Rockshot hands to an agent CLI it spawns
 //  for Annotate's AI prompt. Not meant to be configured by hand: the session
 //  token exists only while that prompt runs.
 //
@@ -37,7 +37,7 @@ struct MCPCommand: AsyncParsableCommand {
   func run() async throws {
     let token = session ?? ProcessInfo.processInfo.environment[AgentSessionEnvironment.tokenKey]
     guard let token, !token.isEmpty else {
-      StandardStreams.writeError("rockshot mcp: no session token. Rockshot starts this command itself for Annotate's AI prompt.\n")
+      StandardStreams.writeError("cfshot mcp: no session token. Rockshot starts this command itself for Annotate's AI prompt.\n")
       throw ExitCode(CLIErrorCode.invalidArguments.exitCode)
     }
 

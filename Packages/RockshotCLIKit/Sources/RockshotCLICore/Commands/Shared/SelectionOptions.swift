@@ -11,12 +11,12 @@ import Foundation
 import RockshotCLIProtocol
 
 struct DisplaySelectionOptions: ParsableArguments {
-  @Option(help: "main, all, or a display ID from `rockshot list displays`.")
+  @Option(help: "main, all, or a display ID from `cfshot list displays`.")
   var display: DisplaySelector = .main
 }
 
 struct WindowSelectionOptions: ParsableArguments {
-  @Option(help: "Window ID from `rockshot list windows`.")
+  @Option(help: "Window ID from `cfshot list windows`.")
   var id: UInt32?
 
   @Option(help: "App name or bundle ID. Captures its frontmost window unless --title or --index narrows it.")

@@ -9,7 +9,7 @@
 
 import Foundation
 
-/// One automation as `rockshot automation list` shows it.
+/// One automation as `cfshot automation list` shows it.
 public struct CLIAutomationSummary: Codable, Sendable, Equatable {
   public let id: String
   public let name: String

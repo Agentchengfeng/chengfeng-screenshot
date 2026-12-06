@@ -57,7 +57,7 @@ public struct RecordingOptions: Codable, Sendable, Equatable {
 }
 
 /// Where the CLI should put the finished video. The app never writes there; it
-/// only stores the value and returns it with the result so any `rockshot record stop`
+/// only stores the value and returns it with the result so any `cfshot record stop`
 /// delivers the file where the starter asked.
 public struct CLIRecordingOutput: Codable, Sendable, Equatable {
   /// Absolute path. A trailing `/` means a directory (the staging file name is kept).
@@ -172,7 +172,7 @@ public struct CLIRecordingStatus: Codable, Sendable, Equatable {
   /// The recording `rockshot` started, if one is running.
   public let recording: CLIRecordingInfo?
   /// A recording started from Rockshot itself (toolbar, shortcut, menu bar) is running;
-  /// `rockshot record` cannot start or stop it.
+  /// `cfshot record` cannot start or stop it.
   public let interactiveRecordingActive: Bool
 
   public init(recording: CLIRecordingInfo?, interactiveRecordingActive: Bool = false) {

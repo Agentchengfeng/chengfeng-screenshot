@@ -46,7 +46,7 @@ enum AutomationRecipeCodec {
   static let format = "rockshot-automation"
   static let version = 1
   static let fileExtension = "rockshotautomation"
-  static let typeIdentifier = "ai.qiaomu.rockshot.automation"
+  static let typeIdentifier = "com.chengfeng.screenshot.automation"
   /// Biggest recipe accepted from a URL.
   static let maxDownloadBytes = 256 * 1024
   /// Biggest recipe file opened from disk.

@@ -120,7 +120,7 @@ nonisolated enum CLIClientIdentityResolver {
   /// Rockshot itself, and any Rockshot copy's embedded `rockshot` tool.
   static func isRockshotPath(_ path: String, ownBundlePath: String) -> Bool {
     path.hasPrefix(ownBundlePath + "/")
-      || path.range(of: #"/Rockshot[^/]*\.app/Contents/Helpers/rockshot$"#, options: .regularExpression) != nil
+      || path.range(of: #"/(Rockshot|成峰截图)[^/]*\.app/Contents/Helpers/(rockshot|cfshot)$"#, options: .regularExpression) != nil
   }
 
   static func bundleFileName(_ appPath: String) -> String {

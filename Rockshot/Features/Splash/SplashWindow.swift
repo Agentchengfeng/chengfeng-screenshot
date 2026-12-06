@@ -126,6 +126,8 @@ final class SplashWindowController: NSObject, NSWindowDelegate {
       return
     }
     let defaults = UserDefaults.standard
+    // 成峰截图：不显示原作者的赞助/关注页，直接记为看过。
+    defaults.set(true, forKey: PreferencesKeys.sponsorPromptSeen)
     let isStandardStartup = initialScreen == .splash
 
     if isStandardStartup,
@@ -156,8 +158,7 @@ final class SplashWindowController: NSObject, NSWindowDelegate {
     self.splashWindow = window
 
     let needsOnboarding = forceOnboarding || !OnboardingFlowView.hasCompletedOnboarding
-    let showSponsorPrompt = forceOnboarding
-      || !defaults.bool(forKey: PreferencesKeys.sponsorPromptSeen)
+    let showSponsorPrompt = false
     DiagnosticLogger.shared.log(
       .info,
       .ui,

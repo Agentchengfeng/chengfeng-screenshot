@@ -29,7 +29,7 @@ let package = Package(
   targets: [
     .target(name: "RockshotCLIProtocol"),
     // Pixel edge measurement shared by the app (Screen Ruler, Annotate Measure) and the CLI
-    // (`rockshot measure`). Foundation, CoreGraphics and ImageIO only.
+    // (`cfshot measure`). Foundation, CoreGraphics and ImageIO only.
     .target(name: "RockshotMeasureCore"),
     .target(
       name: "RockshotCLIClient",

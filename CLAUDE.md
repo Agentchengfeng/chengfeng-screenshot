@@ -1,15 +1,19 @@
-# Rockshot - 截图管理与剪贴板管理合一的 macOS 工具
+# 成峰截图（chengfeng-screenshot）- 由 Rockshot 改出来的 macOS 截图工具
 
-Swift 6 + SwiftUI + AppKit + ScreenCaptureKit + Vision + GRDB(SQLite) + Sparkle 2。
-Rockshot 基于开源项目 Snapzy（BSD-3）开发。代码中已无上游名字；LICENSE 保留原版权行。
+Swift 6 + SwiftUI + AppKit + ScreenCaptureKit + Vision + GRDB(SQLite) + Sparkle 2（已停用）。
+由 Rockshot（乔木，BSD-3）修改而来，Rockshot 基于 Snapzy（Trong Duong Duc，BSD-3）。LICENSE 保留两位原作者的版权行。
+代码里的类名、模块名（Rockshot*）沿用上游，方便合并上游更新；对外的名字都换成了下面的。
 
 <identity>
-Bundle ID: ai.qiaomu.rockshot。只有这一个 app；开发与测试都用它，从不启动 "Rockshot Debug.app"。
-Team: BRCU3DPFH4。Swift 模块名 Rockshot，测试 target RockshotTests。
-数据目录: ~/Library/Application Support/Rockshot，日志 ~/Library/Logs/Rockshot。
-配置文件: ~/.config/rockshot/config.toml。
-URL scheme: rockshot://。
-Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公钥在 Info.plist。
+应用名: 成峰截图.app（PRODUCT_NAME；可执行文件仍叫 Rockshot）。Bundle ID: com.chengfeng.screenshot（Debug: com.chengfeng.screenshot.debug）。
+Swift 模块名 Rockshot，测试 target RockshotTests。
+命令行: cfshot（内嵌 Contents/Helpers/cfshot，链到 ~/.local/bin/cfshot；Debug 为 cfshot-debug）。
+URL scheme: cfshot://。路径截图: cfshot://path/area、cfshot://path/full（Services/PathShot/PathShotService.swift）。
+内置自动化「路径截图」（AutomationPreset.pathShot）：⌃⌥⇧A 框选 → 存 ~/Pictures/截图/{datetime}.png → 复制 {saved.path} → 通知。
+全局快捷键默认全部留空（KeyboardShortcutManager.occamOptionalGlobalKinds = 全部）。
+自动更新关闭：Info.plist 没有 SUFeedURL / SUPublicEDKey，UpdaterManager 不启动 Sparkle。合并上游后必须核对这一条。
+数据目录、配置文件仍沿用上游路径: ~/Library/Application Support/Rockshot，~/.config/rockshot/config.toml。
+编译: GitHub Actions .github/workflows/build.yml 出不签名 .app；本机用 scripts/chengfeng/install-from-ci.sh 重签安装。
 </identity>
 
 <directory>

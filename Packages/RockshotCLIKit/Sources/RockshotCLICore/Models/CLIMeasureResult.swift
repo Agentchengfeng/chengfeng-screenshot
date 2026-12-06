@@ -2,7 +2,7 @@
 //  CLIMeasureResult.swift
 //  RockshotCLICore
 //
-//  `rockshot measure` output. CLI-only (never on the wire): measuring happens in
+//  `cfshot measure` output. CLI-only (never on the wire): measuring happens in
 //  the CLI process, on a file or on a staged capture. Geometry has a top-left
 //  origin at the measured image; values are in points (pixels ÷ scale) and in
 //  image pixels.

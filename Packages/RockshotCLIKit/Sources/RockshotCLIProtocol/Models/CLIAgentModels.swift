@@ -2,9 +2,9 @@
 //  CLIAgentModels.swift
 //  RockshotCLIProtocol
 //
-//  Wire models for `rockshot mcp`: the bridge an agent CLI (Claude Code, Codex,
+//  Wire models for `cfshot mcp`: the bridge an agent CLI (Claude Code, Codex,
 //  OpenCode) uses to call Annotate's AI tools. Rockshot spawns the agent itself and
-//  hands `rockshot mcp` a one-run session token; the token, not the per-app
+//  hands `cfshot mcp` a one-run session token; the token, not the per-app
 //  approval, authorizes these methods, and it dies when the run ends.
 //
 //  | Method       | Params           | Result            |
@@ -16,7 +16,7 @@
 import Foundation
 
 public enum AgentSessionEnvironment {
-  /// Environment variable carrying the session token to `rockshot mcp`, so the helper's
+  /// Environment variable carrying the session token to `cfshot mcp`, so the helper's
   /// own argv never shows it. (Codex receives it in a `-c` override, visible to the same
   /// user in `ps`; the socket only accepts that user and the token dies with the run.)
   public static let tokenKey = "ROCKSHOT_AGENT_SESSION"

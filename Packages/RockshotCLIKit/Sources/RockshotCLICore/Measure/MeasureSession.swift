@@ -2,7 +2,7 @@
 //  MeasureSession.swift
 //  RockshotCLICore
 //
-//  The file side of `rockshot measure`: load an image (or a staged capture),
+//  The file side of `cfshot measure`: load an image (or a staged capture),
 //  run `MeasureRunner`, and keep or delete the capture. Captures come in
 //  through a closure so tests can hand in a staged fixture without a socket.
 //

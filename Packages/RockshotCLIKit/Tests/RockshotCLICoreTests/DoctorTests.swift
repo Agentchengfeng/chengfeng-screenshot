@@ -31,7 +31,7 @@ final class DoctorTests: XCTestCase {
   // MARK: - PATH
 
   func testPathPassesWhenLinkResolvesToThisBinary() throws {
-    let helper = try makeExecutable("Rockshot.app/Contents/Helpers/rockshot")
+    let helper = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
     let bin = directory.appendingPathComponent("bin", isDirectory: true)
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("rockshot"), withDestinationURL: helper)
@@ -42,7 +42,7 @@ final class DoctorTests: XCTestCase {
   }
 
   func testPathFlagsAnotherCopyWithoutFailingTheRun() throws {
-    let helper = try makeExecutable("Rockshot.app/Contents/Helpers/rockshot")
+    let helper = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
     let other = try makeExecutable("bin/rockshot")
 
     let check = Doctor.pathCheck(path: other.deletingLastPathComponent().path, executable: helper)
@@ -67,8 +67,8 @@ final class DoctorTests: XCTestCase {
 
   func testCaskInstallDetection() throws {
     let caskroom = directory.appendingPathComponent("Caskroom/rockshot")
-    let helper = URL(fileURLWithPath: "/Applications/Rockshot.app/Contents/Helpers/rockshot")
-    let debugHelper = URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/rockshot")
+    let helper = URL(fileURLWithPath: "/Applications/Rockshot.app/Contents/Helpers/cfshot")
+    let debugHelper = URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/cfshot")
 
     XCTAssertFalse(Doctor.isCaskInstall(executable: helper, caskroomPaths: [caskroom.path]))
 
@@ -80,15 +80,15 @@ final class DoctorTests: XCTestCase {
 
   func testInstallHintQuotesThisBinary() {
     XCTAssertEqual(
-      Doctor.installHint(for: URL(fileURLWithPath: "/tmp/Rockshot's.app/Contents/Helpers/rockshot")),
-      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/rockshot' ~/.local/bin/rockshot"
+      Doctor.installHint(for: URL(fileURLWithPath: "/tmp/Rockshot's.app/Contents/Helpers/cfshot")),
+      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/cfshot' ~/.local/bin/rockshot"
     )
     XCTAssertEqual(
       Doctor.installHint(
-        for: URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/rockshot"),
+        for: URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/cfshot"),
         commandName: CommandName.debug
       ),
-      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot Debug.app/Contents/Helpers/rockshot' "
+      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot Debug.app/Contents/Helpers/cfshot' "
         + "~/.local/bin/rockshot-debug"
     )
   }
@@ -96,7 +96,7 @@ final class DoctorTests: XCTestCase {
   // MARK: - Command name
 
   private func makeApp(_ name: String, bundleID: String) throws -> URL {
-    let helper = try makeExecutable("\(name)/Contents/Helpers/rockshot")
+    let helper = try makeExecutable("\(name)/Contents/Helpers/cfshot")
     let plist = try PropertyListSerialization.data(
       fromPropertyList: ["CFBundleIdentifier": bundleID],
       format: .xml,
@@ -107,8 +107,8 @@ final class DoctorTests: XCTestCase {
   }
 
   func testCommandNameFollowsTheEnclosingApp() throws {
-    let release = try makeApp("Rockshot.app", bundleID: "ai.qiaomu.rockshot")
-    let debug = try makeApp("Rockshot Debug.app", bundleID: "ai.qiaomu.rockshot.debug")
+    let release = try makeApp("Rockshot.app", bundleID: "com.chengfeng.screenshot")
+    let debug = try makeApp("Rockshot Debug.app", bundleID: "com.chengfeng.screenshot.debug")
 
     XCTAssertEqual(Doctor.commandName(for: release), "rockshot")
     XCTAssertEqual(Doctor.commandName(for: debug), "rockshot-debug")
@@ -116,8 +116,8 @@ final class DoctorTests: XCTestCase {
   }
 
   func testDebugPathCheckIgnoresTheReleaseLink() throws {
-    let debug = try makeApp("Rockshot Debug.app", bundleID: "ai.qiaomu.rockshot.debug")
-    let release = try makeExecutable("Rockshot.app/Contents/Helpers/rockshot")
+    let debug = try makeApp("Rockshot Debug.app", bundleID: "com.chengfeng.screenshot.debug")
+    let release = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
     let bin = directory.appendingPathComponent("bin", isDirectory: true)
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("rockshot"), withDestinationURL: release)

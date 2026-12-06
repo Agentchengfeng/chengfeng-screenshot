@@ -197,22 +197,11 @@ struct RockshotOnboardingCompletionCard: View {
 
   private var communityRow: some View {
     HStack(spacing: RockshotSpace.lg) {
+      // 成峰截图：只留本仓库，不放原作者的 X 和博客。
       CommunityLinkPill(
-        title: L10n.Onboarding.completionStarGithub,
+        title: "GitHub",
         icon: "star.fill",
-        url: "https://github.com/joeseesun/rockshot"
-      )
-
-      CommunityLinkPill(
-        title: "X @vista8",
-        icon: "at",
-        url: "https://x.com/vista8"
-      )
-
-      CommunityLinkPill(
-        title: "Blog",
-        icon: "book.fill",
-        url: "https://blog.qiaomu.ai"
+        url: "https://github.com/Agentchengfeng/chengfeng-screenshot"
       )
     }
   }

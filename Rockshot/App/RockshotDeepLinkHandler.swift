@@ -53,6 +53,10 @@ struct RockshotDeepLinkHandler {
     )
 
     switch action {
+    case .pathShotArea:
+      PathShotService.captureArea()
+    case .pathShotFullscreen:
+      PathShotService.captureMainDisplaySilently()
     case .captureFullscreen:
       screenCaptureViewModel.captureFullscreen()
     case .captureArea:
@@ -150,6 +154,10 @@ struct RockshotDeepLinkHandler {
 }
 
 enum RockshotDeepLinkAction: Equatable {
+  /// 成峰截图 `cfshot://path/area`：框选，存文件，剪贴板放路径。
+  case pathShotArea
+  /// 成峰截图 `cfshot://path/full`：不出声截主屏，存文件，剪贴板放路径（给 Agent 用）。
+  case pathShotFullscreen
   case captureFullscreen
   case captureArea
   case captureRepeatArea
@@ -183,7 +191,8 @@ enum RockshotDeepLinkAction: Equatable {
   case importAutomation(URL)
 
   init?(url: URL) {
-    guard url.scheme?.lowercased() == "rockshot" else { return nil }
+    // 成峰截图：URL scheme 改成 cfshot://，不再响应原版 Rockshot 的 rockshot://。
+    guard url.scheme?.lowercased() == "cfshot" else { return nil }
 
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     let host = url.host?.lowercased()
@@ -192,6 +201,10 @@ enum RockshotDeepLinkAction: Equatable {
     let command = parts.joined(separator: "/")
 
     switch command {
+    case "path/area", "path", "pathshot/area", "pathshot", "area-path":
+      self = .pathShotArea
+    case "path/full", "path/fullscreen", "pathshot/full", "full", "full-path":
+      self = .pathShotFullscreen
     case "capture/fullscreen", "capture-screen", "capture-fullscreen", "fullscreen", "screenshot/fullscreen":
       self = .captureFullscreen
     case "capture/area", "capture-area", "area", "screenshot/area":
@@ -272,6 +285,8 @@ enum RockshotDeepLinkAction: Equatable {
 
   var logName: String {
     switch self {
+    case .pathShotArea: return "pathShotArea"
+    case .pathShotFullscreen: return "pathShotFullscreen"
     case .captureFullscreen: return "captureFullscreen"
     case .captureArea: return "captureArea"
     case .captureRepeatArea: return "captureRepeatArea"

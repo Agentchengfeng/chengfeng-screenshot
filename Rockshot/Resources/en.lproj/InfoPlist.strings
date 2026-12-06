@@ -1,4 +1,4 @@
-"NSMicrophoneUsageDescription" = "Rockshot needs microphone access to record audio with your screen recordings.";
-"NSCameraUsageDescription" = "Rockshot needs camera access to add a camera overlay to your screen recordings.";
-"NSScreenCaptureUsageDescription" = "Rockshot needs screen recording permission to capture screenshots and record your screen.";
-"NSSpeechRecognitionUsageDescription" = "Rockshot transcribes your recordings on this Mac when you ask the Video Editor AI about what is said.";
+"NSMicrophoneUsageDescription" = "成峰截图 needs microphone access to record audio with your screen recordings.";
+"NSCameraUsageDescription" = "成峰截图 needs camera access to add a camera overlay to your screen recordings.";
+"NSScreenCaptureUsageDescription" = "成峰截图 needs screen recording permission to capture screenshots and record your screen.";
+"NSSpeechRecognitionUsageDescription" = "成峰截图 transcribes your recordings on this Mac when you ask the Video Editor AI about what is said.";

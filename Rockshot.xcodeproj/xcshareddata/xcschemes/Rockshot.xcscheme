@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A36462A22F18EEDA0003453D"
-               BuildableName = "Rockshot.app"
+               BuildableName = "成峰截图.app"
                BlueprintName = "Rockshot"
                ReferencedContainer = "container:Rockshot.xcodeproj">
             </BuildableReference>
@@ -52,7 +52,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A36462A22F18EEDA0003453D"
-            BuildableName = "Rockshot.app"
+            BuildableName = "成峰截图.app"
             BlueprintName = "Rockshot"
             ReferencedContainer = "container:Rockshot.xcodeproj">
          </BuildableReference>
@@ -73,7 +73,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A36462A22F18EEDA0003453D"
-            BuildableName = "Rockshot.app"
+            BuildableName = "成峰截图.app"
             BlueprintName = "Rockshot"
             ReferencedContainer = "container:Rockshot.xcodeproj">
          </BuildableReference>
@@ -90,7 +90,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A36462A22F18EEDA0003453D"
-            BuildableName = "Rockshot.app"
+            BuildableName = "成峰截图.app"
             BlueprintName = "Rockshot"
             ReferencedContainer = "container:Rockshot.xcodeproj">
          </BuildableReference>

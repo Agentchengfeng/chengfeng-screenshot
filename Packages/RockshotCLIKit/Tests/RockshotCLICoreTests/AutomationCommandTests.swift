@@ -2,7 +2,7 @@
 //  AutomationCommandTests.swift
 //  RockshotCLICoreTests
 //
-//  `rockshot automation list|run`: parsing, --file resolution, exit codes and
+//  `cfshot automation list|run`: parsing, --file resolution, exit codes and
 //  terminal output.
 //
 

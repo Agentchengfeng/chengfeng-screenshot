@@ -183,7 +183,7 @@ struct ReleaseNotesView: View {
         Text("开源致谢与谱系说明（BSD-3-Clause）")
           .font(.system(size: 13, weight: .semibold))
       }
-      Text("Rockshot 基于 Trong Duong Duc 开发的开源项目 Snapzy（BSD-3-Clause）深度演进而来，完整保留原作者版权声明。在此基础上，Rockshot 将「截图工作流」与「全功能剪贴板历史库」合二为一，并重写与新增了以下五大核心体系：")
+      Text("成峰截图由 Rockshot 修改而来（加了路径截图、关掉了自动更新），原作者版权声明照留，原作者不为本版本背书。Rockshot 基于 Trong Duong Duc 开发的开源项目 Snapzy（BSD-3-Clause）深度演进而来，完整保留原作者版权声明。在此基础上，Rockshot 将「截图工作流」与「全功能剪贴板历史库」合二为一，并重写与新增了以下五大核心体系：")
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -193,8 +193,8 @@ struct ReleaseNotesView: View {
           Link("查看上游项目 Snapzy →", destination: upstream)
             .font(.system(size: 12, weight: .medium))
         }
-        if let website = URL(string: "https://rockshot.qiaomu.ai") {
-          Link("访问 Rockshot 官网 →", destination: website)
+        if let rockshot = URL(string: "https://github.com/joeseesun/rockshot") {
+          Link("查看上游项目 Rockshot →", destination: rockshot)
             .font(.system(size: 12, weight: .medium))
         }
       }
@@ -207,8 +207,8 @@ struct ReleaseNotesView: View {
 
   private var footer: some View {
     HStack {
-      if let releases = URL(string: "https://github.com/joeseesun/rockshot/releases") {
-        Link("GitHub 全部历史版本", destination: releases)
+      if let releases = URL(string: "https://github.com/Agentchengfeng/chengfeng-screenshot/commits/main") {
+        Link("成峰截图的改动记录", destination: releases)
           .font(.system(size: 12))
           .foregroundStyle(.secondary)
       }

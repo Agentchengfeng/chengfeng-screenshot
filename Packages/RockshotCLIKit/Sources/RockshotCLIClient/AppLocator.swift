@@ -3,7 +3,7 @@
 //  RockshotCLIClient
 //
 //  Finds the Rockshot.app this CLI belongs to. The shipped binary lives at
-//  Rockshot.app/Contents/Helpers/rockshot (usually reached through a
+//  Rockshot.app/Contents/Helpers/cfshot (usually reached through a
 //  /usr/local/bin symlink), so the enclosing bundle wins over any other copy.
 //
 
@@ -22,7 +22,7 @@ public struct AppLocation: Equatable, Sendable {
 }
 
 public enum AppLocator {
-  public static let releaseBundleID = "ai.qiaomu.rockshot"
+  public static let releaseBundleID = "com.chengfeng.screenshot"
   public static let appPathEnvironmentKey = "ROCKSHOT_APP_PATH"
 
   /// Order: the bundle enclosing this executable (so a shipped binary always
@@ -57,8 +57,8 @@ public enum AppLocator {
 
     throw CLIError(
       .appUnavailable,
-      "Rockshot.app was not found",
-      hint: "Install Rockshot from https://rockshot.qiaomu.ai or set \(appPathEnvironmentKey)"
+      "成峰截图.app was not found",
+      hint: "Install 成峰截图 from https://github.com/Agentchengfeng/chengfeng-screenshot or set \(appPathEnvironmentKey)"
     )
   }
 

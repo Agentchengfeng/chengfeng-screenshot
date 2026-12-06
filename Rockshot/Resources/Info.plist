@@ -37,7 +37,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>ai.qiaomu.rockshot.automation</string>
+				<string>com.chengfeng.screenshot.automation</string>
 			</array>
 		</dict>
 	</array>
@@ -45,7 +45,7 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>ai.qiaomu.rockshot.automation</string>
+			<string>com.chengfeng.screenshot.automation</string>
 			<key>UTTypeDescription</key>
 			<string>Rockshot Automation</string>
 			<key>UTTypeConformsTo</key>
@@ -67,10 +67,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>ai.qiaomu.rockshot</string>
+			<string>com.chengfeng.screenshot</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rockshot</string>
+				<string>cfshot</string>
 			</array>
 		</dict>
 	</array>
@@ -97,19 +97,19 @@
 		</dict>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Rockshot needs microphone access to record audio with your screen recordings.</string>
+	<string>成峰截图 needs microphone access to record audio with your screen recordings.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Rockshot transcribes your recordings on this Mac when you ask the Video Editor AI about what is said.</string>
+	<string>成峰截图 transcribes your recordings on this Mac when you ask the Video Editor AI about what is said.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Rockshot needs camera access to add a camera overlay to your screen recordings.</string>
+	<string>成峰截图 needs camera access to add a camera overlay to your screen recordings.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>Rockshot needs screen recording permission to capture screenshots and record your screen.</string>
-	<key>SUFeedURL</key>
-	<string>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>ftyDAv8Qvb8tv4nf5jnMWtCgIi9yVI2IM6p+qhrKz90=</string>
+	<string>成峰截图 needs screen recording permission to capture screenshots and record your screen.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 </dict>

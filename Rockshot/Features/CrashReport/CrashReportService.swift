@@ -10,7 +10,7 @@ import AppKit
 
 enum CrashReportService {
 
-  static let bugReportURL = URL(string: "https://qiaomu.ai/bug-report")!
+  static let bugReportURL = URL(string: "https://github.com/Agentchengfeng/chengfeng-screenshot/issues/new")!
 
   /// Present the problem report alert with a draggable diagnostic log archive.
   /// Returns `true` if the user chose to open the report page.

@@ -3,7 +3,7 @@
 //  RockshotCLIProtocol
 //
 //  `system.status` result. Always answered, even before the caller is
-//  authorized, so `rockshot doctor` can explain what is missing.
+//  authorized, so `cfshot doctor` can explain what is missing.
 //
 
 import Foundation

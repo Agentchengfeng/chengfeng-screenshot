@@ -2,7 +2,7 @@
 //  MeasureRunner.swift
 //  RockshotCLICore
 //
-//  The pure part of `rockshot measure`: image + scale + requested points and
+//  The pure part of `cfshot measure`: image + scale + requested points and
 //  boxes → measurements. No files, sockets or output, so it is tested on
 //  synthetic images.
 //

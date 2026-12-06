@@ -138,7 +138,7 @@ struct AutomationCommand: AsyncParsableCommand {
     return CLIError(
       .unknownMethod,
       "Update Rockshot to use automations",
-      hint: "\(running) does not support `rockshot automation`; use Check for Updates in Rockshot"
+      hint: "\(running) does not support `cfshot automation`; use Check for Updates in Rockshot"
     )
   }
 

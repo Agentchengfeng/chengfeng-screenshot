@@ -80,7 +80,7 @@ public struct AppLauncher: Sendable {
       throw CLIError(
         .disabled,
         "Rockshot is running but not accepting command line requests",
-        hint: "Enable Settings → Command Line → Command line access, or run `rockshot doctor`"
+        hint: "Enable Settings → Command Line → Command line access, or run `cfshot doctor`"
       )
     }
 

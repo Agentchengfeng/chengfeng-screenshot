@@ -5,7 +5,7 @@
 //  `record screen|window|area|stop|status`. A recording runs in Rockshot with no
 //  toolbar or overlay. By default the command stays attached and stops on
 //  Ctrl-C, SIGTERM or `--duration`; `--detach` returns at once and
-//  `rockshot record stop` ends it later. The finished file is moved to `--output`
+//  `cfshot record stop` ends it later. The finished file is moved to `--output`
 //  by whichever `rockshot` process collects it.
 //
 
@@ -20,7 +20,7 @@ struct RecordCommand: AsyncParsableCommand {
     abstract: "Record a display, a window or an area to a video file.",
     discussion: """
     Recording stays attached until Ctrl-C, SIGTERM or --duration, then prints the \
-    file. With --detach it returns at once; stop it with `rockshot record stop`.
+    file. With --detach it returns at once; stop it with `cfshot record stop`.
     """,
     subcommands: [
       RecordScreenCommand.self,
@@ -60,7 +60,7 @@ struct RecordCommand: AsyncParsableCommand {
       if options.detach {
         try StandardStreams.write(renderer.render(info))
         if renderer.mode == .human {
-          StandardStreams.writeError("Stop it with `rockshot record stop`.\n")
+          StandardStreams.writeError("Stop it with `cfshot record stop`.\n")
         }
         return
       }
@@ -82,9 +82,9 @@ struct RecordCommand: AsyncParsableCommand {
           timeout: max(client.requestTimeout, minimumStopTimeout)
         )
       } catch let error as CLIError where error.code == .targetNotFound && reason == .stoppedElsewhere {
-        // Another `rockshot record stop` collected the file and moved it to --output.
+        // Another `cfshot record stop` collected the file and moved it to --output.
         StandardStreams.writeError(renderer.mode == .human
-          ? "Recording \(info.id) was stopped and saved by another rockshot command.\n"
+          ? "Recording \(info.id) was stopped and saved by another cfshot command.\n"
           : renderer.render(error: CLIError(.targetNotFound, error.message)))
         throw ExitCode(error.code.exitCode)
       }
@@ -161,7 +161,7 @@ struct RecordingOutputOptions: ParsableArguments {
   @Option(help: "Stop after this many seconds.")
   var duration: Double?
 
-  @Flag(help: "Return once recording starts; stop it with `rockshot record stop`.")
+  @Flag(help: "Return once recording starts; stop it with `cfshot record stop`.")
   var detach = false
 
   mutating func validate() throws {
@@ -217,11 +217,11 @@ struct RecordingOutputOptions: ParsableArguments {
 
 // MARK: - Waiting
 
-/// Why an attached `rockshot record` stopped waiting.
+/// Why an attached `cfshot record` stopped waiting.
 enum RecordingEndReason: Equatable {
   case signal
   case duration
-  /// The menu bar, the recording shortcut, `rockshot record stop`, or a stream failure ended it.
+  /// The menu bar, the recording shortcut, `cfshot record stop`, or a stream failure ended it.
   case stoppedElsewhere
 }
 
@@ -266,7 +266,7 @@ struct RecordingWaiter {
 }
 
 /// Turns SIGINT, SIGTERM and SIGHUP into a stop request. A second signal while
-/// stopping exits at once (Rockshot still finishes the file; `rockshot record stop` collects it).
+/// stopping exits at once (Rockshot still finishes the file; `cfshot record stop` collects it).
 final class StopRequest: @unchecked Sendable {
   static let signals = [SIGINT, SIGTERM, SIGHUP]
 

@@ -2,7 +2,7 @@
 //  AnnotateCommand.swift
 //  RockshotCLICore
 //
-//  Headless screenshot beautification & tutorial step markup (`rockshot annotate`).
+//  Headless screenshot beautification & tutorial step markup (`cfshot annotate`).
 //  Targets accept either image-point coordinates (`x,y` / `x,y,w,h` from top-left)
 //  or visible UI text recognized on-device with Vision OCR (e.g. `1@立即更新`).
 //
@@ -238,7 +238,7 @@ struct AnnotateCommand: AsyncParsableCommand {
       if client.hello.protocolVersion < .annotate {
         throw CLIError(
           .unknownMethod,
-          "Update Rockshot to use `rockshot annotate`",
+          "Update Rockshot to use `cfshot annotate`",
           hint: "Running Rockshot \(client.hello.appVersion) is older than this CLI"
         )
       }

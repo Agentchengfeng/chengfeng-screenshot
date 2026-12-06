@@ -1,0 +1,111 @@
+# 成峰截图：在 GitHub 的 macOS 机器上编译一份不签名的 .app，传成 Actions 产物。
+# 本地没有 Xcode，签名在自己的 Mac 上用本机证书重签（见 README「自己编译和安装」）。
+name: Build app
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 50
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.2'
+
+      - name: Reset SwiftPM artifact cache
+        # Fresh macos-15 images can ship a stale entry for the Sparkle binary artifact.
+        run: rm -rf "$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+
+      - name: Build Release (arm64, unsigned)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          start=$(date +%s)
+          set +e
+          xcodebuild \
+            -project Rockshot.xcodeproj \
+            -scheme Rockshot \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build > build/build.log 2>&1
+          status=$?
+          set -e
+          echo "Build took $(( $(date +%s) - start ))s, status $status"
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Errors"
+            grep -E "error:|\*\* BUILD FAILED" build/build.log | sort -u | head -120 || true
+            echo "::endgroup::"
+            tail -80 build/build.log
+            exit "$status"
+          fi
+          tail -5 build/build.log
+
+      - name: Verify and package
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release/成峰截图.app"
+          test -d "$APP" || { echo "::error::app not found"; ls build/DerivedData/Build/Products/Release; exit 1; }
+          test -x "$APP/Contents/Helpers/cfshot" || { echo "::error::cfshot helper missing"; exit 1; }
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$PLIST"
+          if /usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST" >/dev/null 2>&1; then
+            echo "::error::SUFeedURL must stay removed (auto update would replace this build)"; exit 1
+          fi
+          set +e
+          ROCKSHOT_SOCKET="$RUNNER_TEMP/cf.sock" "$APP/Contents/Helpers/cfshot" version --no-launch
+          code=$?
+          set -e
+          [ "$code" -eq 5 ] || { echo "::error::cfshot version --no-launch exited $code, expected 5"; exit 1; }
+          mkdir -p dist
+          sed 's/$(PRODUCT_BUNDLE_IDENTIFIER)/com.chengfeng.screenshot/g' Rockshot/Rockshot.entitlements > dist/entitlements.plist
+          ditto -c -k --sequesterRsrc --keepParent "$APP" dist/ChengfengShot.app.zip
+          echo "$GITHUB_SHA" > dist/commit.txt
+          ls -la dist
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ github.sha }}
+          path: dist/
+          retention-days: 14
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: build/build.log
+
+  cli-tests:
+    # 命令行包的单元测试，不挡出包。
+    runs-on: macos-15
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.2'
+      - run: rm -rf "$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+      - run: swift test --package-path Packages/RockshotCLIKit

@@ -14,8 +14,8 @@ import RockshotCLIProtocol
 
 public struct RockshotCommand: AsyncParsableCommand {
   public static let configuration = CommandConfiguration(
-    commandName: "rockshot",
-    abstract: "Capture and record the screen and run automations with Rockshot from the command line.",
+    commandName: "cfshot",
+    abstract: "Capture and record the screen and run automations with 成峰截图 from the command line.",
     discussion: """
     Output is JSON when stdout is not a terminal, or with --json.
 
@@ -77,7 +77,7 @@ public struct RockshotCommand: AsyncParsableCommand {
       return
     }
     let subcommandPath = subcommandPath(in: arguments)
-    let helpCommand = (["rockshot", "help"] + subcommandPath).joined(separator: " ")
+    let helpCommand = (["cfshot", "help"] + subcommandPath).joined(separator: " ")
     let usageError = CLIError(.invalidArguments, message(for: error), hint: "Run `\(helpCommand)`")
     StandardStreams.writeError(OutputRenderer(mode: mode).render(error: usageError))
   }

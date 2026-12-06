@@ -1,4 +1,4 @@
-"NSMicrophoneUsageDescription" = "Rockshot necesita acceso al micrófono para grabar audio con las grabaciones de su pantalla.";
-"NSCameraUsageDescription" = "Rockshot necesita acceso a la cámara para añadir una imagen de cámara a sus grabaciones de pantalla.";
-"NSScreenCaptureUsageDescription" = "Rockshot necesita permiso de grabación de pantalla para realizar capturas de pantalla y grabar su pantalla.";
-"NSSpeechRecognitionUsageDescription" = "Rockshot transcribe tus grabaciones en este Mac cuando preguntas a la IA del editor de vídeo sobre lo que se dice.";
+"NSMicrophoneUsageDescription" = "成峰截图 necesita acceso al micrófono para grabar audio con las grabaciones de su pantalla.";
+"NSCameraUsageDescription" = "成峰截图 necesita acceso a la cámara para añadir una imagen de cámara a sus grabaciones de pantalla.";
+"NSScreenCaptureUsageDescription" = "成峰截图 necesita permiso de grabación de pantalla para realizar capturas de pantalla y grabar su pantalla.";
+"NSSpeechRecognitionUsageDescription" = "成峰截图 transcribe tus grabaciones en este Mac cuando preguntas a la IA del editor de vídeo sobre lo que se dice.";

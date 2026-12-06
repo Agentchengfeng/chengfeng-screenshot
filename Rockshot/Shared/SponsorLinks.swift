@@ -36,33 +36,17 @@ struct SponsorLink: Identifiable, Hashable {
   static func == (lhs: SponsorLink, rhs: SponsorLink) -> Bool { lhs.id == rhs.id }
 }
 
-/// 乔木的公开渠道：GitHub、X、博客。不放付款链接。
+/// 成峰截图：赞助页不再显示（SplashWindow 里关掉了）；这里只留本仓库。
 enum SponsorLinks {
   static var all: [SponsorLink] {
     [
       SponsorLink(
         id: "github",
         title: "GitHub",
-        subtitle: "github.com/joeseesun",
+        subtitle: "Agentchengfeng/chengfeng-screenshot",
         systemImage: "star.fill",
         color: .pink,
-        url: URL(string: "https://github.com/joeseesun/rockshot")!
-      ),
-      SponsorLink(
-        id: "x",
-        title: "X",
-        subtitle: "@vista8",
-        systemImage: "at",
-        color: .orange,
-        url: URL(string: "https://x.com/vista8")!
-      ),
-      SponsorLink(
-        id: "blog",
-        title: "Blog",
-        subtitle: "blog.qiaomu.ai",
-        systemImage: "book.fill",
-        color: .blue,
-        url: URL(string: "https://blog.qiaomu.ai")!
+        url: URL(string: "https://github.com/Agentchengfeng/chengfeng-screenshot")!
       ),
     ]
   }

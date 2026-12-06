@@ -52,7 +52,7 @@ struct DoctorReport: Codable, Equatable, HumanReadable {
 struct DoctorCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "doctor",
-    abstract: "Check that rockshot can reach Rockshot and capture."
+    abstract: "Check that cfshot can reach 成峰截图 and capture."
   )
 
   @OptionGroup var global: GlobalOptions
@@ -85,7 +85,7 @@ struct DoctorCommand: AsyncParsableCommand {
         "connection",
         "Rockshot is not running, so command line access, onboarding and permissions were not checked "
           + "(socket: \(socketPath))",
-        hint: "Open Rockshot, then run `rockshot doctor` again",
+        hint: "Open Rockshot, then run `cfshot doctor` again",
         code: nil
       ))
       return try finish(checks)
@@ -136,7 +136,7 @@ enum Doctor {
   /// Links this exact binary, so the hint is right for Debug builds and
   /// apps outside /Applications too.
   static func installHint(for executable: URL?, commandName: String = CommandName.release) -> String {
-    let helper = executable?.path ?? "/Applications/Rockshot.app/Contents/Helpers/rockshot"
+    let helper = executable?.path ?? "/Applications/成峰截图.app/Contents/Helpers/cfshot"
     let quoted = "'" + helper.replacingOccurrences(of: "'", with: "'\\''") + "'"
     return "mkdir -p ~/.local/bin && ln -sfn \(quoted) ~/.local/bin/\(commandName)"
   }
@@ -151,7 +151,7 @@ enum Doctor {
     caskroomPaths: [String] = homebrewCaskroomPaths,
     fileManager: FileManager = .default
   ) -> Bool {
-    guard let executable, executable.path.hasSuffix("/Rockshot.app/Contents/Helpers/rockshot") else { return false }
+    guard let executable, executable.path.hasSuffix("/成峰截图.app/Contents/Helpers/cfshot") else { return false }
     return caskroomPaths.contains { fileManager.fileExists(atPath: $0) }
   }
 

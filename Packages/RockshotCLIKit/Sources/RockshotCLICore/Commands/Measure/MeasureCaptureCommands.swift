@@ -137,7 +137,7 @@ struct MeasureAreaCommand: AsyncParsableCommand {
     commandName: "area",
     abstract: "Capture a rectangle of the screen and measure it.",
     discussion: """
-    --rect is in global points (as printed by `rockshot list`); --at and --box \
+    --rect is in global points (as printed by `cfshot list`); --at and --box \
     are points from the rectangle's top-left corner.
     """
   )

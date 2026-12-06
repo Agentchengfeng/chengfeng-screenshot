@@ -17,8 +17,8 @@ struct VersionInfo: Codable, Equatable, HumanReadable {
   let appBuild: String?
 
   var humanDescription: String {
-    guard let appVersion else { return "rockshot \(cliVersion)" }
-    return "rockshot \(cliVersion) (Rockshot \(appVersion)\(appBuild.map { " build \($0)" } ?? ""))"
+    guard let appVersion else { return "cfshot \(cliVersion)" }
+    return "cfshot \(cliVersion) (成峰截图 \(appVersion)\(appBuild.map { " build \($0)" } ?? ""))"
   }
 }
 

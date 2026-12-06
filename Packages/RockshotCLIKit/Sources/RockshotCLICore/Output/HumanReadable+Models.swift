@@ -122,8 +122,8 @@ extension CLIRecordingStatus: HumanReadable {
       return recording.humanDescription
     }
     return interactiveRecordingActive
-      ? "No rockshot recording. Rockshot is recording from its own toolbar."
-      : "No rockshot recording."
+      ? "No cfshot recording. Rockshot is recording from its own toolbar."
+      : "No cfshot recording."
   }
 }
 
