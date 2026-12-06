@@ -2,10 +2,12 @@
 //  VideoEditorCaptionLayer.swift
 //  Rockshot
 //
-//  Canvas-space Studio layer burning captions into the export, on top of the camera.
-//  Lays the caption out against the video rect the compositor passes, with the same
-//  CoreText layout the preview uses.
-//
+/**
+ * [INPUT]: 依赖 CoreImage、VideoEditorCaptionResolver、VideoEditorSourceTimeMapping 与 TimelineSequenceMap
+ * [OUTPUT]: 提供 VideoEditorCaptionLayer（画布空间字幕烧录合成层）
+ * [POS]: Studio 导出合成管线中的画布层（位于摄像头层之上），与实时预览共享同一份 CoreText 排版与位图渲染缓存
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreImage
 import Foundation
@@ -30,8 +32,7 @@ nonisolated struct VideoEditorCaptionLayer: VideoEditorStudioLayer, @unchecked S
     let rate = sequenceMap.rate(atSequence: sequenceMap.toSequence(context.outputTime))
     guard let segment = resolver.segment(atSource: sourceTime, rate: rate) else { return image }
     let videoRect = context.videoRect
-    let rendered = segment.renderedText(for: resolver.settings.displayMode)
-    guard let entry = cache.entry(text: rendered, settings: resolver.settings, videoSize: videoRect.size) else {
+    guard let entry = cache.entry(segment: segment, settings: resolver.settings, videoSize: videoRect.size) else {
       return image
     }
     // Layout frames are top-left within the video rect; Core Image is bottom-up.
