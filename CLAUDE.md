@@ -46,7 +46,7 @@ macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终
 
 <annotate>
 截图背景（丝绸流体渐变、自动配色、自动平衡、补边、边框与 macOS/Arc 窗口顶栏）由同一个 CoreGraphics 渲染器画出。画布预览、导出、Composer、Mockup 与视频共用它。
-内建圆角焦点放大卡片（calloutCard）、磨砂骨架屏隐私脱敏（skeleton / secureRedact，覆盖密钥、手机号、银行卡、身份证等）与无损原位改字（Vision OCR + 边缘插值净版补丁）。
+内建圆角焦点放大卡片（calloutCard）、渐进式打码样式（4 常用 + ⋯ 更多，含磨砂骨架屏 skeleton / secureRedact）、一键聊天头像与昵称打码（人脸 + 侧栏非人脸头像块 + 昵称锚定，避开时间戳与正文）及无损原位改字（Vision OCR + 边缘插值净版补丁 + 以字比字光学字体/字重匹配）。
 详见 Rockshot/Features/Annotate/CLAUDE.md 与 docs/ANNOTATE.md。
 </annotate>
 
@@ -59,7 +59,8 @@ macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终
 <capabilities>
 结构化 OCR（Services/Media/OCR + Features/Capture/OCR*）：自动识别二维表格（输出 Excel/飞书 HTML+TSV、Markdown、CSV）与代码/终端块（去行号栏、恢复缩进），普通正文保持零打扰直拷。
 超级钉图与滚动截图（Features/QuickAccess + Services/Capture/ScrollingCapture）：钉图支持穿透临摹（Ghost Overlay + 解锁胶囊/⌥ 临时显形）、25%–400% 滚轮缩放与 ≥300% 像素网格、边缘磁吸折叠与即时 OCR；滚动截图支持毛玻璃吸顶栏结构边缘检测与右下悬浮按钮剔除。
-大片级录屏剪辑（Features/VideoEditor）：解析二阶弹簧运镜（C¹ 位置与速度连续 + 柔膝边缘夹紧）、点击零误差锚定的丝滑光标轨迹、平移+缩放耦合动态模糊与单步可撤销「一键大片精修」。
+零翻车专业录屏（Features/Recording + Services/Capture）：默认开启麦克风与 Studio 录制（无权限自动降级不中断 + 一键授权提示）、录前实时试音电平、5 秒静音防翻车提醒、可跳过 3·2·1 倒计时、⌘⇧R 一键重录与零闪烁壁纸遮罩隐藏桌面图标。
+大片级录屏剪辑与字幕（Features/VideoEditor + Services/Media/ASR & Translation）：解析二阶弹簧运镜、丝滑光标轨迹、平移+缩放动态模糊、边缘采样内补边（inset）与同款背景美化面板、SubCast 四套视觉预设/开源中文字体/主副双语层级/预览拖拽定位，以及本地 Qwen3-ASR 与非阻塞双语翻译（Apple Translation 已装直连，未装自动无缝切 FreeWebTranslator）。
 </capabilities>
 
 <perf>
