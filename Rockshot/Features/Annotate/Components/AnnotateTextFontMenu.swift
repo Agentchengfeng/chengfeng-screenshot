@@ -3,8 +3,8 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 AnnotateTextFont 的字体目录（menuOptions、installedFamilies、displayName）；依赖 LiquidGlass 控件外观
- * [OUTPUT]: 提供 AnnotateTextFontMenu：字体菜单按钮（系统 + 内置字体 +「更多字体」子菜单）
+ * [INPUT]: 依赖 AnnotateTextFont 的字体目录（menuOptions、installedFamilies、displayName、activeCustomFaceDisplayName）；依赖 LiquidGlass 控件外观
+ * [OUTPUT]: 提供 AnnotateTextFontMenu：字体菜单按钮（当前非预设本机字重勾选 + 系统 + 内置字体 +「更多字体」子菜单）
  * [POS]: 文字字体菜单的唯一实现。编辑器浮动检查器（AnnotateQuickPropertiesBar）与
  *        选区内标注工具条（InlineAreaAnnotateWindow）各自包一层分组标题后复用它。
  *        选择结果交给调用方的 onSelect，通常是 AnnotateState.setTextFont
@@ -51,6 +51,10 @@ struct AnnotateTextFontMenu: View {
 
   var body: some View {
     Menu {
+      if let customFaceTitle = AnnotateTextFont.activeCustomFaceDisplayName(forStoredName: selectedFontName) {
+        item(customFaceTitle, postScriptName: selectedFontName)
+        Divider()
+      }
       ForEach(AnnotateTextFont.menuOptions) { option in
         item(title(for: option), postScriptName: option.postScriptName)
         if !option.isBundled {

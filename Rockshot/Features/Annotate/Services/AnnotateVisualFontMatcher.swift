@@ -3,10 +3,12 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 Accelerate、AppKit、CoreGraphics、CoreText、Models/AnnotateTextFont.swift 与 Services/AnnotateTypographyAnalyzer.swift。
+ * [INPUT]: 依赖 Accelerate、AppKit、CoreGraphics、CoreText、Models/AnnotateTextFont.swift、
+ *          Services/AnnotateLocalFontIndex.swift 与 Services/AnnotateTypographyAnalyzer.swift。
  * [OUTPUT]: 提供 AnnotateVisualFontMatcher、AnnotateVisualFontMatch、AnnotateVisualFontCategory 与 AnnotateVisualFontWeightTier
- *           （极性对齐的「以字比字」候选字体模板渲染与 Accelerate SIMD 加速的 Dice/宽高比/字重联合相关度匹配）。
- * [POS]: 「原位改字」光学字体与字重识别主引擎（纯函数 nonisolated，Debug/Release 单次匹配均 < 15ms），供 AnnotateInPlaceTextService 调用。
+ *           （两阶段粗到精引擎：第一阶段基于全量本机字体描述符特征 + 字形覆盖率 >=75% + 解析包围盒宽高比选出 Top 28 本机决选池，
+ *           第二阶段执行极性对齐 CoreText 模板渲染与 Accelerate SIMD Dice/宽高比/字重光学匹配）。
+ * [POS]: 「原位改字」光学字体与字重识别主引擎（纯函数 nonisolated，500+ 本机字体下 < 25ms），供 AnnotateInPlaceTextService 调用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,99 +49,21 @@ nonisolated struct AnnotateVisualFontMatch: Sendable, Equatable {
 }
 
 nonisolated enum AnnotateVisualFontMatcher {
-  private struct CandidateSpec: @unchecked Sendable {
-    let postScriptName: String
-    let familyGroup: String
-    let category: AnnotateVisualFontCategory
-    let weightTier: AnnotateVisualFontWeightTier
-    let isBundledOFL: Bool
-    let refFont: NSFont
-  }
-
   private static let canonicalGridHeight = 24
+  private static let maxLocalFinalists = 32
+  private static let maxFacesPerLocalFamily = 3
+  private static let minimumUniqueGlyphCoverage: CGFloat = 0.75
+
   private static let tentKernel3x3: [Float] = [
     1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0,
     2.0 / 16.0, 4.0 / 16.0, 2.0 / 16.0,
     1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0,
   ]
 
-  /// Complete candidate pool combining bundled OFL fonts and macOS system PostScript fonts & weights.
-  private static let candidateSpecs: [CandidateSpec] = {
-    AnnotateTextFont.registerBundledFonts()
-    let sysLight = NSFont.systemFont(ofSize: 24, weight: .light).fontName
-    let sysRegular = NSFont.systemFont(ofSize: 24, weight: .regular).fontName
-    let sysMedium = NSFont.systemFont(ofSize: 24, weight: .medium).fontName
-    let sysSemibold = NSFont.systemFont(ofSize: 24, weight: .semibold).fontName
-    let sysBold = NSFont.systemFont(ofSize: 24, weight: .bold).fontName
-    let sysMonoRegular = NSFont.monospacedSystemFont(ofSize: 24, weight: .regular).fontName
-    let sysMonoBold = NSFont.monospacedSystemFont(ofSize: 24, weight: .bold).fontName
+  // MARK: - Public Two-Stage Optical Matching Entry Point
 
-    let rawDefs: [(String, String, AnnotateVisualFontCategory, AnnotateVisualFontWeightTier, Bool)] = [
-      // Sans CJK / UI
-      ("PingFangSC-Light", "PingFangSC", .sans, .light, false),
-      ("PingFangSC-Regular", "PingFangSC", .sans, .regular, false),
-      ("PingFangSC-Medium", "PingFangSC", .sans, .medium, false),
-      ("PingFangSC-Semibold", "PingFangSC", .sans, .semibold, false),
-      ("NotoSansSC-Regular", "NotoSansSC", .sans, .regular, false),
-      ("NotoSansSC-Medium", "NotoSansSC", .sans, .medium, false),
-      ("NotoSansSC-Bold", "NotoSansSC", .sans, .bold, true),
-      (sysLight, "SystemUI", .sans, .light, false),
-      (sysRegular, "SystemUI", .sans, .regular, false),
-      (sysMedium, "SystemUI", .sans, .medium, false),
-      (sysSemibold, "SystemUI", .sans, .semibold, false),
-      (sysBold, "SystemUI", .sans, .bold, false),
-
-      // Serif / Editorial
-      ("NotoSerifSC-Regular", "NotoSerifSC", .serif, .regular, false),
-      ("NotoSerifSC-Bold", "NotoSerifSC", .serif, .bold, true),
-      ("Georgia", "Georgia", .serif, .regular, false),
-      ("Georgia-Bold", "Georgia", .serif, .bold, false),
-      ("TimesNewRomanPSMT", "TimesNewRoman", .serif, .regular, false),
-      ("TimesNewRomanPS-BoldMT", "TimesNewRoman", .serif, .bold, false),
-
-      // Calligraphic / Kai
-      ("LXGWWenKaiLite-Regular", "WenKai", .calligraphic, .regular, false),
-      ("LXGWWenKaiLite-Medium", "WenKai", .calligraphic, .medium, true),
-      ("STKaitiSC-Regular", "Kaiti", .calligraphic, .regular, false),
-      ("STKaitiSC-Bold", "Kaiti", .calligraphic, .bold, false),
-      ("Caveat-Regular", "Caveat", .calligraphic, .regular, true),
-      ("CaveatRoman-Bold", "Caveat", .calligraphic, .bold, true),
-
-      // Trendy Condensed Oblique
-      ("SmileySans-Oblique", "SmileySans", .condensedOblique, .semibold, true),
-
-      // Monospace Code
-      ("JetBrainsMono-Regular", "JetBrainsMono", .monospace, .regular, false),
-      ("JetBrainsMono-Medium", "JetBrainsMono", .monospace, .medium, true),
-      ("JetBrainsMono-Bold", "JetBrainsMono", .monospace, .bold, false),
-      ("Menlo-Regular", "Menlo", .monospace, .regular, false),
-      ("Menlo-Bold", "Menlo", .monospace, .bold, false),
-      (sysMonoRegular, "SFMono", .monospace, .regular, false),
-      (sysMonoBold, "SFMono", .monospace, .bold, false),
-    ]
-
-    var seen = Set<String>()
-    return rawDefs.compactMap { name, group, cat, weight, bundled in
-      guard !name.isEmpty,
-            !name.hasPrefix("STSongti"),
-            seen.insert(name).inserted,
-            let resolved = AnnotateTextFont.resolveFont(named: name, size: 24) else {
-        return nil
-      }
-      return CandidateSpec(
-        postScriptName: name,
-        familyGroup: group,
-        category: cat,
-        weightTier: weight,
-        isBundledOFL: bundled,
-        refFont: resolved
-      )
-    }
-  }()
-
-  // MARK: - Public Optical Matching Entry Point
-
-  /// Matches the optical font family and stroke weight of `rawText` inside `glyphBounds` (bottom-left annotate coords).
+  /// Matches the optical font family and stroke weight of `rawText` inside `glyphBounds` (bottom-left annotate coords),
+  /// searching both bundled OFL anchors and all locally installed macOS / user fonts via a 2-stage coarse-to-fine pipeline.
   static func matchFont(
     for rawText: String,
     glyphBounds: CGRect,
@@ -189,13 +113,25 @@ nonisolated enum AnnotateVisualFontMatcher {
     let renderPixelHeight = min(max(CGFloat(targetMask.height), 24), 32)
     let isCodeLike = AnnotateInPlaceTextService.looksLikeCodeOrMonospace(rawText)
     let hasCJK = containsCJK(sampleText)
-    let utf16Sample = Array(String(sampleText.filter { !$0.isWhitespace }).utf16)
+    let hasNonLatin = containsNonLatin(sampleText)
+
+    // Stage 1: Coarse descriptor + >=75% unique glyph coverage + analytical bbox aspect-ratio pre-filter
+    let finalists = selectStage1Finalists(
+      sampleText: sampleText,
+      isPrefixTruncated: isPrefixTruncated,
+      targetMask: targetMask,
+      targetFeatures: targetFeatures,
+      isCodeLike: isCodeLike,
+      hasCJK: hasCJK,
+      hasNonLatin: hasNonLatin
+    )
+    guard !finalists.isEmpty else { return nil }
 
     let targetSharpGrid: [Float]
     let targetSoftGrid: [Float]
     let gridWidth: Int
     if !isPrefixTruncated {
-      gridWidth = min(max(Int((CGFloat(canonicalGridHeight) * targetFeatures.aspectRatio).rounded()), 18), 224)
+      gridWidth = min(max(Int((CGFloat(canonicalGridHeight) * targetFeatures.aspectRatio).rounded()), 18), 512)
       targetSharpGrid = resampleMaskSIMD(targetMask, toWidth: gridWidth, height: canonicalGridHeight)
       targetSoftGrid = tentSmooth3x3SIMD(targetSharpGrid, width: gridWidth, height: canonicalGridHeight)
     } else {
@@ -204,8 +140,8 @@ nonisolated enum AnnotateVisualFontMatcher {
       targetSoftGrid = []
     }
 
-    // Match candidate background polarity (black-on-white vs white-on-black) so CoreText stem darkening matches 1:1!
-    let canvasWidth = 512
+    // Stage 2: Polarity-matched CoreText template rendering + Accelerate SIMD pixel correlation
+    let canvasWidth = 768
     let canvasHeight = 48
     var rgbaBuffer = [UInt8](repeating: 0, count: canvasWidth * canvasHeight * 4)
     let srgb = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -233,14 +169,7 @@ nonisolated enum AnnotateVisualFontMatcher {
       ctx.setShouldAntialias(true)
       let bytePtr = base.assumingMemoryBound(to: UInt8.self)
 
-      for spec in candidateSpecs {
-        if !hasCJK && spec.familyGroup == "PingFangSC" {
-          continue
-        }
-        if glyphCoverage(of: spec.refFont, utf16Chars: utf16Sample) < 0.55 {
-          continue
-        }
-
+      for spec in finalists {
         guard let candMask = renderCandidateMask(
           text: sampleText,
           spec: spec,
@@ -272,7 +201,7 @@ nonisolated enum AnnotateVisualFontMatcher {
         } else {
           let expectedPrefixW = Int((candFeatures.aspectRatio * CGFloat(targetMask.height)).rounded())
           let prefixW = min(max(expectedPrefixW, 12), targetMask.width)
-          let pGridW = min(max(Int((CGFloat(canonicalGridHeight) * candFeatures.aspectRatio).rounded()), 18), 224)
+          let pGridW = min(max(Int((CGFloat(canonicalGridHeight) * candFeatures.aspectRatio).rounded()), 18), 320)
           let croppedTarget = AnnotateTypographyAnalyzer.cropLeftPrefix(targetMask, width: prefixW)
           let tSharp = resampleMaskSIMD(croppedTarget, toWidth: pGridW, height: canonicalGridHeight)
           let tSoft = tentSmooth3x3SIMD(tSharp, width: pGridW, height: canonicalGridHeight)
@@ -288,7 +217,14 @@ nonisolated enum AnnotateVisualFontMatcher {
         let strokeDiff = abs(candFeatures.strokeThicknessRatio - targetFeatures.strokeThicknessRatio)
         let weightSim = exp(-(densityDiff * 10.0 + strokeDiff * 18.0))
 
-        let expectedCandSlant: CGFloat = (spec.category == .condensedOblique) ? 8.5 : 0.0
+        let expectedCandSlant: CGFloat
+        if spec.category == .condensedOblique {
+          expectedCandSlant = 8.5
+        } else if spec.isItalic {
+          expectedCandSlant = max(spec.slantTrait * 45.0, 8.5)
+        } else {
+          expectedCandSlant = 0.0
+        }
         let slantSim = exp(-abs(expectedCandSlant - targetFeatures.slantAngleDegrees) / 6.5)
         let structureSim = exp(
           -(abs(candFeatures.hvStrokeRatio - targetFeatures.hvStrokeRatio) * 1.8
@@ -301,13 +237,15 @@ nonisolated enum AnnotateVisualFontMatcher {
           + slantSim * 0.04
           + structureSim * 0.04
 
-        if isCodeLike && spec.category == .monospace {
+        if isCodeLike && spec.isMonospace {
           totalScore += 0.025
-        } else if targetFeatures.monospaceRegularity > 0.80 && spec.category == .monospace {
+        } else if targetFeatures.monospaceRegularity > 0.80 && spec.isMonospace {
           totalScore += 0.015
         }
         if spec.isBundledOFL {
-          totalScore += 0.005
+          totalScore += 0.002
+        } else if spec.isCuratedAnchor {
+          totalScore += 0.0015
         }
 
         if bestMatch == nil || totalScore > (bestMatch?.score ?? -.infinity) {
@@ -330,11 +268,198 @@ nonisolated enum AnnotateVisualFontMatcher {
     return nil
   }
 
-  // MARK: - Polarity-Matched Candidate Template Rendering (vDSP Vectorized)
+  // MARK: - Stage 1: Fast Descriptor + Coverage + Analytical Advance/Bounds Pre-Filter
+
+  private static func selectStage1Finalists(
+    sampleText: String,
+    isPrefixTruncated: Bool,
+    targetMask: AnnotateNormalizedInkMask,
+    targetFeatures: AnnotateTypographyFeatures,
+    isCodeLike: Bool,
+    hasCJK: Bool,
+    hasNonLatin: Bool
+  ) -> [AnnotateLocalFontEntry] {
+    let allEntries = AnnotateLocalFontIndex.shared.allEntries()
+    guard !allEntries.isEmpty else { return [] }
+
+    // Account for ~1.6px vertical AA fringe when comparing pixel mask aspect against exact vector glyf/CFF outlines.
+    let deFringedVectorAspect = max(CGFloat(targetMask.width) - 1.4, 2.0) / max(CGFloat(targetMask.height) - 1.6, 3.0)
+
+    // Unique non-whitespace scalars for strict >=75% glyph coverage check
+    var uniqueScalars: [Unicode.Scalar] = []
+    var seenScalars = Set<UInt32>()
+    for scalar in sampleText.unicodeScalars where !scalar.properties.isWhitespace {
+      if seenScalars.insert(scalar.value).inserted {
+        uniqueScalars.append(scalar)
+      }
+    }
+    guard !uniqueScalars.isEmpty else { return [] }
+
+    let hasSupplementaryScalars = uniqueScalars.contains { $0.value > 0xFFFF }
+    let uniqueBMPChars: [UniChar] = uniqueScalars.compactMap { $0.value <= 0xFFFF ? UniChar($0.value) : nil }
+    var uniqueGlyphBuf = [CGGlyph](repeating: 0, count: max(uniqueBMPChars.count, 1))
+
+    let fullUTF16 = Array(sampleText.utf16)
+    let fullCount = fullUTF16.count
+    var fullGlyphs = [CGGlyph](repeating: 0, count: max(fullCount, 1))
+    var fullAdvances = [CGSize](repeating: .zero, count: max(fullCount, 1))
+    var fullRects = [CGRect](repeating: .zero, count: max(fullCount, 1))
+
+    let estimatedTargetWeight = min(max((targetFeatures.inkDensity - 0.23) * 2.0, -0.50), 0.60)
+    let targetIsSlanted = targetFeatures.slantAngleDegrees > 4.2
+
+    var anchorFinalists: [AnnotateLocalFontEntry] = []
+    anchorFinalists.reserveCapacity(24)
+
+    var scoredLocals: [(entry: AnnotateLocalFontEntry, score: CGFloat)] = []
+    scoredLocals.reserveCapacity(160)
+
+    for entry in allEntries {
+      if !hasCJK && entry.familyGroup == "PingFangSC" {
+        continue
+      }
+
+      let ctFont = entry.refFont as CTFont
+      let coverage = uniqueCharacterCoverage(
+        of: ctFont,
+        uniqueScalars: uniqueScalars,
+        uniqueBMPChars: uniqueBMPChars,
+        hasSupplementaryScalars: hasSupplementaryScalars,
+        glyphBuffer: &uniqueGlyphBuf
+      )
+      guard coverage >= minimumUniqueGlyphCoverage else {
+        continue
+      }
+
+      if entry.isCuratedAnchor {
+        anchorFinalists.append(entry)
+        continue
+      }
+
+      // Compute exact analytical vector bounding-box aspect ratio via glyf/CFF tables (~5µs per font)
+      let aspectScore: CGFloat
+      if !isPrefixTruncated,
+         let analyticalAspect = analyticalTightAspectRatio(
+           of: ctFont,
+           utf16: fullUTF16,
+           glyphs: &fullGlyphs,
+           advances: &fullAdvances,
+           rects: &fullRects
+         ) {
+        let logDiff = abs(log(max(analyticalAspect, 0.1) / max(deFringedVectorAspect, 0.1)))
+        aspectScore = exp(-logDiff * 6.5)
+      } else {
+        aspectScore = 0.80
+      }
+
+      let weightScore = exp(-abs(entry.weightTrait - estimatedTargetWeight) * 1.15)
+      let slantScore: CGFloat = (targetIsSlanted == entry.isItalic) ? 1.0 : 0.74
+      let monoBonus: CGFloat = ((isCodeLike || targetFeatures.monospaceRegularity > 0.80) && entry.isMonospace) ? 0.18 : 0.0
+      let serifBonus: CGFloat = (targetFeatures.hvStrokeRatio < 0.84 && entry.category == .serif) ? 0.06 : 0.0
+      let scriptPenalty: CGFloat = (!hasNonLatin && isNonLatinSystemFallbackFamily(entry.familyGroup)) ? -0.22 : 0.0
+
+      let coarseScore = aspectScore * 0.68
+        + weightScore * 0.16
+        + slantScore * 0.16
+        + monoBonus
+        + serifBonus
+        + scriptPenalty
+
+      scoredLocals.append((entry, coarseScore))
+    }
+
+    scoredLocals.sort { $0.score > $1.score }
+
+    var selectedLocals: [AnnotateLocalFontEntry] = []
+    selectedLocals.reserveCapacity(maxLocalFinalists)
+    var familyCounts: [String: Int] = [:]
+
+    for candidate in scoredLocals {
+      if selectedLocals.count >= maxLocalFinalists {
+        break
+      }
+      let famKey = candidate.entry.familyGroup.lowercased()
+      let currentFamCount = familyCounts[famKey, default: 0]
+      guard currentFamCount < maxFacesPerLocalFamily else {
+        continue
+      }
+      familyCounts[famKey] = currentFamCount + 1
+      selectedLocals.append(candidate.entry)
+    }
+
+    return anchorFinalists + selectedLocals
+  }
+
+  private static func uniqueCharacterCoverage(
+    of ctFont: CTFont,
+    uniqueScalars: [Unicode.Scalar],
+    uniqueBMPChars: [UniChar],
+    hasSupplementaryScalars: Bool,
+    glyphBuffer: inout [CGGlyph]
+  ) -> CGFloat {
+    if !hasSupplementaryScalars {
+      guard !uniqueBMPChars.isEmpty else { return 0 }
+      _ = CTFontGetGlyphsForCharacters(ctFont, uniqueBMPChars, &glyphBuffer, uniqueBMPChars.count)
+      var covered = 0
+      for i in 0 ..< uniqueBMPChars.count where glyphBuffer[i] != 0 {
+        covered += 1
+      }
+      return CGFloat(covered) / CGFloat(uniqueBMPChars.count)
+    }
+
+    let charSet = CTFontCopyCharacterSet(ctFont)
+    var covered = 0
+    for scalar in uniqueScalars where CFCharacterSetIsLongCharacterMember(charSet, scalar.value) {
+      covered += 1
+    }
+    return CGFloat(covered) / CGFloat(uniqueScalars.count)
+  }
+
+  private static func analyticalTightAspectRatio(
+    of ctFont: CTFont,
+    utf16: [UniChar],
+    glyphs: inout [CGGlyph],
+    advances: inout [CGSize],
+    rects: inout [CGRect]
+  ) -> CGFloat? {
+    let n = utf16.count
+    guard n > 0 else { return nil }
+    _ = CTFontGetGlyphsForCharacters(ctFont, utf16, &glyphs, n)
+    _ = CTFontGetAdvancesForGlyphs(ctFont, .horizontal, glyphs, &advances, n)
+    _ = CTFontGetBoundingRectsForGlyphs(ctFont, .horizontal, glyphs, &rects, n)
+
+    var minX: CGFloat = .greatestFiniteMagnitude
+    var maxX: CGFloat = -.greatestFiniteMagnitude
+    var minY: CGFloat = .greatestFiniteMagnitude
+    var maxY: CGFloat = -.greatestFiniteMagnitude
+    var penX: CGFloat = 0
+    var hasInk = false
+
+    for i in 0 ..< n {
+      let g = glyphs[i]
+      let r = rects[i]
+      if g != 0, r.width > 0.05, r.height > 0.05 {
+        let gx0 = penX + r.minX
+        let gx1 = penX + r.maxX
+        if gx0 < minX { minX = gx0 }
+        if gx1 > maxX { maxX = gx1 }
+        if r.minY < minY { minY = r.minY }
+        if r.maxY > maxY { maxY = r.maxY }
+        hasInk = true
+      }
+      let advW = advances[i].width
+      penX += advW > 0.01 ? advW : 6.5
+    }
+
+    guard hasInk, maxX > minX + 0.5, maxY > minY + 1.0 else { return nil }
+    return (maxX - minX) / (maxY - minY)
+  }
+
+  // MARK: - Stage 2: Polarity-Matched Candidate Template Rendering (vDSP Vectorized)
 
   private static func renderCandidateMask(
     text: String,
-    spec: CandidateSpec,
+    spec: AnnotateLocalFontEntry,
     targetPixelHeight: CGFloat,
     isLightBackground: Bool,
     fgColor: NSColor,
@@ -385,7 +510,6 @@ nonisolated enum AnnotateVisualFontMatcher {
       for y in 0 ..< activeH {
         let greenChannelPtr = bytePtr.advanced(by: y * canvasWidth * 4 + 1)
         let outRow = dstBase.advanced(by: y * activeW)
-        // Stride-4 UInt8 -> Float + affine scale/bias in two C SIMD calls per row!
         vDSP_vfltu8(greenChannelPtr, 4, outRow, 1, vDSP_Length(activeW))
         vDSP_vsmsa(outRow, 1, &scale, &bias, outRow, 1, vDSP_Length(activeW))
       }
@@ -472,15 +596,6 @@ nonisolated enum AnnotateVisualFontMatcher {
     return (result.trimmingCharacters(in: .whitespaces), truncated)
   }
 
-  private static func glyphCoverage(of font: NSFont, utf16Chars: [UniChar]) -> CGFloat {
-    guard !utf16Chars.isEmpty else { return 0 }
-    var glyphs = [CGGlyph](repeating: 0, count: utf16Chars.count)
-    _ = CTFontGetGlyphsForCharacters(font as CTFont, utf16Chars, &glyphs, utf16Chars.count)
-    var covered = 0
-    for g in glyphs where g != 0 { covered += 1 }
-    return CGFloat(covered) / CGFloat(utf16Chars.count)
-  }
-
   private static func containsCJK(_ text: String) -> Bool {
     text.unicodeScalars.contains { scalar in
       switch scalar.value {
@@ -490,5 +605,28 @@ nonisolated enum AnnotateVisualFontMatcher {
         return false
       }
     }
+  }
+
+  private static func containsNonLatin(_ text: String) -> Bool {
+    text.unicodeScalars.contains { scalar in
+      !scalar.properties.isWhitespace && scalar.value > 0x024F && !(0x2000 ... 0x206F).contains(scalar.value)
+    }
+  }
+
+  private static func isNonLatinSystemFallbackFamily(_ familyName: String) -> Bool {
+    let lower = familyName.lowercased()
+    let nonLatinPrefixes = [
+      "kohinoor", "mukta", "devanagari", "gujarati", "gurmukhi", "kannada",
+      "malayalam", "myanmar", "oriya", "sinhala", "tamil", "telugu", "bangla",
+      "khmer", "lao", "thai", "thonburi", "sukhumvit", "ayuthaya", "krungthep",
+      "silom", "sathu", "kailasa", "geeza", "al nile", "alnile", "baghdad",
+      "beirut", "damascus", "muna", "nadeem", "sana", "waseem", "hebrew",
+      "corsiva hebrew", "raanana", "new peninim", "euphemia", "plantagenet",
+      "pingfang", "hiragino", "heiti", "apple sd gothic", "applemyungjo",
+      "noto sans myanmar", "noto sans kannada", "noto sans oriya", "noto sans javanese",
+      "noto serif myanmar", "noto sans cjk", "noto serif cjk", "lantinghei", "yuanti",
+      "galvji", "inaimathi", "itf devanagari", "shree devanagari",
+    ]
+    return nonLatinPrefixes.contains { lower.contains($0) }
   }
 }

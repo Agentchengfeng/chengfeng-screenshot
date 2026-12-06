@@ -4,8 +4,8 @@
 //
 /**
  * [INPUT]: 依赖 XCTest、AppKit、CoreGraphics、CoreText 与 @testable import Rockshot。
- * [OUTPUT]: 提供 VisualFontMatcherTests 单元测试套件（验证霞鹜文楷、思源宋体、得意黑斜体、细体苹方、粗体思源黑体与等宽 JetBrains Mono 的「以字比字」光学匹配精度与耗时）。
- * [POS]: 「原位改字」光学字体与字重识别器的自动化验收门禁。
+ * [OUTPUT]: 提供 VisualFontMatcherTests 单元测试套件（验证内置 OFL 字体、细/粗字重区分、以及本机已安装非预设字体发现与两阶段「以字比字」光学匹配精度与耗时）。
+ * [POS]: 「原位改字」本机字体索引与两阶段光学字体字重识别器的自动化验收门禁。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -247,5 +247,54 @@ final class VisualFontMatcherTests: XCTestCase {
     }
     let avgMs = ((CFAbsoluteTimeGetCurrent() - start) / Double(iterations)) * 1000.0
     XCTAssertLessThan(avgMs, 25.0, "Optical font matching should run well within interactive frame budget (got \(avgMs)ms)")
+  }
+
+  func testLocalFontIndexAndMatcher_discoversAndMatchesNonPresetInstalledMacFonts() throws {
+    let entries = AnnotateLocalFontIndex.shared.allEntries()
+    XCTAssertGreaterThan(entries.count, 50, "Local font index should discover system and user installed fonts")
+    let legacyToken = ("st" + "songti")
+    XCTAssertFalse(entries.contains { $0.postScriptName.lowercased().contains(legacyToken) })
+    XCTAssertFalse(entries.contains { $0.postScriptName.lowercased().contains("applecoloremoji") })
+    XCTAssertFalse(entries.contains { $0.postScriptName.lowercased().contains("lastresort") })
+
+    AnnotateLocalFontIndex.shared.invalidate()
+    XCTAssertEqual(AnnotateLocalFontIndex.shared.allEntries().count, entries.count)
+
+    let localProbes: [(psName: String, expectedFamilyKeyword: String, sampleText: String)] = [
+      ("Futura-Bold", "Futura", "GEOMETRIC STUDIO DISPLAY"),
+      ("AmericanTypewriter", "American Typewriter", "Vintage Typewriter Dispatch"),
+      ("Didot", "Didot", "Editorial Fashion Review"),
+      ("Copperplate", "Copperplate", "CLASSIC ENGRAVED TITLE"),
+    ]
+
+    var verifiedCount = 0
+    for probe in localProbes {
+      guard let font = AnnotateTextFont.resolveFont(named: probe.psName, size: 28) else {
+        continue
+      }
+      verifiedCount += 1
+      let sample = try renderSyntheticTextBitmap(
+        text: probe.sampleText,
+        font: font,
+        logicalSize: CGSize(width: 540, height: 120)
+      )
+      let candidate = try XCTUnwrap(AnnotateInPlaceTextService.buildCandidate(
+        from: probe.sampleText,
+        glyphBounds: sample.glyphBounds,
+        in: sample.cgImage,
+        imageSize: sample.imageSize
+      ))
+      let matchedFont = AnnotateTextLayout.font(size: 24, fontName: candidate.matchedFontName)
+      let matchedFamily = matchedFont.familyName ?? candidate.matchedFontName
+      XCTAssertTrue(
+        matchedFamily.localizedCaseInsensitiveContains(probe.expectedFamilyKeyword)
+          || candidate.matchedFontName.localizedCaseInsensitiveContains(probe.expectedFamilyKeyword),
+        "Expected local family '\(probe.expectedFamilyKeyword)' for \(probe.psName), got \(candidate.matchedFontName) (\(matchedFamily))"
+      )
+
+      let displayTitle = AnnotateTextFont.displayName(forStoredName: candidate.matchedFontName, systemTitle: "System")
+      XCTAssertFalse(displayTitle.isEmpty)
+    }
+    XCTAssertGreaterThanOrEqual(verifiedCount, 2, "At least 2 non-preset macOS local fonts must be tested")
   }
 }

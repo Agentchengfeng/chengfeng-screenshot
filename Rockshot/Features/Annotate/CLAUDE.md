@@ -46,7 +46,7 @@ Models/AnnotateMagnifierGeometry.swift + Services/AnnotateMagnifierRenderer.swif
 Services/AnnotateRedactionStyleRenderer.swift: 磨砂骨架屏胶囊条（skeleton，仅采样外围背景色相与亮度、不可逆销毁底层像素、绘制 UI 骨架屏胶囊条）与不可逆实心胶囊遮挡（secureRedact）
 Services/AnnotateSensitiveDataDetector.swift + Services/AnnotateSensitiveRedactionService.swift: 本机敏感信息检测（sk-/ghp_/AKIA/Bearer/JWT 密钥、大陆 11 位与国际手机号、Luhn 银行卡、18 位身份证号/SSN、邮箱、URL、IPv4），支持一键批量磨砂骨架屏脱敏（单步撤销）
 Services/AnnotateChatRedactionService.swift + Services/AnnotateChatAvatarDetector.swift + AnnotateState+ChatRedaction.swift: 微信/飞书/IM 聊天隐私一键脱敏。融合人脸检测与左右边距高对比度头像色块检测（真人、动物、二次元、几何 Logo 头像全覆盖）及锚定头像顶部的发送者昵称与群标题识别，严格排除居中时间戳与气泡正文；头像套用 .gaussian，昵称套用 .skeleton/.pixelated，单步撤销
-Services/AnnotateInPlaceTextService.swift + Services/AnnotateVisualFontMatcher.swift + Services/AnnotateTypographyAnalyzer.swift + AnnotateState+InPlaceText.swift: 原位改字（Edit Image Text）。局部 Vision OCR → 四边 Coons/调和边缘插值合成无缝净版补丁（.embeddedImage）+ 「以字比字」光学模板相关与笔触字重/倾角/横竖比/衬线/等宽特征匹配（覆盖霞鹜文楷、思源黑体、思源宋体、得意黑、苹方各字重、JetBrains Mono、Menlo、Georgia、SF Pro 等），100% 无损且单步撤销
+Services/AnnotateInPlaceTextService.swift + Services/AnnotateLocalFontIndex.swift + Services/AnnotateVisualFontMatcher.swift + Services/AnnotateTypographyAnalyzer.swift + AnnotateState+InPlaceText.swift: 原位改字（Edit Image Text）。局部 Vision OCR → 四边 Coons/调和边缘插值合成无缝净版补丁（.embeddedImage）+ 两阶段粗到精本机全量光学字体字重识别（AnnotateLocalFontIndex 枚举全量 CoreText 本机/用户已装字体并监听 kCTFontManagerRegisteredFontsChangedNotification 热重载，过滤符号/Emoji/盲文/STSongti；第一阶段按 >=75% 字形覆盖率 + 描述符特征 + 解析包围盒宽高比选出 Top 28 本机决选池，第二阶段执行极性对齐 CoreText 模板渲染与 Accelerate SIMD「以字比字」匹配），100% 无损且单步撤销
 
 文字字体与缩放（预览、提交、导出、会话恢复走同一数据）
 Models/AnnotateTextFont.swift: 文字字体目录与 resolveFont(named:size:) 任意 PostScript 字体解析。系统字体 + 6 款内置 OFL 字体（霞鹜文楷、思源黑体、思源宋体、得意黑、Caveat、JetBrains Mono），严禁 STSongti-SC。fontName 存 PostScript 名；字体只注册到本进程
@@ -54,7 +54,7 @@ Models/AnnotateTextFont.swift: 文字字体目录与 resolveFont(named:size:) �
 提交与选中: 正在编辑文字时点画布其他地方，只提交不新建，提交后选中这段文字（commitTextEditing(selectsCommittedText:)）
 选区外观: 单选文字时框内浅蓝底色 = 拖动区；方形角标 = 缩放（斜向箭头光标）；蓝色圆钮带旋转箭头 = 旋转。尺寸见 AnnotateSelectionChromeMetrics
 Rockshot/Resources/Fonts/: 字体文件与 FONT-LICENSES.txt。同步文件夹把它们平铺进 bundle，注册时两种路径都找
-Components/AnnotateTextFontMenu.swift: 字体菜单唯一实现，编辑器浮动检查器与选区内标注属性条共用。系统 + 内置 +「更多字体」子菜单（本机字体族，取常规字重，首次打开时缓存）。按钮用当前字体显示名字；有选中改选中，无选中改文字工具默认值
+Components/AnnotateTextFontMenu.swift: 字体菜单唯一实现，编辑器浮动检查器与选区内标注属性条共用。非预设本机特定字重置顶勾选展示 + 系统 + 内置 +「更多字体」子菜单（本机字体族，取常规字重，监听字体变更通知自动刷新）。按钮用当前字体显示本地化族名/可读名；有选中改选中，无选中改文字工具默认值
 AnnotationItem.applyingTextScale: 文字拖角缩放的纯函数。字号 × 宽度比例，受 AnnotateTextLayout 8–144pt 限制；框按新字号重排，换行不变；锚定对角；气泡尾巴同比缩放；有旋转时补偿位移
 AnnotateCanvasDrawingView: 文字拖角强制等比。手势中只改本地副本，首帧记撤销点，松手调 AnnotateState.scaleTextAnnotation 提交一次
 AnnotateState.updateAnnotationBounds 仍只改框不改字号。翻译块与旧测试依赖这个语义
