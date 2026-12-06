@@ -9,6 +9,7 @@
  */
 
 import AppKit
+import QuartzCore
 import SwiftUI
 
 struct QuickAccessPinImageViewport: NSViewRepresentable {
@@ -100,6 +101,26 @@ final class QuickAccessPinImageScrollView: NSScrollView {
 
   override var mouseDownCanMoveWindow: Bool {
     true
+  }
+
+  /// 当前生效的缩放倍率：窗口随图模式由 `requestedMagnification` 驱动（scrollView.magnification 恒为 1），
+  /// 固定视口模式由 `NSScrollView.magnification` 驱动。
+  var effectiveZoomFactor: CGFloat {
+    zoomMode == .windowFollowsImage ? requestedMagnification : magnification
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    guard zoomMode == .windowFollowsImage, configuredImage != nil else { return }
+    let viewportSize = contentSize
+    guard viewportSize.width > 0, viewportSize.height > 0,
+          viewportSize != configuredViewportSize
+    else { return }
+    performStateApplication {
+      configuredViewportSize = viewportSize
+      resizeDocumentForViewport()
+      applyViewport(magnification: requestedMagnification, panOffset: .zero)
+    }
   }
 
   override func layout() {
@@ -267,7 +288,9 @@ final class QuickAccessPinImageScrollView: NSScrollView {
     let viewportSize = configuredViewportSize == .zero ? contentSize : configuredViewportSize
     let fittedSize: CGSize
     if zoomMode == .windowFollowsImage {
-      fittedSize = QuickAccessPinImageGeometry.fittedContentSize(imageSize: image.size, viewportSize: configuredImageSize)
+      // 窗口随图缩放模式下，整张截图始终 1:1 铺满当前窗口尺寸，不再叠加 NSScrollView 二次缩放，
+      // 彻底消除窗口与截图不同步或被裁剪的问题。
+      fittedSize = QuickAccessPinImageGeometry.fittedContentSize(imageSize: image.size, viewportSize: viewportSize)
     } else {
       let scale = min(1, viewportSize.width / max(image.size.width, 1))
       fittedSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -282,6 +305,21 @@ final class QuickAccessPinImageScrollView: NSScrollView {
       max(requestedMagnification, minMagnification),
       maxMagnification
     )
+
+    if zoomMode == .windowFollowsImage {
+      performStateApplication {
+        if abs(magnification - 1) > 0.000_1 {
+          setMagnification(1, centeredAt: CGPoint(x: imageView.bounds.midX, y: imageView.bounds.midY))
+        }
+        if contentView.bounds.origin != .zero {
+          contentView.setBoundsOrigin(.zero)
+          reflectScrolledClipView(contentView)
+        }
+      }
+      imageView.loupeMagnification = clampedMagnification
+      return
+    }
+
     let clampedPan = QuickAccessPinImageGeometry.clampedPanOffset(
       panOffset,
       viewportSize: configuredViewportSize,
@@ -331,48 +369,22 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   }
 
   func applyMagnificationDelta(_ delta: CGFloat, centeredAtContentPoint point: CGPoint, windowPoint: CGPoint) {
-    let target = min(max(magnification * (1 + delta), minMagnification), maxMagnification)
-    let before = magnification
-    guard target != before else { return }
+    let baseMagnification = zoomMode == .windowFollowsImage ? requestedMagnification : magnification
+    let target = min(max(baseMagnification * (1 + delta), minMagnification), maxMagnification)
+    guard abs(target - baseMagnification) > 0.000_1 else { return }
+
+    if zoomMode == .windowFollowsImage {
+      requestedMagnification = target
+      requestedPanOffset = .zero
+      imageView.loupeMagnification = target
+      onViewportChange?(target, .zero)
+      stateResizeRequest?(displaySizeForZoom(target), liveAnchorFraction(windowPoint: windowPoint))
+      return
+    }
 
     pendingFocalAnchor = point
     performStateApplication {
       setMagnification(target, centeredAt: point)
-    }
-    publishViewportChange()
-    if zoomMode == .windowFollowsImage {
-      if window == nil {
-        stateResizeRequest?(displaySizeForZoom(target), liveAnchorFraction(windowPoint: windowPoint))
-      } else {
-        performWindowResizingZoom(target: target, contentPoint: point, windowPoint: windowPoint)
-      }
-    }
-  }
-
-  private func performWindowResizingZoom(target: CGFloat, contentPoint: CGPoint, windowPoint: CGPoint) {
-    guard let window else { return }
-    let cursorBase = convert(windowPoint, to: nil)
-    let cursorScreen = window.convertToScreen(NSRect(origin: cursorBase, size: .zero)).origin
-    let documentAnchor = imageView.convert(cursorBase, from: nil)
-
-    stateResizeRequest?(displaySizeForZoom(target), liveAnchorFraction(windowPoint: windowPoint))
-    window.contentView?.layoutSubtreeIfNeeded()
-    reanchor(imagePoint: documentAnchor, atScreenPoint: cursorScreen)
-  }
-
-  private func reanchor(imagePoint: CGPoint, atScreenPoint cursorScreen: CGPoint) {
-    guard let window else { return }
-    let cursorBase = window.convertFromScreen(NSRect(origin: cursorScreen, size: .zero)).origin
-    let currentImagePoint = imageView.convert(cursorBase, from: nil)
-    let delta = NSPoint(
-      x: currentImagePoint.x - imagePoint.x,
-      y: currentImagePoint.y - imagePoint.y
-    )
-    guard abs(delta.x) > 0.001 || abs(delta.y) > 0.001 else { return }
-    let origin = contentView.bounds.origin
-    performStateApplication {
-      contentView.setBoundsOrigin(NSPoint(x: origin.x + delta.x, y: origin.y + delta.y))
-      reflectScrolledClipView(contentView)
     }
     publishViewportChange()
   }
@@ -399,6 +411,7 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   }
 
   private func publishViewportChange() {
+    guard zoomMode == .fixedViewport else { return }
     requestedMagnification = magnification
     requestedPanOffset = currentPanOffset
     imageView.loupeMagnification = magnification
@@ -432,27 +445,74 @@ final class QuickAccessPinImageDocumentView: NSView {
 
   var image: NSImage? {
     didSet {
+      guard oldValue !== image else { return }
       pixelWidth = Self.pixelWidth(of: image)
-      needsDisplay = true
+      cachedCGImage = Self.makeCGImage(from: image)
+      syncImageLayer()
+      syncPixelGridLayer()
     }
   }
 
-  /// 滚动视图的当前放大倍率。跨过像素模式或网格阈值时重画。
+  /// 滚动视图的当前放大倍率。跨过像素模式或网格阈值时更新图层滤波与网格。
   var loupeMagnification: CGFloat = 1 {
     didSet {
-      guard oldValue != loupeMagnification else { return }
-      let before = (QuickAccessPinLoupe.isPixelMode(zoomFactor: oldValue), showsGrid(at: oldValue))
-      let after = (QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification), showsGrid(at: loupeMagnification))
-      if before != after { needsDisplay = true }
+      guard abs(oldValue - loupeMagnification) > 0.000_1 else { return }
+      let beforePixel = QuickAccessPinLoupe.isPixelMode(zoomFactor: oldValue)
+      let afterPixel = QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification)
+      let beforeGrid = showsGrid(at: oldValue)
+      let afterGrid = showsGrid(at: loupeMagnification)
+      if beforePixel != afterPixel {
+        syncLayerFiltering()
+      }
+      if beforeGrid != afterGrid || afterGrid {
+        syncPixelGridLayer()
+      }
     }
   }
 
+  private let imageLayer = CALayer()
+  private let gridLayer = CAShapeLayer()
+  private var cachedCGImage: CGImage?
   private var pixelWidth = 0
+  private var lastGridBounds: CGRect = .zero
+  private var lastGridCell: CGFloat = 0
+
+  override init(frame frameRect: NSRect) {
+    super.init(frame: frameRect)
+    configureLayers()
+  }
+
+  required init?(coder: NSCoder) {
+    super.init(coder: coder)
+    configureLayers()
+  }
+
+  private func configureLayers() {
+    wantsLayer = true
+    imageLayer.contentsGravity = .resize
+    imageLayer.minificationFilter = .trilinear
+    imageLayer.magnificationFilter = .trilinear
+    imageLayer.zPosition = 0
+
+    gridLayer.fillColor = nil
+    gridLayer.strokeColor = NSColor(white: 0.5, alpha: 0.3).cgColor
+    gridLayer.isHidden = true
+    gridLayer.zPosition = 1
+
+    layer?.addSublayer(imageLayer)
+    layer?.addSublayer(gridLayer)
+  }
 
   private static func pixelWidth(of image: NSImage?) -> Int {
     guard let image else { return 0 }
     let widest = image.representations.map(\.pixelsWide).max() ?? 0
     return widest > 0 ? widest : Int(image.size.width.rounded())
+  }
+
+  private static func makeCGImage(from image: NSImage?) -> CGImage? {
+    guard let image else { return nil }
+    var rect = NSRect(origin: .zero, size: image.size)
+    return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
   }
 
   private func showsGrid(at magnification: CGFloat) -> Bool {
@@ -486,9 +546,30 @@ final class QuickAccessPinImageDocumentView: NSView {
     onMagnify?(event)
   }
 
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    imageLayer.frame = bounds
+    gridLayer.frame = bounds
+    CATransaction.commit()
+    if !gridLayer.isHidden || showsGrid(at: loupeMagnification) {
+      syncPixelGridLayer()
+    }
+  }
+
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    imageLayer.frame = bounds
+    gridLayer.frame = bounds
+    CATransaction.commit()
+  }
+
   override func draw(_ dirtyRect: NSRect) {
-    super.draw(dirtyRect)
-    guard let image else { return }
+    // 常规位图全部由 GPU imageLayer + gridLayer 合成；仅在极少数无 CGImage 的矢量图时回退。
+    guard cachedCGImage == nil, let image else { return }
     let isPixelMode = QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification)
     let interpolation: NSImageInterpolation = isPixelMode ? .none : .high
     NSGraphicsContext.current?.imageInterpolation = interpolation
@@ -500,37 +581,73 @@ final class QuickAccessPinImageDocumentView: NSView {
       respectFlipped: true,
       hints: [.interpolation: interpolation]
     )
-    if showsGrid(at: loupeMagnification) {
-      drawPixelGrid(in: dirtyRect)
+  }
+
+  private func syncImageLayer() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    imageLayer.contents = cachedCGImage
+    imageLayer.frame = bounds
+    imageLayer.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+    syncLayerFiltering()
+    CATransaction.commit()
+    if cachedCGImage == nil {
+      needsDisplay = true
     }
   }
 
-  /// 每个图像像素一格的细网格。线宽换算成屏幕上的一个物理像素，只画脏区内的线。
-  private func drawPixelGrid(in dirtyRect: NSRect) {
-    guard pixelWidth > 0, bounds.width > 0 else { return }
+  private func syncLayerFiltering() {
+    let isPixelMode = QuickAccessPinLoupe.isPixelMode(zoomFactor: loupeMagnification)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    imageLayer.magnificationFilter = isPixelMode ? .nearest : .trilinear
+    imageLayer.minificationFilter = .trilinear
+    CATransaction.commit()
+  }
+
+  /// 每个图像像素一格的细网格（仅在 >=300% 且格子 >=5pt 时生成矢量路径，平时完全隐藏零开销）。
+  private func syncPixelGridLayer() {
+    guard showsGrid(at: loupeMagnification), pixelWidth > 0, bounds.width > 0, bounds.height > 0 else {
+      if !gridLayer.isHidden {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gridLayer.isHidden = true
+        gridLayer.path = nil
+        CATransaction.commit()
+      }
+      return
+    }
+
     let cell = bounds.width / CGFloat(pixelWidth)
     guard cell > 0 else { return }
+    if !gridLayer.isHidden, lastGridBounds == bounds, abs(lastGridCell - cell) < 0.001 {
+      return
+    }
+    lastGridBounds = bounds
+    lastGridCell = cell
+
     let backingScale = window?.backingScaleFactor ?? 2
     let lineWidth = 1 / max(loupeMagnification * backingScale, 1)
-    let rect = dirtyRect.intersection(bounds)
-    guard !rect.isNull, !rect.isEmpty else { return }
-
-    let path = NSBezierPath()
-    path.lineWidth = lineWidth
-    var x = (rect.minX / cell).rounded(.down) * cell
-    while x <= rect.maxX {
-      path.move(to: NSPoint(x: x, y: rect.minY))
-      path.line(to: NSPoint(x: x, y: rect.maxY))
+    let path = CGMutablePath()
+    var x: CGFloat = 0
+    while x <= bounds.width {
+      path.move(to: CGPoint(x: x, y: 0))
+      path.addLine(to: CGPoint(x: x, y: bounds.height))
       x += cell
     }
-    var y = (rect.minY / cell).rounded(.down) * cell
-    while y <= rect.maxY {
-      path.move(to: NSPoint(x: rect.minX, y: y))
-      path.line(to: NSPoint(x: rect.maxX, y: y))
+    var y: CGFloat = 0
+    while y <= bounds.height {
+      path.move(to: CGPoint(x: 0, y: y))
+      path.addLine(to: CGPoint(x: bounds.width, y: y))
       y += cell
     }
-    // 中灰半透明：亮像素与暗像素上都看得见，又不抢画面。
-    NSColor(white: 0.5, alpha: 0.3).setStroke()
-    path.stroke()
+
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    gridLayer.frame = bounds
+    gridLayer.lineWidth = lineWidth
+    gridLayer.path = path
+    gridLayer.isHidden = false
+    CATransaction.commit()
   }
 }

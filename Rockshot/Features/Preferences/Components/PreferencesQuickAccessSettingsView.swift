@@ -20,6 +20,7 @@ struct QuickAccessSettingsView: View {
   @ObservedObject private var manager = QuickAccessManager.shared
   @ObservedObject private var trackpadSwipeModeStore = QuickAccessTrackpadSwipeModeStore.shared
   @ObservedObject private var pinZoomModeStore = QuickAccessPinZoomModeStore.shared
+  @ObservedObject private var pinBeautifyStore = QuickAccessPinBeautifyStore.shared
   @AppStorage(PreferencesKeys.quickAccessPlaySounds) private var playSounds = true
   @AppStorage(PreferencesKeys.quickAccessOpenInFinderAfterSave) private var openInFinderAfterSave = true
 
@@ -46,6 +47,54 @@ struct QuickAccessSettingsView: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
+
+        SettingRow(
+          title: L10n.SuperPin.beautifySettingTitle,
+          description: L10n.SuperPin.beautifySettingDescription
+        ) {
+          Toggle("", isOn: Binding(
+            get: { pinBeautifyStore.isEnabled },
+            set: { pinBeautifyStore.setEnabled($0) }
+          ))
+          .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperPin.beautifyStyleSettingTitle,
+          description: L10n.SuperPin.beautifyStyleSettingDescription
+        ) {
+          HStack(spacing: 8) {
+            Picker("", selection: Binding<GradientPreset>(
+              get: { pinBeautifyStore.currentGradientPreset ?? .auto },
+              set: { preset in
+                pinBeautifyStore.applyGradientPreset(preset)
+                QuickAccessPinWindowManager.shared.refreshBeautifiedPins()
+              }
+            )) {
+              ForEach(QuickAccessPinBeautifyStore.curatedPresets) { preset in
+                Text(preset.displayName).tag(preset)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 130, alignment: .trailing)
+
+            Picker("", selection: Binding<QuickAccessPinBeautifyPadding>(
+              get: { pinBeautifyStore.currentPaddingLevel },
+              set: { level in
+                pinBeautifyStore.applyPadding(level)
+                QuickAccessPinWindowManager.shared.refreshBeautifiedPins()
+              }
+            )) {
+              ForEach(QuickAccessPinBeautifyPadding.allCases) { level in
+                Text(level.title).tag(level)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 88, alignment: .trailing)
+          }
+        }
       }
 
       PrefSection(L10n.PreferencesQuickAccess.positionSection) {

@@ -43,9 +43,104 @@ struct QuickAccessPinWindowView: View {
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .stroke(Color.white.opacity(state.isGhost ? 0.12 : 0.22), lineWidth: 1)
+        .stroke(Color.white.opacity(0.22), lineWidth: 1)
     )
     .background(Color.clear)
+    .contextMenu {
+      Menu {
+        Button {
+          onSuperPinCommand(.toggleBeautify)
+        } label: {
+          Label(
+            state.isBeautifyEnabled ? L10n.SuperPin.beautifyOff : L10n.SuperPin.beautifyOn,
+            systemImage: state.isBeautifyEnabled ? "checkmark.circle.fill" : "photo.artframe"
+          )
+        }
+
+        Divider()
+
+        let currentGradient = QuickAccessPinBeautifyStore.shared.currentGradientPreset
+        ForEach(QuickAccessPinBeautifyStore.curatedPresets) { preset in
+          Button {
+            QuickAccessPinBeautifyStore.shared.applyGradientPreset(preset)
+            QuickAccessPinWindowManager.shared.refreshBeautifiedPins(enablingFor: state.id)
+          } label: {
+            if currentGradient == preset {
+              Label(preset.displayName, systemImage: "checkmark")
+            } else {
+              Text(preset.displayName)
+            }
+          }
+        }
+
+        let savedPresets = AnnotateCanvasPresetStore.shared.loadPresets()
+          .filter { $0.payload.backgroundStyle.kind != .none }
+        if !savedPresets.isEmpty {
+          Divider()
+          ForEach(savedPresets) { preset in
+            Button(preset.name) {
+              QuickAccessPinBeautifyStore.shared.applySavedPreset(preset)
+              QuickAccessPinWindowManager.shared.refreshBeautifiedPins(enablingFor: state.id)
+            }
+          }
+        }
+
+        Divider()
+
+        let currentPadding = QuickAccessPinBeautifyStore.shared.currentPaddingLevel
+        ForEach(QuickAccessPinBeautifyPadding.allCases) { level in
+          Button {
+            QuickAccessPinBeautifyStore.shared.applyPadding(level)
+            QuickAccessPinWindowManager.shared.refreshBeautifiedPins(enablingFor: state.id)
+          } label: {
+            if currentPadding == level {
+              Label(level.title, systemImage: "checkmark")
+            } else {
+              Text(level.title)
+            }
+          }
+        }
+      } label: {
+        Label(L10n.SuperPin.beautifyMenuTitle, systemImage: "photo.artframe")
+      }
+
+      Button {
+        onSuperPinCommand(.collapse)
+      } label: {
+        Label(L10n.SuperPin.collapse, systemImage: "square.stack.3d.up")
+      }
+
+      if QuickAccessPinWindowManager.shared.activePinCount >= 2 {
+        Button {
+          QuickAccessPinWindowManager.shared.combineAllPinsToCanvas()
+        } label: {
+          Label(
+            L10n.SuperPin.combineAllPinsToCanvas(QuickAccessPinWindowManager.shared.activePinCount),
+            systemImage: "rectangle.on.rectangle"
+          )
+        }
+      }
+
+      Divider()
+
+      Button {
+        onSuperPinCommand(.recognizeText)
+      } label: {
+        Label(L10n.SuperPin.recognizeText, systemImage: "text.viewfinder")
+      }
+
+      Button {
+        state.resetZoom()
+      } label: {
+        Label(L10n.QuickAccess.fitPinnedWindow, systemImage: "arrow.down.right.and.arrow.up.left")
+      }
+
+      Divider()
+
+      Button(role: .destructive, action: onClose) {
+        Label(L10n.PreferencesQuickAccess.unpinAction, systemImage: "xmark")
+      }
+    }
     .onChange(of: state.zoomPercent) { _ in
       state.flashZoomHUD()
     }
@@ -73,30 +168,10 @@ struct QuickAccessPinWindowView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding(controlInset)
 
-      ghostPillLayer
-
       QuickAccessPinHUDCapsule(hud: state.hud)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, controlInset + 44)
     }
-  }
-
-  /// 穿透时右上角常驻的解锁药丸。⌥ 亮出全部控件时让位给工具列。
-  /// 始终留在视图树里，用 isVisible 隐藏，避免条件插入带来的透明度过渡让玻璃脱落。
-  private var ghostPillLayer: some View {
-    let isShown = state.isGhost && !state.isGhostRevealed
-    return interactiveRegion(
-      QuickAccessPinGhostPill(
-        opacityPercent: QuickAccessPinOpacity.percent(state.opacity),
-        isVisible: isShown
-      ) {
-        onSuperPinCommand(.toggleGhost)
-      },
-      isExcluded: isShown
-    )
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-    .padding(.top, QuickAccessPinGhostMetrics.pillInset)
-    .padding(.trailing, QuickAccessPinGhostMetrics.pillInset)
   }
 
   /// Chrome answers to the pointer being over the pinned image instead of sitting on top of it
@@ -109,17 +184,13 @@ struct QuickAccessPinWindowView: View {
 
   private var unlockedChromeIsRevealed: Bool {
     guard !state.isLocked else { return false }
-    // 穿透时窗口放行鼠标，控件只在按住 ⌥ 的临时交互里亮出。
-    if state.isGhost { return state.isGhostRevealed }
     return wantsChrome
   }
 
   /// A locked pin is click-through everywhere but the lock rect, so there the button is revealed by
   /// its own hover; the pointer merely crossing the image would light something it cannot click.
-  /// A ghost pin shows its pill there instead of the lock.
   private var lockChromeIsRevealed: Bool {
-    if state.isGhost { return false }
-    return state.isLocked ? isLockHovering : wantsChrome
+    state.isLocked ? isLockHovering : wantsChrome
   }
 
   private var chromeMotion: Animation? {
@@ -157,7 +228,7 @@ struct QuickAccessPinWindowView: View {
       interactiveRegion(
         QuickAccessPinToolColumn(
           isRevealed: unlockedChromeIsRevealed,
-          isGhost: state.isGhost,
+          isBeautifyEnabled: state.isBeautifyEnabled,
           onCommand: onSuperPinCommand
         ),
         isExcluded: unlockedChromeIsRevealed
@@ -165,7 +236,29 @@ struct QuickAccessPinWindowView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       .padding(.top, controlInset + 28 + 8)
       .padding(.trailing, controlInset)
+
+      resizeCornerCue(isRevealed: unlockedChromeIsRevealed)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .padding(7)
     }
+  }
+
+  /// 右下角轻微的圆弧角标，提示用户四边/四角均可直接拖拽缩放；不抢点击，交由窗口原生缩放入手。
+  private func resizeCornerCue(isRevealed: Bool) -> some View {
+    Path { path in
+      path.move(to: CGPoint(x: 11, y: 3))
+      path.addLine(to: CGPoint(x: 11, y: 7))
+      path.addQuadCurve(to: CGPoint(x: 7, y: 11), control: CGPoint(x: 11, y: 11))
+      path.addLine(to: CGPoint(x: 3, y: 11))
+    }
+    .stroke(
+      LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 0.62 : 0),
+      style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+    )
+    .frame(width: 14, height: 14)
+    .shadow(color: Color.black.opacity(isRevealed ? 0.3 : 0), radius: 2, x: 0, y: 1)
+    .allowsHitTesting(false)
+    .animation(chromeMotion, value: isRevealed)
   }
 
   /// Wraps interactive chrome so background-window dragging never starts on

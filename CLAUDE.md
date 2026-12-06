@@ -69,7 +69,7 @@ macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终
 
 <capabilities>
 结构化 OCR（Services/Media/OCR + Features/Capture/OCR*）：自动识别二维表格（输出 Excel/飞书 HTML+TSV、Markdown、CSV）与代码/终端块（去行号栏、恢复缩进），普通正文保持零打扰直拷。
-超级钉图与滚动截图（Features/QuickAccess + Services/Capture/ScrollingCapture）：钉图支持穿透临摹（Ghost Overlay + 解锁胶囊/⌥ 临时显形）、25%–400% 滚轮缩放与 ≥300% 像素网格、边缘磁吸折叠与即时 OCR；滚动截图支持毛玻璃吸顶栏结构边缘检测与右下悬浮按钮剔除。
+超级钉图与滚动截图（Features/QuickAccess + Services/Capture/ScrollingCapture）：钉图默认图窗等比缩放并支持四边四角手调大小、边框美化开关（默认关并记住上次选择，自动剥离默认预设边框）、25%–400% 滚轮缩放与 ≥300% 像素网格、右侧统一堆叠收纳栈（多选、批量原生拖出到外部应用、一键合入同画布编辑/Bento 拼图）与即时 OCR；滚动截图支持毛玻璃吸顶栏结构边缘检测与右下悬浮按钮剔除。
 零翻车专业录屏（Features/Recording + Services/Capture）：默认开启麦克风与 Studio 录制（无权限自动降级不中断 + 一键授权提示）、录前实时试音电平、5 秒静音防翻车提醒、可跳过 3·2·1 倒计时、⌘⇧R 一键重录与零闪烁壁纸遮罩隐藏桌面图标。
 大片级录屏剪辑与字幕（Features/VideoEditor + Services/Media/ASR & Translation）：解析二阶弹簧运镜、丝滑光标轨迹、平移+缩放动态模糊、边缘采样内补边（inset）与同款背景美化面板、SubCast 四套视觉预设/开源中文字体/主副双语层级/预览拖拽定位，以及本地 Qwen3-ASR 与非阻塞双语翻译（Apple Translation 已装直连，未装自动无缝切 FreeWebTranslator）。
 </capabilities>

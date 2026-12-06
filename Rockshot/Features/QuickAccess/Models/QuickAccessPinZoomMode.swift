@@ -10,7 +10,7 @@ enum QuickAccessPinZoomMode: String, CaseIterable, Identifiable {
   case windowFollowsImage
   case fixedViewport
 
-  nonisolated static let defaultMode: Self = .fixedViewport
+  nonisolated static let defaultMode: Self = .windowFollowsImage
 
   var id: String { rawValue }
 }
