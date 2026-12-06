@@ -85,6 +85,9 @@ final class QuickAccessCoreTests: XCTestCase {
 
     defaults.set(true, forKey: PreferencesKeys.playSounds)
     XCTAssertFalse(QuickAccessSound.save.shouldPlay(reduceMotion: true, defaults: defaults))
+    XCTAssertNotNil(QuickAccessSound.copy.makeSoundInstance())
+    XCTAssertNotNil(QuickAccessSound.save.makeSoundInstance())
+    XCTAssertLessThan(QuickAccessSound.copy.makeSoundInstance()?.duration ?? 9, 0.20)
   }
 
   func testQuickAccessItem_formatsVideoDurationAndOmitsInvalidDurations() {

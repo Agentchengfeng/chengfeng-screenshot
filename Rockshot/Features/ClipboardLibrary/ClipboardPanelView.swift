@@ -2,8 +2,8 @@
 //  ClipboardPanelView.swift
 //  Rockshot
 //
-//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
-//           PasteQueueManager（连续收集开关态）；
+//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack 与 +CaptureGuard）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
+//           PasteQueueManager（连续收集开关态）；ClipboardLibraryPreferences；
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
 //  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 连续收集开关 + 工具按钮）、左侧分组分类与标签、
@@ -30,6 +30,12 @@ struct ClipboardPanelView: View {
       header
       Divider().opacity(0.4)
       smartTokenBar
+      if let calc = viewModel.quickCalculation {
+        ClipQuickMathBanner(calculation: calc) {
+          _ = viewModel.activateQuickCalculation()
+        }
+        Divider().opacity(0.4)
+      }
       if !monitor.readAccess.canCapture {
         accessBanner
         Divider().opacity(0.4)
@@ -105,7 +111,7 @@ struct ClipboardPanelView: View {
       searchField
       sourceMenu
       if viewModel.isPaused {
-        Text(L10n.ClipboardLibrary.paused)
+        Text(monitor.remainingPauseMinutes.map(L10n.ClipboardLibrary.guardPausedMinutes) ?? L10n.ClipboardLibrary.paused)
           .font(.system(size: 11.5, weight: .semibold))
           .padding(.horizontal, 7)
           .padding(.vertical, 2)
@@ -137,11 +143,53 @@ struct ClipboardPanelView: View {
         }
       }
       Menu {
+        Menu(L10n.ClipboardLibrary.guardModeTitle) {
+          let currentMode = ClipboardLibraryPreferences.captureMode()
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.all)
+          } label: {
+            if currentMode == .all {
+              Label(L10n.ClipboardLibrary.guardModeAll, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeAll)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.light)
+          } label: {
+            if currentMode == .light {
+              Label(L10n.ClipboardLibrary.guardModeLight, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeLight)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.collectOnly)
+          } label: {
+            if currentMode == .collectOnly {
+              Label(L10n.ClipboardLibrary.guardModeCollectOnly, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeCollectOnly)
+            }
+          }
+        }
+        Button(viewModel.isPaused ? L10n.ClipboardLibrary.resume : L10n.ClipboardLibrary.guardPause30m) {
+          if viewModel.isPaused {
+            viewModel.togglePause()
+          } else {
+            viewModel.pauseFor30Minutes()
+          }
+        }
+        Button(L10n.ClipboardLibrary.guardIgnoreNext) {
+          viewModel.ignoreNextCopy()
+        }
+        Divider()
         Button(L10n.ClipboardLibrary.settings) {
           viewModel.closeRequests.send()
           PreferencesWindowController.shared.show(tab: .clipboard)
         }
         Divider()
+        Button(L10n.ClipboardLibrary.guardClearImages, role: .destructive) { viewModel.requestClearImages() }
         Button(L10n.ClipboardLibrary.clearHistory, role: .destructive) { viewModel.requestClearHistory() }
       } label: {
         Image(systemName: "gearshape.fill").font(.system(size: 13.5))
@@ -273,8 +321,8 @@ struct ClipboardPanelView: View {
             }
           }
           .padding(12)
-          // 多选栏或循环提示浮在底部，留出位置，最后一行不被盖住。
-          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 0)
+          // 多选栏、循环提示或轻量上下文捷径条浮在底部，留出底部间距避免遮挡末行。
+          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 34)
         }
         .onChange(of: viewModel.focusedID) { id in
           guard let id else { return }
@@ -299,6 +347,7 @@ struct ClipboardPanelView: View {
 
   @ViewBuilder
   private func sectionBody(_ section: ClipDaySection) -> some View {
+    let highlightWords = viewModel.activeSearchHighlightWords
     switch viewModel.layout {
     case .grid:
       LazyVGrid(
@@ -313,6 +362,7 @@ struct ClipboardPanelView: View {
             isSelectionActive: viewModel.isSelectionActive,
             isJustCopied: viewModel.lastCopiedID == item.id,
             shortcutIndex: shortcutIndex(of: item),
+            highlightWords: highlightWords,
             actions: itemActions(for: item)
           )
           .id(item.id)
@@ -505,6 +555,8 @@ struct ClipboardPanelView: View {
       selectionBar
     } else if viewModel.isHotkeyCycling {
       hotkeyCyclingBar
+    } else if !viewModel.flatItems.isEmpty {
+      ClipContextualShortcutHUD(hints: viewModel.contextualShortcutsSummary)
     }
   }
 
@@ -536,6 +588,11 @@ struct ClipboardPanelView: View {
         Label(L10n.ClipboardLibrary.stackAdd, systemImage: "square.stack.3d.up")
       }
       .disabled(count == 0)
+      if viewModel.canOpenSelectionInBento {
+        Button { _ = viewModel.openSelectionInBento() } label: {
+          Label("拼图对比", systemImage: "rectangle.grid.2x2")
+        }
+      }
       Button(role: .destructive) { viewModel.requestDelete() } label: {
         Label(
           count == 0 ? L10n.ClipboardLibrary.delete : L10n.ClipboardLibrary.deleteCount(count),
@@ -604,6 +661,14 @@ struct ClipboardPanelView: View {
         confirmTitle: L10n.ClipboardLibrary.delete,
         onConfirm: { viewModel.confirmPendingDeletion() },
         onCancel: { viewModel.pendingDeletion = nil }
+      )
+    } else if viewModel.isConfirmingClearImages {
+      ClipConfirmDialog(
+        title: L10n.ClipboardLibrary.guardClearImagesTitle,
+        message: L10n.ClipboardLibrary.guardClearImagesMessage,
+        confirmTitle: L10n.ClipboardLibrary.guardClearImagesConfirm,
+        onConfirm: { viewModel.clearCopiedImages() },
+        onCancel: { viewModel.isConfirmingClearImages = false }
       )
     } else if viewModel.isConfirmingClear {
       ClipConfirmDialog(

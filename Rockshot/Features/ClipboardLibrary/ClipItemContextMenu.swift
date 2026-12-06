@@ -3,11 +3,11 @@
 //  Rockshot
 //
 //  [INPUT]: ClipboardPanelViewModel（activate / copy / toggleSelection / toggleFavorite / requestDelete / openInEditor / reveal，
-//           以及 +PasteStack 的 addToPasteStack / copyAIOptimizedImage / copyMarkdown）；ClipPasteService.plainText；ClipTextTransform
+//           +PasteStack 的 addToPasteStack / copyAIOptimizedImage / copyMarkdown，以及 +CaptureGuard 的来源应用规则）；ClipPasteService.plainText；ClipTextTransform
 //  [OUTPUT]: ClipItemContextMenu（卡片与列表行共用的右键菜单）
 //  [POS]: 从 ClipboardPanelView.swift 拆出的右键菜单，行数腾给搜索令牌与粘贴栈入口。
 //         菜单只描述意图并调用视图模型；右键落在多选内时，删除与入栈都作用于整组（同 Finder）。
-//         图片与截图额外提供「复制为 AI 优化图」，图片 / 截图 / 代码 / 链接 / 颜色 / 文件提供「复制为 Markdown」。
+//         图片与截图额外提供「复制为 AI 优化图」，非纯文本提供「复制为 Markdown」，外部剪贴提供来源应用就地拉黑与仅屏蔽图片。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -20,6 +20,7 @@ struct ClipItemContextMenu: View {
   var body: some View {
     let isSelected = viewModel.selectedIDs.contains(item.id)
     let batchCount = (isSelected && viewModel.selectedIDs.count > 1) ? viewModel.selectedIDs.count : nil
+    let insight = ClipSmartIntentEngine.analyze(item)
 
     Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
     if ClipVisualStyle.isImage(item) {
@@ -34,6 +35,36 @@ struct ClipItemContextMenu: View {
     Divider()
     Button(L10n.ClipboardLibrary.copy) { viewModel.copy(item) }
     Button(L10n.ClipboardLibrary.copyPlain) { viewModel.copy(item, plainText: true) }
+    if let cleaned = insight.cleanedURL {
+      Button("复制纯净链接（剥离 \(cleaned.strippedCount) 个追踪参数）") {
+        viewModel.copyCleanURL(item)
+      }
+    }
+    if let masked = insight.maskedSecrets {
+      Button("脱敏复制（隐藏 \(masked.secretCount) 处敏感凭证）") {
+        viewModel.copyMaskedSecrets(item)
+      }
+    }
+    if let json = insight.formattedJSON {
+      Button(json.isMinifying ? "复制压缩单行 JSON" : "复制格式化 JSON") {
+        viewModel.copyFormattedJSON(item)
+      }
+    }
+    if ClipVisualStyle.isImage(item) {
+      Button("提取图中文字并复制") {
+        viewModel.extractAndCopyImageText(item)
+      }
+      if insight.isTallSlicableImage {
+        Button("长图智能切片（小红书/社交比例）") {
+          viewModel.openInSlicer(item)
+        }
+      }
+      if viewModel.canOpenSelectionInBento {
+        Button("送入拼图对比工作室 (Bento)") {
+          viewModel.openSelectionInBento()
+        }
+      }
+    }
     if viewModel.canCopyAIImage(item) {
       Button(L10n.ClipboardLibrary.aiCopyImage) { viewModel.copyAIOptimizedImage(item) }
       Menu("发送到 AI") {
@@ -96,6 +127,27 @@ struct ClipItemContextMenu: View {
     if case .capture = item {
       Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
       Button(L10n.ClipboardLibrary.revealInFinder) { viewModel.reveal(item) }
+    }
+    if let source = viewModel.manageableSourceApp(of: item) {
+      Divider()
+      Menu(L10n.ClipboardLibrary.guardAppRuleMenu(source.appName)) {
+        let imageBlocked = viewModel.isSourceAppImageExcluded(source.bundleID)
+        let allBlocked = viewModel.isSourceAppExcluded(source.bundleID)
+        Button(
+          imageBlocked
+            ? L10n.ClipboardLibrary.guardAllowImagesFromApp(source.appName)
+            : L10n.ClipboardLibrary.guardIgnoreImagesFromApp(source.appName)
+        ) {
+          viewModel.toggleSourceAppImageExcluded(source)
+        }
+        Button(
+          allBlocked
+            ? L10n.ClipboardLibrary.guardAllowAllFromApp(source.appName)
+            : L10n.ClipboardLibrary.guardIgnoreAllFromApp(source.appName)
+        ) {
+          viewModel.toggleSourceAppExcluded(source)
+        }
+      }
     }
     Divider()
     // 右键落在多选内时删整组（同 Finder），先确认。

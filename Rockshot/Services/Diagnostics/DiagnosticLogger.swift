@@ -23,7 +23,26 @@ final class DiagnosticLogger {
   private let writeQueue = DispatchQueue(label: "ai.qiaomu.rockshot.diagnosticlogger", qos: .utility)
   private var currentFileHandle: FileHandle?
   private var currentDateString: String?
+  private var currentBytesWritten: UInt64 = 0
   private var hasWrittenSessionHeader = false
+
+  /// Caps single-day diagnostic log growth so unexpected event storms can never exhaust disk space.
+  private static let maxDailyLogBytes: UInt64 = 10 * 1024 * 1024
+
+  private lazy var dayFormatter: DateFormatter = {
+    let fmt = DateFormatter()
+    fmt.dateFormat = "yyyy-MM-dd"
+    fmt.locale = Locale(identifier: "en_US_POSIX")
+    fmt.timeZone = Calendar.current.timeZone
+    return fmt
+  }()
+
+  private lazy var headerDateFormatter: DateFormatter = {
+    let fmt = DateFormatter()
+    fmt.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    fmt.locale = Locale(identifier: "en_US_POSIX")
+    return fmt
+  }()
 
   private init() {}
 
@@ -120,11 +139,7 @@ final class DiagnosticLogger {
   // MARK: - File Management
 
   private func logDateString(for date: Date) -> String {
-    let fmt = DateFormatter()
-    fmt.dateFormat = "yyyy-MM-dd"
-    fmt.locale = Locale(identifier: "en_US_POSIX")
-    fmt.timeZone = Calendar.current.timeZone
-    return fmt.string(from: date)
+    dayFormatter.string(from: date)
   }
 
   private func logFileName(for date: Date) -> String {
@@ -160,10 +175,11 @@ final class DiagnosticLogger {
     }
 
     guard let handle = try? FileHandle(forWritingTo: fileURL) else { return nil }
-    handle.seekToEndOfFile()
+    let endOffset = (try? handle.seekToEnd()) ?? 0
 
     currentFileHandle = handle
     currentDateString = dateString
+    currentBytesWritten = endOffset
     return handle
   }
 
@@ -171,8 +187,20 @@ final class DiagnosticLogger {
 
   private func writeEntry(_ entry: DiagnosticLogEntry) {
     guard let handle = fileHandle(for: entry.timestamp) else { return }
+    guard currentBytesWritten < Self.maxDailyLogBytes else { return }
     if let data = entry.toLogLine().data(using: .utf8) {
-      handle.write(data)
+      safeWrite(data, to: handle)
+    }
+  }
+
+  private func safeWrite(_ data: Data, to handle: FileHandle) {
+    do {
+      try handle.write(contentsOf: data)
+      currentBytesWritten &+= UInt64(data.count)
+    } catch {
+      try? currentFileHandle?.close()
+      currentFileHandle = nil
+      currentDateString = nil
     }
   }
 
@@ -238,9 +266,7 @@ final class DiagnosticLogger {
     // Previous crash
     let didCrash = CrashSentinel.shared.didCrashLastSession
 
-    let dateFmt = DateFormatter()
-    dateFmt.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    let timestamp = dateFmt.string(from: now)
+    let timestamp = headerDateFormatter.string(from: now)
 
     let header = """
       === SESSION START \(timestamp) ===
@@ -256,7 +282,7 @@ final class DiagnosticLogger {
       .joined(separator: "\n")
 
     if let data = header.data(using: .utf8) {
-      handle.write(data)
+      safeWrite(data, to: handle)
     }
   }
 

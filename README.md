@@ -14,7 +14,7 @@
   <a href="https://rockshot.qiaomu.ai"><img alt="官方网站" src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-rockshot.qiaomu.ai-111827?style=flat-square" /></a>
   <img alt="平台支持" src="https://img.shields.io/badge/macOS-13%2B%20(Apple%20Silicon%20%2B%20Intel)-111827?style=flat-square" />
   <img alt="Apple 公证" src="https://img.shields.io/badge/Apple-Developer%20ID%20%2B%20Notarized-0F766E?style=flat-square" />
-  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 预览版" src="https://img.shields.io/badge/Windows-10%2F11%20Preview-334155?style=flat-square" /></a>
+  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 版" src="https://img.shields.io/badge/Windows-10%2F11%20v0.4.0-334155?style=flat-square" /></a>
   <a href="LICENSE"><img alt="开源协议" src="https://img.shields.io/badge/License-BSD--3--Clause-475569?style=flat-square" /></a>
 </p>
 
@@ -52,14 +52,14 @@
 
 | 模块 | 你能直接得到什么 |
 | :--- | :--- |
-| **全场景截图** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素（按钮/卡片）、自动去重吸顶栏的滚动长截图 |
-| **结构化 OCR / 取色 / 抠图 / 标尺** | 框选表格直接还原行列粘进飞书/Excel/Markdown；框选代码自动去行号保缩进；实时取色、主体抠图、像素级屏幕标尺 |
-| **剪贴板与截图融合面板** | 文本/链接/代码/颜色/图片/音视频/文件自动分类；斜杠令牌秒筛（`/shot` `/code` `app:微信` `>1000`）；连续粘贴栈与收集篮 |
-| **标注美化与隐私打码** | 25 款丝绸流体渐变与自动取色平衡、macOS/Arc 窗口顶栏外框、一键聊天头像昵称打码（磨砂骨架块）、原位擦字重写、焦点放大卡 |
+| **全场景截图与一键钉图** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素（按钮/卡片）、自动去重吸顶栏的滚动长截图、`⇧⌘8` 区域截图直钉桌面 |
+| **结构化 OCR / 取色 / 抠图 / 标尺** | 框选表格直接还原行列粘进飞书/Excel/Markdown；框选代码自动去行号保缩进；Snipaste 式实时放大镜取色（`X` 切格式 / `C` 即拷即退）、主体抠图、像素级标尺 |
+| **剪贴板融合面板与防膨胀护栏** | 文本/链接/代码/颜色/图片/音视频/文件自动分类；斜杠秒筛与即敲即算/净链/脱敏灵动动作；连续粘贴栈；全量/轻量/按需三档采集模式、配额与按应用过滤图片 |
+| **标注美化与聊天打码** | 25 款丝绸流体渐变与默认四边等宽自动平衡留白、macOS/Arc 窗口顶栏外框、一键聊天头像昵称打码（磨砂骨架块）、原位擦字重写、焦点放大卡、`100ms` 暗色毛玻璃快捷键提示 |
 | **AI 标注与一键发送 AI** | 编辑器内 `⌘K` 一句话调用本机 Apple Intelligence / OpenAI 兼容接口 / Claude Code / Codex 动手标注；卡片右键一键发给桌面 AI 应用 |
 | **长图语义切片与 Bento 拼图** | 长截图按小红书 `3:4`、`4:5`、`1:1`、`16:9` 多页切片，切线自动避开文字行；内置前后对比与 6 种 Bento 拼图版式 |
-| **防翻车录屏与弹簧运镜剪辑** | 系统声音+麦克风电平监测、静音提醒、摄像头画中画；录后自带弹簧跟随鼠标运镜、动态模糊与本机双语字幕 |
-| **无头 CLI 与 URL Scheme** | 默认就绪 `~/.local/bin/rockshot`，支持无遮挡截窗口、丝绸美化、OCR/坐标步骤标注、像素测量与录屏，屏幕录制权限留在主程序 |
+| **防翻车录屏与弹簧运镜剪辑** | 录前实时摄像头画中画预览与磁吸摆放、麦克风电平监测、静音提醒；录后自带弹簧跟随鼠标运镜、动态模糊与本机双语字幕 |
+| **无头 CLI 与极致内存表现** | 默认就绪 `~/.local/bin/rockshot`，支持无遮挡截窗口、丝绸美化与 OCR 步骤标注；Vision OCR 子进程隔离闲置 10s 自动归还约 `135MB` 权重内存 |
 
 ---
 
@@ -74,7 +74,7 @@
    - **逐项开启权限**：点击按钮自动跳转到对应系统设置页，并浮出可直接拖入列表的 Rockshot 图标；
    - **默认即用**：开机自启、`~/.local/bin/rockshot` 命令行符号链接与 Sparkle 后台增量自动更新开箱即配好。
 
-> **Windows 10/11（64 位）预览版**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已支持区域/全屏/窗口截图、快速访问卡片、标注、贴图、OCR/二维码识别、取色与剪贴板历史。
+> **Windows 10/11（64 位）同步版本（v0.4.0）**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已支持区域/全屏/窗口/滚动长截图、防翻车录屏（MP4/GIF）、快速访问卡片、标注与 3D 样机、长图切片与 Bento 拼图工作室、超级钉图、结构化表格/代码 OCR、截图翻译、连续粘贴栈与剪贴板防膨胀护栏，且与 Mac 版共享同一套 `config.toml` 配置契约。
 
 <details>
 <summary><strong>从源码构建 / 卸载与权限重置命令</strong></summary>
@@ -123,7 +123,7 @@ curl -fsSL https://raw.githubusercontent.com/joeseesun/rockshot/master/reset-per
 
 - **离线与自定义 OCR（`⇧⌘2`）**：默认调用本机 Apple Vision 离线高速识字，也可在设置中切换至任意 OpenAI 兼容视觉接口。
 - **结构化表格与代码还原**：框选表格自动还原行列结构，浮出卡片一键复制为 **Excel / 飞书多维表格 TSV**、**Markdown 表格**或 **CSV**；框选代码自动剥离行号并保留缩进层级；普通段落照常复制纯文本。
-- **实时放大镜取色**：像素级取色镜，支持复制为 `HEX`、`RGB`、`HSL`、`HSB`、`CMYK`、`OKLCH` 或 `SwiftUI Color` 代码。
+- **实时放大镜取色**：选框阶段默认浮现像素级放大镜（含非冻结实时模式），鼠标悬停按 `X` 实时切换 `#HEX` / `rgb(r, g, b)`，按 `C` 直接复制色值并即刻退出；独立取色窗额外支持复制为 `HSL`、`HSB`、`CMYK`、`OKLCH` 或 `SwiftUI Color` 代码。
 - **主体一键抠图（`⇧⌘1`）**：将人物或物体从背景中分离，支持安全自动裁除四周空白透明边。
 - **屏幕标尺（`⌥⇧M`）**：悬停自动测量元素边缘间距，拖框自动贴合内容边界，测量标注可钉在屏幕上、复制数值或连同截图导出。
 
@@ -134,7 +134,7 @@ curl -fsSL https://raw.githubusercontent.com/joeseesun/rockshot/master/reset-per
 - **无感唤出与极速回贴**：`⌘⇧V` 唤出面板但**不抢当前应用焦点**，回车或双击直接粘回原处；按住快捷键连按可循环切条，松开即复制；`⌘1`–`⌘9` 直选前九条，空格大屏预览。
 - **斜杠令牌与图片内文字检索**：输入 `/shot` `/img` `/code` `/link` `/color` `/fav` `/today` 秒筛，支持 `#标签`、`app:微信`、`from:`、`>1000` 像素尺寸过滤；所有截图与图片均由本机 Vision 建立离线文字索引，搜图内词句即刻命中。
 - **连续粘贴栈与收集篮**：一次勾选多条按正序（FIFO）或倒序（LIFO）连按 `⌘V` 逐条吐出；或开启「收集篮」边逛边复制，最后一次性粘贴。
-- **12 种文本变换与 AI 压缩**：内置大小写转换、蛇形/驼峰命名、JSON 格式化、Base64 与 URL 编解码；「复制给 AI」自动将大图等比缩至长边 `≤1568px`，省 Token 且字迹清晰。
+- **12 种文本变换、灵动意图与防膨胀护栏**：内置即敲即算结果条、追踪参数净链、API Key 一键脱敏、Unix 时间戳/JWT 离线解析与全色域工作台；提供**全量 / 轻量 / 仅收集**三档采集模式、单条与总磁盘配额上限、自动剥离微信/Office 伴随冗余位图、按应用过滤图片及 30 分钟定时暂停；「复制给 AI」自动将大图等比缩至长边 `≤1568px`。
 
 ### 4. 标注、丝绸背景美化与聊天隐私打码
 <img src="docs/assets/annotate-redact.webp" width="760" alt="一键聊天打码与磨砂骨架块" />
@@ -159,7 +159,7 @@ curl -fsSL https://raw.githubusercontent.com/joeseesun/rockshot/master/reset-per
 - **Bento 与前后对比拼图**：支持左右/上下「修改前 vs 修改后」对比图，以及多图 Bento 网格与步骤流共 6 种版式，可通过菜单栏、卡片右键或 `rockshot://open/slicer`、`rockshot://open/bento` 直达。
 
 ### 7. 录屏与 GIF（防翻车设计）
-- **`⇧⌘5` 区域/单应用/全屏录制**：同时采集系统内录音频与麦克风人声，支持叠加摄像头画中画（兼容 iPhone 连续互通相机）、鼠标点击波纹、按键字幕提示与屏幕实时涂鸦。
+- **`⇧⌘5` 区域/单应用/全屏录制**：选区阶段开启摄像头即可**实时预览构图**并磁吸摆放画中画位置（支持圆形/方形/16:9 画幅与 iPhone 连续互通相机，开录无缝衔接不重连）；同时采集系统内录音频与麦克风人声，支持鼠标点击波纹、按键字幕提示与屏幕实时涂鸦。
 - **防翻车细节**：录前实时显示麦克风电平条，开录 5 秒未检测到声音主动温和提醒；`3·2·1` 倒计时可随时跳过，`⌘⇧R` 一键丢弃当前废片立即重录；支持录制时用壁纸遮盖桌面杂乱图标，内置高画质轻量 GIF 导出预设。
 
 ### 8. 视频编辑器（弹簧运镜与双语字幕）
@@ -172,7 +172,7 @@ curl -fsSL https://raw.githubusercontent.com/joeseesun/rockshot/master/reset-per
 
 ### 10. 快速访问悬浮卡与超级钉图
 - **快速访问卡片**：截完在屏幕角落浮出轻量卡片，悬停即按 `⌘C` 复制、`⌘S` 保存、`⌘E` 编辑、`⌘U` 上传、`⌘P` 钉图、`⌘⌫` 删除，或直接拖进微信、飞书、邮件与 Finder。
-- **超级钉图（Super Pins）**：把参考图钉在所有窗口最前方——支持调成半透明并开启**鼠标点击穿透**（边看设计稿边写前端/临摹）；滚轮 `25%–400%` 缩放，超过 `300%` 自动浮现像素网格；拖到屏幕边缘自动折叠收起，钉图上也能直接识字。
+- **超级钉图（Super Pins）**：按 `⇧⌘8` 一键区域截图并钉到桌面（或选区内按 `⌘T`/`T`），亦支持把剪贴板里的图片、色值或代码片段直接贴到桌面；支持半透明与**鼠标点击穿透**、滚轮 `25%–400%` 缩放（≥`300%` 显示像素网格）、贴边磁吸折叠、即时识字与双击快速关闭。
 
 ### 11. 自动化流水线（Automations）
 - 一个快捷键串起完整动作链：内置**快速复制、云端分享、文档截图、发送到 AI、GIF 分享、截图翻译**预设；也可自由拼装「套用样式预设 → 缩放尺寸 → 转换格式 → 剥离 EXIF 元数据 → OCR / 翻译 → 上传云端 → 按 Markdown/HTML 模板复制链接 → 存盘通知」，上传偶发失败时图片照常进剪贴板并在通知里提供一键重试。
@@ -250,9 +250,9 @@ rockshot record window --app "Cursor" --duration 8 --gif -o demo.gif
 | `⇧⌘3` | 全屏截图 | `⇧⌘2` | 识别文字 / 结构化表格代码 OCR |
 | `⇧⌘9` | 截取当前活动窗口 | `⌥⇧2` | 框选截图翻译（悬浮卡片） |
 | `⇧⌘6` | 滚动长截图（吸顶栏自动去重） | `⇧⌘1` | 提取图像主体（一键抠图） |
-| `⇧⌘7` | 区域截图并直接进入标注编辑器 | `⌥⇧M` | 像素级屏幕标尺 |
-| `⇧⌘5` | 开始 / 停止录屏或 GIF | `⌘K` | 编辑器内唤起 AI 自然语言标注/剪辑 |
-| `⌃⌘⇧4` | 重复上一次区域截图 | `⇧⌘K` | 显示全部快捷键速查面板 |
+| `⇧⌘7` | 区域截图并直接进入标注编辑器 | `⇧⌘8` | 区域截图并直接钉到桌面（Super Pin） |
+| `⇧⌘5` | 开始 / 停止录屏或 GIF | `⌥⇧M` | 像素级屏幕标尺 |
+| `⌃⌘⇧4` | 重复上一次区域截图 | `⌘K` / `⇧⌘K` | 编辑器内 AI 标注剪辑 / 全局快捷键速查面板 |
 
 ---
 
@@ -326,7 +326,7 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 ### 2. Text (Structured OCR), Color Picker, Subject Cutout & Screen Ruler
 - **On-device & custom OCR (`⇧⌘2`)**: Runs offline via Apple Vision by default, or connects to any user-configured OpenAI-compatible vision endpoint.
 - **Structured Table & Code OCR**: Capturing a table reconstructs rows and columns ready to paste into **Excel, Feishu/Lark, Markdown, or CSV**; capturing code strips line numbers while preserving indentation.
-- **Magnifier Color Picker**: Pick any pixel and copy as `HEX`, `RGB`, `HSL`, `HSB`, `CMYK`, `OKLCH`, or `SwiftUI` code.
+- **Magnifier Color Picker**: Active by default in area selection (including live non-frozen mode)—press `X` to toggle `#HEX` / `rgb(r, g, b)` live and `C` to copy & exit immediately, or open the full result card for `HSL`, `HSB`, `CMYK`, `OKLCH`, and `SwiftUI` code.
 - **Subject Cutout (`⇧⌘1`) & Screen Ruler (`⌥⇧M`)**: Lift subjects from backgrounds with safe transparent-edge auto-crop; measure pixel/point gaps between UI edges with content snapping and exportable guides.
 
 ### 3. Unified Clipboard & Capture History (`⌘⇧V`)
@@ -334,7 +334,7 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 - **Zero focus theft**: `⌘⇧V` opens the panel without stealing focus from your active app—press `Return` to paste right back, `⌘1`–`⌘9` for quick slots, or `Space` to preview.
 - **Slash filters & on-device image text index**: Filter instantly with `/shot`, `/img`, `/code`, `/link`, `/color`, `/fav`, `/today`, `#tag`, `app:Safari`, or `>1000` dimension queries; text inside images and screenshots is indexed locally with Vision.
 - **Paste Stack & Collection Basket**: Queue multiple items and paste them sequentially (FIFO or LIFO) with `⌘V`, or open a collection basket as you copy across apps.
-- **12 Text Transforms & Copy for AI**: Case conversions, `snake_case` / `camelCase`, JSON pretty-print, Base64, URL encode/decode, Markdown export, and automatic `≤1568px` image downscaling for AI token efficiency.
+- **Smart Intents, Capture Guardrails & Copy for AI**: Inline math evaluation, tracking-URL cleaner, API-key redaction, Unix timestamp/JWT decoder, and multi-space color workbench; **All / Light / Collect-only** capture modes, item & total storage MB quotas, automatic WeChat/Office companion-bitmap stripping, per-app image rules, and `≤1568px` AI downscaling.
 
 ### 4. Annotate, Silk Beautify & Chat Privacy Redaction
 - **Rich tools & open-source CJK/code typography**: Arrows, shapes, counters, highlighter, pixelate, spotlight, watermarks, review stickers (`Approved`, `LGTM`, `Bug`), and 6 bundled open-source fonts (**LXGW WenKai, Noto Serif SC, Noto Sans SC, Smiley Sans, Caveat, JetBrains Mono**) rendered identically on canvas and export.
@@ -352,7 +352,7 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 - **Before/After & Bento Collages**: 6 multi-image layouts accessible from the menu bar, card context menu, or `rockshot://open/slicer` and `rockshot://open/bento`.
 
 ### 7. Foolproof Recording & GIF (`⇧⌘5`)
-- Record full screens or individual apps with system audio + microphone, Continuity Camera overlay, click ripples, keystroke HUD, and live screen drawing.
+- **Live pre-record camera preview**: Frame, resize, mirror, and magnetically snap your Continuity/webcam overlay inside the selected region *before* pressing Record, with zero-restart handoff into recording; record system audio + microphone, click ripples, keystroke HUD, and live screen drawing.
 - **No ruined takes**: Live pre-roll mic level meter, 5-second silence warning, skippable `3-2-1` countdown, `⌘⇧R` instant discard-and-retake, wallpaper desktop hider, and chat-friendly GIF presets.
 
 ### 8. Video Editor (Spring Camera & Bilingual Captions)
@@ -363,7 +363,7 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 
 ### 10. Quick Access Cards & Super Pins
 - Act immediately after capture (`⌘C` copy, `⌘S` save, `⌘E` edit, `⌘U` upload, `⌘P` pin, or drag-and-drop).
-- **Super Pins**: Float reference images above all windows with adjustable translucency and **click-through mode**, `25%–400%` zoom (with a pixel grid past `300%`), screen-edge tucking, and instant OCR.
+- **Super Pins (`⇧⌘8`)**: Capture & Pin straight to the desktop (`⇧⌘8` globally or `⌘T` / `T` in selection), or pin clipboard images, color swatches, and text/code reference cards; float with translucency and **click-through mode**, `25%–400%` zoom (`≥300%` pixel grid), screen-edge tucking, instant OCR, and double-click to close.
 
 ### 11. Automations & 12. Bring-Your-Own-Cloud Uploads
 - Chain capture, style preset, resize, format conversion, metadata stripping, OCR/translation, cloud upload, and templated link copying behind a single shortcut.

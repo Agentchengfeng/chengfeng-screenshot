@@ -7,7 +7,7 @@
 
 import CoreGraphics
 
-enum RecordingCameraOverlaySnapPoint: CaseIterable, Equatable {
+enum RecordingCameraOverlaySnapPoint: String, CaseIterable, Equatable, Codable, Sendable {
   case topLeft
   case topCenter
   case topRight
@@ -16,6 +16,67 @@ enum RecordingCameraOverlaySnapPoint: CaseIterable, Equatable {
   case bottomCenter
   case bottomLeft
   case leftCenter
+}
+
+/// Persisted or transient camera placement inside a recording rect, expressed either as one
+/// of the 8 magnetic anchors or as a normalized (0...1) coordinate inside `originBounds`.
+enum RecordingCameraOverlayPosition: Equatable, Codable, Sendable {
+  case snap(RecordingCameraOverlaySnapPoint)
+  case relative(x: CGFloat, y: CGFloat)
+
+  static func capture(
+    origin: CGPoint,
+    recordingRect: CGRect,
+    overlaySize: CGSize,
+    edgeInset: CGFloat = RecordingCameraOverlayPlacement.defaultEdgeInset
+  ) -> Self {
+    if let snapped = RecordingCameraOverlayPlacement.snapPoint(
+      for: origin,
+      recordingRect: recordingRect,
+      overlaySize: overlaySize,
+      edgeInset: edgeInset,
+      threshold: 2
+    ) {
+      return .snap(snapped)
+    }
+
+    let bounds = RecordingCameraOverlayPlacement.originBounds(
+      in: recordingRect,
+      overlaySize: overlaySize,
+      edgeInset: edgeInset
+    )
+    let rx = bounds.width > 0 ? min(max((origin.x - bounds.minX) / bounds.width, 0), 1) : 1
+    let ry = bounds.height > 0 ? min(max((origin.y - bounds.minY) / bounds.height, 0), 1) : 0
+    return .relative(x: rx, y: ry)
+  }
+
+  func resolveOrigin(
+    in recordingRect: CGRect,
+    overlaySize: CGSize,
+    edgeInset: CGFloat = RecordingCameraOverlayPlacement.defaultEdgeInset
+  ) -> CGPoint {
+    switch self {
+    case .snap(let snapPoint):
+      return RecordingCameraOverlayPlacement.targetOrigin(
+        for: snapPoint,
+        recordingRect: recordingRect,
+        overlaySize: overlaySize,
+        edgeInset: edgeInset
+      )
+    case .relative(let x, let y):
+      let bounds = RecordingCameraOverlayPlacement.originBounds(
+        in: recordingRect,
+        overlaySize: overlaySize,
+        edgeInset: edgeInset
+      )
+      let clampedX = min(max(x, 0), 1)
+      let clampedY = min(max(y, 0), 1)
+      return CGPoint(
+        x: bounds.minX + bounds.width * clampedX,
+        y: bounds.minY + bounds.height * clampedY
+      )
+    }
+  }
 }
 
 enum RecordingCameraOverlayPlacement {
@@ -179,6 +240,33 @@ enum RecordingCameraOverlayPlacement {
       overlaySize: newSize,
       edgeInset: edgeInset
     )
+  }
+
+  static func repositionedFrame(
+    currentFrame: CGRect,
+    from oldRecordingRect: CGRect,
+    to newRecordingRect: CGRect,
+    shape: RecordingCameraShape,
+    sizePreset: RecordingCameraSize,
+    edgeInset: CGFloat = defaultEdgeInset
+  ) -> CGRect {
+    let position = RecordingCameraOverlayPosition.capture(
+      origin: currentFrame.origin,
+      recordingRect: oldRecordingRect,
+      overlaySize: currentFrame.size,
+      edgeInset: edgeInset
+    )
+    let newSize = sizePreset.clampedSize(
+      for: shape,
+      in: newRecordingRect,
+      edgeInset: edgeInset
+    )
+    let newOrigin = position.resolveOrigin(
+      in: newRecordingRect,
+      overlaySize: newSize,
+      edgeInset: edgeInset
+    )
+    return CGRect(origin: newOrigin, size: newSize)
   }
 
   private static func clampedOrigin(_ origin: CGPoint, within bounds: CGRect) -> CGPoint {

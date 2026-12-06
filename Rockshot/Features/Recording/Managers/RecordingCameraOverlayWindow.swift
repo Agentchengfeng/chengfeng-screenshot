@@ -143,7 +143,7 @@ private enum RecordingCameraOverlayError: Error {
 private final nonisolated class RecordingCameraCaptureSession: @unchecked Sendable {
   let session = AVCaptureSession()
 
-  private let deviceID: String
+  private var deviceID: String
   private let availabilityHandler: @MainActor @Sendable (Bool) -> Void
   private let sessionQueue = DispatchQueue(
     label: "ai.qiaomu.rockshot.camera.session",
@@ -217,6 +217,13 @@ private final nonisolated class RecordingCameraCaptureSession: @unchecked Sendab
     }
   }
 
+  func switchDevice(to device: AVCaptureDevice) {
+    sessionQueue.async { [self] in
+      deviceID = device.uniqueID
+      reconnectOnSessionQueue(to: device)
+    }
+  }
+
   private func observeCameraState() {
     let center = NotificationCenter.default
     notificationTokens = [
@@ -226,9 +233,11 @@ private final nonisolated class RecordingCameraCaptureSession: @unchecked Sendab
         queue: nil
       ) { [weak self] notification in
         guard let self,
-              let device = notification.object as? AVCaptureDevice,
-              device.uniqueID == deviceID else { return }
-        publishAvailability(false)
+              let device = notification.object as? AVCaptureDevice else { return }
+        self.sessionQueue.async {
+          guard device.uniqueID == self.deviceID else { return }
+          self.publishAvailability(false)
+        }
       },
       center.addObserver(
         forName: AVCaptureDevice.wasConnectedNotification,
@@ -236,9 +245,11 @@ private final nonisolated class RecordingCameraCaptureSession: @unchecked Sendab
         queue: nil
       ) { [weak self] notification in
         guard let self,
-              let device = notification.object as? AVCaptureDevice,
-              device.uniqueID == deviceID else { return }
-        reconnect(to: device)
+              let device = notification.object as? AVCaptureDevice else { return }
+        self.sessionQueue.async {
+          guard device.uniqueID == self.deviceID else { return }
+          self.reconnectOnSessionQueue(to: device)
+        }
       },
       center.addObserver(
         forName: AVCaptureSession.wasInterruptedNotification,
@@ -269,29 +280,27 @@ private final nonisolated class RecordingCameraCaptureSession: @unchecked Sendab
     ]
   }
 
-  private func reconnect(to device: AVCaptureDevice) {
-    sessionQueue.async { [self] in
-      guard !isStopped else { return }
+  private func reconnectOnSessionQueue(to device: AVCaptureDevice) {
+    guard !isStopped else { return }
 
-      session.beginConfiguration()
-      for input in session.inputs {
-        session.removeInput(input)
-      }
+    session.beginConfiguration()
+    for input in session.inputs {
+      session.removeInput(input)
+    }
 
-      do {
-        let input = try AVCaptureDeviceInput(device: device)
-        guard session.canAddInput(input) else {
-          session.commitConfiguration()
-          publishAvailability(false)
-          return
-        }
-        session.addInput(input)
-        session.commitConfiguration()
-        restartIfNeededOnSessionQueue()
-      } catch {
+    do {
+      let input = try AVCaptureDeviceInput(device: device)
+      guard session.canAddInput(input) else {
         session.commitConfiguration()
         publishAvailability(false)
+        return
       }
+      session.addInput(input)
+      session.commitConfiguration()
+      restartIfNeededOnSessionQueue()
+    } catch {
+      session.commitConfiguration()
+      publishAvailability(false)
     }
   }
 
@@ -325,7 +334,8 @@ final class RecordingCameraOverlayWindow: NSPanel {
   nonisolated static let edgeInset: CGFloat = RecordingCameraOverlayPlacement.defaultEdgeInset
 
   private let cameraSession: RecordingCameraCaptureSession
-  private let recordingRect: CGRect
+  private(set) var recordingRect: CGRect
+  private(set) var deviceID: String
   private let previewView: RecordingCameraPreviewView
   private var isDragging = false
   private var dragOffset = CGPoint.zero
@@ -335,6 +345,7 @@ final class RecordingCameraOverlayWindow: NSPanel {
   private(set) var isMirrored: Bool
 
   var onConfigurationChanged: (@MainActor (RecordingCameraShape, RecordingCameraSize, Bool) -> Void)?
+  var onLayoutChanged: (@MainActor () -> Void)?
   var onCloseRequested: (@MainActor () -> Void)?
 
   init(
@@ -342,7 +353,8 @@ final class RecordingCameraOverlayWindow: NSPanel {
     deviceID: String?,
     shape: RecordingCameraShape? = nil,
     sizePreset: RecordingCameraSize? = nil,
-    isMirrored: Bool? = nil
+    isMirrored: Bool? = nil,
+    savedPosition: RecordingCameraOverlayPosition? = RecordingCameraSettingsProvider.storedPosition()
   ) throws {
     guard let device = RecordingCameraDeviceProvider.captureDevice(matching: deviceID) else {
       throw RecordingCameraOverlayError.noDevice
@@ -356,6 +368,7 @@ final class RecordingCameraOverlayWindow: NSPanel {
     self.sizePreset = resolvedSize
     self.isMirrored = resolvedMirrored
     self.recordingRect = recordingRect
+    self.deviceID = deviceID ?? RecordingCameraDevice.systemDefaultID
 
     let previewView = RecordingCameraPreviewView(shape: resolvedShape, isMirrored: resolvedMirrored)
     let cameraSession = try RecordingCameraCaptureSession(device: device) { [weak previewView] isAvailable in
@@ -368,7 +381,8 @@ final class RecordingCameraOverlayWindow: NSPanel {
       in: recordingRect,
       shape: resolvedShape,
       size: resolvedSize,
-      edgeInset: Self.edgeInset
+      edgeInset: Self.edgeInset,
+      savedPosition: savedPosition
     )
 
     super.init(
@@ -418,29 +432,60 @@ final class RecordingCameraOverlayWindow: NSPanel {
     )
   }
 
-  func updateShape(_ newShape: RecordingCameraShape, animate: Bool = true) {
+  func updateRecordingRect(_ newRect: CGRect) {
+    guard newRect != recordingRect, newRect.width > 0, newRect.height > 0 else { return }
+    let oldRect = recordingRect
+    recordingRect = newRect
+    let newFrame = RecordingCameraOverlayPlacement.repositionedFrame(
+      currentFrame: frame,
+      from: oldRect,
+      to: newRect,
+      shape: shape,
+      sizePreset: sizePreset,
+      edgeInset: Self.edgeInset
+    )
+    previewView.updateAppearance(shape: shape, size: newFrame.size)
+    setFrame(newFrame, display: true)
+    invalidateShadow()
+    onLayoutChanged?()
+  }
+
+  @discardableResult
+  func updateDevice(deviceID newDeviceID: String) -> Bool {
+    guard newDeviceID != deviceID else { return true }
+    guard let device = RecordingCameraDeviceProvider.captureDevice(matching: newDeviceID) else {
+      return false
+    }
+    deviceID = newDeviceID
+    cameraSession.switchDevice(to: device)
+    return true
+  }
+
+  func updateShape(_ newShape: RecordingCameraShape, animate: Bool = true, notify: Bool = true) {
     guard newShape != shape else { return }
     shape = newShape
     UserDefaults.standard.set(newShape.rawValue, forKey: PreferencesKeys.recordingCameraShape)
-    applyConfiguration(animate: animate)
+    applyConfiguration(animate: animate, notify: notify)
   }
 
-  func updateSize(_ newSize: RecordingCameraSize, animate: Bool = true) {
+  func updateSize(_ newSize: RecordingCameraSize, animate: Bool = true, notify: Bool = true) {
     guard newSize != sizePreset else { return }
     sizePreset = newSize
     UserDefaults.standard.set(newSize.rawValue, forKey: PreferencesKeys.recordingCameraSize)
-    applyConfiguration(animate: animate)
+    applyConfiguration(animate: animate, notify: notify)
   }
 
-  func setMirrored(_ mirrored: Bool) {
+  func setMirrored(_ mirrored: Bool, notify: Bool = true) {
     guard mirrored != isMirrored else { return }
     isMirrored = mirrored
     UserDefaults.standard.set(mirrored, forKey: PreferencesKeys.recordingCameraMirrored)
     previewView.setMirrored(mirrored)
-    onConfigurationChanged?(shape, sizePreset, isMirrored)
+    if notify {
+      onConfigurationChanged?(shape, sizePreset, isMirrored)
+    }
   }
 
-  private func applyConfiguration(animate: Bool) {
+  private func applyConfiguration(animate: Bool, notify: Bool) {
     let newSize = sizePreset.clampedSize(for: shape, in: recordingRect, edgeInset: Self.edgeInset)
     let newOrigin = RecordingCameraOverlayPlacement.resizedOrigin(
       currentFrame: frame,
@@ -465,7 +510,11 @@ final class RecordingCameraOverlayWindow: NSPanel {
       invalidateShadow()
     }
 
-    onConfigurationChanged?(shape, sizePreset, isMirrored)
+    if notify {
+      onConfigurationChanged?(shape, sizePreset, isMirrored)
+    } else {
+      onLayoutChanged?()
+    }
   }
 
   /// The overlay owns the entire left-button gesture. Routing it here instead
@@ -516,6 +565,14 @@ final class RecordingCameraOverlayWindow: NSPanel {
     guard isDragging else { return }
     isDragging = false
     NSCursor.openHand.set()
+    let position = RecordingCameraOverlayPosition.capture(
+      origin: frame.origin,
+      recordingRect: recordingRect,
+      overlaySize: frame.size,
+      edgeInset: Self.edgeInset
+    )
+    RecordingCameraSettingsProvider.savePosition(position)
+    onLayoutChanged?()
   }
 
   func updateDragOrigin(_ proposedOrigin: CGPoint) {
@@ -552,9 +609,18 @@ final class RecordingCameraOverlayWindow: NSPanel {
     in recordingRect: CGRect,
     shape: RecordingCameraShape,
     size: RecordingCameraSize,
-    edgeInset: CGFloat = edgeInset
+    edgeInset: CGFloat = edgeInset,
+    savedPosition: RecordingCameraOverlayPosition? = nil
   ) -> CGRect {
     let clampedSize = size.clampedSize(for: shape, in: recordingRect, edgeInset: edgeInset)
+    if let savedPosition {
+      let origin = savedPosition.resolveOrigin(
+        in: recordingRect,
+        overlaySize: clampedSize,
+        edgeInset: edgeInset
+      )
+      return CGRect(origin: origin, size: clampedSize)
+    }
     let horizontalInset = min(edgeInset, max(0, (recordingRect.width - clampedSize.width) / 2))
     let verticalInset = min(edgeInset, max(0, (recordingRect.height - clampedSize.height) / 2))
     return CGRect(

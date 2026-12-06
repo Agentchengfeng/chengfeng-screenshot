@@ -202,6 +202,7 @@ final class AppToastManager {
   private var panel: NSPanel?
   private var viewModel: AppToastViewModel?
   private var dismissTask: Task<Void, Never>?
+  private var idleReclaimTask: Task<Void, Never>?
   private var activePresentationID = UUID()
   private var activePosition: AppToastPosition = .bottomCenter
 
@@ -312,6 +313,8 @@ final class AppToastManager {
 
     dismissTask?.cancel()
     dismissTask = nil
+    idleReclaimTask?.cancel()
+    idleReclaimTask = nil
     activePresentationID = presentationID
     activePosition = position
 
@@ -396,8 +399,28 @@ final class AppToastManager {
       MainActor.assumeIsolated {
         guard presentationID == self?.activePresentationID else { return }
         panel.orderOut(nil)
+        self?.scheduleIdlePanelReclaim()
       }
     })
+  }
+
+  func reclaimIdlePanelIfNeeded() {
+    guard panel?.isVisible != true else { return }
+    idleReclaimTask?.cancel()
+    idleReclaimTask = nil
+    panel?.contentView = nil
+    panel?.close()
+    panel = nil
+    viewModel = nil
+  }
+
+  private func scheduleIdlePanelReclaim() {
+    idleReclaimTask?.cancel()
+    idleReclaimTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 8_000_000_000)
+      guard let self, !Task.isCancelled else { return }
+      self.reclaimIdlePanelIfNeeded()
+    }
   }
 
   private func frameForToast(

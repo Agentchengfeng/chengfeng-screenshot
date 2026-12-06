@@ -166,7 +166,7 @@ enum LiquidGlassTokens {
   /// along a toolbar must not make neighbours bounce.
   static let hoverFade: Animation = .easeOut(duration: 0.12)
   /// Flat fill under a hovered, unselected control.
-  static let hoverFillOpacity: Double = 0.08
+  static let hoverFillOpacity: Double = 0.15
   static let pressSpring: Animation = .spring(response: 0.18, dampingFraction: 0.80)
   static let settleSpring: Animation = .spring(response: 0.24, dampingFraction: 0.82)
 

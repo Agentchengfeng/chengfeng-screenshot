@@ -139,7 +139,7 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     let captureOrder = store.orderedItems(for: .capture)
     XCTAssertEqual(
       captureOrder,
-      [.captureAreaAnnotate, .captureApplication, .captureArea, .captureFullscreen,
+      [.captureAreaAnnotate, .capturePin, .captureArea, .captureApplication, .captureFullscreen,
        .captureActiveWindow, .scrollingCapture, .captureOCR, .captureTranslate, .captureSmartElement,
        .captureObjectCutout, .captureDelayed, .captureDelayedFullscreen, .automations]
     )

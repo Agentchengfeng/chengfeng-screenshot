@@ -260,4 +260,56 @@ final class AreaSelectionOverlayMagnifierTests: AreaSelectionOverlayTestCase {
     ))
     XCTAssertFalse(overlayView.copyMagnifierColorIfActive(for: commandCEvent))
   }
+
+  func testToggleMagnifierColorFormatWithX_switchesBetweenHexAndRGB() throws {
+    let originalFormat = UserDefaults.standard.string(forKey: PreferencesKeys.colorPickerCopyFormat)
+    defer {
+      if let originalFormat {
+        UserDefaults.standard.set(originalFormat, forKey: PreferencesKeys.colorPickerCopyFormat)
+      } else {
+        UserDefaults.standard.removeObject(forKey: PreferencesKeys.colorPickerCopyFormat)
+      }
+    }
+
+    let color = NSColor(srgbRed: 18.0 / 255.0, green: 171.0 / 255.0, blue: 52.0 / 255.0, alpha: 1.0)
+    let image = createSolidColorImage(color: color, size: CGSize(width: 800, height: 600))
+    let backdrop = AreaSelectionBackdrop(displayID: 0, image: image, scaleFactor: 1.0)
+    overlayView.applyBackdrop(backdrop)
+    overlayView.testMagnifierZoom = 6.0
+    overlayView.testMagnifierColorFormat = .hex
+    overlayView.testUpdateMagnifier(at: CGPoint(x: 200, y: 150))
+
+    XCTAssertEqual(overlayView.testMagnifierColorTextLayer?.string as? String, "#12AB34")
+
+    let xKeyEvent = try XCTUnwrap(NSEvent.keyEvent(
+      with: .keyDown,
+      location: .zero,
+      modifierFlags: [],
+      timestamp: 0,
+      windowNumber: 0,
+      context: nil,
+      characters: "x",
+      charactersIgnoringModifiers: "x",
+      isARepeat: false,
+      keyCode: 7 // kVK_ANSI_X
+    ))
+    XCTAssertTrue(overlayView.toggleMagnifierColorFormatIfActive(for: xKeyEvent))
+    XCTAssertEqual(overlayView.testMagnifierColorFormat, .rgb)
+    XCTAssertEqual(overlayView.testMagnifierColorTextLayer?.string as? String, "rgb(18, 171, 52)")
+
+    let cKeyEvent = try XCTUnwrap(NSEvent.keyEvent(
+      with: .keyDown,
+      location: .zero,
+      modifierFlags: [],
+      timestamp: 0,
+      windowNumber: 0,
+      context: nil,
+      characters: "c",
+      charactersIgnoringModifiers: "c",
+      isARepeat: false,
+      keyCode: 8 // kVK_ANSI_C
+    ))
+    XCTAssertTrue(overlayView.copyMagnifierColorIfActive(for: cKeyEvent))
+    XCTAssertEqual(NSPasteboard.general.string(forType: .string), "rgb(18, 171, 52)")
+  }
 }

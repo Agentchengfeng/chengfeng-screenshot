@@ -15,11 +15,11 @@ Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公
 <directory>
 Rockshot/App/ - 启动、AppCoordinator、菜单栏（含切片与拼图直达入口）、deep link 路由（含 rockshot://open/slicer 与 open/bento）
 Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, Composer, History, Onboarding, Preferences, QuickAccess, Recording, Updates, VideoEditor 等）
-Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, CommandLine, History, Shortcuts, Configuration, Migration, Updates 等）；截图像素来源与光标排除见 Services/Capture/CLAUDE.md，CLI 与默认开启项见 Services/CommandLine/CLAUDE.md 与 Services/Configuration/CLAUDE.md
+Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, CommandLine, Diagnostics/MemoryPressureCoordinator, History, Shortcuts, Configuration, Migration, Updates 等）；截图像素来源与光标排除见 Services/Capture/CLAUDE.md，CLI 与默认开启项见 Services/CommandLine/CLAUDE.md 与 Services/Configuration/CLAUDE.md
 Rockshot/Shared/ - 共享组件与 L10n 字符串入口
 Rockshot/Resources/ - Info.plist、Localization/*.xcstrings 与 manifest.json
 RockshotTests/ - XCTest，目录镜像 Rockshot/
-RockshotCLI/ + Packages/RockshotCLIKit/ - 命令行工具 rockshot（内嵌于 Contents/Helpers/rockshot，首次启动免密软链至 ~/.local/bin/rockshot）
+RockshotCLI/ + Packages/RockshotCLIKit/ - 命令行工具 rockshot（内嵌于 Contents/Helpers/rockshot，首次启动免密软链至 ~/.local/bin/rockshot；同时承载 --internal-vision-ocr-daemon 短生命周期 Vision OCR 隔离工作进程，带 15s IPC 超时兜底与 25s 空闲自动退出归还约 135MB Espresso 权重内存）
 scripts/ - 构建、运行、发布脚本
 docs/ - 设计与研究文档；docs/spec/ 是与 Windows 版（joeseesun/rockshot-windows）共用的跨平台约定与功能对照表
 </directory>
@@ -48,6 +48,7 @@ Rockshot/Resources/Assets.xcassets/MenubarIcon - 6×7 像素 R 模板图，字�
 
 <fusion>
 剪贴板历史与截图历史融合为同一个 feed：截图是一种 Clip。
+支持全量/轻量（仅文本与本机截图）/按需收集三档收录模式、内容类型与体积/像素门槛、总磁盘配额自动淘汰、富文本伴生位图剥离、应用级仅屏蔽图片与就地右键规则（ClipboardCapturePolicy）。
 支持连续粘贴栈 / 实时收集篮（PasteQueueManager + 浮动 Liquid Glass 胶囊，FIFO/LIFO）、斜杠智能令牌搜索（/shot /img /code /link /color /fav /today app: >1000 wide tall）与 AI 优化图（≤1568px）/ Markdown 复制。
 macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终允许时读内容，否则只轮询 changeCount，不弹询问。
 授权入口：引导第 4 步、剪贴板面板横幅、偏好设置 ▸ 剪贴板，均走 ClipboardAccess。

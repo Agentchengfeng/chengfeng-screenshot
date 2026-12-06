@@ -77,8 +77,8 @@ final class AppStatusBarController: ObservableObject {
     buildMenu()
     observeRecordingState()
 
-    // Pre-allocate area selection windows for instant activation (<150ms)
-    AreaSelectionController.shared.prepareWindowPool()
+    // AreaSelectionController lazily prepares deferred windows on first session (<0.5ms),
+    // avoiding 50+ MB of idle full-screen Retina WindowServer backing stores at cold launch.
     DiagnosticLogger.shared.log(
       .info,
       .ui,
@@ -370,6 +370,14 @@ final class AppStatusBarController: ObservableObject {
         self?.scheduleRenderStatusItem()
       }
       .store(in: &cancellables)
+
+    NotificationCenter.default.publisher(for: .appLanguageDidChange)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.buildMenu()
+        self?.renderStatusItem()
+      }
+      .store(in: &cancellables)
   }
 
   private var isStatusItemRenderScheduled = false
@@ -545,11 +553,15 @@ final class AppStatusBarController: ObservableObject {
     // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
     // items filtered out, separators only between non-empty groups.
     for group in MenuBarItemGroup.allCases {
-      let groupItems = menuBarCustomizationStore.orderedVisibleItems(for: group)
+      let visibleKinds = menuBarCustomizationStore.orderedVisibleItems(for: group)
         .filter { $0 != .automations || !AutomationStore.shared.automations(for: .menuBar).isEmpty }
-        .map { makeMenuItem(for: $0, viewModel: viewModel, shortcutManager: shortcutManager) }
-      guard !groupItems.isEmpty else { continue }
-      groupItems.forEach { menu?.addItem($0) }
+      guard !visibleKinds.isEmpty else { continue }
+      for kind in visibleKinds {
+        menu?.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
+        if kind == .openClipboard, ClipboardLibraryPreferences.isEnabled() {
+          menu?.addItem(makeClipboardGuardMenuItem())
+        }
+      }
       menu?.addItem(NSMenuItem.separator())
     }
 
@@ -657,6 +669,18 @@ final class AppStatusBarController: ObservableObject {
       applyConfiguredShortcut(item, for: .areaAnnotate, using: shortcutManager)
       item.target = self
       item.image = MenuBarItemImage.symbol("pencil.and.scribble")
+      item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .capturePin:
+      let item = NSMenuItem(
+        title: L10n.Actions.capturePin,
+        action: #selector(capturePinAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .capturePin, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin")
       item.isEnabled = viewModel.hasPermission
       return item
 
@@ -887,6 +911,17 @@ final class AppStatusBarController: ObservableObject {
       item.target = self
       item.image = MenuBarItemImage.symbol("ruler")
       item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .pinClipboard:
+      let item = NSMenuItem(
+        title: L10n.Actions.pinClipboard,
+        action: #selector(pinClipboardAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .pinClipboard, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin.square")
       return item
 
     case .editVideo:
@@ -1127,6 +1162,16 @@ final class AppStatusBarController: ObservableObject {
   @objc private func measureScreenAction() {
     logMenuAction("measureScreen")
     viewModel?.measureScreen()
+  }
+
+  @objc private func capturePinAction() {
+    logMenuAction("capturePin")
+    viewModel?.capturePin()
+  }
+
+  @objc private func pinClipboardAction() {
+    logMenuAction("pinClipboard")
+    viewModel?.pinClipboard()
   }
 
   @objc private func editVideoAction() {

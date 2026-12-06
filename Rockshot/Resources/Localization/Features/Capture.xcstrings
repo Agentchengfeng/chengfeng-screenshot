@@ -18076,6 +18076,41 @@
         }
       }
     },
+    "screen-capture.clipboard-pin-empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard has no image, color, or text to pin"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボードにピン留めできる画像・色・テキストがありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립보드에 고정할 이미지, 색상 또는 텍스트가 없습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板中没有可贴图的图片、色值或文字"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪貼簿中沒有可貼圖的圖片、色值或文字"
+          }
+        }
+      }
+    },
     "screen-capture.color-picker-copy-on-pick": {
       "extractionState": "manual",
       "localizations": {
@@ -18159,7 +18194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click to copy · Arrows move 1 px"
+            "value": "C copy · X switch RGB/HEX · Click more"
           }
         },
         "es": {
@@ -18207,13 +18242,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击复制 · 方向键移动 1 像素"
+            "value": "C 复制 · X 切换 RGB/HEX · 点击更多"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點擊拷貝 · 方向鍵移動 1 像素"
+            "value": "C 拷貝 · X 切換 RGB/HEX · 點擊更多"
           }
         }
       }
@@ -19011,7 +19046,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "to Copy"
+            "value": "Copy · X RGB"
           }
         },
         "es": {
@@ -19059,13 +19094,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制色值"
+            "value": "复制 · X 切换"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "複製色值"
+            "value": "複製 · X 切換"
           }
         }
       }

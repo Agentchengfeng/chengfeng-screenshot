@@ -2,9 +2,12 @@
 //  RockshotOnboardingView.swift
 //  Rockshot
 //
-//  Root onboarding view: header with the progress spine, a two-column step layout, the wide
-//  permissions layout, and the completion screen, over a shared footer.
-//
+/**
+ * [INPUT]: 依赖 `RockshotOnboardingState`、`OnboardingLocalizationController`、`KeyboardShortcutManager` 及引导子视图。
+ * [OUTPUT]: 对外提供 `RockshotOnboardingView`，渲染引导顶栏、双栏步骤舞台、权限视图、完成页与本地键盘监听。
+ * [POS]: `Rockshot/Features/Onboarding` 根视图，协调语言即时刷新、步骤过渡与快捷键演练响应。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -15,7 +18,7 @@ struct RockshotOnboardingView: View {
   /// into the live macOS menu bar icon.
   var onDismiss: (_ launchIconWindowFrame: CGRect?) -> Void
 
-  @StateObject private var state = RockshotOnboardingState()
+  @StateObject private var state: RockshotOnboardingState
   @State private var isShowingCompletion = false
   @State private var isLaunchingFinale = false
   @State private var completionLaunchTrigger = 0
@@ -35,11 +38,17 @@ struct RockshotOnboardingView: View {
     height: 26
   )
   @State private var welcomeStartTrigger = 0
+  @State private var keyMonitor: Any?
   @Environment(\.accessibilityReduceMotion) private var envReduceMotion
   @EnvironmentObject private var onboardingLocalization: OnboardingLocalizationController
 
-  init(onDismiss: @escaping (_ launchIconWindowFrame: CGRect?) -> Void) {
+  init(
+    state: RockshotOnboardingState? = nil,
+    onDismiss: @escaping (_ launchIconWindowFrame: CGRect?) -> Void
+  ) {
     self.onDismiss = onDismiss
+    let resolvedState = state ?? RockshotOnboardingState()
+    _state = StateObject(wrappedValue: resolvedState)
     let freshStart = UserDefaults.standard.string(forKey: PreferencesKeys.onboardingActiveStep) == nil
     _isShowingWelcome = State(initialValue: freshStart)
     _isFlowMounted = State(initialValue: !freshStart)
@@ -95,12 +104,17 @@ struct RockshotOnboardingView: View {
       maxHeight: RockshotOnboardingMetrics.maxSize.height
     )
     .environment(\.colorScheme, .dark)
+    .environment(\.locale, Locale(identifier: onboardingLocalization.effectiveLanguageIdentifier))
     .background(keyboardShortcuts)
     .onAppear {
       RockshotOnboardingWelcomeAudio.shared.prewarmInteractionEffects()
+      installKeyMonitorIfNeeded()
       #if DEBUG
       RockshotOnboardingPerfHarness.startIfRequested(state: state)
       #endif
+    }
+    .onDisappear {
+      removeKeyMonitor()
     }
   }
 
@@ -117,6 +131,7 @@ struct RockshotOnboardingView: View {
           },
           onBack: retreat
         )
+        .id(onboardingLocalization.effectiveLanguageIdentifier)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding(.horizontal, RockshotOnboardingMetrics.gutter)
         .padding(.bottom, RockshotOnboardingMetrics.gutter)
@@ -130,6 +145,7 @@ struct RockshotOnboardingView: View {
             // rasterization while the page slides in or out. Must stay free of AppKit-backed
             // views, Liquid Glass and blend modes; the glass footer stays outside.
             .drawingGroup()
+            .id(onboardingLocalization.effectiveLanguageIdentifier)
             .padding(.top, 16)
 
           footer
@@ -177,8 +193,8 @@ struct RockshotOnboardingView: View {
           // block on the CPU per frame. Must stay free of AppKit-backed views and Liquid Glass.
           .drawingGroup()
           .padding(.top, 10)
-          // Re-identified per step so each step's entrance replays cleanly in flow direction.
-          .id(state.currentStep)
+          // Re-identified per step and language so each step's entrance and language change redraw cleanly.
+          .id("\(state.currentStep.rawValue)-\(onboardingLocalization.effectiveLanguageIdentifier)")
           .transition(stepTransition)
 
         Spacer(minLength: 16)
@@ -344,6 +360,31 @@ struct RockshotOnboardingView: View {
     .accessibilityHidden(true)
   }
 
+  private func installKeyMonitorIfNeeded() {
+    guard keyMonitor == nil else { return }
+    keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+      guard !isShowingWelcome,
+            !isShowingCompletion,
+            !KeyboardShortcutManager.shared.isTemporarilySuspended,
+            event.window?.isKeyWindow == true,
+            !(event.window?.firstResponder is NSText) else {
+        return event
+      }
+
+      if state.handleInteractiveKeyCode(event.keyCode, modifiers: event.modifierFlags) {
+        return nil
+      }
+      return event
+    }
+  }
+
+  private func removeKeyMonitor() {
+    if let keyMonitor {
+      NSEvent.removeMonitor(keyMonitor)
+      self.keyMonitor = nil
+    }
+  }
+
   // MARK: - Navigation
 
   /// The welcome sheet owns the first beat: both navigation keys trigger the same liquid aperture
@@ -432,7 +473,7 @@ struct RockshotOnboardingView: View {
     UserDefaults.standard.removeObject(forKey: PreferencesKeys.onboardingActiveStep)
 
     let isUnderXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    let requiresRelaunch = !isUnderXCTest && (ScreenCaptureManager.shared.requiresRelaunchToActivate || onboardingLocalization.requiresRelaunchOnCompletion)
+    let requiresRelaunch = !isUnderXCTest && ScreenCaptureManager.shared.requiresRelaunchToActivate
     onboardingLocalization.commitLanguageSelection()
 
     if requiresRelaunch {

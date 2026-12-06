@@ -48,6 +48,18 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
+  /// Cmd + Shift + 8 (Capture & Pin directly to desktop)
+  static let defaultCapturePin = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_8),
+    modifiers: UInt32(cmdKey | shiftKey)
+  )
+
+  /// Option + Shift + T (Pin image, color, or text from clipboard)
+  static let defaultPinClipboard = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_T),
+    modifiers: UInt32(optionKey | shiftKey)
+  )
+
   /// Cmd + Shift + 5
   static let defaultRecording = ShortcutConfig(
     keyCode: UInt32(kVK_ANSI_5),
@@ -494,6 +506,8 @@ enum GlobalShortcutKind: String, CaseIterable, Codable {
   case area
   case repeatArea
   case areaAnnotate
+  case capturePin
+  case pinClipboard
   case activeWindow
   case scrollingCapture
   case recording
@@ -573,6 +587,10 @@ extension GlobalShortcutKind {
       return L10n.Actions.openHistory
     case .clipboard:
       return L10n.ClipboardLibrary.openAction
+    case .capturePin:
+      return L10n.Actions.capturePin
+    case .pinClipboard:
+      return L10n.Actions.pinClipboard
     case .pickColor:
       return L10n.Actions.pickColor
     case .measureScreen:
@@ -591,6 +609,8 @@ enum ShortcutAction: Equatable {
   case captureDelayed
   case captureDelayedFullscreen
   case captureAreaAnnotate
+  case capturePin
+  case pinClipboard
   case captureApplication
   case captureActiveWindow
   case captureScrolling
@@ -658,6 +678,8 @@ final class KeyboardShortcutManager {
   private(set) var pickColorShortcut: ShortcutConfig
   private(set) var measureScreenShortcut: ShortcutConfig
   private(set) var translateShortcut: ShortcutConfig
+  private(set) var capturePinShortcut: ShortcutConfig
+  private(set) var pinClipboardShortcut: ShortcutConfig
   private(set) var isEnabled: Bool = false
   private var disabledShortcuts: Set<GlobalShortcutKind> = []
   private var clearedShortcuts: Set<GlobalShortcutKind> = []
@@ -724,6 +746,8 @@ final class KeyboardShortcutManager {
   private var pickColorHotkeyRef: EventHotKeyRef?
   private var measureScreenHotkeyRef: EventHotKeyRef?
   private var translateHotkeyRef: EventHotKeyRef?
+  private var capturePinHotkeyRef: EventHotKeyRef?
+  private var pinClipboardHotkeyRef: EventHotKeyRef?
 
   /// Automation hotkeys: ids are assigned per registration pass, starting above
   /// the fixed `ZSF*` ids, and mapped back to the automation that owns them.
@@ -766,6 +790,7 @@ final class KeyboardShortcutManager {
     .smartElement,
     .translate,
     .measureScreen,
+    .pinClipboard,
   ]
 
   /// Ordered core global shortcuts shown prominently in Shortcuts Preferences.
@@ -777,6 +802,7 @@ final class KeyboardShortcutManager {
     .recording,
     .scrollingCapture,
     .areaAnnotate,
+    .capturePin,
     .clipboard,
   ]
 
@@ -812,6 +838,8 @@ final class KeyboardShortcutManager {
     case .pickColor: return ShortcutConfig(keyCode: 0, modifiers: 0)
     case .measureScreen: return .defaultMeasureScreen
     case .translate: return .defaultTranslate
+    case .capturePin: return .defaultCapturePin
+    case .pinClipboard: return .defaultPinClipboard
     }
   }
 
@@ -842,6 +870,8 @@ final class KeyboardShortcutManager {
     case .pickColor: return pickColorShortcutKey
     case .measureScreen: return measureScreenShortcutKey
     case .translate: return translateShortcutKey
+    case .capturePin: return capturePinShortcutKey
+    case .pinClipboard: return pinClipboardShortcutKey
     }
   }
 
@@ -872,6 +902,8 @@ final class KeyboardShortcutManager {
     case .pickColor: setPickColorShortcut(config)
     case .measureScreen: setMeasureScreenShortcut(config)
     case .translate: setTranslateShortcut(config)
+    case .capturePin: setCapturePinShortcut(config)
+    case .pinClipboard: setPinClipboardShortcut(config)
     }
   }
 
@@ -909,6 +941,8 @@ final class KeyboardShortcutManager {
         case .pickColor: pickColorShortcut = defaultValue
         case .measureScreen: measureScreenShortcut = defaultValue
         case .translate: translateShortcut = defaultValue
+        case .capturePin: capturePinShortcut = defaultValue
+        case .pinClipboard: pinClipboardShortcut = defaultValue
         }
       }
       saveClearedShortcuts()
@@ -943,6 +977,8 @@ final class KeyboardShortcutManager {
   private let measureScreenHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4650), id: 25)     // "ZSFP"
   private let translateHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4651), id: 26)         // "ZSFQ"
   private let clipboardHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4652), id: 27)         // "ZSFR"
+  private let capturePinHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4653), id: 28)        // "ZSFS"
+  private let pinClipboardHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4654), id: 29)      // "ZSFT"
 
   private var eventHandler: EventHandlerRef?
 
@@ -972,6 +1008,8 @@ final class KeyboardShortcutManager {
   private let pickColorShortcutKey = "pickColorShortcut"
   private let measureScreenShortcutKey = "measureScreenShortcut"
   private let translateShortcutKey = "translateShortcut"
+  private let capturePinShortcutKey = "capturePinShortcut"
+  private let pinClipboardShortcutKey = "pinClipboardShortcut"
   private let shortcutsEnabledKey = "shortcutsEnabled"
   private let disabledShortcutsKey = PreferencesKeys.disabledGlobalShortcuts
   private let clearedShortcutsKey = PreferencesKeys.clearedGlobalShortcuts
@@ -1002,6 +1040,8 @@ final class KeyboardShortcutManager {
     pickColorShortcut = ShortcutConfig(keyCode: 0, modifiers: 0)
     measureScreenShortcut = .defaultMeasureScreen
     translateShortcut = .defaultTranslate
+    capturePinShortcut = .defaultCapturePin
+    pinClipboardShortcut = .defaultPinClipboard
     loadShortcuts()
     loadDisabledShortcuts()
     loadClearedShortcuts()
@@ -1011,6 +1051,11 @@ final class KeyboardShortcutManager {
       kind: .translate,
       storageKey: translateShortcutKey,
       defaultConfig: .defaultTranslate
+    )
+    unbindNewDefaultIfTaken(
+      kind: .capturePin,
+      storageKey: capturePinShortcutKey,
+      defaultConfig: .defaultCapturePin
     )
     setupEventHandler()
     observeRecordingSessionState()
@@ -1061,7 +1106,15 @@ final class KeyboardShortcutManager {
     isEnabled && !isTemporarilySuspended
   }
 
+  private var lastAppliedRegistrationSignature: String?
+
   func refreshShortcutRegistration() {
+    let signature = effectiveRegistrationSignature()
+    if signature == lastAppliedRegistrationSignature {
+      NotificationCenter.default.post(name: .globalShortcutsDidChange, object: nil)
+      return
+    }
+
     unregisterAllShortcuts()
     fnBindings.removeAll()
 
@@ -1069,8 +1122,32 @@ final class KeyboardShortcutManager {
       registerShortcuts()
     }
 
+    lastAppliedRegistrationSignature = signature
     updateFnMonitors()
     NotificationCenter.default.post(name: .globalShortcutsDidChange, object: nil)
+  }
+
+  private func effectiveRegistrationSignature() -> String {
+    guard shouldRegisterShortcuts else { return "disabled" }
+    let sessionActive = sessionActivityOverride ?? isRecordingSessionActive()
+    var parts: [String] = ["session=\(sessionActive)"]
+    parts.reserveCapacity(GlobalShortcutKind.allCases.count + 8)
+    for kind in GlobalShortcutKind.allCases {
+      guard isShortcutEnabled(for: kind), let config = shortcut(for: kind) else {
+        parts.append("\(kind.rawValue):off")
+        continue
+      }
+      parts.append("\(kind.rawValue):\(config.keyCode):\(config.modifiers):\(shouldRegisterNow(for: kind))")
+    }
+    let appCap = CaptureOverlayShortcutSettings.applicationCaptureIndependentShortcut
+    parts.append("appCap:\(isShortcutEnabled(for: .area)):\(appCap?.keyCode ?? 0):\(appCap?.modifiers ?? 0)")
+    let appRec = CaptureOverlayShortcutSettings.recordingApplicationCaptureIndependentShortcut
+    parts.append("appRec:\(isShortcutEnabled(for: .recording)):\(appRec?.keyCode ?? 0):\(appRec?.modifiers ?? 0)")
+    for automation in automationsOverride ?? automationStore.automations {
+      guard automation.isEnabled, !automation.hasUnsupportedSource, let hk = automation.hotkey else { continue }
+      parts.append("auto:\(automation.id.uuidString):\(hk.keyCode):\(hk.modifiers)")
+    }
+    return parts.joined(separator: "|")
   }
 
   /// Re-register shortcuts when a recording session starts or ends so
@@ -1158,6 +1235,8 @@ final class KeyboardShortcutManager {
     case .pickColor: return pickColorShortcut
     case .measureScreen: return measureScreenShortcut
     case .translate: return translateShortcut
+    case .capturePin: return capturePinShortcut
+    case .pinClipboard: return pinClipboardShortcut
     }
   }
 
@@ -1336,6 +1415,28 @@ final class KeyboardShortcutManager {
     mutateShortcutRegistration {
       setShortcut(config, for: .measureScreen) {
         measureScreenShortcut = $0
+      }
+      saveShortcuts()
+      saveClearedShortcuts()
+    }
+  }
+
+  /// Update capture & pin to desktop shortcut (default ⇧⌘8)
+  func setCapturePinShortcut(_ config: ShortcutConfig?) {
+    mutateShortcutRegistration {
+      setShortcut(config, for: .capturePin) {
+        capturePinShortcut = $0
+      }
+      saveShortcuts()
+      saveClearedShortcuts()
+    }
+  }
+
+  /// Update pin from clipboard shortcut (optional default ⌥⇧T)
+  func setPinClipboardShortcut(_ config: ShortcutConfig?) {
+    mutateShortcutRegistration {
+      setShortcut(config, for: .pinClipboard) {
+        pinClipboardShortcut = $0
       }
       saveShortcuts()
       saveClearedShortcuts()
@@ -1527,6 +1628,16 @@ final class KeyboardShortcutManager {
     } else if let data = try? encoder.encode(measureScreenShortcut) {
       UserDefaults.standard.set(data, forKey: measureScreenShortcutKey)
     }
+    if clearedShortcuts.contains(.capturePin) {
+      UserDefaults.standard.removeObject(forKey: capturePinShortcutKey)
+    } else if let data = try? encoder.encode(capturePinShortcut) {
+      UserDefaults.standard.set(data, forKey: capturePinShortcutKey)
+    }
+    if clearedShortcuts.contains(.pinClipboard) {
+      UserDefaults.standard.removeObject(forKey: pinClipboardShortcutKey)
+    } else if let data = try? encoder.encode(pinClipboardShortcut) {
+      UserDefaults.standard.set(data, forKey: pinClipboardShortcutKey)
+    }
     if clearedShortcuts.contains(.translate) {
       UserDefaults.standard.removeObject(forKey: translateShortcutKey)
     } else if let data = try? encoder.encode(translateShortcut) {
@@ -1635,6 +1746,16 @@ final class KeyboardShortcutManager {
       let config = try? decoder.decode(ShortcutConfig.self, from: measureScreenData)
     {
       measureScreenShortcut = config
+    }
+    if let capturePinData = UserDefaults.standard.data(forKey: capturePinShortcutKey),
+      let config = try? decoder.decode(ShortcutConfig.self, from: capturePinData)
+    {
+      capturePinShortcut = config
+    }
+    if let pinClipboardData = UserDefaults.standard.data(forKey: pinClipboardShortcutKey),
+      let config = try? decoder.decode(ShortcutConfig.self, from: pinClipboardData)
+    {
+      pinClipboardShortcut = config
     }
     if let translateData = UserDefaults.standard.data(forKey: translateShortcutKey),
       let config = try? decoder.decode(ShortcutConfig.self, from: translateData)
@@ -1918,6 +2039,12 @@ final class KeyboardShortcutManager {
     case translateHotkeyID.id:
       actionName = "translate"
       action = .captureTranslate
+    case capturePinHotkeyID.id:
+      actionName = "capture-pin"
+      action = .capturePin
+    case pinClipboardHotkeyID.id:
+      actionName = "pin-clipboard"
+      action = .pinClipboard
     default:
       guard let automationID = automationIDsByHotkeyID[id] else { return }
       actionName = "automation:\(automationID.uuidString.prefix(8))"
@@ -1925,6 +2052,11 @@ final class KeyboardShortcutManager {
     }
 
     DiagnosticLogger.shared.log(.info, .action, "Shortcut triggered: \(actionName)")
+
+    if RockshotOnboardingWindowController.shared.handleGlobalShortcutIfActive(action) {
+      DiagnosticLogger.shared.log(.info, .action, "Shortcut \(actionName) routed to active onboarding demo")
+      return
+    }
 
     guard let delegate = delegate else {
       DiagnosticLogger.shared.log(.warning, .action, "Shortcut \(actionName) ignored: delegate is nil")
@@ -2101,6 +2233,18 @@ final class KeyboardShortcutManager {
       config: shortcut(for: .translate),
       hotkeyID: translateHotkeyID,
       ref: &translateHotkeyRef
+    )
+    registerShortcutIfNeeded(
+      kind: .capturePin,
+      config: shortcut(for: .capturePin),
+      hotkeyID: capturePinHotkeyID,
+      ref: &capturePinHotkeyRef
+    )
+    registerShortcutIfNeeded(
+      kind: .pinClipboard,
+      config: shortcut(for: .pinClipboard),
+      hotkeyID: pinClipboardHotkeyID,
+      ref: &pinClipboardHotkeyRef
     )
 
     logRegistrationAudit()
@@ -2322,6 +2466,7 @@ final class KeyboardShortcutManager {
   }
 
   private func unregisterAllShortcuts() {
+    lastAppliedRegistrationSignature = nil
     for ref in automationHotkeyRefs {
       UnregisterEventHotKey(ref)
     }
@@ -2430,6 +2575,14 @@ final class KeyboardShortcutManager {
     if let ref = measureScreenHotkeyRef {
       UnregisterEventHotKey(ref)
       measureScreenHotkeyRef = nil
+    }
+    if let ref = capturePinHotkeyRef {
+      UnregisterEventHotKey(ref)
+      capturePinHotkeyRef = nil
+    }
+    if let ref = pinClipboardHotkeyRef {
+      UnregisterEventHotKey(ref)
+      pinClipboardHotkeyRef = nil
     }
     if let ref = translateHotkeyRef {
       UnregisterEventHotKey(ref)

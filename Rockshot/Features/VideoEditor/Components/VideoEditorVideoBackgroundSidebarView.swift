@@ -635,7 +635,7 @@ struct VideoBackgroundSidebarView: View {
     var settings = state.exportSettings
 
     switch option {
-    case .auto:
+    case .auto, .original:
       settings.dimensionPreset = .original
     case .free:
       let resolvedSize = settings.exportSize(from: state.naturalSize)

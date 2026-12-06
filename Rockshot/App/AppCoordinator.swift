@@ -38,8 +38,8 @@ final class AppCoordinator {
       context: ["previousCrash": didCrash ? "true" : "false"]
     )
     LegacyLicenseCleanupService.shared.runIfNeeded()
-    // 预载截图音效，第一次截图的快门声不迟到。
-    ScreenshotSound.warmUp()
+    // 预载截图快门与复制/保存微交互音效，首次点击零延迟。
+    SoundManager.warmUp()
     // The default after-capture automations own the matrix from here on: load
     // (or migrate) them before anything, a config import included, writes it.
     _ = AutomationStore.shared
@@ -71,6 +71,7 @@ final class AppCoordinator {
     LogCleanupScheduler.shared.start()
     RecordingMetadataCleanupScheduler.shared.start()
     CaptureHistoryRetentionService.shared.start()
+    MemoryPressureCoordinator.shared.start()
     // 剪贴板历史：清理过期项 → 开始监听 → 为图片补齐识别文字
     ClipLibraryStore.shared.startRetentionSchedule()
     ClipboardMonitor.shared.startIfEnabled()
@@ -116,6 +117,7 @@ final class AppCoordinator {
     CrashSentinel.shared.markTerminated()
     LogCleanupScheduler.shared.stop()
     RecordingMetadataCleanupScheduler.shared.stop()
+    MemoryPressureCoordinator.shared.stop()
     RockshotConfigurationSyncCoordinator.shared.stop()
 
     for observer in observers {

@@ -42,8 +42,10 @@ nonisolated enum InlineAreaKeyAction: Equatable {
   case passThrough
   case cancel
   case finish
+  case finishAndPin
   case copyCurrentImage
   case copyMagnifierColor
+  case toggleMagnifierColorFormat
   case setMoveModifierActive(Bool)
   case resetMoveModifierAndPassThrough
 }
@@ -305,7 +307,7 @@ final class InlineAreaAnnotateSession: ObservableObject {
   /// The "show magnifier by default" preference (see `PreferencesCaptureSettingsView`) —
   /// shared with plain area screenshot capture so both entry points behave identically.
   var showsMagnifierByDefault: Bool {
-    defaults.object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool ?? false
+    defaults.object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool ?? true
   }
 
   /// The "show color picker panel" preference — same sharing rationale as above.
@@ -497,6 +499,10 @@ final class InlineAreaAnnotateSession: ObservableObject {
       guard !isIntelligenceBusy else { return true }
       Task { await finish() }
       return true
+    case .finishAndPin:
+      guard !isIntelligenceBusy else { return true }
+      Task { await finishAndPin() }
+      return true
     case .copyCurrentImage:
       copyCurrentImage()
       return true
@@ -504,6 +510,8 @@ final class InlineAreaAnnotateSession: ObservableObject {
       // Only claim the key when the magnifier was actually active — otherwise this falls
       // through as `.passThrough` would have, so plain "C" typing elsewhere is unaffected.
       return copyMagnifierColorForKeyWindow(event)
+    case .toggleMagnifierColorFormat:
+      return toggleMagnifierColorFormatForKeyWindow(event)
     case .setMoveModifierActive(let active):
       isMoveModifierActive = active
       return true
@@ -729,7 +737,7 @@ final class InlineAreaAnnotateSession: ObservableObject {
   func copyCurrentImage() {
     guard let image = AnnotateExporter.renderFinalImage(state: state) else { return }
     ClipboardHelper.copyImage(image)
-    SoundManager.play("Pop")
+    SoundManager.playCopy()
   }
 
   private func cropImage(for localRect: CGRect) -> InlineAreaCrop? {
@@ -864,7 +872,30 @@ final class InlineAreaAnnotateSession: ObservableObject {
     let displayID = (event.window as? InlineAreaAnnotatePanel)?.displayID
       ?? windows.allObjects.compactMap { $0 as? InlineAreaAnnotatePanel }.first(where: \.isKeyWindow)?.displayID
     guard let displayID, let hostView = magnifierHostViewBoxes[displayID]?.view else { return false }
-    return hostView.magnifier.copyColorToClipboard()
+    guard hostView.magnifier.copyColorToClipboard() else { return false }
+    if selectionRect == nil {
+      let copied = hostView.magnifier.currentFormattedColor ?? ""
+      AppToastManager.shared.show(
+        message: copied.isEmpty
+          ? L10n.ScreenCapture.magnifierColorCopiedFeedback
+          : "\(L10n.ScreenCapture.magnifierColorCopiedFeedback) \(copied)",
+        style: .success,
+        duration: 1.5,
+        variant: .compact
+      )
+      cancel()
+    }
+    return true
+  }
+
+  @discardableResult
+  private func toggleMagnifierColorFormatForKeyWindow(_ event: NSEvent) -> Bool {
+    let displayID = (event.window as? InlineAreaAnnotatePanel)?.displayID
+      ?? windows.allObjects.compactMap { $0 as? InlineAreaAnnotatePanel }.first(where: \.isKeyWindow)?.displayID
+    guard let displayID, let hostView = magnifierHostViewBoxes[displayID]?.view else { return false }
+    guard hostView.magnifier.toggleColorFormat() else { return false }
+    ColorPickerPreferences().copyFormat = hostView.magnifier.colorFormat == .rgb ? .rgb : .hex
+    return true
   }
 
   private func installSelectionMonitorIfNeeded() {
@@ -1006,11 +1037,18 @@ final class InlineAreaAnnotateSession: ObservableObject {
       if matchesCancelShortcut(event) {
         return .cancel
       }
+      if matchesMagnifierToggleFormatShortcut(event) {
+        return .toggleMagnifierColorFormat
+      }
       return matchesMagnifierCopyColorShortcut(event) ? .copyMagnifierColor : .passThrough
     }
 
     if matchesCommandSaveShortcut(event) {
       return .finish
+    }
+
+    if !hasTextResponder, matchesCommandPinShortcut(event) {
+      return .finishAndPin
     }
 
     if hasTextResponder {
@@ -1055,6 +1093,18 @@ final class InlineAreaAnnotateSession: ObservableObject {
   nonisolated static func matchesMagnifierCopyColorShortcut(_ event: NSEvent) -> Bool {
     guard event.type == .keyDown, event.keyCode == 8 else { return false } // kVK_ANSI_C
     return event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+  }
+
+  /// Plain "X" (no modifiers), toggling RGB / HEX in the magnifier HUD.
+  nonisolated static func matchesMagnifierToggleFormatShortcut(_ event: NSEvent) -> Bool {
+    guard event.type == .keyDown, event.keyCode == 7 else { return false } // kVK_ANSI_X
+    return event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+  }
+
+  /// ⌘T pins the annotated selection directly to the desktop (PixPin / Snipaste muscle memory).
+  nonisolated static func matchesCommandPinShortcut(_ event: NSEvent) -> Bool {
+    guard event.type == .keyDown, event.keyCode == 17 else { return false } // kVK_ANSI_T
+    return event.modifierFlags.intersection([.command, .shift, .option, .control]) == [.command]
   }
 
   nonisolated static func matchesMoveModifierKey(_ event: NSEvent) -> Bool {

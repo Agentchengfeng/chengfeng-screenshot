@@ -279,8 +279,8 @@ extension AnnotateSidebarView {
     if let outer = snapshot.outerCornerRadius { parts.append("\(L10n.AnnotateBackdrop.outerCorners) \(Int(outer))") }
     if snapshot.frameStyle != .none { parts.append(snapshot.frameStyle.displayName) }
     if snapshot.imageAlignment != .center { parts.append(L10n.AnnotateUI.alignment) }
-    if snapshot.aspectRatio != .auto {
-      parts.append(snapshot.aspectRatio.effectiveDisplayName(orientation: snapshot.aspectRatioOrientation))
+    if snapshot.aspectRatio != .auto, snapshot.aspectRatio != .free {
+      parts.append(snapshot.aspectRatio.annotateEffectiveDisplayName(orientation: snapshot.aspectRatioOrientation))
     }
     return parts.isEmpty ? nil : "· " + parts.joined(separator: " · ")
   }
@@ -392,7 +392,7 @@ extension AnnotateSidebarView {
       SidebarSectionHeader(title: L10n.AnnotateUI.backgroundRatio)
 
       Picker("", selection: Binding(
-        get: { state.aspectRatio },
+        get: { state.aspectRatio == .free ? .auto : state.aspectRatio },
         set: { newValue in
           if newValue != .auto, state.backgroundStyle == .none {
             state.selectBackground(.gradient(.auto))
@@ -400,8 +400,8 @@ extension AnnotateSidebarView {
           state.aspectRatio = newValue
         }
       )) {
-        ForEach(AspectRatioOption.allCases) { option in
-          Text(option.effectiveDisplayName(orientation: state.aspectRatioOrientation)).tag(option)
+        ForEach(AspectRatioOption.annotateCases) { option in
+          Text(option.annotateEffectiveDisplayName(orientation: state.aspectRatioOrientation)).tag(option)
         }
       }
       .pickerStyle(.menu)

@@ -166,6 +166,8 @@ extension GlobalShortcutKind {
     case .area: return "area"
     case .repeatArea: return "repeat_area"
     case .areaAnnotate: return "area_annotate"
+    case .capturePin: return "capture_pin"
+    case .pinClipboard: return "pin_clipboard"
     case .activeWindow: return "active_window"
     case .scrollingCapture: return "scrolling_capture"
     case .recording: return "recording"

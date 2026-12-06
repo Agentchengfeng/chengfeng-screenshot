@@ -1,5 +1,17 @@
+/**
+ * [INPUT]: 依赖 Cocoa、QuartzCore、MagnifierSizeOption、ClipboardHelper、SoundManager 与 L10n.ScreenCapture。
+ * [OUTPUT]: 提供 MagnifierColorFormat 与 AreaSelectionMagnifier（区域选框放大镜图层渲染、X 格式切换与 C 键色值复制）。
+ * [POS]: Services/Capture 的像素级选框放大镜组件，由 AreaSelectionWindow 与 InlineAreaAnnotateSession 共享驱动。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
 import Cocoa
 import QuartzCore
+
+enum MagnifierColorFormat: Equatable {
+  case hex
+  case rgb
+}
 
 final class AreaSelectionMagnifier {
   // Configurable bounds/sizes. The preview square and the info panel below it share one width.
@@ -144,6 +156,20 @@ final class AreaSelectionMagnifier {
 
   /// Hex value of the pixel under the cursor as of the last `update(at:...)` call.
   private(set) var lastHexColor: String?
+  /// Sampled sRGB color under the cursor as of the last `update(at:...)` call.
+  private(set) var lastSampledColor: ColorPickerColor?
+  /// Display & copy format toggled via `X` (defaults to `.hex`).
+  var colorFormat: MagnifierColorFormat = .hex
+
+  var currentFormattedColor: String? {
+    guard let hex = lastHexColor else { return nil }
+    switch colorFormat {
+    case .hex:
+      return hex
+    case .rgb:
+      return lastSampledColor.map { ColorPickerFormat.rgb.string(for: $0) } ?? hex
+    }
+  }
 
   // Disables default layer animations
   private let disabledActions: [String: CAAction] = [
@@ -362,6 +388,7 @@ final class AreaSelectionMagnifier {
     CATransaction.commit()
 
     lastHexColor = nil
+    lastSampledColor = nil
   }
 
   func handleScroll(delta: CGFloat, hasPreciseScrollingDeltas: Bool) -> Bool {
@@ -470,12 +497,14 @@ final class AreaSelectionMagnifier {
     }
 
     // Read pixel color under cursor directly from the backdrop image (1×1 crop + draw, exact)
-    let hex = hexColor(at: point, bounds: bounds, image: backdropImage)
-    lastHexColor = hex
+    let sampled = samplePixelColor(at: point, bounds: bounds, image: backdropImage)
+    lastSampledColor = sampled
+    lastHexColor = sampled?.hex
 
-    let hexDisplay = hex ?? "--------"
-    colorText.string = hexDisplay
-    swatch.backgroundColor = (hex.flatMap(NSColor.init(magnifierHex:)) ?? NSColor.black).cgColor
+    let displayString = currentFormattedColor ?? "--------"
+    colorText.fontSize = colorFormat == .hex ? overlayFont.pointSize : (size == .small ? 9.5 : 12.5)
+    colorText.string = displayString
+    swatch.backgroundColor = (sampled.map(\.cgColor) ?? NSColor.black.cgColor)
 
     if let coordText = coordinateTextLayer {
       let localX = Int(point.x)
@@ -610,17 +639,33 @@ final class AreaSelectionMagnifier {
 
   private var copiedFeedbackWorkItem: DispatchWorkItem?
 
-  /// Copies the currently sampled pixel's hex value to the clipboard, flashing a brief
+  /// Toggles the magnifier readout & copy format between `#RRGGBB` and `rgb(r, g, b)` (`X` key).
+  @discardableResult
+  func toggleColorFormat() -> Bool {
+    guard showsColorPanel, zoom > 1.0, lastHexColor != nil else { return false }
+    colorFormat = (colorFormat == .hex) ? .rgb : .hex
+    if let colorText = colorTextLayer {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      colorText.fontSize = colorFormat == .hex ? overlayFont.pointSize : (size == .small ? 9.5 : 12.5)
+      colorText.string = currentFormattedColor ?? "--------"
+      CATransaction.commit()
+    }
+    return true
+  }
+
+  /// Copies the currently sampled pixel's formatted color value to the clipboard, flashing a brief
   /// confirmation in place of the copy hint. Returns false if the magnifier isn't active.
   @discardableResult
   func copyColorToClipboard() -> Bool {
-    guard showsColorPanel, zoom > 1.0, let hex = lastHexColor,
+    guard showsColorPanel, zoom > 1.0, let formatted = currentFormattedColor,
           let hintPrefixText = hintPrefixTextLayer,
           let keyCapBackground = hintKeyCapBackgroundLayer,
           let keyCapText = hintKeyCapTextLayer,
           let hintText = hintTextLayer else { return false }
 
-    ClipboardHelper.copyText(hex)
+    ClipboardHelper.copyText(formatted)
+    SoundManager.playCopy()
 
     copiedFeedbackWorkItem?.cancel()
 
@@ -671,7 +716,7 @@ final class AreaSelectionMagnifier {
 
   /// Reads the exact pixel color under `point` by cropping a single pixel out of `image`
   /// and drawing it into a reusable 1×1 context. Returns nil on any failure.
-  private func hexColor(at point: CGPoint, bounds: CGRect, image: CGImage) -> String? {
+  private func samplePixelColor(at point: CGPoint, bounds: CGRect, image: CGImage) -> ColorPickerColor? {
     guard bounds.width > 0, bounds.height > 0, image.width > 0, image.height > 0 else {
       return nil
     }
@@ -710,20 +755,6 @@ final class AreaSelectionMagnifier {
 
     guard let data = context.data else { return nil }
     let bytes = data.assumingMemoryBound(to: UInt8.self)
-    return String(format: "#%02X%02X%02X", bytes[0], bytes[1], bytes[2])
-  }
-}
-
-private extension NSColor {
-  nonisolated convenience init?(magnifierHex hex: String) {
-    var sanitized = hex
-    if sanitized.hasPrefix("#") {
-      sanitized.removeFirst()
-    }
-    guard sanitized.count == 6, let value = UInt32(sanitized, radix: 16) else { return nil }
-    let r = CGFloat((value >> 16) & 0xFF) / 255.0
-    let g = CGFloat((value >> 8) & 0xFF) / 255.0
-    let b = CGFloat(value & 0xFF) / 255.0
-    self.init(srgbRed: r, green: g, blue: b, alpha: 1.0)
+    return ColorPickerColor(red: bytes[0], green: bytes[1], blue: bytes[2])
   }
 }

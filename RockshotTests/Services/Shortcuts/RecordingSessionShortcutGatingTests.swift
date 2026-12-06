@@ -382,6 +382,8 @@ private extension KeyboardShortcutManager {
     case .clipboard: setClipboardShortcut(config)
     case .pickColor: setPickColorShortcut(config)
     case .measureScreen: setMeasureScreenShortcut(config)
+    case .capturePin: setCapturePinShortcut(config)
+    case .pinClipboard: setPinClipboardShortcut(config)
     }
   }
 }

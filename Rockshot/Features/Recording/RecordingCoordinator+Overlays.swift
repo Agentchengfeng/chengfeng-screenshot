@@ -10,6 +10,7 @@
  */
 
 import AppKit
+import AVFoundation
 import Foundation
 
 @MainActor
@@ -88,6 +89,68 @@ extension RecordingCoordinator {
 
   // MARK: - Camera Overlay
 
+  func syncPreRecordCameraOverlay() {
+    guard NSClassFromString("XCTestCase") == nil else { return }
+    guard isActive, recorder.state == .idle, !isStartingRecording else { return }
+    guard let rect = selectedRect, let window = toolbarWindow else {
+      cleanupCameraOverlay()
+      return
+    }
+    guard window.captureCamera else {
+      cleanupCameraOverlay()
+      return
+    }
+
+    if let existing = cameraOverlayWindow {
+      syncCameraOverlayProperties(existing, rect: rect, deviceID: window.cameraDeviceID)
+      existing.orderFrontRegardless()
+      return
+    }
+
+    let status = AVCaptureDevice.authorizationStatus(for: .video)
+    switch status {
+    case .authorized:
+      startPreRecordCameraPreview(for: rect, window: window)
+    case .notDetermined:
+      Task { @MainActor [weak self, weak window] in
+        let granted = await RecordingCameraDeviceProvider.requestAccessIfNeeded()
+        guard let self, let window,
+              self.isActive,
+              self.recorder.state == .idle,
+              !self.isStartingRecording,
+              self.toolbarWindow === window,
+              window.captureCamera,
+              let currentRect = self.selectedRect else { return }
+        if granted {
+          self.startPreRecordCameraPreview(for: currentRect, window: window)
+        } else {
+          window.state.cameraPermissionDenied = true
+          window.state.captureCamera = false
+        }
+      }
+    case .denied, .restricted:
+      window.state.cameraPermissionDenied = true
+      window.state.captureCamera = false
+    @unknown default:
+      window.state.cameraPermissionDenied = true
+      window.state.captureCamera = false
+    }
+  }
+
+  private func startPreRecordCameraPreview(for rect: CGRect, window: RecordingToolbarWindow) {
+    if let existing = cameraOverlayWindow {
+      syncCameraOverlayProperties(existing, rect: rect, deviceID: window.cameraDeviceID)
+      return
+    }
+    do {
+      _ = try makeAndStartCameraOverlay(for: rect, deviceID: window.cameraDeviceID)
+    } catch {
+      DiagnosticLogger.shared.logError(.recording, error, "Pre-record camera preview setup failed")
+      window.state.captureCamera = false
+      showNonBlockingToast(L10n.Camera.unavailable, style: .warning)
+    }
+  }
+
   func setupCameraOverlay(
     for rect: CGRect,
     enabled: Bool,
@@ -103,40 +166,72 @@ extension RecordingCoordinator {
     }
 
     if let cameraOverlayWindow {
+      syncCameraOverlayProperties(cameraOverlayWindow, rect: rect, deviceID: deviceID)
       await registerCameraOverlay(cameraOverlayWindow)
       return
     }
 
     do {
-      let shape = toolbarWindow?.cameraShape ?? RecordingCameraSettingsProvider.storedShape()
-      let sizePreset = toolbarWindow?.cameraSize ?? RecordingCameraSettingsProvider.storedSize()
-      let isMirrored = toolbarWindow?.cameraMirrored ?? RecordingCameraSettingsProvider.storedMirrored()
-
-      let window = try RecordingCameraOverlayWindow(
-        recordingRect: rect,
-        deviceID: deviceID,
-        shape: shape,
-        sizePreset: sizePreset,
-        isMirrored: isMirrored
-      )
-      window.onConfigurationChanged = { [weak self, weak window] newShape, newSize, newMirrored in
-        self?.toolbarWindow?.cameraShape = newShape
-        self?.toolbarWindow?.cameraSize = newSize
-        self?.toolbarWindow?.cameraMirrored = newMirrored
-        if let window { self?.recorder.updateStudioCameraLayout(window.studioLayout) }
-      }
-      window.onCloseRequested = { [weak self] in
-        self?.toolbarWindow?.state.captureCamera = false
-        UserDefaults.standard.set(false, forKey: PreferencesKeys.recordingCaptureCamera)
-        self?.cleanupCameraOverlay()
-      }
-
-      cameraOverlayWindow = window
-      window.startPreview()
+      let window = try makeAndStartCameraOverlay(for: rect, deviceID: deviceID)
       await registerCameraOverlay(window)
     } catch {
       DiagnosticLogger.shared.logError(.recording, error, "Camera overlay setup failed")
       throw RecordingError.setupFailed(L10n.Camera.unavailable)
+    }
+  }
+
+  private func makeAndStartCameraOverlay(
+    for rect: CGRect,
+    deviceID: String
+  ) throws -> RecordingCameraOverlayWindow {
+    let shape = toolbarWindow?.cameraShape ?? RecordingCameraSettingsProvider.storedShape()
+    let sizePreset = toolbarWindow?.cameraSize ?? RecordingCameraSettingsProvider.storedSize()
+    let isMirrored = toolbarWindow?.cameraMirrored ?? RecordingCameraSettingsProvider.storedMirrored()
+
+    let window = try RecordingCameraOverlayWindow(
+      recordingRect: rect,
+      deviceID: deviceID,
+      shape: shape,
+      sizePreset: sizePreset,
+      isMirrored: isMirrored
+    )
+    window.onConfigurationChanged = { [weak self, weak window] newShape, newSize, newMirrored in
+      self?.toolbarWindow?.cameraShape = newShape
+      self?.toolbarWindow?.cameraSize = newSize
+      self?.toolbarWindow?.cameraMirrored = newMirrored
+      if let window { self?.recorder.updateStudioCameraLayout(window.studioLayout) }
+    }
+    window.onLayoutChanged = { [weak self, weak window] in
+      if let window { self?.recorder.updateStudioCameraLayout(window.studioLayout) }
+    }
+    window.onCloseRequested = { [weak self] in
+      self?.toolbarWindow?.state.captureCamera = false
+      UserDefaults.standard.set(false, forKey: PreferencesKeys.recordingCaptureCamera)
+      self?.cleanupCameraOverlay()
+    }
+
+    cameraOverlayWindow = window
+    window.startPreview()
+    return window
+  }
+
+  private func syncCameraOverlayProperties(
+    _ window: RecordingCameraOverlayWindow,
+    rect: CGRect,
+    deviceID: String
+  ) {
+    window.updateRecordingRect(rect)
+    if window.deviceID != deviceID {
+      if !window.updateDevice(deviceID: deviceID) {
+        DiagnosticLogger.shared.log(.warning, .recording, "Camera switch target unavailable", context: [
+          "deviceID": deviceID,
+        ])
+      }
+    }
+    if let toolbar = toolbarWindow {
+      window.updateShape(toolbar.cameraShape, animate: true, notify: false)
+      window.updateSize(toolbar.cameraSize, animate: true, notify: false)
+      window.setMirrored(toolbar.cameraMirrored, notify: false)
     }
   }
 

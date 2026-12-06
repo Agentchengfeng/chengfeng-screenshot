@@ -27,6 +27,7 @@ struct ClipPreviewView: View {
       Divider().opacity(0.5)
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
+          ClipSmartInsightView(item: item, viewModel: viewModel)
           content
           if let text = recognizedText, !text.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
@@ -104,17 +105,20 @@ struct ClipPreviewView: View {
     } else {
       switch item {
       case .capture(let record, _, _):
-        if let image = NSImage(contentsOf: record.fileURL) {
+        if let image = ClipThumbnailCache.decodeImage(at: record.fileURL, maxPixelSize: 1600) {
           fittedImage(image)
         }
       case .clip(let record):
         switch record.kind {
         case .image:
-          if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id, fallbackFileURL: record.fileURLs.first) {
+          if let repURL = ClipLibraryStore.shared.payloads.imageRepresentationURLs(id: record.id).first,
+             let image = ClipThumbnailCache.decodeImage(at: repURL, maxPixelSize: 1600) {
+            fittedImage(image)
+          } else if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id, fallbackFileURL: record.fileURLs.first) {
             fittedImage(image)
           }
         case .color:
-          colorDetail(record.title)
+          ClipColorFormatStudio(rawColorString: record.title, item: item, viewModel: viewModel)
         case .file:
           VStack(alignment: .leading, spacing: 8) {
             ForEach(record.fileURLs, id: \.self) { url in
@@ -145,30 +149,6 @@ struct ClipPreviewView: View {
       .aspectRatio(contentMode: .fit)
       .frame(maxWidth: .infinity, maxHeight: 320)
       .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-  }
-
-  private func colorDetail(_ raw: String) -> some View {
-    let color = ClipColorParser.parse(raw)?.usingColorSpace(.sRGB)
-    return HStack(spacing: 16) {
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(Color(nsColor: color ?? .clear))
-        .frame(width: 120, height: 120)
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.12)))
-      if let color {
-        VStack(alignment: .leading, spacing: 6) {
-          colorValue("HEX", String(format: "#%02X%02X%02X", Int(color.redComponent * 255), Int(color.greenComponent * 255), Int(color.blueComponent * 255)))
-          colorValue("RGB", "\(Int(color.redComponent * 255)), \(Int(color.greenComponent * 255)), \(Int(color.blueComponent * 255))")
-          colorValue("HSB", "\(Int(color.hueComponent * 360))°, \(Int(color.saturationComponent * 100))%, \(Int(color.brightnessComponent * 100))%")
-        }
-      }
-    }
-  }
-
-  private func colorValue(_ label: String, _ value: String) -> some View {
-    HStack(spacing: 8) {
-      Text(label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).frame(width: 32, alignment: .leading)
-      Text(value).font(.system(size: 13.5, design: .monospaced)).textSelection(.enabled)
-    }
   }
 
   private var footer: some View {

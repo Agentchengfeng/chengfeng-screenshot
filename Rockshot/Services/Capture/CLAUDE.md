@@ -16,9 +16,9 @@
 ## 成员清单
 
 ### 区域选择叠加层
-AreaSelectionWindow.swift: 区域选择 NSPanel 池与 AreaSelectionController。每块屏一个窗口，画暗层、选框、尺寸标签与光标；松手调用 completion
+AreaSelectionWindow.swift: 区域选择 NSPanel 池（defer: true 延迟分配 WindowServer 显存，选区结束闲置 10s 自动 trimIdleWindowPool 回收）与 AreaSelectionController。每块屏一个窗口，画暗层、选框、尺寸标签与光标；支持 C 复制色值即退、X 切换色值格式、⌘T/T 一键钉桌面；松手调用 completion
 AreaSelectionBackdrop.swift: 叠加层背景快照与选择结果的值类型（AreaSelectionResult、FrozenDisplaySnapshot 等）
-AreaSelectionMagnifier.swift: 选区放大镜 CALayer 树，像素网格、取色与 C 键复制
+AreaSelectionMagnifier.swift: 选区放大镜 CALayer 树，默认开启放大镜，支持像素网格、X 键切换 RGB/HEX、C 键复制色值
 AreaSelectionMoveLogic.swift: 空格移动选区的锚点与位移纯逻辑
 AreaSelectionPresentationLogic.swift: 池化窗口的上屏状态纯判定，供看门狗使用
 AreaSelectionRenderGate.swift: 判定一次指针事件是否需要重绘手动选区
@@ -48,7 +48,7 @@ SmartElementQueryService.swift: 解析光标下的 AX 元素并发布其矩形
 
 ### 截后处理
 PostCaptureActionHandler.swift: 按偏好执行截后动作（复制、Quick Access、标注、钉图）
-PostCaptureRouting.swift: 决定截后动作由全局偏好还是自动化运行接管
+PostCaptureRouting.swift: 决定截后动作由全局偏好、直接钉到桌面（pinToScreen）还是自动化运行接管
 ScreenshotPresetAutoApplier.swift: 给新截图套用标注画布预设
 ScreenshotLastAreaStore.swift: 记住上次区域，用于一键重截
 CaptureOriginStore.swift: 截图文件到屏幕原区域的短期映射
@@ -72,7 +72,7 @@ KeystrokeMonitorService.swift: 录屏按键显示的全局键盘监听
 MouseClickHighlightService.swift: 录屏点击高亮的全局鼠标监听
 
 ### 子目录
-ColorPicker/: 屏幕取色器（叠加层、放大镜、实时 SCK 采样、结果窗）
+ColorPicker/: 屏幕取色器（叠加层、放大镜、实时 SCK 采样、X 切换 RGB/HEX、C 快速复制即退、点击/回车打开多格式结果窗）
 HeadlessCapture/: 无界面截图与录屏（CLI、自动化调用），目标解析与后处理
 ScreenRuler/: 屏幕标尺叠加层与渲染
 ScrollingCapture/: 滚动截图（自动滚动、帧拼接匹配、HUD 与预览）

@@ -289,6 +289,8 @@ struct ClipCardView: View {
   let isJustCopied: Bool
   /// 前 9 条显示 ⌘1…⌘9，按下即粘贴。
   let shortcutIndex: Int?
+  /// 当前搜索关键词，用于展示 OCR 命中片段与高亮提示。
+  var highlightWords: [String] = []
   let actions: ClipCardActions
 
   @State private var isHovering: Bool
@@ -300,6 +302,7 @@ struct ClipCardView: View {
     isSelectionActive: Bool,
     isJustCopied: Bool,
     shortcutIndex: Int?,
+    highlightWords: [String] = [],
     actions: ClipCardActions,
     initialHoveringForTesting: Bool = false
   ) {
@@ -309,6 +312,7 @@ struct ClipCardView: View {
     self.isSelectionActive = isSelectionActive
     self.isJustCopied = isJustCopied
     self.shortcutIndex = shortcutIndex
+    self.highlightWords = highlightWords
     self.actions = actions
     _isHovering = State(initialValue: initialHoveringForTesting)
   }
@@ -376,6 +380,11 @@ struct ClipCardView: View {
       // 所有类型同高：网格一行的卡片必须齐平。
       ClipContentPreview(item: item)
         .frame(height: 104)
+        .overlay(alignment: .bottomLeading) {
+          if let ocrSnippet = ClipSmartIntentEngine.ocrMatchSnippet(for: item, highlightWords: highlightWords) {
+            ClipOCRMatchBadge(snippet: ocrSnippet)
+          }
+        }
         .overlay { ClipCopiedBadge(isVisible: isJustCopied) }
 
       footer
@@ -442,6 +451,12 @@ struct ClipCardView: View {
         Image(systemName: "star.fill")
           .font(.system(size: 10.5))
           .foregroundStyle(.yellow)
+      }
+      if ClipSmartIntentEngine.hasHighRiskSecret(item) {
+        Image(systemName: "eye.slash.fill")
+          .font(.system(size: 10))
+          .foregroundStyle(.orange)
+          .tip("检测到敏感凭证，右键或按 ⌘⇧D 可脱敏复制")
       }
       Spacer(minLength: 4)
       if let shortcutIndex {
