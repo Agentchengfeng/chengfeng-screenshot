@@ -286,6 +286,9 @@ final class AnnotateState: ObservableObject {
   @Published var isInPlaceTextProcessing: Bool = false
   var lastContextMenuImagePoint: CGPoint?
   let inPlaceTextRuntime = AnnotateInPlaceTextRuntime()
+  // MARK: Chat Avatar & Nickname Redaction (see AnnotateState+ChatRedaction.swift)
+  @Published var isChatRedactionScanning: Bool = false
+  let chatRedactionRuntime = AnnotateChatRedactionRuntime()
   /// AI prompt ("Ask") for this window. Views observe it directly.
   lazy var agent = AnnotateAgentController(state: self)
   /// Off where the canvas styling (background, padding, shadow, corners) has no preview,
@@ -2384,6 +2387,7 @@ final class AnnotateState: ObservableObject {
   func replaceSourceImagePreservingAnnotations(_ image: NSImage, annotationOffset: CGPoint = .zero) {
     // An auto-redact scan in flight was computed against the old image's coordinates.
     cancelSensitiveRedactionScan()
+    cancelChatRedactionScan()
     sourceImage = image
     if annotationOffset != .zero {
       translateAnnotations(dx: annotationOffset.x, dy: annotationOffset.y)
@@ -2656,6 +2660,7 @@ final class AnnotateState: ObservableObject {
     resetBackgroundCutoutState(markUnsaved: false)
     resetImageAdjustmentsForNewImage()
     cancelSensitiveRedactionScan()
+    cancelChatRedactionScan()
     cancelAutoTranslate()
     endTranslateAreaSelection()
     cancelInPlaceTextSurgery()
@@ -2820,7 +2825,7 @@ final class AnnotateState: ObservableObject {
     preferredBlurType: BlurType?,
     detect: @escaping (NSImage) async throws -> AnnotateSensitiveRedactionResult
   ) {
-    guard !isSensitiveRedactionScanning else { return }
+    guard !isAnyAutoRedactionScanning else { return }
     guard let image = effectiveSourceImage else {
       showSensitiveRedactionToast(message: L10n.AnnotateUI.autoRedactionImageUnavailable, style: .warning)
       return
@@ -7752,13 +7757,9 @@ nonisolated enum AnnotateTextLayout {
 
   static func font(size: CGFloat, fontName: String? = nil) -> NSFont {
     let clampedSize = clampedFontSize(size)
-    AnnotateTextFont.registerBundledFonts()
-
-    if let fontName,
-       let namedFont = NSFont(name: fontName, size: clampedSize) {
-      return namedFont
+    if let resolved = AnnotateTextFont.resolveFont(named: fontName, size: clampedSize) {
+      return resolved
     }
-
     return NSFont.systemFont(ofSize: clampedSize)
   }
 

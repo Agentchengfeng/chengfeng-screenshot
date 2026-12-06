@@ -2,9 +2,12 @@
 //  AnnotateStampStore.swift
 //  Rockshot
 //
-//  Stamp tool defaults shared by every Annotate window and the inline overlay:
-//  the stamp the next click places, recents, size, opacity and sticker style.
-//
+/**
+ * [INPUT]: 依赖 AppKit、Combine、CoreText、UniformTypeIdentifiers 与 Models/AnnotateStamp.swift。
+ * [OUTPUT]: 提供 AnnotateStampStore（贴纸尺寸/不透明度/最近使用状态管理）与 AnnotateEmojiCatalog。
+ * [POS]: 标注窗口与选区内标注浮层共享的贴纸偏好与 Emoji 目录数据源。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Combine
@@ -185,7 +188,7 @@ nonisolated enum AnnotateEmojiCatalog {
     "👍", "👎", "👏", "🙌", "🎉", "🔥", "✅", "❌", "⚠️", "❗️", "❓", "💡",
     "⭐️", "❤️", "😀", "😂", "😍", "🤔", "😮", "😱", "😎", "🥳", "🤯", "🙏",
     "👀", "👉", "👈", "👆", "👇", "🚀", "🐛", "🛠️", "📌", "📎", "🔒", "⏰",
-    "💯", "✨", "🎯", "🆕",
+    "💯", "🏆", "🎯", "🆕",
   ]
 
   static let all: [Entry] = buildCatalog()

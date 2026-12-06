@@ -4,9 +4,9 @@
 //
 /**
  * [INPUT]: 依赖 Vision、CoreText、AppKit、CoreGraphics；依赖 AnnotateTextFont、AnnotateTextLayout、
- *          AnnotateSampledColor、VisionImageGeometry 与 VisionOCRProfile。
+ *          AnnotateVisualFontMatcher、AnnotateSampledColor、VisionImageGeometry 与 VisionOCRProfile。
  * [OUTPUT]: 提供 AnnotateInPlaceTextService、AnnotateInPlaceTextCandidate 与 AnnotateInPlaceTextError
- *           （Vision 局部 OCR、四边拉普拉斯/Coons 边缘插值无缝净版补丁合成、前景色采样与思源黑体/霞鹜文楷/JetBrains Mono 字体字号匹配）。
+ *           （Vision 局部 OCR、四边拉普拉斯/Coons 边缘插值无缝净版补丁合成、前景色采样与「以字比字」光学字体字重字号匹配）。
  * [POS]: 「原位改字」核心算法服务层。输出无损 .embeddedImage 净版补丁 + 可编辑 .text 标注，预览与导出共用同一套 CoreGraphics 渲染管线。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,7 +44,7 @@ struct AnnotateInPlaceTextCandidate: Sendable {
   let cleanPlatePNGData: Data?
   /// Sampled foreground ink color in sRGB.
   let foregroundColor: AnnotateSampledColor
-  /// Matched PostScript font name (NotoSansSC-Bold / LXGWWenKaiLite-Medium / JetBrainsMono-Medium / SF Pro).
+  /// Matched PostScript font name resolved optically via AnnotateVisualFontMatcher (with text-heuristic fallback).
   let matchedFontName: String
   /// Matched point size calibrated via CoreText optical glyph bounds.
   let matchedFontSize: CGFloat
@@ -182,7 +182,14 @@ nonisolated enum AnnotateInPlaceTextService {
       return nil
     }
 
-    let fontName = matchFontName(for: text)
+    let fontName = AnnotateVisualFontMatcher.matchFont(
+      for: text,
+      glyphBounds: clampedGlyph,
+      in: cgImage,
+      imageSize: imageSize,
+      cleanPlateCGImage: synthesis.cgImage,
+      patchBounds: synthesis.alignedPatchBounds
+    )?.postScriptName ?? matchFontName(for: text)
     let typography = matchFontSizeAndBounds(
       for: text,
       fontName: fontName,
@@ -356,6 +363,7 @@ nonisolated enum AnnotateInPlaceTextService {
 
   private struct CleanPlateSynthesis {
     let image: NSImage
+    let cgImage: CGImage
     let pngData: Data?
     let alignedPatchBounds: CGRect
     let foregroundColor: AnnotateSampledColor
@@ -597,6 +605,7 @@ nonisolated enum AnnotateInPlaceTextService {
 
     return CleanPlateSynthesis(
       image: nsImage,
+      cgImage: patchCGImage,
       pngData: pngData,
       alignedPatchBounds: alignedPatchBounds,
       foregroundColor: foregroundColor

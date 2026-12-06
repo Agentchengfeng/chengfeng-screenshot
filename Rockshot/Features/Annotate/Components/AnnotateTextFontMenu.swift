@@ -30,12 +30,11 @@ struct AnnotateTextFontMenu: View {
 
   /// 按钮文字用当前字体本身绘制，所见即所得；系统字体或找不到的字体用界面字体。
   private var labelFont: Font {
-    AnnotateTextFont.registerBundledFonts()
     guard selectedFontName != AnnotateTextFont.systemFontName,
-          NSFont(name: selectedFontName, size: 12) != nil else {
+          let resolved = AnnotateTextFont.resolveFont(named: selectedFontName, size: 12) else {
       return .system(size: 11, weight: .semibold)
     }
-    return .custom(selectedFontName, size: 12)
+    return Font(resolved)
   }
 
   private func item(_ title: String, postScriptName: String) -> some View {

@@ -5,7 +5,7 @@
 //  Per-display overlays for selecting and annotating a screenshot region.
 //
 //  [INPUT]: 依赖 AnnotateState（与编辑器共用的标注状态与 quickProperties 绑定）、InlineAreaAnnotateSession、
-//           AnnotateTextFontMenu（文字字体菜单）
+//           AnnotateTextFontMenu、BlurStyleGlyphView、BlurOverflowMenuButton 与 ChatPrivacyGlyphView
 //  [OUTPUT]: 提供 InlineAreaAnnotateCoordinator 与选区内标注面板（工具条、属性条、动作栏）
 //  [POS]: 截图选区内直接标注的界面层。属性条与编辑器浮动检查器读同一组 state 绑定，行为一致
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -2022,13 +2022,7 @@ private struct InlineAreaPropertiesBar: View {
           }
 
           if state.quickPropertiesSupportsBlurType {
-            InlineAreaSegmentedPicker(
-              title: L10n.AnnotateUI.blurType,
-              items: BlurType.allCases,
-              selection: state.quickBlurTypeBinding,
-              icon: { $0.icon },
-              tooltip: \.displayName
-            )
+            InlineAreaBlurTypePicker(selection: state.quickBlurTypeBinding)
 
             InlineAreaAutoRedactControl(state: state)
           }
@@ -2093,7 +2087,7 @@ private struct InlineAreaPropertiesBar: View {
           if state.quickPropertiesSupportsCornerRadius {
             InlineAreaSliderControl(
               title: L10n.Common.corners,
-              icon: "roundedbottom.horizontal",
+              icon: "app.dashed",
               value: state.quickCornerRadiusBinding,
               range: 0 ... 60,
               step: 1,
@@ -2918,6 +2912,39 @@ private struct InlineAreaSegmentedPicker<Item: Identifiable & Equatable>: View {
 }
 
 
+private struct InlineAreaBlurTypePicker: View {
+  @Binding var selection: BlurType
+
+  var body: some View {
+    InlineAreaPropertyGroup(title: L10n.AnnotateUI.blurType) {
+      HStack(spacing: 4) {
+        ForEach(BlurType.primaryCases) { blurType in
+          Button {
+            selection = blurType
+          } label: {
+            BlurStyleGlyphView(blurType: blurType, size: 13)
+              .foregroundColor(selection == blurType ? Color.primary : InlineAreaChrome.secondaryText)
+              .frame(width: 25, height: InlineAreaChrome.propertyControlHeight)
+              .liquidGlassControl(isActive: selection == blurType, activeGlassTint: nil)
+          }
+          .buttonStyle(.plain)
+          .tip(blurType.displayName)
+          .accessibilityLabel(blurType.displayName)
+        }
+
+        BlurOverflowMenuButton(
+          selectedType: $selection,
+          width: 32,
+          height: InlineAreaChrome.propertyControlHeight,
+          glyphSize: 13,
+          activeInk: Color.primary,
+          inactiveInk: InlineAreaChrome.secondaryText
+        )
+      }
+    }
+  }
+}
+
 private struct InlineAreaAutoRedactControl: View {
   @ObservedObject var state: AnnotateState
 
@@ -2933,14 +2960,32 @@ private struct InlineAreaAutoRedactControl: View {
           state.autoRedactSensitiveData()
         }
 
+        Button {
+          state.autoRedactChat()
+        } label: {
+          Group {
+            if state.isChatRedactionScanning {
+              GlyphView(name: "hourglass", pointSize: 12, weight: .medium)
+            } else {
+              ChatPrivacyGlyphView(size: 13)
+            }
+          }
+          .foregroundColor(InlineAreaChrome.secondaryText)
+          .frame(width: 25, height: InlineAreaChrome.propertyControlHeight)
+          .liquidGlassControl(isActive: false, activeGlassTint: nil)
+        }
+        .buttonStyle(.plain)
+        .tip(state.isChatRedactionScanning ? L10n.SuperAnnotate.chatRedactScanning : L10n.SuperAnnotate.chatRedact)
+        .accessibilityLabel(L10n.SuperAnnotate.chatRedact)
+
         ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
           button(icon: target.quickPropertiesIcon, help: L10n.AnnotateUI.autoRedact(target)) {
             state.autoRedactVisual(target)
           }
         }
       }
-      .disabled(!state.hasImage || state.isSensitiveRedactionScanning)
-      .opacity(!state.hasImage || state.isSensitiveRedactionScanning ? 0.4 : 1)
+      .disabled(!state.hasImage || state.isAnyAutoRedactionScanning)
+      .opacity(!state.hasImage || state.isAnyAutoRedactionScanning ? 0.4 : 1)
     }
   }
 

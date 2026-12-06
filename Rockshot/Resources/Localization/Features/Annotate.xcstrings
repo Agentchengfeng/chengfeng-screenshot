@@ -30881,6 +30881,29 @@
         }
       }
     },
+    "annotate.super.blur.more-styles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Styles"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多样式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多樣式"
+          }
+        }
+      }
+    },
     "annotate.super.blur.secure-redact": {
       "extractionState": "manual",
       "localizations": {
@@ -30923,6 +30946,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "磨砂骨架條"
+          }
+        }
+      }
+    },
+    "annotate.super.chat-redact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redact Chat Avatars & Names"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键打码聊天头像与昵称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵打碼聊天頭像與暱稱"
+          }
+        }
+      }
+    },
+    "annotate.super.chat-redact-no-matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No chat avatars or nicknames detected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到聊天头像或昵称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未檢測到聊天頭像或暱稱"
+          }
+        }
+      }
+    },
+    "annotate.super.chat-redact-scanning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanning chat avatars & nicknames…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在识别聊天头像与昵称…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在識別聊天頭像與暱稱…"
           }
         }
       }

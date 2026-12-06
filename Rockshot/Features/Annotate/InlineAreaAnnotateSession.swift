@@ -2,8 +2,12 @@
 //  InlineAreaAnnotateSession.swift
 //  Rockshot
 //
-//  Coordinates direct area screenshot annotation before post-capture routing.
-//
+/**
+ * [INPUT]: 依赖 AppKit、SwiftUI、Combine、CoreGraphics 与 AnnotateState。
+ * [OUTPUT]: 提供 InlineAreaAnnotateDisplay 与 InlineAreaAnnotateSession（选区内即时标注的会话状态与收尾导出协调）。
+ * [POS]: 截图后选区内直接标注的会话编排层，结束或取消时负责释放后台推理与隐私扫描任务。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -785,6 +789,7 @@ final class InlineAreaAnnotateSession: ObservableObject {
   private func stopIntelligence() {
     state.agent.stop()
     state.cancelAutoTranslate()
+    state.cancelChatRedactionScan()
     state.endTranslateAreaSelection()
     state.setPeekingOriginalTranslations(false)
   }
