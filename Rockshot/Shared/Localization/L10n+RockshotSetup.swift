@@ -3,7 +3,7 @@
 //  Rockshot
 //
 //  [INPUT]: L10n.string / L10n.format；Resources/Localization/Features/RockshotSetup.xcstrings
-//  [OUTPUT]: L10n.RockshotSetup（权限清单、拖拽授权浮窗、引导快捷键卡片、剪贴板授权提示）
+//  [OUTPUT]: L10n.RockshotSetup（权限清单、拖拽授权浮窗、引导快捷键卡片、剪贴板授权提示、移到应用程序、系统截图快捷键接管）
 //  [POS]: 引导与授权文案入口；与 xcstrings 由同一生成脚本产出，只含 en / zh-Hans / zh-Hant，其他语言回落英文。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -67,5 +67,18 @@ extension L10n {
     static let bannerNeedsAccess = string("rockshot-setup.banner.needs-access", defaultValue: "Clipboard history is paused until you allow clipboard access.", comment: "Clipboard panel banner")
     static let bannerAction = string("rockshot-setup.banner.action", defaultValue: "Allow…", comment: "Banner button")
     static let prefsAccessAllowed = string("rockshot-setup.prefs.access-allowed", defaultValue: "Always allowed", comment: "Preferences status")
+
+    // 安装位置（AppInstallLocationService）与系统截图快捷键接管
+    static let installMoveTitle = string("rockshot-setup.install.move-title", defaultValue: "Move Rockshot to the Applications folder?", comment: "Alert title")
+    static let installMoveBody = string("rockshot-setup.install.move-body", defaultValue: "Rockshot is running from the installer or Downloads. Move it once so permissions and updates keep working. Rockshot reopens by itself.", comment: "Alert body")
+    static let installMoveConfirm = string("rockshot-setup.install.move-confirm", defaultValue: "Move to Applications", comment: "Button")
+    static let installMoveLater = string("rockshot-setup.install.move-later", defaultValue: "Not Now", comment: "Button")
+    static let installMoveDontAsk = string("rockshot-setup.install.move-dont-ask", defaultValue: "Don't ask again", comment: "Checkbox")
+    static let installMoveFailedTitle = string("rockshot-setup.install.move-failed-title", defaultValue: "Couldn't move Rockshot", comment: "Alert title")
+    static let installMoveFailedBody = string("rockshot-setup.install.move-failed-body", defaultValue: "Drag Rockshot into the Applications folder, then open it from there.", comment: "Alert body")
+    static let installMoveShowInFinder = string("rockshot-setup.install.move-show-in-finder", defaultValue: "Show in Finder", comment: "Button")
+    static let takeoverAction = string("rockshot-setup.takeover.action", defaultValue: "Hand Them to Rockshot", comment: "Button")
+    static let takeoverOverline = string("rockshot-setup.takeover.overline", defaultValue: "One-click fix · changes System Settings", comment: "Overline of the step 3 prompt card")
+    static let takeoverRestore = string("rockshot-setup.takeover.restore", defaultValue: "Restore macOS Shortcuts", comment: "Button")
   }
 }

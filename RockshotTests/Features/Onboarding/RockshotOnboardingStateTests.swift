@@ -15,8 +15,8 @@ final class RockshotOnboardingStateTests: XCTestCase {
   // Swift concurrency runtime.
   private static var retainedStates: [RockshotOnboardingState] = []
 
-  private func makeState() -> RockshotOnboardingState {
-    let state = RockshotOnboardingState()
+  private func makeState(systemShortcuts: FakeSystemShortcuts? = nil) -> RockshotOnboardingState {
+    let state = RockshotOnboardingState(systemShortcuts: systemShortcuts ?? FakeSystemShortcuts())
     Self.retainedStates.append(state)
     return state
   }
@@ -219,7 +219,8 @@ final class RockshotOnboardingStateTests: XCTestCase {
   }
 
   func testStep3ShortcutConflictResolution() {
-    let state = makeState()
+    let fake = FakeSystemShortcuts()
+    let state = makeState(systemShortcuts: fake)
     state.transition(to: .shortcuts)
     XCTAssertEqual(state.currentStep, .shortcuts)
     XCTAssertTrue(state.hasConflict)
@@ -262,11 +263,24 @@ final class RockshotOnboardingStateTests: XCTestCase {
 
     // 5. Resolve all at once via helper
     state.resolveShortcutConflicts()
+    XCTAssertFalse(fake.didOpenSettings)
     XCTAssertFalse(state.hasConflict)
     XCTAssertFalse(state.hasFullscreenConflict)
     XCTAssertFalse(state.hasAreaConflict)
     XCTAssertFalse(state.hasRecordingConflict)
     XCTAssertTrue(state.isCurrentStepComplete)
+  }
+
+  /// 系统不允许一键关闭时，“一键解决”改为打开系统设置，挑战保持未完成。
+  func testStep3ResolveFallsBackToSystemSettings() {
+    let fake = FakeSystemShortcuts()
+    fake.canDisable = false
+    let state = makeState(systemShortcuts: fake)
+    state.transition(to: .shortcuts)
+    state.resolveShortcutConflicts()
+    XCTAssertTrue(fake.didOpenSettings)
+    XCTAssertTrue(state.hasConflict)
+    XCTAssertFalse(state.isCurrentStepComplete)
   }
 
   func testStepStateRestorationFromUserDefaults() {
@@ -310,4 +324,36 @@ final class RockshotOnboardingStateTests: XCTestCase {
     XCTAssertFalse(state.isCurrentStepComplete)
     XCTAssertFalse(state.completedSteps.contains(.permissions))
   }
+}
+
+// ============================================================
+// MARK: - 假系统快捷键（不碰真实系统设置）
+// ============================================================
+
+@MainActor
+final class FakeSystemShortcuts: SystemScreenshotShortcutControlling {
+  var conflicts = SystemScreenshotShortcutManager.Conflicts(fullscreen: true, area: true, recording: true)
+  var canDisable = true
+  var didOpenSettings = false
+
+  func currentConflicts() -> SystemScreenshotShortcutManager.Conflicts { conflicts }
+
+  func setSystemShortcutsEnabled(_ enabled: Bool, for kind: GlobalShortcutKind) -> Bool {
+    guard enabled || canDisable else { return false }
+    switch kind {
+    case .fullscreen: conflicts.fullscreen = enabled
+    case .area: conflicts.area = enabled
+    case .recording: conflicts.recording = enabled
+    default: break
+    }
+    return true
+  }
+
+  func takeOverConflictingSystemShortcuts() -> Bool {
+    guard canDisable else { return false }
+    conflicts = .init(fullscreen: false, area: false, recording: false)
+    return true
+  }
+
+  func openSystemScreenshotSettings() { didOpenSettings = true }
 }

@@ -30,11 +30,19 @@ Rockshot/Resources/Localization/manifest.json - xcstrings 分片清单，新增�
 scripts/build_and_run.sh - 已停用，转调 install_local.sh；不再启动 Debug 版
 scripts/install_local.sh - 构建签名版，替换 /Applications/Rockshot.app 并重启，旧版备份到 .build/app-backups/
 scripts/import-lucide-glyphs.py - 界面图标唯一导入入口，生成 Assets.xcassets/Glyphs/lucide.*；代码经 Shared/Styles/Glyph.swift 解析。Lucide 许可见 THIRD_PARTY_NOTICES.md
+scripts/dmg/render-background.swift - DMG 窗口背景唯一来源（中英文拖拽提示 + 三步安装路径），产出 assets/dmg-background{,@2x}.png 与发布用 .tiff；画布与 create-dmg 的窗口 660×440、图标 (180,150)/(480,150) 绑定，四处调用点须同步
 assets/brand/rockshot-icon-1024.png - 品牌图标源（海军蓝像素 R）；AppIcon.appiconset 由它缩放生成
 Rockshot/Resources/Sounds/ - 截图快门音效 shutter-*.wav，由 Shared/Services/ScreenshotSound.swift 读取。文件须先处理成单声道 48 kHz、开头无静音、峰值 -6 dBFS；来源与许可见 THIRD_PARTY_NOTICES.md
 Rockshot/Resources/Fonts/ - 标注文字工具的 6 款内置 OFL 字体，由 Features/Annotate/Models/AnnotateTextFont.swift 注册到本进程。许可见 FONT-LICENSES.txt 与 THIRD_PARTY_NOTICES.md
 Rockshot/Resources/Assets.xcassets/MenubarIcon - 6×7 像素 R 模板图，字形高占画布 75.28%，与 MenuBarIconRenderer 常量一致
 </config>
+
+<install>
+小白安装三道关，全部一键：
+1. DMG：背景画拖拽箭头与三步路径。
+2. 首次启动：不在「应用程序」里时 AppInstallLocationService 一键移入并重开（Services/AppIdentity）。
+3. 引导第 3 步：与 macOS 截图快捷键撞键时一键接管，偏好设置可还原（Services/Shortcuts）。第 4 步权限走 RockshotPermissionCenter + 拖拽授权浮窗。
+</install>
 
 <fusion>
 剪贴板历史与截图历史融合为同一个 feed：截图是一种 Clip。

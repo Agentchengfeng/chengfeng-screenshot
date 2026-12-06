@@ -2,8 +2,11 @@
 //  RockshotMockShortcutsView.swift
 //  Rockshot
 //
-//  Step 3 interactive mockup: Authentic macOS Finder desktop with
-//  Rockshot Floating Shortcut HUD, screen flash simulator, and portable config card.
+//  [INPUT]: RockshotOnboardingState；RockshotMockSystemSettingsWindow；SystemScreenshotShortcutManager
+//  [OUTPUT]: RockshotMockShortcutsView（引导第 3 步右侧舞台）
+//  [POS]: 外观是系统设置的截图快捷键面板，但勾选与“全部解决”会经 RockshotOnboardingState 真改系统设置；
+//         出现与 app 回到前台时按真实状态回显。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import SwiftUI
@@ -73,6 +76,11 @@ struct RockshotMockShortcutsView: View {
         .ignoresSafeArea()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // 用户可能刚在真实系统设置里改过：回到前台就重新对一次。
+    .onAppear { state.syncShortcutConflictsFromSystem() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      state.syncShortcutConflictsFromSystem()
+    }
   }
 
   // MARK: - Unified Companion Panel (Shortcuts + Status + Config + Diagnostics)

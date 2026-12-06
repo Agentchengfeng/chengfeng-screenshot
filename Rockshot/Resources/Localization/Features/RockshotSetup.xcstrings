@@ -590,6 +590,198 @@
         }
       }
     },
+    "rockshot-setup.install.move-body": {
+      "comment": "Alert body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot is running from the installer or Downloads. Move it once so permissions and updates keep working. Rockshot reopens by itself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot 现在是从安装盘或「下载」里打开的。移过去一次，截图权限和自动更新才会一直有效。移完会自动重新打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot 目前是從安裝磁碟或「下載項目」開啟的。移過去一次，截圖權限和自動更新才會一直有效。移完會自動重新開啟。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-confirm": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Applications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到应用程序文件夹"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到應用程式檔案夾"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-dont-ask": {
+      "comment": "Checkbox",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't ask again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再詢問"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-failed-body": {
+      "comment": "Alert body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag Rockshot into the Applications folder, then open it from there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请把 Rockshot 拖进「应用程序」文件夹，再从那里打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請把 Rockshot 拖進「應用程式」檔案夾，再從那裡開啟。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-failed-title": {
+      "comment": "Alert title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't move Rockshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能自动移动 Rockshot"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能自動移動 Rockshot"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-later": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫不"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-show-in-finder": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-title": {
+      "comment": "Alert title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Rockshot to the Applications folder?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 Rockshot 移到「应用程序」文件夹？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 Rockshot 移到「應用程式」檔案夾？"
+          }
+        }
+      }
+    },
     "rockshot-setup.microphone.allow": {
       "extractionState": "manual",
       "localizations": {
@@ -1431,6 +1623,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待你在系統設定中打開"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.action": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand Them to Rockshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键交给 Rockshot"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵交給 Rockshot"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.overline": {
+      "comment": "Overline of the step 3 prompt card; the action changes real System Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-click fix · changes System Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键处理 · 直接修改系统设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵處理 · 直接修改系統設定"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.restore": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore macOS Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还原系统截图快捷键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原系統截圖快速鍵"
           }
         }
       }

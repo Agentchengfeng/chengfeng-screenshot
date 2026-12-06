@@ -2,7 +2,11 @@
 //  PreferencesShortcutsSettingsView.swift
 //  Rockshot
 //
-//  Keyboard shortcuts configuration tab
+//  [INPUT]: KeyboardShortcutManager、ShortcutValidationService、SystemScreenshotShortcutManager、PrefForm/PrefSection
+//  [OUTPUT]: ShortcutsSettingsView（偏好设置 ▸ 快捷键）
+//  [POS]: 全部全局与局部快捷键的编辑页。顶栏冲突徽章的弹窗提供一键接管 macOS 截图快捷键与一键还原，
+//         与引导第 3 步的接管横幅走同一个 SystemScreenshotShortcutManager。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -1817,7 +1821,7 @@ private struct SystemShortcutConflictBadge: View {
         }
       }
 
-      if hasConflict {
+      if hasConflict && !SystemScreenshotShortcutManager.shared.canTakeOver {
         VStack(alignment: .leading, spacing: 6) {
           Text(L10n.PreferencesShortcuts.howToDisable)
             .font(.system(size: 10, weight: .semibold))
@@ -1838,10 +1842,26 @@ private struct SystemShortcutConflictBadge: View {
 
       HStack(spacing: 8) {
         if hasConflict {
+          if SystemScreenshotShortcutManager.shared.canTakeOver {
+            Button {
+              SystemScreenshotShortcutManager.shared.takeOverConflictingSystemShortcuts()
+              onRefresh()
+            } label: {
+              Label(L10n.RockshotSetup.takeoverAction, systemImage: "bolt.fill")
+            }
+            .buttonStyle(.borderedProminent)
+          }
           Button {
             SystemScreenshotShortcutManager.shared.openSystemScreenshotSettings()
           } label: {
             Label(L10n.PreferencesShortcuts.openKeyboardShortcutsSettings, systemImage: "gear")
+          }
+        } else if SystemScreenshotShortcutManager.shared.hasTakenOver {
+          Button {
+            SystemScreenshotShortcutManager.shared.restoreSystemShortcuts()
+            onRefresh()
+          } label: {
+            Label(L10n.RockshotSetup.takeoverRestore, systemImage: "arrow.uturn.backward")
           }
         }
 
