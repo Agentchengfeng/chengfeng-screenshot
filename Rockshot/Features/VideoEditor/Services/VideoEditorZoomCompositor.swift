@@ -3,8 +3,8 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 AVFoundation、CoreImage、CoreVideo、SwiftUI，以及 ZoomSegment、VideoEditorAutoFocusEngine、VideoEditorMotionBlurEngine 与 AnnotateBackdropRenderer。
- * [OUTPUT]: 提供 ZoomCompositor、ZoomVideoCompositionInstruction 与 ZoomVideoCompositorClass（离线导出逐帧弹簧缩放、全采样快门动态模糊、圆角背景与 Studio 图层合成）。
+ * [INPUT]: 依赖 AVFoundation、CoreImage、CoreVideo、SwiftUI，以及 ZoomSegment、VideoEditorAutoFocusEngine、VideoEditorMotionBlurEngine、VideoEditorFrameInsetHelper、AnnotateBackdropRenderer 与 AnnotateOuterCorner。
+ * [OUTPUT]: 提供 ZoomCompositor、ZoomVideoCompositionInstruction 与 ZoomVideoCompositorClass（导出逐帧弹簧缩放、动态模糊、内补边 inset、圆角背景、阴影、细线/玻璃边框、外框圆角与 Studio 图层合成）。
  * [POS]: VideoEditor/Services 的导出视频合成器，实现 AVVideoCompositing 协议。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,7 +27,12 @@ class ZoomCompositor {
   // Background properties
   private let backgroundStyle: BackgroundStyle
   private let backgroundPadding: CGFloat
+  private let backgroundInset: CGFloat
+  private let shadowIntensity: CGFloat
   private let cornerRadius: CGFloat
+  private let outerCornerRadius: CGFloat?
+  private let frameStyle: CanvasFrameStyle
+  private let autoBackdropSpec: BackdropSpec?
   private let studioRecipe: VideoEditorStudioRecipe
   private let motionBlur: VideoEditorMotionBlurSettings
   let paddedRenderSize: CGSize
@@ -42,7 +47,12 @@ class ZoomCompositor {
     transitionDuration: TimeInterval = ZoomCalculator.defaultTransitionDuration,
     backgroundStyle: BackgroundStyle = .none,
     backgroundPadding: CGFloat = 0,
+    backgroundInset: CGFloat = 0,
+    shadowIntensity: CGFloat = 0,
     cornerRadius: CGFloat = 0,
+    outerCornerRadius: CGFloat? = nil,
+    frameStyle: CanvasFrameStyle = .none,
+    autoBackdropSpec: BackdropSpec? = nil,
     studioRecipe: VideoEditorStudioRecipe = .empty,
     motionBlur: VideoEditorMotionBlurSettings = .disabled
   ) {
@@ -53,7 +63,12 @@ class ZoomCompositor {
     self.transitionDuration = ZoomCalculator.clampTransitionDuration(transitionDuration)
     self.backgroundStyle = backgroundStyle
     self.backgroundPadding = backgroundPadding
+    self.backgroundInset = VideoEditorFrameInsetHelper.clampInset(backgroundInset)
+    self.shadowIntensity = min(max(shadowIntensity, 0), 1)
     self.cornerRadius = cornerRadius
+    self.outerCornerRadius = outerCornerRadius
+    self.frameStyle = VideoEditorFrameInsetHelper.sanitizedFrameStyle(frameStyle)
+    self.autoBackdropSpec = autoBackdropSpec
     self.studioRecipe = studioRecipe
     self.motionBlur = motionBlur
 
@@ -114,7 +129,12 @@ class ZoomCompositor {
       transitionDuration: transitionDuration,
       backgroundStyle: backgroundStyle,
       backgroundPadding: backgroundPadding,
+      backgroundInset: backgroundInset,
+      shadowIntensity: shadowIntensity,
       cornerRadius: cornerRadius,
+      outerCornerRadius: outerCornerRadius,
+      frameStyle: frameStyle,
+      autoBackdropSpec: autoBackdropSpec,
       paddedRenderSize: paddedRenderSize,
       studioRecipe: studioRecipe,
       auxiliaryTrackIDs: auxiliaryTrackIDs,
@@ -193,7 +213,12 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
   let backgroundStyle: BackgroundStyle
   let hasBackground: Bool
   let backgroundPadding: CGFloat
+  let backgroundInset: CGFloat
+  let shadowIntensity: CGFloat
   let cornerRadius: CGFloat
+  let outerCornerRadius: CGFloat?
+  let frameStyle: CanvasFrameStyle
+  let autoBackdropSpec: BackdropSpec?
   let paddedRenderSize: CGSize
   let studioRecipe: VideoEditorStudioRecipe
   /// Auxiliary video tracks (camera sidecar, ...) Studio layers read. Never used as a
@@ -201,6 +226,22 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
   let auxiliaryTrackIDs: [VideoEditorStudioAuxiliaryTrack: CMPersistentTrackID]
   let motionBlur: VideoEditorMotionBlurSettings
   let frameDurationSeconds: TimeInterval
+
+  var hasCardEffects: Bool {
+    hasBackground
+      || backgroundInset > 0
+      || frameStyle != .none
+      || (backgroundStyle != .none && (cornerRadius > 0 || shadowIntensity > 0))
+  }
+
+  var resolvedOuterCornerRadius: CGFloat {
+    guard hasBackground else { return 0 }
+    return AnnotateOuterCorner.resolved(
+      manual: outerCornerRadius,
+      innerRadius: cornerRadius,
+      padding: backgroundPadding
+    )
+  }
 
   var enablePostProcessing: Bool {
     true
@@ -236,7 +277,12 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
     transitionDuration: TimeInterval,
     backgroundStyle: BackgroundStyle = .none,
     backgroundPadding: CGFloat = 0,
+    backgroundInset: CGFloat = 0,
+    shadowIntensity: CGFloat = 0,
     cornerRadius: CGFloat = 0,
+    outerCornerRadius: CGFloat? = nil,
+    frameStyle: CanvasFrameStyle = .none,
+    autoBackdropSpec: BackdropSpec? = nil,
     paddedRenderSize: CGSize? = nil,
     studioRecipe: VideoEditorStudioRecipe = .empty,
     auxiliaryTrackIDs: [VideoEditorStudioAuxiliaryTrack: CMPersistentTrackID] = [:],
@@ -257,7 +303,12 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
       hasBackground = backgroundPadding > 0
     }
     self.backgroundPadding = backgroundPadding
+    self.backgroundInset = VideoEditorFrameInsetHelper.clampInset(backgroundInset)
+    self.shadowIntensity = min(max(shadowIntensity, 0), 1)
     self.cornerRadius = cornerRadius
+    self.outerCornerRadius = outerCornerRadius
+    self.frameStyle = VideoEditorFrameInsetHelper.sanitizedFrameStyle(frameStyle)
+    self.autoBackdropSpec = autoBackdropSpec
     self.paddedRenderSize = paddedRenderSize ?? renderSize
     self.studioRecipe = studioRecipe
     self.auxiliaryTrackIDs = auxiliaryTrackIDs
@@ -308,6 +359,8 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
   private var cachedBlurredURL: URL?
   private var cachedBlurredSize: CGSize?
   private var cachedBlurredWallpaper: CIImage?
+
+  private let frameCache = VideoEditorCompositorFrameCache()
 
   // MARK: - AVVideoCompositing Protocol
 
@@ -415,10 +468,10 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     let needsCanvasFit = abs(sourceSize.width - instruction.renderSize.width) > 0.5
       || abs(sourceSize.height - instruction.renderSize.height) > 0.5
 
-    // If no zoom, no active shutter motion blur, no background and no Studio layer, pass through original frame
+    // If no zoom, no active shutter motion blur, no card effects and no Studio layer, pass through original frame
     if zoomLevel <= minimumRenderableZoomLevel,
        !shutterPlan.isActive,
-       !instruction.hasBackground,
+       !instruction.hasCardEffects,
        !needsCanvasFit,
        !instruction.hasStudioLayers {
       request.finish(withComposedVideoFrame: sourceBuffer)
@@ -473,7 +526,15 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     )
 
     // True physical shutter-angle motion blur renders zoom + temporal sub-frame accumulation in one GPU pass.
+    var sampledCropRect: CGRect?
     if shutterPlan.isActive {
+      if zoomLevel > minimumRenderableZoomLevel {
+        sampledCropRect = ZoomCalculator.calculateCropRect(
+          center: center,
+          zoomLevel: zoomLevel,
+          frameSize: sourceExtent.size
+        )
+      }
       processedImage = VideoEditorMotionBlurEngine.renderZoomedWithShutterMotionBlur(
         sourceImage: processedImage,
         shutterPlan: shutterPlan
@@ -482,8 +543,9 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
       let cropRect = ZoomCalculator.calculateCropRect(
         center: center,
         zoomLevel: zoomLevel,
-        frameSize: CGSize(width: sourceExtent.width, height: sourceExtent.height)
+        frameSize: sourceExtent.size
       )
+      sampledCropRect = cropRect
       let croppedImage = processedImage.cropped(to: cropRect)
       let scaleX = sourceExtent.width / cropRect.width
       let scaleY = sourceExtent.height / cropRect.height
@@ -492,58 +554,65 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
         .transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
     }
 
-    let fittedRect = VideoEditorExportLayout.aspectFitRect(
+    let fittedCardRect = VideoEditorExportLayout.aspectFitRect(
       sourceSize: processedImage.extent.size,
       in: instruction.renderSize
     )
-    let needsCanvasFit = abs(fittedRect.origin.x) > 0.5
-      || abs(fittedRect.origin.y) > 0.5
-      || abs(fittedRect.width - processedImage.extent.width) > 0.5
-      || abs(fittedRect.height - processedImage.extent.height) > 0.5
+    let insetLayout = VideoEditorFrameInsetHelper.layout(
+      cardRect: fittedCardRect,
+      sourceSize: processedImage.extent.size,
+      inset: instruction.backgroundInset
+    )
+    let videoContentRect = insetLayout.videoContentRect
+    let needsCanvasFit = abs(videoContentRect.origin.x) > 0.5
+      || abs(videoContentRect.origin.y) > 0.5
+      || abs(videoContentRect.width - processedImage.extent.width) > 0.5
+      || abs(videoContentRect.height - processedImage.extent.height) > 0.5
 
-    if needsCanvasFit || instruction.cornerRadius > 0 {
+    if needsCanvasFit || instruction.hasCardEffects {
       processedImage = placeImageOnCanvas(
         processedImage,
         canvasSize: instruction.renderSize,
-        fittedRect: fittedRect
+        fittedRect: videoContentRect
       )
     }
 
-    // Apply background if needed
-    if instruction.hasBackground {
-      // Apply corner radius to video frame if specified
-      if instruction.cornerRadius > 0 {
-        processedImage = applyCornerRadius(
-          to: processedImage,
-          cornerRadius: instruction.cornerRadius,
-          roundedRect: fittedRect,
-          canvasSize: instruction.renderSize
-        )
-      }
-
-      // Position video in center with padding
-      let translatedVideo = processedImage.transformed(
-        by: CGAffineTransform(translationX: instruction.backgroundPadding, y: instruction.backgroundPadding)
-      )
-
-      // Create background
-      let background = createBackgroundImage(
-        style: instruction.backgroundStyle,
-        size: instruction.paddedRenderSize
-      )
-
-      // Composite video over background
-      processedImage = translatedVideo.composited(over: background)
-    }
-
-    // Studio canvas-space layers (camera, captions) are never zoomed.
     let padding = instruction.hasBackground ? instruction.backgroundPadding : 0
+    let paddedVideoRect = videoContentRect.offsetBy(dx: padding, dy: padding)
+
+    if instruction.hasCardEffects {
+      processedImage = frameCache.compositeCardAndBackdrop(
+        cardContent: processedImage,
+        sourceBuffer: sourceBuffer,
+        sampledCropRect: sampledCropRect,
+        fittedCardRect: fittedCardRect,
+        insetLayout: insetLayout,
+        renderSize: instruction.renderSize,
+        paddedRenderSize: instruction.paddedRenderSize,
+        padding: padding,
+        hasBackground: instruction.hasBackground,
+        hasCardEffects: instruction.hasCardEffects,
+        cornerRadius: instruction.cornerRadius,
+        outerCornerRadius: instruction.resolvedOuterCornerRadius,
+        shadowIntensity: instruction.shadowIntensity,
+        frameStyle: instruction.frameStyle,
+        backgroundProvider: {
+          createBackgroundImage(
+            style: instruction.backgroundStyle,
+            size: instruction.paddedRenderSize,
+            autoSpec: instruction.autoBackdropSpec
+          )
+        }
+      )
+    }
+
+    // Studio canvas-space layers (camera, captions) are never zoomed and align to the inner videoContentRect.
     processedImage = compositeCanvasSpaceLayers(
       processedImage,
       outputTime: outputTime,
       instruction: instruction,
       auxiliaryFrames: auxiliaryFrames,
-      videoRect: fittedRect.offsetBy(dx: padding, dy: padding)
+      videoRect: paddedVideoRect
     )
 
     // Create output buffer
@@ -608,69 +677,6 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     return frames
   }
 
-  /// Apply corner radius mask to a CIImage
-  private func applyCornerRadius(
-    to image: CIImage,
-    cornerRadius: CGFloat,
-    roundedRect: CGRect,
-    canvasSize: CGSize
-  ) -> CIImage {
-    let extent = CGRect(origin: .zero, size: canvasSize)
-
-    // Create a rounded rectangle mask using CGContext
-    let maskSize = canvasSize
-    guard let cgContext = CGContext(
-      data: nil,
-      width: Int(maskSize.width),
-      height: Int(maskSize.height),
-      bitsPerComponent: 8,
-      bytesPerRow: Int(maskSize.width) * 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    ) else {
-      return image
-    }
-
-    // Scale corner radius to the displayed video frame, not the whole canvas.
-    let scaleFactor = min(roundedRect.width, roundedRect.height) / min(canvasSize.width, canvasSize.height)
-    let scaledCornerRadius = cornerRadius * scaleFactor
-
-    // Clamp corner radius to prevent visual artifacts (max = half of smaller dimension)
-    let maxRadius = min(roundedRect.width, roundedRect.height) / 2
-    let clampedCornerRadius = min(scaledCornerRadius, maxRadius)
-
-    // Draw white rounded rectangle (mask)
-    cgContext.setFillColor(CGColor.white)
-    let path = CGPath(
-      roundedRect: roundedRect,
-      cornerWidth: clampedCornerRadius,
-      cornerHeight: clampedCornerRadius,
-      transform: nil
-    )
-    cgContext.addPath(path)
-    cgContext.fillPath()
-
-    guard let maskCGImage = cgContext.makeImage() else {
-      return image
-    }
-
-    let maskImage = CIImage(cgImage: maskCGImage)
-
-    // Use CIBlendWithAlphaMask to apply the rounded corner mask
-    guard let blendFilter = CIFilter(name: "CIBlendWithAlphaMask") else {
-      return image
-    }
-
-    // Create transparent background for masking
-    let transparentBackground = CIImage(color: .clear).cropped(to: extent)
-
-    blendFilter.setValue(image, forKey: kCIInputImageKey)
-    blendFilter.setValue(transparentBackground, forKey: kCIInputBackgroundImageKey)
-    blendFilter.setValue(maskImage, forKey: kCIInputMaskImageKey)
-
-    return blendFilter.outputImage ?? image
-  }
-
   private func placeImageOnCanvas(_ image: CIImage, canvasSize: CGSize, fittedRect: CGRect) -> CIImage {
     let normalized = image.transformed(
       by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y)
@@ -688,7 +694,11 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     return transformed.composited(over: clearCanvas).cropped(to: canvasRect)
   }
 
-  private func createBackgroundImage(style: BackgroundStyle, size: CGSize) -> CIImage {
+  private func createBackgroundImage(
+    style: BackgroundStyle,
+    size: CGSize,
+    autoSpec: BackdropSpec? = nil
+  ) -> CIImage {
     let rect = CGRect(origin: .zero, size: size)
 
     switch style {
@@ -696,8 +706,9 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
       return CIImage(color: .clear).cropped(to: rect)
 
     case .gradient(let preset):
+      let spec = (preset == .auto ? autoSpec : nil) ?? preset.spec
       // Same renderer as the screenshot editor; the bitmap is cached per size.
-      guard let backdrop = AnnotateBackdropRenderer.image(preset.spec, pixelSize: size) else {
+      guard let backdrop = AnnotateBackdropRenderer.image(spec, pixelSize: size) else {
         return CIImage(color: .black).cropped(to: rect)
       }
       return CIImage(cgImage: backdrop).cropped(to: rect)

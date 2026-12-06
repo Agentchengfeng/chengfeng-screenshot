@@ -2,8 +2,12 @@
 //  VideoEditorState.swift
 //  Rockshot
 //
-//  Central state management for video editor
-//
+/**
+ * [INPUT]: 依赖 AVFoundation、Combine、SwiftUI 与 VideoEditor 模型/服务层（TimelineClip、ZoomSegment、VideoEditorFrameInsetHelper、AnnotateBackdropPalette 等）。
+ * [OUTPUT]: 提供 VideoEditorState、VideoEditorFrameSettings、VideoEditorPlaybackState 与 EditorAction。
+ * [POS]: VideoEditor 的核心状态机与撤销/重做协调器，驱动预览播放器、侧栏面板与导出快照。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import AVFoundation
@@ -291,8 +295,11 @@ enum EditorAction: Equatable {
 struct VideoEditorFrameSettings: Equatable {
   var style: BackgroundStyle
   var padding: CGFloat
+  var inset: CGFloat = 0
   var shadowIntensity: CGFloat
   var cornerRadius: CGFloat
+  var outerCornerRadius: CGFloat? = nil
+  var frameStyle: CanvasFrameStyle = .none
   var alignment: ImageAlignment
   var aspectRatio: AspectRatioOption
 }
@@ -800,6 +807,22 @@ final class VideoEditorState: ObservableObject {
   }
 
   @Published var backgroundPadding: CGFloat = 0
+  @Published var backgroundInset: CGFloat = 0 {
+    didSet {
+      let clamped = VideoEditorFrameInsetHelper.clampInset(backgroundInset)
+      if abs(clamped - backgroundInset) > 0.0001 {
+        backgroundInset = clamped
+        return
+      }
+      if backgroundInset > 0 {
+        ensureInsetEdgeColorSampled()
+      }
+    }
+  }
+  @Published private(set) var backgroundInsetEdgeColors: [RGBAColor?] = []
+  @Published private(set) var fallbackInsetEdgeColor: RGBAColor?
+  private var cachedAutoBackdropSpec: BackdropSpec?
+  private var backgroundInsetSampleTask: Task<Void, Never>?
 
   // MARK: - Cached Background Images (Performance Optimization)
 
@@ -813,6 +836,15 @@ final class VideoEditorState: ObservableObject {
   private var loadingBackgroundURL: URL?
   @Published var backgroundShadowIntensity: CGFloat = 0
   @Published var backgroundCornerRadius: CGFloat = 0
+  @Published var backgroundOuterCornerRadius: CGFloat? = nil
+  @Published var backgroundFrameStyle: CanvasFrameStyle = .none {
+    didSet {
+      let sanitized = VideoEditorFrameInsetHelper.sanitizedFrameStyle(backgroundFrameStyle)
+      if sanitized != backgroundFrameStyle {
+        backgroundFrameStyle = sanitized
+      }
+    }
+  }
   @Published var backgroundAlignment: ImageAlignment = .center
   @Published var backgroundAspectRatio: AspectRatioOption = .auto
 
@@ -849,8 +881,11 @@ final class VideoEditorState: ObservableObject {
   private var initialClips: [TimelineClip] = []
   private var initialBackgroundStyle: BackgroundStyle = .none
   private var initialBackgroundPadding: CGFloat = 0
+  private var initialBackgroundInset: CGFloat = 0
   private var initialBackgroundShadowIntensity: CGFloat = 0
   private var initialBackgroundCornerRadius: CGFloat = 0
+  private var initialBackgroundOuterCornerRadius: CGFloat? = nil
+  private var initialBackgroundFrameStyle: CanvasFrameStyle = .none
   private var initialBackgroundAlignment: ImageAlignment = .center
   private var initialBackgroundAspectRatio: AspectRatioOption = .auto
   private var initialExportSettings: ExportSettings = .init()
@@ -1324,8 +1359,11 @@ final class VideoEditorState: ObservableObject {
 
     backgroundStyle = sessionData.backgroundStyle
     backgroundPadding = sessionData.backgroundPadding
+    backgroundInset = sessionData.backgroundInset
     backgroundShadowIntensity = sessionData.backgroundShadowIntensity
     backgroundCornerRadius = sessionData.backgroundCornerRadius
+    backgroundOuterCornerRadius = sessionData.backgroundOuterCornerRadius
+    backgroundFrameStyle = sessionData.backgroundFrameStyle
     backgroundAlignment = sessionData.backgroundAlignment
     backgroundAspectRatio = sessionData.backgroundAspectRatio
     exportSettings = sessionData.exportSettings
@@ -2046,6 +2084,17 @@ final class VideoEditorState: ObservableObject {
     frameThumbnails = cgImages.map { image in
       NSImage(cgImage: image, size: NSSize(width: 120, height: 68))
     }
+    let firstFrame = cgImages.first
+    let sampledImages = cgImages
+    Task.detached(priority: .utility) { [weak self] in
+      let colors = sampledImages.map { VideoEditorFrameInsetHelper.dominantEdgeColor(cgImage: $0) }
+      let autoSpec = firstFrame.map { AnnotateBackdropPalette.adaptiveSpec(for: $0) }
+      await MainActor.run { [weak self] in
+        guard let self, !self.isPerformanceWorkClosed else { return }
+        self.backgroundInsetEdgeColors = colors
+        self.cachedAutoBackdropSpec = autoSpec
+      }
+    }
 
     DiagnosticLogger.shared.log(.info, .editor, "Frame strip extracted", context: [
       "strategy": profile.strategyLabel,
@@ -2153,8 +2202,11 @@ final class VideoEditorState: ObservableObject {
     initialClips = clips
     initialBackgroundStyle = backgroundStyle
     initialBackgroundPadding = backgroundPadding
+    initialBackgroundInset = backgroundInset
     initialBackgroundShadowIntensity = backgroundShadowIntensity
     initialBackgroundCornerRadius = backgroundCornerRadius
+    initialBackgroundOuterCornerRadius = backgroundOuterCornerRadius
+    initialBackgroundFrameStyle = backgroundFrameStyle
     initialBackgroundAlignment = backgroundAlignment
     initialBackgroundAspectRatio = backgroundAspectRatio
     initialExportSettings = exportSettings
@@ -3268,12 +3320,74 @@ final class VideoEditorState: ObservableObject {
 
   // MARK: - Frame (background) settings
 
+  var isEditingFrame: Bool { pendingFrameEditStart != nil }
+
+  var resolvedOuterCornerRadius: CGFloat {
+    guard backgroundStyle != .none else { return 0 }
+    return AnnotateOuterCorner.resolved(
+      manual: backgroundOuterCornerRadius,
+      innerRadius: backgroundCornerRadius,
+      padding: backgroundPadding
+    )
+  }
+
+  func resolvedBackdropSpec(for preset: GradientPreset) -> BackdropSpec {
+    if preset == .auto, let cachedAutoBackdropSpec {
+      return cachedAutoBackdropSpec
+    }
+    return preset.spec
+  }
+
+  func resolvedInsetEdgeColor(at time: TimeInterval) -> RGBAColor? {
+    guard backgroundInset > 0 else { return nil }
+    if !backgroundInsetEdgeColors.isEmpty {
+      let total = max(CMTimeGetSeconds(duration), 0.001)
+      let progress = min(max(time / total, 0), 0.9999)
+      let index = max(0, min(Int(progress * Double(backgroundInsetEdgeColors.count)), backgroundInsetEdgeColors.count - 1))
+      if let sampled = backgroundInsetEdgeColors[index] {
+        return sampled
+      }
+    }
+    return fallbackInsetEdgeColor
+  }
+
+  private func ensureInsetEdgeColorSampled() {
+    guard backgroundInsetEdgeColors.isEmpty,
+          fallbackInsetEdgeColor == nil,
+          backgroundInsetSampleTask == nil,
+          !isPerformanceWorkClosed,
+          !isGIF
+    else { return }
+
+    let inputURL = editingSourceURL
+    let sampleTime = currentTime
+    backgroundInsetSampleTask = Task { [weak self] in
+      let color = await Task.detached(priority: .userInitiated) { () -> RGBAColor? in
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: inputURL))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 240, height: 136)
+        guard let cgImage = try? generator.copyCGImage(at: sampleTime, actualTime: nil) else {
+          return nil
+        }
+        return VideoEditorFrameInsetHelper.dominantEdgeColor(cgImage: cgImage)
+      }.value
+      guard !Task.isCancelled, let self else { return }
+      self.backgroundInsetSampleTask = nil
+      if let color {
+        self.fallbackInsetEdgeColor = color
+      }
+    }
+  }
+
   var frameSettings: VideoEditorFrameSettings {
     VideoEditorFrameSettings(
       style: backgroundStyle,
       padding: backgroundPadding,
+      inset: backgroundInset,
       shadowIntensity: backgroundShadowIntensity,
       cornerRadius: backgroundCornerRadius,
+      outerCornerRadius: backgroundOuterCornerRadius,
+      frameStyle: backgroundFrameStyle,
       alignment: backgroundAlignment,
       aspectRatio: backgroundAspectRatio
     )
@@ -3820,11 +3934,16 @@ final class VideoEditorState: ObservableObject {
     recordAction(.updateZoomTransitionDuration(old: old, new: clamped))
   }
 
-  private func applyFrameSettings(_ settings: VideoEditorFrameSettings) {
+  func applyFrameSettings(_ settings: VideoEditorFrameSettings) {
     if backgroundStyle != settings.style { backgroundStyle = settings.style }
     if backgroundPadding != settings.padding { backgroundPadding = settings.padding }
+    let clampedInset = VideoEditorFrameInsetHelper.clampInset(settings.inset)
+    if backgroundInset != clampedInset { backgroundInset = clampedInset }
     if backgroundShadowIntensity != settings.shadowIntensity { backgroundShadowIntensity = settings.shadowIntensity }
     if backgroundCornerRadius != settings.cornerRadius { backgroundCornerRadius = settings.cornerRadius }
+    if backgroundOuterCornerRadius != settings.outerCornerRadius { backgroundOuterCornerRadius = settings.outerCornerRadius }
+    let sanitizedFrame = VideoEditorFrameInsetHelper.sanitizedFrameStyle(settings.frameStyle)
+    if backgroundFrameStyle != sanitizedFrame { backgroundFrameStyle = sanitizedFrame }
     if backgroundAlignment != settings.alignment { backgroundAlignment = settings.alignment }
     if backgroundAspectRatio != settings.aspectRatio { backgroundAspectRatio = settings.aspectRatio }
   }
@@ -4180,6 +4299,14 @@ final class VideoEditorState: ObservableObject {
       }
       .store(in: &cancellables)
 
+    Publishers.CombineLatest3($backgroundInset, $backgroundOuterCornerRadius, $backgroundFrameStyle)
+      .dropFirst()
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _, _, _ in
+        self?.updateHasUnsavedChanges()
+      }
+      .store(in: &cancellables)
+
     // Track export settings changes for file size estimation
     $exportSettings
       .dropFirst()
@@ -4210,8 +4337,11 @@ final class VideoEditorState: ObservableObject {
     let changed = isMuted != initialIsMuted
       || backgroundStyle != initialBackgroundStyle
       || backgroundPadding != initialBackgroundPadding
+      || backgroundInset != initialBackgroundInset
       || backgroundShadowIntensity != initialBackgroundShadowIntensity
       || backgroundCornerRadius != initialBackgroundCornerRadius
+      || backgroundOuterCornerRadius != initialBackgroundOuterCornerRadius
+      || backgroundFrameStyle != initialBackgroundFrameStyle
       || backgroundAlignment != initialBackgroundAlignment
       || backgroundAspectRatio != initialBackgroundAspectRatio
       || exportSettings != initialExportSettings
@@ -4466,6 +4596,7 @@ final class VideoEditorState: ObservableObject {
     estimateTask?.cancel()
     sourceSizeTask?.cancel()
     speedPreviewBuildTask?.cancel()
+    backgroundInsetSampleTask?.cancel()
   }
 
   /// The current style's images are in place (for `.blurred`, the blur too).
