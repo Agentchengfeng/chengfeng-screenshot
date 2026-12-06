@@ -22,6 +22,7 @@ extension Notification.Name {
   static let annotateAIPrompt = Notification.Name("annotateAIPrompt")
   static let annotatePasteImage = Notification.Name("annotatePasteImage")
   static let annotateAddImage = Notification.Name("annotateAddImage")
+  static let annotateAddImageFromClipboard = Notification.Name("annotateAddImageFromClipboard")
   static let annotateTogglePin = Notification.Name("annotateTogglePin")
   static let annotateDragStarted = Notification.Name("annotateDragStarted")
   static let annotateDragEnded = Notification.Name("annotateDragEnded")

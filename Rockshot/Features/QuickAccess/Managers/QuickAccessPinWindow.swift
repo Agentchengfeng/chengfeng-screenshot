@@ -235,8 +235,8 @@ final class QuickAccessPinWindow: NSPanel {
          let pinState,
          !pinState.isLocked,
          !pinState.isCollapsed,
-         !pinState.isLiveTextInteractive,
          !pinState.isQuickAnnotating,
+         !isPointOverLiveTextItem(event.locationInWindow),
          !isOverInteractiveControl(event) {
         backgroundDrag.end()
         backgroundDragMouseDown = nil
@@ -473,7 +473,6 @@ final class QuickAccessPinWindow: NSPanel {
     guard let pinState,
           !pinState.isLocked,
           !pinState.isCollapsed,
-          !pinState.isLiveTextInteractive,
           !pinState.isQuickAnnotating,
           !isInFlight
     else { return nil }
@@ -620,7 +619,11 @@ final class QuickAccessPinWindow: NSPanel {
     // mouse-up or a cancelled gesture can never leak into this one.
     backgroundDrag.end()
     backgroundDragMouseDown = nil
-    guard let pinState, !pinState.isLocked, !pinState.isLiveTextInteractive, !pinState.isQuickAnnotating else { return }
+    guard let pinState, !pinState.isLocked, !pinState.isQuickAnnotating else { return }
+    // 默认开启划词取字时：点在文字/链接上交由 VisionKit 划选，点在非文字区域照常拖移窗口。
+    if pinState.isLiveTextInteractive, isPointOverLiveTextItem(event.locationInWindow) {
+      return
+    }
     guard !isOverInteractiveControl(event) else { return }
 
     backgroundDragMouseDown = event
@@ -630,6 +633,23 @@ final class QuickAccessPinWindow: NSPanel {
       initialFrameOrigin: frame.origin
     )
     onBackgroundDragBegan?()
+  }
+
+  private func findPinImageDocumentView() -> QuickAccessPinImageDocumentView? {
+    guard let contentView else { return nil }
+    var stack: [NSView] = [contentView]
+    while let view = stack.popLast() {
+      if let docView = view as? QuickAccessPinImageDocumentView {
+        return docView
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return nil
+  }
+
+  private func isPointOverLiveTextItem(_ windowPoint: NSPoint) -> Bool {
+    guard let pinState, pinState.isLiveTextInteractive else { return false }
+    return findPinImageDocumentView()?.hasLiveTextInteractiveItem(atWindowPoint: windowPoint) ?? false
   }
 
   private var isBackgroundDragInProgress: Bool {
@@ -736,15 +756,14 @@ final class QuickAccessPinWindow: NSPanel {
     guard let pinState, !pinState.isLocked, !pinState.isCollapsed else { return false }
     guard isKeyWindow || frame.contains(NSEvent.mouseLocation) else { return false }
 
-    // 阶梯 Esc：快速标注 → 划词取字 → 关闭钉图。
+    // 阶梯 Esc：快速标注 → 清除当前划词选区 → 关闭钉图。
     if pinState.isQuickAnnotating {
       pinState.isQuickAnnotating = false
       isMovableByWindowBackground = !pinState.isLiveTextInteractive
       return true
     }
-    if pinState.isLiveTextActive {
-      pinState.isLiveTextActive = false
-      isMovableByWindowBackground = !pinState.isLiveTextInteractive
+    if let docView = findPinImageDocumentView(), docView.hasActiveLiveTextSelection {
+      docView.clearLiveTextSelection()
       return true
     }
     onEscapeRequested?()

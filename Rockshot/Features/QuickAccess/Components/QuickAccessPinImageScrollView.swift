@@ -476,6 +476,31 @@ final class QuickAccessPinImageDocumentView: NSView {
     isLiveTextInteractive || isQuickAnnotating
   }
 
+  /// 检测窗口坐标点是否正好落在 Live Text 可交互文本或数据检测器（链接/二维码等）上。
+  /// 非文本区域返回 false，让钉图窗在默认开启划词取字时仍可直接拖拽移动。
+  func hasLiveTextInteractiveItem(atWindowPoint windowPoint: NSPoint) -> Bool {
+    guard isLiveTextInteractive,
+          let overlay = liveTextOverlay,
+          !overlay.isHidden
+    else { return false }
+    let localPoint = overlay.convert(windowPoint, from: nil)
+    guard overlay.bounds.contains(localPoint) else { return false }
+    return overlay.hasInteractiveItem(at: localPoint)
+      || overlay.hasText(at: localPoint)
+      || overlay.hasDataDetector(at: localPoint)
+  }
+
+  var hasActiveLiveTextSelection: Bool {
+    liveTextOverlay?.hasActiveTextSelection ?? false
+  }
+
+  func clearLiveTextSelection() {
+    guard let overlay = liveTextOverlay, overlay.hasActiveTextSelection else { return }
+    let previous = overlay.preferredInteractionTypes
+    overlay.preferredInteractionTypes = []
+    overlay.preferredInteractionTypes = previous
+  }
+
   private var liveTextOverlay: ImageAnalysisOverlayView?
   private var liveTextAnalysisTask: Task<Void, Never>?
   private var analyzedImageID: ObjectIdentifier?

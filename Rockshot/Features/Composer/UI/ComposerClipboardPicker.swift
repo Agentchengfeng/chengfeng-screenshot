@@ -247,6 +247,7 @@ struct ComposerClipboardPickerSheet: View {
   let allowsMultiple: Bool
   let maxSelection: Int
   let prioritizeTall: Bool
+  var confirmTitle: String = "加入拼图"
   let onCancel: () -> Void
   let onConfirmURLs: ([URL]) -> Void
 
@@ -415,7 +416,7 @@ struct ComposerClipboardPickerSheet: View {
         Button {
           commitSelection()
         } label: {
-          Text(selectedOrder.isEmpty ? "加入拼图" : "加入拼图 (\(selectedOrder.count))")
+          Text(selectedOrder.isEmpty ? confirmTitle : "\(confirmTitle) (\(selectedOrder.count))")
         }
         .buttonStyle(.borderedProminent)
         .disabled(selectedOrder.isEmpty)

@@ -114,6 +114,12 @@ struct AnnotateImageToolbarMenuButton: View {
     addImage.image = NSImage.glyph("lucide.image-plus")
     menu.addItem(addImage)
 
+    let addFromClipboard = ClosureMenuItem(title: "从剪贴板添加拼接图片", keyEquivalent: "") {
+      AnnotateToolbarCollapsibleItem.postAddImageFromClipboard()
+    }
+    addFromClipboard.image = NSImage(systemSymbolName: "photo.on.rectangle.angled", accessibilityDescription: nil)
+    menu.addItem(addFromClipboard)
+
     menu.addItem(AnnotateToolbarHelp.menuItem(for: .cutOut, state: state, isEnabled: state.canApplyCutOut))
 
     menu.addItem(.separator())

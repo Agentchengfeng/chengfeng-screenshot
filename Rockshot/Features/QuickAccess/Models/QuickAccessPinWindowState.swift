@@ -30,8 +30,8 @@ final class QuickAccessPinWindowState: ObservableObject {
   @Published var opacity: Double = 1
   /// 已收纳到右侧堆叠栈。
   @Published var isCollapsed = false
-  /// 显式开启钉图划词取字（Live Text）模式。
-  @Published var isLiveTextActive = false
+  /// 钉图划词取字（Live Text）模式：默认跟随偏好开启（非文本区域仍可直接拖动移窗，按 L 可随时关闭/恢复）。
+  @Published var isLiveTextActive: Bool = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
   /// 按住 ⌘ 临时进入划词取字模式，松开恢复拖图。
   @Published var isCommandHeldForLiveText = false
   /// 钉图表面原地快速标注模式。

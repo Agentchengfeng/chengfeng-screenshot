@@ -60,6 +60,12 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(optionKey | shiftKey)
   )
 
+  /// Option + Shift + B (Open Bento & Before/After Studio)
+  static let defaultComposeBento = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_B),
+    modifiers: UInt32(optionKey | shiftKey)
+  )
+
   /// Cmd + Shift + 5
   static let defaultRecording = ShortcutConfig(
     keyCode: UInt32(kVK_ANSI_5),
@@ -508,6 +514,7 @@ enum GlobalShortcutKind: String, CaseIterable, Codable {
   case areaAnnotate
   case capturePin
   case pinClipboard
+  case composeBento
   case activeWindow
   case scrollingCapture
   case recording
@@ -591,6 +598,8 @@ extension GlobalShortcutKind {
       return L10n.Actions.capturePin
     case .pinClipboard:
       return L10n.Actions.pinClipboard
+    case .composeBento:
+      return L10n.Composer.openBento
     case .pickColor:
       return L10n.Actions.pickColor
     case .measureScreen:
@@ -611,6 +620,7 @@ enum ShortcutAction: Equatable {
   case captureAreaAnnotate
   case capturePin
   case pinClipboard
+  case openBento
   case captureApplication
   case captureActiveWindow
   case captureScrolling
@@ -680,6 +690,7 @@ final class KeyboardShortcutManager {
   private(set) var translateShortcut: ShortcutConfig
   private(set) var capturePinShortcut: ShortcutConfig
   private(set) var pinClipboardShortcut: ShortcutConfig
+  private(set) var composeBentoShortcut: ShortcutConfig
   private(set) var isEnabled: Bool = false
   private var disabledShortcuts: Set<GlobalShortcutKind> = []
   private var clearedShortcuts: Set<GlobalShortcutKind> = []
@@ -748,6 +759,7 @@ final class KeyboardShortcutManager {
   private var translateHotkeyRef: EventHotKeyRef?
   private var capturePinHotkeyRef: EventHotKeyRef?
   private var pinClipboardHotkeyRef: EventHotKeyRef?
+  private var composeBentoHotkeyRef: EventHotKeyRef?
 
   /// Automation hotkeys: ids are assigned per registration pass, starting above
   /// the fixed `ZSF*` ids, and mapped back to the automation that owns them.
@@ -804,6 +816,7 @@ final class KeyboardShortcutManager {
     .areaAnnotate,
     .capturePin,
     .clipboard,
+    .composeBento,
   ]
 
   static func defaultBinding(for kind: GlobalShortcutKind) -> ShortcutConfig? {
@@ -840,6 +853,7 @@ final class KeyboardShortcutManager {
     case .translate: return .defaultTranslate
     case .capturePin: return .defaultCapturePin
     case .pinClipboard: return .defaultPinClipboard
+    case .composeBento: return .defaultComposeBento
     }
   }
 
@@ -872,6 +886,7 @@ final class KeyboardShortcutManager {
     case .translate: return translateShortcutKey
     case .capturePin: return capturePinShortcutKey
     case .pinClipboard: return pinClipboardShortcutKey
+    case .composeBento: return composeBentoShortcutKey
     }
   }
 
@@ -904,6 +919,7 @@ final class KeyboardShortcutManager {
     case .translate: setTranslateShortcut(config)
     case .capturePin: setCapturePinShortcut(config)
     case .pinClipboard: setPinClipboardShortcut(config)
+    case .composeBento: setComposeBentoShortcut(config)
     }
   }
 
@@ -943,6 +959,7 @@ final class KeyboardShortcutManager {
         case .translate: translateShortcut = defaultValue
         case .capturePin: capturePinShortcut = defaultValue
         case .pinClipboard: pinClipboardShortcut = defaultValue
+        case .composeBento: composeBentoShortcut = defaultValue
         }
       }
       saveClearedShortcuts()
@@ -979,6 +996,7 @@ final class KeyboardShortcutManager {
   private let clipboardHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4652), id: 27)         // "ZSFR"
   private let capturePinHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4653), id: 28)        // "ZSFS"
   private let pinClipboardHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4654), id: 29)      // "ZSFT"
+  private let composeBentoHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4655), id: 30)      // "ZSFU"
 
   private var eventHandler: EventHandlerRef?
 
@@ -1010,6 +1028,7 @@ final class KeyboardShortcutManager {
   private let translateShortcutKey = "translateShortcut"
   private let capturePinShortcutKey = "capturePinShortcut"
   private let pinClipboardShortcutKey = "pinClipboardShortcut"
+  private let composeBentoShortcutKey = "composeBentoShortcut"
   private let shortcutsEnabledKey = "shortcutsEnabled"
   private let disabledShortcutsKey = PreferencesKeys.disabledGlobalShortcuts
   private let clearedShortcutsKey = PreferencesKeys.clearedGlobalShortcuts
@@ -1042,6 +1061,7 @@ final class KeyboardShortcutManager {
     translateShortcut = .defaultTranslate
     capturePinShortcut = .defaultCapturePin
     pinClipboardShortcut = .defaultPinClipboard
+    composeBentoShortcut = .defaultComposeBento
     loadShortcuts()
     loadDisabledShortcuts()
     loadClearedShortcuts()
@@ -1056,6 +1076,11 @@ final class KeyboardShortcutManager {
       kind: .capturePin,
       storageKey: capturePinShortcutKey,
       defaultConfig: .defaultCapturePin
+    )
+    unbindNewDefaultIfTaken(
+      kind: .composeBento,
+      storageKey: composeBentoShortcutKey,
+      defaultConfig: .defaultComposeBento
     )
     setupEventHandler()
     observeRecordingSessionState()
@@ -1237,6 +1262,7 @@ final class KeyboardShortcutManager {
     case .translate: return translateShortcut
     case .capturePin: return capturePinShortcut
     case .pinClipboard: return pinClipboardShortcut
+    case .composeBento: return composeBentoShortcut
     }
   }
 
@@ -1443,6 +1469,17 @@ final class KeyboardShortcutManager {
     }
   }
 
+  /// Update Bento & Before/After studio shortcut (default ⌥⇧B)
+  func setComposeBentoShortcut(_ config: ShortcutConfig?) {
+    mutateShortcutRegistration {
+      setShortcut(config, for: .composeBento) {
+        composeBentoShortcut = $0
+      }
+      saveShortcuts()
+      saveClearedShortcuts()
+    }
+  }
+
   /// Update scrolling capture shortcut
   func setScrollingCaptureShortcut(_ config: ShortcutConfig?) {
     mutateShortcutRegistration {
@@ -1638,6 +1675,11 @@ final class KeyboardShortcutManager {
     } else if let data = try? encoder.encode(pinClipboardShortcut) {
       UserDefaults.standard.set(data, forKey: pinClipboardShortcutKey)
     }
+    if clearedShortcuts.contains(.composeBento) {
+      UserDefaults.standard.removeObject(forKey: composeBentoShortcutKey)
+    } else if let data = try? encoder.encode(composeBentoShortcut) {
+      UserDefaults.standard.set(data, forKey: composeBentoShortcutKey)
+    }
     if clearedShortcuts.contains(.translate) {
       UserDefaults.standard.removeObject(forKey: translateShortcutKey)
     } else if let data = try? encoder.encode(translateShortcut) {
@@ -1756,6 +1798,11 @@ final class KeyboardShortcutManager {
       let config = try? decoder.decode(ShortcutConfig.self, from: pinClipboardData)
     {
       pinClipboardShortcut = config
+    }
+    if let composeBentoData = UserDefaults.standard.data(forKey: composeBentoShortcutKey),
+      let config = try? decoder.decode(ShortcutConfig.self, from: composeBentoData)
+    {
+      composeBentoShortcut = config
     }
     if let translateData = UserDefaults.standard.data(forKey: translateShortcutKey),
       let config = try? decoder.decode(ShortcutConfig.self, from: translateData)
@@ -2045,6 +2092,9 @@ final class KeyboardShortcutManager {
     case pinClipboardHotkeyID.id:
       actionName = "pin-clipboard"
       action = .pinClipboard
+    case composeBentoHotkeyID.id:
+      actionName = "compose-bento"
+      action = .openBento
     default:
       guard let automationID = automationIDsByHotkeyID[id] else { return }
       actionName = "automation:\(automationID.uuidString.prefix(8))"
@@ -2245,6 +2295,12 @@ final class KeyboardShortcutManager {
       config: shortcut(for: .pinClipboard),
       hotkeyID: pinClipboardHotkeyID,
       ref: &pinClipboardHotkeyRef
+    )
+    registerShortcutIfNeeded(
+      kind: .composeBento,
+      config: shortcut(for: .composeBento),
+      hotkeyID: composeBentoHotkeyID,
+      ref: &composeBentoHotkeyRef
     )
 
     logRegistrationAudit()
@@ -2583,6 +2639,10 @@ final class KeyboardShortcutManager {
     if let ref = pinClipboardHotkeyRef {
       UnregisterEventHotKey(ref)
       pinClipboardHotkeyRef = nil
+    }
+    if let ref = composeBentoHotkeyRef {
+      UnregisterEventHotKey(ref)
+      composeBentoHotkeyRef = nil
     }
     if let ref = translateHotkeyRef {
       UnregisterEventHotKey(ref)

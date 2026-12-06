@@ -22,6 +22,7 @@ struct ShortcutsSettingsView: View {
   @State private var areaAnnotateShortcut: ShortcutConfig?
   @State private var capturePinShortcut: ShortcutConfig?
   @State private var pinClipboardShortcut: ShortcutConfig?
+  @State private var composeBentoShortcut: ShortcutConfig?
   @State private var activeWindowShortcut: ShortcutConfig?
   @State private var areaApplicationCaptureShortcut: CaptureOverlayShortcut?
   @State private var recordingApplicationCaptureShortcut: CaptureOverlayShortcut?
@@ -88,6 +89,7 @@ struct ShortcutsSettingsView: View {
     _areaAnnotateShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .areaAnnotate))
     _capturePinShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .capturePin))
     _pinClipboardShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .pinClipboard))
+    _composeBentoShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .composeBento))
     _activeWindowShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .activeWindow))
     _areaApplicationCaptureShortcut = State(
       initialValue: CaptureOverlayShortcutSettings.applicationCaptureShortcut
@@ -411,6 +413,7 @@ struct ShortcutsSettingsView: View {
     case .areaAnnotate: areaAnnotateShortcut = config
     case .capturePin: capturePinShortcut = config
     case .pinClipboard: pinClipboardShortcut = config
+    case .composeBento: composeBentoShortcut = config
     case .activeWindow: activeWindowShortcut = config
     case .scrollingCapture: scrollingCaptureShortcut = config
     case .objectCutout: objectCutoutShortcut = config
@@ -729,6 +732,17 @@ struct ShortcutsSettingsView: View {
       validationIssue: globalValidationIssues[.pinClipboard],
       onSwap: swapAction(for: .global(.pinClipboard)),
       onShortcutChanged: { handleGlobalShortcutChange($0, for: .pinClipboard) }
+    )
+
+    ShortcutRecorderView(
+      label: L10n.Composer.openBento,
+      description: "打开拼图与前后对比工作室，支持从剪贴板快选多图",
+      shortcut: $composeBentoShortcut,
+      defaultShortcut: .defaultComposeBento,
+      isEnabled: globalEnabledBinding(for: .composeBento),
+      validationIssue: globalValidationIssues[.composeBento],
+      onSwap: swapAction(for: .global(.composeBento)),
+      onShortcutChanged: { handleGlobalShortcutChange($0, for: .composeBento) }
     )
 
     ShortcutRecorderView(
@@ -1053,8 +1067,9 @@ struct ShortcutsSettingsView: View {
     pickColorShortcut = nil
     measureScreenShortcut = nil
     pinClipboardShortcut = nil
+    composeBentoShortcut = .defaultComposeBento
 
-    let toolsKinds: [GlobalShortcutKind] = [.annotate, .videoEditor, .cloudUploads, .shortcutList, .pickColor, .measureScreen, .pinClipboard]
+    let toolsKinds: [GlobalShortcutKind] = [.annotate, .composeBento, .videoEditor, .cloudUploads, .shortcutList, .pickColor, .measureScreen, .pinClipboard]
     for kind in toolsKinds {
       globalShortcutEnabled[kind] = true
       manager.setShortcutEnabled(true, for: kind)
@@ -1062,6 +1077,7 @@ struct ShortcutsSettingsView: View {
     }
 
     manager.setAnnotateShortcut(nil)
+    manager.setComposeBentoShortcut(.defaultComposeBento)
     manager.setVideoEditorShortcut(nil)
     manager.setCloudUploadsShortcut(nil)
     manager.setShortcutListShortcut(nil)
@@ -1390,6 +1406,9 @@ struct ShortcutsSettingsView: View {
       case .pinClipboard:
         pinClipboardShortcut = config
         manager.setPinClipboardShortcut(config)
+      case .composeBento:
+        composeBentoShortcut = config
+        manager.setComposeBentoShortcut(config)
       case .activeWindow:
         activeWindowShortcut = config
         manager.setActiveWindowShortcut(config)

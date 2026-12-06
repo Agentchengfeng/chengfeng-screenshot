@@ -941,6 +941,7 @@ final class AppStatusBarController: ObservableObject {
         action: #selector(openBentoAction),
         keyEquivalent: ""
       )
+      applyConfiguredShortcut(item, for: .composeBento, using: shortcutManager)
       item.target = self
       item.image = MenuBarItemImage.symbol("square.grid.2x2")
       item.isEnabled = true

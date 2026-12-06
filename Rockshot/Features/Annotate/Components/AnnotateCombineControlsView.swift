@@ -16,6 +16,26 @@ struct AnnotateCombineControlsView: View {
         ),
         range: 0 ... 80
       )
+      HStack(spacing: 6) {
+        ComposerStudioButton(
+          title: "剪贴板加图",
+          icon: "photo.on.rectangle.angled",
+          emphasis: .secondary,
+          controlHeight: 26
+        ) {
+          AnnotateToolbarCollapsibleItem.postAddImageFromClipboard()
+        }
+        .frame(maxWidth: .infinity)
+        ComposerStudioButton(
+          title: "本地加图",
+          icon: "plus",
+          emphasis: .secondary,
+          controlHeight: 26
+        ) {
+          AnnotateToolbarCollapsibleItem.postAddImage()
+        }
+        .frame(maxWidth: .infinity)
+      }
     }
   }
 }

@@ -322,6 +322,11 @@ enum AnnotateToolbarCollapsibleItem: Hashable, Identifiable {
     guard let window = NSApp.keyWindow else { return }
     NotificationCenter.default.post(name: .annotateAddImage, object: window)
   }
+
+  static func postAddImageFromClipboard() {
+    guard let window = NSApp.keyWindow else { return }
+    NotificationCenter.default.post(name: .annotateAddImageFromClipboard, object: window)
+  }
 }
 
 /// Width math for the collapsible row. Toolbar buttons have fixed sizes, so the visible count is

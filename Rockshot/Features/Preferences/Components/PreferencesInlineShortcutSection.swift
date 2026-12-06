@@ -25,6 +25,7 @@ extension GlobalShortcutKind {
     case .areaAnnotate: L10n.PreferencesShortcuts.captureAreaAnnotateDescription
     case .capturePin: L10n.PreferencesShortcuts.capturePinDescription
     case .pinClipboard: L10n.PreferencesShortcuts.pinClipboardDescription
+    case .composeBento: "打开拼图与前后对比工作室，支持从剪贴板快选多图"
     case .activeWindow: L10n.PreferencesShortcuts.captureActiveWindowDescription
     case .scrollingCapture: L10n.PreferencesShortcuts.captureScrollingDescription
     case .objectCutout: L10n.PreferencesShortcuts.captureCutoutDescription

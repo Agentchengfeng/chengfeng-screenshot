@@ -31,6 +31,7 @@ Windows 的 Win 键组合大多被系统占用，默认值不用 Win 键。
 | 识别文字 | ⇧⌘2 | Ctrl+Shift+2 |
 | 剪贴板面板 | ⇧⌘V | Ctrl+Shift+V |
 | 打开标注 | ⇧⌘A | Ctrl+Shift+A |
+| 拼图对比 | ⌥⇧B | Ctrl+Alt+Shift+B |
 | 历史 | ⇧⌘H | 并入剪贴板面板「截图」分类 |
 
 ## 3. 数据模型

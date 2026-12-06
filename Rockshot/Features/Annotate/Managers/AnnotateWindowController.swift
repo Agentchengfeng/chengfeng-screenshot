@@ -788,6 +788,16 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     }
 
     NotificationCenter.default.addObserver(
+      forName: .annotateAddImageFromClipboard,
+      object: window,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.performAddImagesFromClipboard()
+      }
+    }
+
+    NotificationCenter.default.addObserver(
       forName: .annotateAutoRedactSensitiveData,
       object: window,
       queue: .main
@@ -1006,6 +1016,43 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         _ = self.state.importImage(from: url)
       }
     }
+  }
+
+  private func performAddImagesFromClipboard() {
+    guard let window else { return }
+    let sheetWindow = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    sheetWindow.titleVisibility = .hidden
+    sheetWindow.titlebarAppearsTransparent = true
+    sheetWindow.isReleasedWhenClosed = false
+
+    let pickerView = ComposerClipboardPickerSheet(
+      allowsMultiple: true,
+      maxSelection: 12,
+      prioritizeTall: false,
+      confirmTitle: "添加到画布",
+      onCancel: { [weak window, weak sheetWindow] in
+        guard let window, let sheetWindow else { return }
+        window.endSheet(sheetWindow)
+      },
+      onConfirmURLs: { [weak self, weak window, weak sheetWindow] urls in
+        if let window, let sheetWindow {
+          window.endSheet(sheetWindow)
+        }
+        guard let self else { return }
+        for url in urls {
+          _ = self.state.importImage(from: url)
+        }
+      }
+    )
+    .preferredColorScheme(ThemeManager.shared.systemAppearance)
+
+    sheetWindow.contentView = NSHostingView(rootView: pickerView)
+    window.beginSheet(sheetWindow)
   }
 
   private func importPasteboardImage(_ candidate: PasteboardImageCandidate) -> Bool {

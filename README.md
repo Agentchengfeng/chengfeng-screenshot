@@ -14,7 +14,7 @@
   <a href="https://rockshot.qiaomu.ai"><img alt="官方网站" src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-rockshot.qiaomu.ai-111827?style=flat-square" /></a>
   <img alt="平台支持" src="https://img.shields.io/badge/macOS-13%2B%20(Apple%20Silicon%20%2B%20Intel)-111827?style=flat-square" />
   <img alt="Apple 公证" src="https://img.shields.io/badge/Apple-Developer%20ID%20%2B%20Notarized-0F766E?style=flat-square" />
-  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 版" src="https://img.shields.io/badge/Windows-10%2F11%20v0.4.0-334155?style=flat-square" /></a>
+  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 版" src="https://img.shields.io/badge/Windows-10%2F11%20v0.5.0-334155?style=flat-square" /></a>
   <a href="LICENSE"><img alt="开源协议" src="https://img.shields.io/badge/License-BSD--3--Clause-475569?style=flat-square" /></a>
 </p>
 
@@ -52,12 +52,12 @@
 
 | 模块 | 你能直接得到什么 |
 | :--- | :--- |
-| **全场景截图与一键钉图** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素（按钮/卡片）、自动去重吸顶栏的滚动长截图、`⇧⌘8` 区域截图直钉桌面 |
+| **全场景截图与超级钉图暂存架** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素、去重滚动长截图；`⇧⌘8` 直钉桌面，默认开启 Live Text 划词取字（非文字区照常拖窗）、边框美化开关、GPU 同步缩放与右侧磁吸弹簧画廊暂存架（多选批量拖出/一键合入画布） |
 | **结构化 OCR / 取色 / 抠图 / 标尺** | 框选表格直接还原行列粘进飞书/Excel/Markdown；框选代码自动去行号保缩进；Snipaste 式实时放大镜取色（`X` 切格式 / `C` 即拷即退）、主体抠图、像素级标尺 |
-| **剪贴板融合面板与防膨胀护栏** | 文本/链接/代码/颜色/图片/音视频/文件自动分类；斜杠秒筛与即敲即算/净链/脱敏灵动动作；连续粘贴栈；全量/轻量/按需三档采集模式、配额与按应用过滤图片 |
-| **标注美化与聊天打码** | 25 款丝绸流体渐变与默认四边等宽自动平衡留白、macOS/Arc 窗口顶栏外框、一键聊天头像昵称打码（磨砂骨架块）、原位擦字重写、焦点放大卡、`100ms` 暗色毛玻璃快捷键提示 |
+| **剪贴板融合面板与防膨胀护栏** | 文本/链接/代码/颜色/图片/音视频/文件自动分类（截图历史彻底合一，零悬停抖动卡片）；斜杠秒筛与即敲即算/净链/脱敏灵动动作；连续粘贴栈；全量/轻量/按需三档采集模式、配额与按应用过滤图片，支持任意图片直接拖进拼图/切图/画布 |
+| **标注美化与多图同画布拼接** | 25 款丝绸流体渐变与默认四边等宽自动平衡留白、macOS/Arc 窗口顶栏外框、一键隐私脱敏与聊天头像昵称打码、原位擦字重写、焦点放大卡，支持多图拖入与「从剪贴板添加拼接图片」同画布自由排布 |
 | **AI 标注与一键发送 AI** | 编辑器内 `⌘K` 一句话调用本机 Apple Intelligence / OpenAI 兼容接口 / Claude Code / Codex 动手标注；卡片右键一键发给桌面 AI 应用 |
-| **长图语义切片与 Bento 拼图** | 长截图按小红书 `3:4`、`4:5`、`1:1`、`16:9` 多页切片，切线自动避开文字行；内置前后对比与 6 种 Bento 拼图版式 |
+| **长图语义切片与 Bento 拼图（`⌥⇧B`）** | 原生浅/深色自适应工作室，内置最近剪贴板快选胶片条与画廊选择器；长截图按小红书 `3:4`、`4:5`、`1:1`、`16:9` 零断行切片（左侧切线图点击跳页）；6 种矢量示意 Bento / 前后对比版式 |
 | **防翻车录屏与弹簧运镜剪辑** | 录前实时摄像头画中画预览与磁吸摆放、麦克风电平监测、静音提醒；录后自带弹簧跟随鼠标运镜、动态模糊与本机双语字幕 |
 | **无头 CLI 与极致内存表现** | 默认就绪 `~/.local/bin/rockshot`，支持无遮挡截窗口、丝绸美化与 OCR 步骤标注；Vision OCR 子进程隔离闲置 10s 自动归还约 `135MB` 权重内存 |
 
@@ -74,7 +74,7 @@
    - **逐项开启权限**：点击按钮自动跳转到对应系统设置页，并浮出可直接拖入列表的 Rockshot 图标；
    - **默认即用**：开机自启、`~/.local/bin/rockshot` 命令行符号链接与 Sparkle 后台增量自动更新开箱即配好。
 
-> **Windows 10/11（64 位）同步版本（v0.4.0）**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已支持区域/全屏/窗口/滚动长截图、防翻车录屏（MP4/GIF）、快速访问卡片、标注与 3D 样机、长图切片与 Bento 拼图工作室、超级钉图、结构化表格/代码 OCR、截图翻译、连续粘贴栈与剪贴板防膨胀护栏，且与 Mac 版共享同一套 `config.toml` 配置契约。
+> **Windows 10/11（64 位）同步版本（v0.5.0）**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已同步支持区域/全屏/窗口/滚动长截图、防翻车录屏（MP4/GIF）、标注与 3D 样机、长图切片与 Bento 拼图工作室（含 `Ctrl+Alt+Shift+B` 快捷键与剪贴板选图）、超级钉图（含边框美化、右侧堆叠暂存架与一键 OCR 划词）、结构化表格/代码 OCR、截图翻译、连续粘贴栈与剪贴板防膨胀护栏，且与 Mac 版共享同一套 `config.toml` 配置契约。
 
 <details>
 <summary><strong>从源码构建 / 卸载与权限重置命令</strong></summary>
@@ -251,8 +251,8 @@ rockshot record window --app "Cursor" --duration 8 --gif -o demo.gif
 | `⇧⌘9` | 截取当前活动窗口 | `⌥⇧2` | 框选截图翻译（悬浮卡片） |
 | `⇧⌘6` | 滚动长截图（吸顶栏自动去重） | `⇧⌘1` | 提取图像主体（一键抠图） |
 | `⇧⌘7` | 区域截图并直接进入标注编辑器 | `⇧⌘8` | 区域截图并直接钉到桌面（Super Pin） |
-| `⇧⌘5` | 开始 / 停止录屏或 GIF | `⌥⇧M` | 像素级屏幕标尺 |
-| `⌃⌘⇧4` | 重复上一次区域截图 | `⌘K` / `⇧⌘K` | 编辑器内 AI 标注剪辑 / 全局快捷键速查面板 |
+| `⇧⌘5` | 开始 / 停止录屏或 GIF | `⌥⇧B` | 打开拼图对比工作室（Bento Studio） |
+| `⌃⌘⇧4` | 重复上一次区域截图 | `⌥⇧M` / `⌘K` | 像素级屏幕标尺 / 编辑器内 AI 标注剪辑 |
 
 ---
 
@@ -347,9 +347,10 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 - **Natural-language canvas editing**: Press `⌘K` in the Annotate or Video editor and type *"circle the Sign in button, number the three steps, blur the email"*. The agent uses Rockshot's native tools so every output is a standard, selectable annotation with single-step `⌘Z` undo. Supports on-device **Apple Intelligence**, **OpenAI-compatible endpoints**, and local **Claude Code, Codex, and OpenCode** CLIs.
 - **Send to AI Desktop Apps**: Right-click any Quick Access card or clipboard item and pick **Send to AI** to downscale (`≤1568px`), activate **Claude, ChatGPT, Antigravity, Cursor, Cherry Studio, or Windsurf**, and paste automatically (or copy `@path` for terminal agents).
 
-### 6. Long-Image Semantic Slicer & Bento Studio
-- **Never cut through a line of text**: Slice tall web or article captures into `3:4`, `4:5`, `1:1`, or `16:9` carousel pages whose cut lines automatically land in paragraph gaps, complete with gradient frames and `1 / N` badges.
-- **Before/After & Bento Collages**: 6 multi-image layouts accessible from the menu bar, card context menu, or `rockshot://open/slicer` and `rockshot://open/bento`.
+### 6. Long-Image Semantic Slicer & Bento Studio (`⌥⇧B`)
+- **Native adaptive studio + instant Clipboard Picker**: Matches Rockshot's light/dark macOS chrome with an inline recent-clipboard filmstrip and full gallery picker, plus universal drag-and-drop for both files and copied clipboard/browser images.
+- **Never cut through a line of text**: Slice tall web or article captures into `3:4`, `4:5`, `1:1`, or `16:9` carousel pages with a clickable cut-map navigator, gradient frames, and `1 / N` badges.
+- **Before/After & Bento Collages**: 6 multi-image layouts with visual vector layout glyphs, accessible via `⌥⇧B`, the menu bar, clipboard multi-select, or `rockshot://open/slicer` and `rockshot://open/bento`.
 
 ### 7. Foolproof Recording & GIF (`⇧⌘5`)
 - **Live pre-record camera preview**: Frame, resize, mirror, and magnetically snap your Continuity/webcam overlay inside the selected region *before* pressing Record, with zero-restart handoff into recording; record system audio + microphone, click ripples, keystroke HUD, and live screen drawing.
@@ -361,9 +362,10 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 ### 9. Snip to Translate (`⌥⇧2`)
 - Draw around any on-screen foreign text to view instant translations in a floating card without overwriting your clipboard, powered by Apple Translation, OpenAI-compatible APIs, or local agent CLIs.
 
-### 10. Quick Access Cards & Super Pins
+### 10. Quick Access Cards, Super Pins & Right-Edge Pin Shelf
 - Act immediately after capture (`⌘C` copy, `⌘S` save, `⌘E` edit, `⌘U` upload, `⌘P` pin, or drag-and-drop).
-- **Super Pins (`⇧⌘8`)**: Capture & Pin straight to the desktop (`⇧⌘8` globally or `⌘T` / `T` in selection), or pin clipboard images, color swatches, and text/code reference cards; float with translucency and **click-through mode**, `25%–400%` zoom (`≥300%` pixel grid), screen-edge tucking, instant OCR, and double-click to close.
+- **Super Pins (`⇧⌘8`)**: Capture & Pin straight to the desktop (`⇧⌘8` globally or `⌘T` / `T` in selection), or pin clipboard images, color swatches, and text/code reference cards. **Live Text is enabled by default** (drag on text to select/copy, drag on non-text areas to move the pin smoothly), alongside GPU-smooth `25%–400%` proportional window zoom & 8-edge manual resize, optional **border beautify toggle** (default OFF, persisted), quick in-place annotation (`A`), and double-click to close.
+- **Magnetic Right-Edge Pin Shelf**: Drag pins to the right screen edge (or press `E`) to tuck them into a spring-animated stacked photo dock; hover to glide open the visual gallery drawer for ordered multi-select (`1/2/3`), native batch drag-out to X/WeChat/Finder, or one-click merge into a single Annotate canvas or Bento Studio.
 
 ### 11. Automations & 12. Bring-Your-Own-Cloud Uploads
 - Chain capture, style preset, resize, format conversion, metadata stripping, OCR/translation, cloud upload, and templated link copying behind a single shortcut.

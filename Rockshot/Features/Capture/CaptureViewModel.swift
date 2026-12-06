@@ -414,6 +414,8 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       capturePin()
     case .pinClipboard:
       pinClipboard()
+    case .openBento:
+      ComposerWindowController.shared.show(mode: .bento)
     case .captureApplication:
       captureApplication()
     case .captureActiveWindow:
