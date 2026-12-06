@@ -372,6 +372,14 @@ final class SubCastCaptionStyleTests: XCTestCase {
     XCTAssertEqual(legacy.stylePreset, .pill)
     XCTAssertEqual(legacy.bilingualOrder, .translationFirst)
     XCTAssertFalse(CaptionFontCatalog.isForbiddenSongti(legacy.fontPostScriptName))
+
+    // Legacy outline-only session (`backgroundOpacity < 0.2` without `stylePreset`) infers `.custom`
+    // so `usesTextOutline` stays `true` instead of losing its dark stroke under `.pill`
+    let legacyOutlineJSON = Data(#"{"backgroundOpacity":0,"fontSize":0.045}"#.utf8)
+    let legacyOutline = try JSONDecoder().decode(VideoEditorCaptionSettings.self, from: legacyOutlineJSON)
+    XCTAssertEqual(legacyOutline.stylePreset, .custom)
+    XCTAssertEqual(legacyOutline.backgroundOpacity, 0, accuracy: 0.0001)
+    XCTAssertTrue(legacyOutline.usesTextOutline)
   }
 
   // MARK: - Helpers

@@ -367,7 +367,16 @@ nonisolated struct VideoEditorCaptionSettings: Codable, Hashable, Sendable {
     secondaryTextColor = try c.decodeIfPresent(VideoEditorRGBAColor.self, forKey: .secondaryTextColor) ?? d.secondaryTextColor
     backgroundColor = try c.decodeIfPresent(VideoEditorRGBAColor.self, forKey: .backgroundColor) ?? d.backgroundColor
     backgroundOpacity = try c.decodeIfPresent(CGFloat.self, forKey: .backgroundOpacity) ?? d.backgroundOpacity
-    stylePreset = decodedPreset ?? d.stylePreset
+    if let decodedPreset {
+      stylePreset = decodedPreset
+    } else if backgroundOpacity < 0.2
+      || textColor != d.textColor
+      || !isBold
+      || (c.contains(.backgroundOpacity) && abs(backgroundOpacity - d.backgroundOpacity) > 0.001) {
+      stylePreset = .custom
+    } else {
+      stylePreset = d.stylePreset
+    }
 
     position = try c.decodeIfPresent(Position.self, forKey: .position) ?? d.position
     margin = try c.decodeIfPresent(CGFloat.self, forKey: .margin) ?? d.margin
