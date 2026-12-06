@@ -2,9 +2,12 @@
 //  VideoEditorCaption.swift
 //  Rockshot
 //
-//  A caption in SOURCE time of the primary recording (like the transcript it comes
-//  from), so cutting, reordering or re-speeding the timeline never needs a regenerate.
-//
+/**
+ * [INPUT]: 依赖 Foundation 与 L10n.VideoEditor 本地化文案；依赖转录词时间戳结构 VideoEditorTranscriptWord
+ * [OUTPUT]: 提供 CaptionDisplayMode、CaptionBilingualOrder、CaptionSegment 与 VideoEditorCaptionSegmenterOptions
+ * [POS]: 视频编辑器字幕领域模型，以主录屏源时间轴保存原文与译文，供排版器、预览覆盖层、导出层与 SRT/VTT 写入器复用
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
@@ -22,6 +25,19 @@ nonisolated enum CaptionDisplayMode: String, Codable, CaseIterable, Hashable, Se
   }
 }
 
+/// Bilingual primary/secondary stacking order modeled after SubCast's `subOrder`.
+nonisolated enum CaptionBilingualOrder: String, Codable, CaseIterable, Hashable, Sendable {
+  case translationFirst
+  case originalFirst
+
+  var title: String {
+    switch self {
+    case .translationFirst: L10n.VideoEditor.captionOrderTranslationFirst
+    case .originalFirst: L10n.VideoEditor.captionOrderOriginalFirst
+    }
+  }
+}
+
 nonisolated struct CaptionSegment: Identifiable, Equatable, Sendable, Codable {
   var id: UUID = UUID()
   var sourceRange: ClosedRange<TimeInterval>
@@ -34,16 +50,58 @@ nonisolated struct CaptionSegment: Identifiable, Equatable, Sendable, Codable {
   var start: TimeInterval { sourceRange.lowerBound }
   var end: TimeInterval { sourceRange.upperBound }
 
-  func renderedText(for mode: CaptionDisplayMode) -> String {
+  func renderedText(
+    for mode: CaptionDisplayMode,
+    bilingualOrder: CaptionBilingualOrder = .originalFirst
+  ) -> String {
     let trimmedTranslation = translatedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     switch mode {
     case .original:
       return text
     case .bilingual:
       guard !trimmedTranslation.isEmpty, trimmedTranslation != text else { return text }
-      return "\(text)\n\(trimmedTranslation)"
+      switch bilingualOrder {
+      case .translationFirst:
+        return "\(trimmedTranslation)\n\(text)"
+      case .originalFirst:
+        return "\(text)\n\(trimmedTranslation)"
+      }
     case .translation:
       return trimmedTranslation.isEmpty ? text : trimmedTranslation
+    }
+  }
+
+  /// Resolves the primary (100% scale, bold/semibold) and optional secondary (~66% scale, medium)
+  /// text blocks for `mode` and `bilingualOrder`, matching SubCast's `measureCueLayout`.
+  func resolvedTiers(
+    for mode: CaptionDisplayMode,
+    bilingualOrder: CaptionBilingualOrder
+  ) -> (primary: String, secondary: String?)? {
+    let orig = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trans = translatedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+    switch mode {
+    case .original:
+      guard !orig.isEmpty else { return nil }
+      return (orig, nil)
+    case .translation:
+      let chosen = trans.isEmpty ? orig : trans
+      guard !chosen.isEmpty else { return nil }
+      return (chosen, nil)
+    case .bilingual:
+      if trans.isEmpty || trans == orig {
+        guard !orig.isEmpty else { return nil }
+        return (orig, nil)
+      }
+      if orig.isEmpty {
+        return (trans, nil)
+      }
+      switch bilingualOrder {
+      case .translationFirst:
+        return (primary: trans, secondary: orig)
+      case .originalFirst:
+        return (primary: orig, secondary: trans)
+      }
     }
   }
 }

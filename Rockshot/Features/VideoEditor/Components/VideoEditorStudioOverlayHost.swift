@@ -2,13 +2,12 @@
 //  VideoEditorStudioOverlayHost.swift
 //  Rockshot
 //
-//  Preview hosts for Studio layers. Mirrors the compositor's z-order:
-//  - `.source` sits INSIDE the zoom-transformed video container, so whatever it draws
-//    is scaled/offset with the screen (cursor, click effects — phase 2).
-//  - `.canvas` sits OUTSIDE it, over the whole padded composite, so it is never zoomed
-//    (camera — phase 4, captions — phase 5).
-//  Layers resolve their state from the same pure resolvers the export compositor uses.
-//
+/**
+ * [INPUT]: 依赖 SwiftUI、VideoEditorState、VideoEditorCursorOverlayView、VideoEditorCameraOverlayView 与 VideoEditorCaptionOverlayView
+ * [OUTPUT]: 提供 VideoEditorStudioOverlayHost（源空间光标层与画布空间摄像头/可拖拽字幕层预览宿主）
+ * [POS]: 实时播放器之上的分层预览叠加容器，保持与导出合成器一致的 z 轴顺序，仅由摄像头卡片与可见字幕胶囊命中指针拖拽，其余区域透传点击
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import SwiftUI
 
@@ -32,7 +31,7 @@ struct VideoEditorStudioOverlayHost: View {
       }
     }
     .frame(width: size.width, height: size.height, alignment: .topLeading)
-    // Only the camera takes the pointer (drag to move); everything else passes through.
+    // Camera card and visible caption pill capture drag gestures on their own frames; everything else passes through.
     .allowsHitTesting(space == .canvas)
     .accessibilityHidden(true)
   }
@@ -52,7 +51,6 @@ struct VideoEditorStudioOverlayHost: View {
       let rect = videoRect ?? CGRect(origin: .zero, size: size)
       VideoEditorCameraOverlayView(state: state, videoRect: rect)
       VideoEditorCaptionOverlayView(state: state, videoRect: rect)
-        .allowsHitTesting(false)
     }
   }
 }
