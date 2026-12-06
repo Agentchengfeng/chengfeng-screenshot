@@ -4300,7 +4300,7 @@ final class VideoEditorState: ObservableObject {
       .store(in: &cancellables)
 
     Publishers.CombineLatest3($backgroundInset, $backgroundOuterCornerRadius, $backgroundFrameStyle)
-      .dropFirst(3)
+      .dropFirst()
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _, _, _ in
         self?.updateHasUnsavedChanges()

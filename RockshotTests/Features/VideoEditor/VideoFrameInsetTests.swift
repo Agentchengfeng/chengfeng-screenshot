@@ -184,6 +184,25 @@ final class VideoFrameInsetTests: XCTestCase {
     XCTAssertEqual(state.backgroundFrameStyle, .glass)
   }
 
+  func testSingleInsetAndFrameStyleEditMarksHasUnsavedChanges() async throws {
+    let movie = try await StudioCompositorFixture.solidMovie(color: .blue, size: CGSize(width: 128, height: 128), in: tempDirectory)
+    let state = VideoEditorState(url: movie)
+    defer { state.cancelPendingPerformanceWork() }
+
+    XCTAssertFalse(state.hasUnsavedChanges)
+
+    state.backgroundInset = 24
+    try await Task.sleep(nanoseconds: 50_000_000)
+    XCTAssertTrue(state.hasUnsavedChanges, "A single backgroundInset edit must mark hasUnsavedChanges")
+
+    state.markAsSaved()
+    XCTAssertFalse(state.hasUnsavedChanges)
+
+    state.backgroundFrameStyle = .hairline
+    try await Task.sleep(nanoseconds: 50_000_000)
+    XCTAssertTrue(state.hasUnsavedChanges, "A single backgroundFrameStyle edit must mark hasUnsavedChanges")
+  }
+
   // MARK: - Compositor End-to-End Parity
 
   func testZoomCompositorRendersInsetMatteAndMapsCanvasVideoRectToInnerContent() async throws {
