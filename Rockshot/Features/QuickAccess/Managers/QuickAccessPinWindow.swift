@@ -219,6 +219,17 @@ final class QuickAccessPinWindow: NSPanel {
     case .scrollWheel:
       super.sendEvent(event)
     case .leftMouseDown:
+      if event.clickCount == 2,
+         let pinState,
+         !pinState.isLocked,
+         !pinState.isGhost,
+         !pinState.isCollapsed,
+         !isOverInteractiveControl(event) {
+        backgroundDrag.end()
+        backgroundDragMouseDown = nil
+        onEscapeRequested?()
+        return
+      }
       beginBackgroundDragIfEligible(with: event)
       super.sendEvent(event)
     case .leftMouseDragged where continueBackgroundDrag(with: event):

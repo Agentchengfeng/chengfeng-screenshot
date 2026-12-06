@@ -122,7 +122,7 @@ struct QuickAccessPinGhostPill: View {
     .scaleEffect(isVisible ? (isHovering ? 1.04 : 1) : QuickAccessPinChromeButton.hiddenScale)
     .allowsHitTesting(isVisible)
     .animation(reduceMotion ? nil : LiquidGlassTokens.hoverSpring, value: isVisible)
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(reduceMotion ? nil : LiquidGlassTokens.hoverSpring) { isHovering = hovering }
     }
     .accessibilityLabel(L10n.SuperPin.ghostExit)

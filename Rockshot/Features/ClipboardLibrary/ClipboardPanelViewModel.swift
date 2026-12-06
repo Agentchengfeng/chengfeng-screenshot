@@ -690,6 +690,7 @@ final class ClipboardPanelViewModel: ObservableObject {
 
   /// 反馈画在被复制的卡片上，不弹全局 Toast：视线本来就在那张卡片上。
   func markCopied(_ item: ClipFeedItem) {
+    SoundManager.playCopy()
     lastCopiedID = item.id
     copiedResetTask?.cancel()
     copiedResetTask = Task { [weak self] in

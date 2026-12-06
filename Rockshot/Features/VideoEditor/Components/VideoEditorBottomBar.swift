@@ -2,8 +2,12 @@
 //  VideoEditorBottomBar.swift
 //  Rockshot
 //
-//  Bottom bar for video editor with Cancel, Cloud Upload, and Convert actions
-//
+/**
+ * [INPUT]: 依赖 SwiftUI、VideoEditorState、CloudShareService、ClipboardHelper、QuickAccessManager 与 SoundManager。
+ * [OUTPUT]: 提供 VideoEditorBottomBar（取消、云端上传并复制链接、导出转换主操作栏）。
+ * [POS]: VideoEditor/Components 的底栏操作组件，与 VideoEditorWindowController 协同管理导出状态与云端链接同步。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import SwiftUI
 
@@ -217,7 +221,7 @@ struct VideoEditorBottomBar: View {
         }
 
         isCloudUploading = false
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
 
         // Sync with Quick Access item if linked
         if let itemId = state.quickAccessItemId {

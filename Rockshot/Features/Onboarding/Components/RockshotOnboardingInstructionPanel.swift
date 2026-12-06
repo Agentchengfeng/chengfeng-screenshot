@@ -2,9 +2,9 @@
 //  RockshotOnboardingInstructionPanel.swift
 //  Rockshot
 //
-//  [INPUT]: RockshotOnboardingState（当前步骤与挑战）；RockshotOnboardingShortcutsCard（第 3 步）
+//  [INPUT]: RockshotOnboardingState（当前步骤、挑战与点击触发）；RockshotOnboardingShortcutsCard（第 3 步）
 //  [OUTPUT]: RockshotOnboardingInstructionPanel
-//  [POS]: 引导左栏：标题、挑战清单、示例提示、小贴士。第 3 步额外嵌入快捷键卡片。
+//  [POS]: 引导左栏：标题、可点击演练挑战清单、示例提示、小贴士。第 3 步额外嵌入快捷键卡片。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -100,12 +100,14 @@ struct RockshotOnboardingInstructionPanel: View {
   // MARK: - Checklist
 
   private var challengeChecklist: some View {
-    VStack(alignment: .leading, spacing: RockshotSpace.xl) {
+    let isInteractiveStep = state.currentStep != .permissions
+    return VStack(alignment: .leading, spacing: RockshotSpace.md) {
       ForEach(Array(state.currentStep.challenges.enumerated()), id: \.element) { index, challenge in
         ChallengeRow(
           challenge: challenge,
           isDone: state.completedChallenges.contains(challenge),
-          isActive: activeChallenge == challenge
+          isActive: activeChallenge == challenge,
+          onActivate: isInteractiveStep ? { state.triggerChallenge(challenge) } : nil
         )
         .entrance(checklistOffset + index, appeared: hasAppeared)
       }
@@ -186,36 +188,7 @@ struct RockshotOnboardingInstructionPanel: View {
   }
 
   private func triggerNextStage() {
-    switch state.currentStep {
-    case .meetRockshot:
-      switch state.step1Stage {
-      case .readyToCapture:
-        state.simulateAreaCapture()
-      case .selectingArea:
-        state.completeCaptureToQuickAccess()
-      case .quickAccessFloating:
-        state.openAnnotateFromQuickAccess()
-      case .annotateWindowOpen:
-        state.resetStep1Flow()
-      }
-    case .quickAccess:
-      switch state.step2Stage {
-      case .readyToRecord:
-        state.simulateStartPrerecord()
-      case .prerecordArea:
-        state.simulateStartRecording()
-      case .recordingActive:
-        state.simulateFinishRecording()
-      case .videoQuickAccess:
-        state.openVideoEditorFromQuickAccess()
-      case .videoEditorOpen:
-        state.resetStep2Flow()
-      }
-    case .shortcuts:
-      state.resolveShortcutConflicts()
-    case .permissions:
-      break
-    }
+    state.advanceInteractiveDemoStage()
   }
 
   // MARK: - Tip
@@ -243,8 +216,24 @@ private struct ChallengeRow: View {
   var challenge: RockshotOnboardingChallenge
   var isDone: Bool
   var isActive: Bool
+  var onActivate: (() -> Void)? = nil
 
   var body: some View {
+    if let onActivate {
+      Button(action: onActivate) {
+        rowContent
+          .padding(.horizontal, RockshotSpace.lg)
+          .padding(.vertical, RockshotSpace.md)
+          .contentShape(Radius.rect(Radius.controlM))
+      }
+      .buttonStyle(ChallengeRowButtonStyle(isActive: isActive))
+    } else {
+      rowContent
+        .padding(.vertical, RockshotSpace.xs)
+    }
+  }
+
+  private var rowContent: some View {
     HStack(alignment: .firstTextBaseline, spacing: RockshotSpace.xl) {
       marker
         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
@@ -252,6 +241,7 @@ private struct ChallengeRow: View {
       Text(challenge.label)
         .font(.system(size: RockshotOnboardingType.challenge, weight: isActive ? .semibold : .regular))
         .foregroundStyle(labelInk)
+        .multilineTextAlignment(.leading)
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)
 
@@ -297,6 +287,59 @@ private struct ChallengeRow: View {
     }
     .frame(width: 18, height: 18)
     .accessibilityHidden(true)
+  }
+}
+
+private struct ChallengeRowButtonStyle: ButtonStyle {
+  var isActive: Bool
+  @State private var isHovered = false
+
+  private var shape: RoundedRectangle {
+    Radius.rect(Radius.controlM)
+  }
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background(
+        shape
+          .fill(backgroundFill(isPressed: configuration.isPressed))
+          .overlay(
+            shape.strokeBorder(
+              borderStroke(isPressed: configuration.isPressed),
+              lineWidth: RockshotSurfaceGlass.specularLineWidth
+            )
+          )
+      )
+      .scaleEffect(configuration.isPressed ? 0.992 : 1.0)
+      .onHover { hovering in
+        withAnimation(RockshotMotionPreferences.shared.spec(.hover).animation) {
+          isHovered = hovering
+        }
+      }
+      .animation(RockshotMotionPreferences.shared.spec(.anticipation).animation, value: configuration.isPressed)
+  }
+
+  private func backgroundFill(isPressed: Bool) -> Color {
+    if isPressed {
+      return RockshotGlassInk.fillHover
+    }
+    if isHovered {
+      return RockshotGlassInk.fillRaised
+    }
+    if isActive {
+      return RockshotGlassInk.fillQuiet.opacity(0.65)
+    }
+    return .clear
+  }
+
+  private func borderStroke(isPressed: Bool) -> Color {
+    if isPressed || isHovered {
+      return RockshotGlassInk.hairlineStrong
+    }
+    if isActive {
+      return RockshotGlassInk.hairline
+    }
+    return .clear
   }
 }
 

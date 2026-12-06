@@ -3575,10 +3575,32 @@ final class AnnotateCoreTests: XCTestCase {
     XCTAssertEqual(mismatchedPixels, 0)
   }
 
+  func testAspectRatioOptionAutoKeepsUniformFourSidePaddingOnWideAndTallCaptures() {
+    let wideSize = CGSize(width: 1000, height: 300)
+    let wideCanvas = AspectRatioOption.auto.canvasSize(
+      for: wideSize,
+      padding: 40,
+      alignmentSpace: 0
+    )
+    XCTAssertEqual(wideCanvas, CGSize(width: 1080, height: 380))
+    XCTAssertEqual((wideCanvas.width - wideSize.width) / 2, 40, accuracy: 0.0001)
+    XCTAssertEqual((wideCanvas.height - wideSize.height) / 2, 40, accuracy: 0.0001)
+
+    let tallSize = CGSize(width: 300, height: 1000)
+    let tallCanvas = AspectRatioOption.auto.canvasSize(
+      for: tallSize,
+      padding: 40,
+      alignmentSpace: 0
+    )
+    XCTAssertEqual(tallCanvas, CGSize(width: 380, height: 1080))
+    XCTAssertEqual((tallCanvas.width - tallSize.width) / 2, 40, accuracy: 0.0001)
+    XCTAssertEqual((tallCanvas.height - tallSize.height) / 2, 40, accuracy: 0.0001)
+  }
+
   func testAspectRatioOptionOriginalKeepsForegroundRatioWithMinimumPadding() {
     let foregroundSize = CGSize(width: 1000, height: 600)
 
-    let canvasSize = AspectRatioOption.auto.canvasSize(
+    let canvasSize = AspectRatioOption.original.canvasSize(
       for: foregroundSize,
       padding: 100,
       alignmentSpace: 0

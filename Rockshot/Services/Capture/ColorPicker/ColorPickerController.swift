@@ -48,6 +48,7 @@ final class ColorPickerController {
   ) {
     let copy = copyToPasteboard ?? { value in
       ClipboardHelper.copyText(value)
+      SoundManager.playCopy()
     }
     self.makeCapture = makeCapture ?? { ColorPickerScreenCapture() }
     self.copyToPasteboard = copy
@@ -124,8 +125,10 @@ final class ColorPickerController {
   // MARK: - Session
 
   private func presentOverlays() {
+    let initialFormat: ColorPickerFormat = preferences.copyFormat == .rgb ? .rgb : .hex
     windows = NSScreen.screens.map { screen in
       let window = ColorPickerOverlayWindow(screen: screen)
+      window.overlayView.setDisplayFormat(initialFormat)
       window.overlayView.delegate = self
       return window
     }
@@ -187,6 +190,19 @@ final class ColorPickerController {
     copyToPasteboard(format.string(for: color))
     presentResult(color, format, pickedPoint)
     DiagnosticLogger.shared.log(.info, .capture, "Pick color copied")
+  }
+
+  /// Snipaste-style quick copy (`C` key): copies the active format directly, shows a compact toast,
+  /// and exits without opening the multi-format result window.
+  private func quickCopy(_ color: ColorPickerColor) {
+    guard isActive else { return }
+    let format = preferences.copyFormat
+    let formatted = format.string(for: color)
+    preferences.recordRecent(color)
+    finish()
+    copyToPasteboard(formatted)
+    showToast("\(L10n.ScreenCapture.magnifierColorCopiedFeedback) \(formatted)", .success)
+    DiagnosticLogger.shared.log(.info, .capture, "Pick color quick-copied via C", context: ["format": format.rawValue])
   }
 
   private func fail(_ error: Error?) {
@@ -277,8 +293,8 @@ final class ColorPickerController {
     observers.removeAll()
   }
 
-  /// Esc cancels; C and Return copy the color the loupe shows; arrow keys move the loupe one
-  /// pixel (ten with ⇧).
+  /// Esc cancels; C quick-copies & exits; X toggles RGB/HEX; Return commits & opens result card;
+  /// arrow keys move the loupe one pixel (ten with ⇧).
   private func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.capsLock, .numericPad, .function])
@@ -287,7 +303,21 @@ final class ColorPickerController {
     case kVK_Escape:
       cancel()
       return true
-    case kVK_ANSI_C, kVK_Return, kVK_ANSI_KeypadEnter:
+    case kVK_ANSI_X:
+      guard modifiers.isEmpty else { return false }
+      let next: ColorPickerFormat = (preferences.copyFormat == .rgb) ? .hex : .rgb
+      preferences.copyFormat = next
+      for window in windows {
+        window.overlayView.setDisplayFormat(next)
+      }
+      return true
+    case kVK_ANSI_C:
+      guard modifiers.isEmpty else { return false }
+      if let color = activeOverlayView()?.currentColor {
+        quickCopy(color)
+      }
+      return true
+    case kVK_Return, kVK_ANSI_KeypadEnter:
       guard modifiers.isEmpty else { return false }
       if let color = activeOverlayView()?.currentColor {
         commit(color)
@@ -343,5 +373,6 @@ extension ColorPickerController: ColorPickerOverlayViewDelegate {
 extension ColorPickerController {
   var testWindows: [ColorPickerOverlayWindow] { windows }
   var testStreamingDisplayID: CGDirectDisplayID? { streamingDisplayID }
+  func testHandleKeyDown(_ event: NSEvent) -> Bool { handleKeyDown(event) }
 }
 #endif

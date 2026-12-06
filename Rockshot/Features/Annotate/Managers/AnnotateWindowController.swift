@@ -1123,7 +1123,6 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
       }
       if AnnotateExporter.save(state: self.state, to: url) {
         self.state.markAsSaved()
-        SoundManager.play("Pop")
         // Persist a sidecar keyed to the exported file so it stays re-editable (combine
         // session included) when reopened. Gated by AnnotationSessionStore.shouldPersist
         // (history enabled or an existing record) — same semantics as annotation saves.
@@ -1185,7 +1184,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // write over the source. (Previously this silently overwrote the file via executeCopy.)
         if let rendered = AnnotateExporter.renderFinalImage(state: self.state) {
           ClipboardHelper.copyImage(rendered)
-          SoundManager.play("Pop")
+          SoundManager.playCopy()
         }
         self.forceClose()
       default:
@@ -1228,7 +1227,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     if protectsSourceFromImplicitCombineWrite {
       if let renderedImage = renderedImage {
         ClipboardHelper.copyImage(renderedImage)
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
       }
       forceClose()
       return
@@ -1237,10 +1236,10 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     // Copy to clipboard — cloud link (text) if available, otherwise image
     if let cloudURL = state.cloudURL {
       ClipboardHelper.copyText(cloudURL.absoluteString)
-      SoundManager.play("Pop")
+      SoundManager.playCopy()
     } else if let renderedImage = renderedImage {
       ClipboardHelper.copyImage(renderedImage)
-      SoundManager.play("Pop")
+      SoundManager.playCopy()
     }
 
     // Update QA thumbnail instantly + cache
@@ -1343,7 +1342,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // Auto-copy cloud link
         ClipboardHelper.copyText(result.publicURL.absoluteString)
 
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         DiagnosticLogger.shared.log(
           .info,
           .cloud,
@@ -1425,7 +1424,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // Copy cloud link to clipboard
         ClipboardHelper.copyText(result.publicURL.absoluteString)
 
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         DiagnosticLogger.shared.log(
           .info,
           .cloud,
@@ -1448,7 +1447,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         if let renderedImage = renderedImage, let itemId = itemId {
           QuickAccessManager.shared.updateItemThumbnail(id: itemId, image: renderedImage)
         }
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         self.forceClose()
       }
     }

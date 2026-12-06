@@ -12,126 +12,174 @@ import Foundation
 
 extension L10n {
   nonisolated enum CommandLine {
-    static let promptAlwaysAllow = string(
-      "command-line.prompt-always-allow",
-      defaultValue: "Always Allow",
-      comment: "Alert button: always allow this app to use the rockshot command"
-    )
-    static let promptAllowOnce = string(
-      "command-line.prompt-allow-once",
-      defaultValue: "Allow Once",
-      comment: "Alert button: allow this app to use the rockshot command for this run only"
-    )
-    static let promptDontAllow = string(
-      "command-line.prompt-dont-allow",
-      defaultValue: "Don’t Allow",
-      comment: "Alert button: deny this app the rockshot command"
-    )
-    static let unknownApp = string(
-      "command-line.unknown-app",
-      defaultValue: "An unknown app",
-      comment: "Name used when the app behind a rockshot command is unknown"
-    )
-    static let accessTitle = string(
-      "command-line.access-title",
-      defaultValue: "Command line access",
-      comment: "Settings row title: enable the rockshot command"
-    )
-    static let accessDescription = string(
-      "command-line.access-description",
-      defaultValue: "Let apps and AI agents capture with the rockshot command",
-      comment: "Settings row description for the rockshot command toggle"
-    )
-    static let heroSubtitle = string(
-      "command-line.hero-subtitle",
-      defaultValue: "Let apps and AI agents capture with the rockshot command, and choose who may use it.",
-      comment: "Command Line settings page subtitle"
-    )
-    static let installExplanation = string(
-      "command-line.install-explanation",
-      defaultValue: "Installing adds rockshot to your PATH so you can type it in any Terminal or AI agent. Rockshot keeps working without it.",
-      comment: "Popover text explaining what installing the rockshot command does; keep rockshot verbatim"
-    )
-    static let toolTitle = string(
-      "command-line.tool-title",
-      defaultValue: "rockshot command",
-      comment: "Settings row title for installing the rockshot command; keep rockshot verbatim"
-    )
-    static let toolNotInstalled = string(
-      "command-line.tool-not-installed",
-      defaultValue: "Not on PATH yet. Apps can still run it from Rockshot.app/Contents/Helpers",
-      comment: "rockshot command state when it is not on PATH"
-    )
-    static let installButton = string(
-      "command-line.install-button",
-      defaultValue: "Install",
-      comment: "Button: install the rockshot command on PATH"
-    )
-    static let uninstallButton = string(
-      "command-line.uninstall-button",
-      defaultValue: "Uninstall",
-      comment: "Button: remove the rockshot command link from PATH"
-    )
-    static let copyCommandButton = string(
-      "command-line.copy-command-button",
-      defaultValue: "Copy Command",
-      comment: "Button: copy the Homebrew command that adds the rockshot command"
-    )
-    static let installFailedTitle = string(
-      "command-line.install-failed-title",
-      defaultValue: "Couldn’t update the rockshot command",
-      comment: "Alert title when installing or removing the rockshot command failed"
-    )
-    static let allowedAppsTitle = string(
-      "command-line.allowed-apps-title",
-      defaultValue: "Allowed apps",
-      comment: "Settings row title: apps allowed to use the rockshot command"
-    )
-    static let allowedAppsDescription = string(
-      "command-line.allowed-apps-description",
-      defaultValue: "Apps that asked to use the rockshot command",
-      comment: "Settings row description for the allowed apps list"
-    )
-    static let allowedAppsEmpty = string(
-      "command-line.allowed-apps-empty",
-      defaultValue: "No app has asked yet",
-      comment: "Shown when no app has asked to use the rockshot command"
-    )
-    static let statusAllowed = string(
-      "command-line.status-allowed",
-      defaultValue: "Allowed",
-      comment: "Status of an app in the allowed apps list"
-    )
-    static let statusDenied = string(
-      "command-line.status-denied",
-      defaultValue: "Denied",
-      comment: "Status of an app in the allowed apps list"
-    )
-    static let removeAppButton = string(
-      "command-line.remove-app-button",
-      defaultValue: "Remove",
-      comment: "Button: forget one app's rockshot command decision"
-    )
-    static let removeAllButton = string(
-      "command-line.remove-all-button",
-      defaultValue: "Remove All",
-      comment: "Button: forget all rockshot command decisions"
-    )
-    static let errorHelperMissing = string(
-      "command-line.error-helper-missing",
-      defaultValue: "This copy of Rockshot doesn’t include the rockshot command.",
-      comment: "Error: this Rockshot build has no rockshot command"
-    )
-    static let errorTemporaryLocation = string(
-      "command-line.error-temporary-location",
-      defaultValue: "Move Rockshot to the Applications folder first. It is running from a temporary location.",
-      comment: "Error: Rockshot runs from a disk image or quarantine location"
-    )
-    static let errorCancelled = string(
-      "command-line.error-cancelled",
-      defaultValue: "The change was cancelled.",
-      comment: "Error: the administrator password prompt was cancelled"
-    )
+    static var promptAlwaysAllow: String {
+      string(
+        "command-line.prompt-always-allow",
+        defaultValue: "Always Allow",
+        comment: "Alert button: always allow this app to use the rockshot command"
+      )
+    }
+    static var promptAllowOnce: String {
+      string(
+        "command-line.prompt-allow-once",
+        defaultValue: "Allow Once",
+        comment: "Alert button: allow this app to use the rockshot command for this run only"
+      )
+    }
+    static var promptDontAllow: String {
+      string(
+        "command-line.prompt-dont-allow",
+        defaultValue: "Don’t Allow",
+        comment: "Alert button: deny this app the rockshot command"
+      )
+    }
+    static var unknownApp: String {
+      string(
+        "command-line.unknown-app",
+        defaultValue: "An unknown app",
+        comment: "Name used when the app behind a rockshot command is unknown"
+      )
+    }
+    static var accessTitle: String {
+      string(
+        "command-line.access-title",
+        defaultValue: "Command line access",
+        comment: "Settings row title: enable the rockshot command"
+      )
+    }
+    static var accessDescription: String {
+      string(
+        "command-line.access-description",
+        defaultValue: "Let apps and AI agents capture with the rockshot command",
+        comment: "Settings row description for the rockshot command toggle"
+      )
+    }
+    static var heroSubtitle: String {
+      string(
+        "command-line.hero-subtitle",
+        defaultValue: "Let apps and AI agents capture with the rockshot command, and choose who may use it.",
+        comment: "Command Line settings page subtitle"
+      )
+    }
+    static var installExplanation: String {
+      string(
+        "command-line.install-explanation",
+        defaultValue: "Installing adds rockshot to your PATH so you can type it in any Terminal or AI agent. Rockshot keeps working without it.",
+        comment: "Popover text explaining what installing the rockshot command does; keep rockshot verbatim"
+      )
+    }
+    static var toolTitle: String {
+      string(
+        "command-line.tool-title",
+        defaultValue: "rockshot command",
+        comment: "Settings row title for installing the rockshot command; keep rockshot verbatim"
+      )
+    }
+    static var toolNotInstalled: String {
+      string(
+        "command-line.tool-not-installed",
+        defaultValue: "Not on PATH yet. Apps can still run it from Rockshot.app/Contents/Helpers",
+        comment: "rockshot command state when it is not on PATH"
+      )
+    }
+    static var installButton: String {
+      string(
+        "command-line.install-button",
+        defaultValue: "Install",
+        comment: "Button: install the rockshot command on PATH"
+      )
+    }
+    static var uninstallButton: String {
+      string(
+        "command-line.uninstall-button",
+        defaultValue: "Uninstall",
+        comment: "Button: remove the rockshot command link from PATH"
+      )
+    }
+    static var copyCommandButton: String {
+      string(
+        "command-line.copy-command-button",
+        defaultValue: "Copy Command",
+        comment: "Button: copy the Homebrew command that adds the rockshot command"
+      )
+    }
+    static var installFailedTitle: String {
+      string(
+        "command-line.install-failed-title",
+        defaultValue: "Couldn’t update the rockshot command",
+        comment: "Alert title when installing or removing the rockshot command failed"
+      )
+    }
+    static var allowedAppsTitle: String {
+      string(
+        "command-line.allowed-apps-title",
+        defaultValue: "Allowed apps",
+        comment: "Settings row title: apps allowed to use the rockshot command"
+      )
+    }
+    static var allowedAppsDescription: String {
+      string(
+        "command-line.allowed-apps-description",
+        defaultValue: "Apps that asked to use the rockshot command",
+        comment: "Settings row description for the allowed apps list"
+      )
+    }
+    static var allowedAppsEmpty: String {
+      string(
+        "command-line.allowed-apps-empty",
+        defaultValue: "No app has asked yet",
+        comment: "Shown when no app has asked to use the rockshot command"
+      )
+    }
+    static var statusAllowed: String {
+      string(
+        "command-line.status-allowed",
+        defaultValue: "Allowed",
+        comment: "Status of an app in the allowed apps list"
+      )
+    }
+    static var statusDenied: String {
+      string(
+        "command-line.status-denied",
+        defaultValue: "Denied",
+        comment: "Status of an app in the allowed apps list"
+      )
+    }
+    static var removeAppButton: String {
+      string(
+        "command-line.remove-app-button",
+        defaultValue: "Remove",
+        comment: "Button: forget one app's rockshot command decision"
+      )
+    }
+    static var removeAllButton: String {
+      string(
+        "command-line.remove-all-button",
+        defaultValue: "Remove All",
+        comment: "Button: forget all rockshot command decisions"
+      )
+    }
+    static var errorHelperMissing: String {
+      string(
+        "command-line.error-helper-missing",
+        defaultValue: "This copy of Rockshot doesn’t include the rockshot command.",
+        comment: "Error: this Rockshot build has no rockshot command"
+      )
+    }
+    static var errorTemporaryLocation: String {
+      string(
+        "command-line.error-temporary-location",
+        defaultValue: "Move Rockshot to the Applications folder first. It is running from a temporary location.",
+        comment: "Error: Rockshot runs from a disk image or quarantine location"
+      )
+    }
+    static var errorCancelled: String {
+      string(
+        "command-line.error-cancelled",
+        defaultValue: "The change was cancelled.",
+        comment: "Error: the administrator password prompt was cancelled"
+      )
+    }
 
     static func promptTitle(_ appName: String) -> String {
       format(

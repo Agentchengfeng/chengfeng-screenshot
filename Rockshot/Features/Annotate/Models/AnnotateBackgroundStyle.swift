@@ -2,8 +2,12 @@
 //  AnnotateBackgroundStyle.swift
 //  Rockshot
 //
-//  Background style types and presets for annotation canvas
-//
+/**
+ * [INPUT]: 依赖 Foundation、SwiftUI、L10n 与 AnnotateBackdrop 的 BackdropSpec。
+ * [OUTPUT]: 提供 BackgroundStyle、BlurredBackgroundEffect、GradientPreset、CanvasFrameStyle、WallpaperPreset、AspectRatioOrientation 与 AspectRatioOption。
+ * [POS]: Annotate/Models 的画布背景与外框几何定义。默认比例 `.auto` 保证四边等宽留白（上下左右 Padding 一致），显式选择 `.original` 或固定比例时才按目标宽高比扩展外框；与 AnnotateCanvasView、AnnotateExporter、VideoBackgroundSidebarView 共用。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 import SwiftUI
@@ -339,6 +343,7 @@ nonisolated enum AspectRatioOrientation: String, CaseIterable, Identifiable, Sen
 /// Aspect ratio options for export.
 nonisolated enum AspectRatioOption: String, CaseIterable, Identifiable, Sendable {
   case auto = "Auto"
+  case original = "Original"
   case free = "Free"
   case square = "1:1"
   case ratio4x3 = "4:3"
@@ -353,13 +358,19 @@ nonisolated enum AspectRatioOption: String, CaseIterable, Identifiable, Sendable
 
   var displayName: String {
     switch self {
-    case .auto:
+    case .auto, .original:
       L10n.Common.original
     case .free:
       L10n.Common.free
     case .square, .ratio4x3, .ratio16x9, .ratio3x2, .ratio5x4, .ratio2x1:
       rawValue
     }
+  }
+
+  /// Ratios the screenshot backdrop inspector offers. `.auto` gives equal 4-side padding;
+  /// `.original` explicitly locks the outer backdrop to the screenshot's aspect ratio.
+  static var annotateCases: [AspectRatioOption] {
+    [.auto, .original, .square, .ratio4x3, .ratio3x2, .ratio16x9, .ratio5x4, .ratio2x1]
   }
 
   /// Ratios the video export offers. 5:4 and 2:1 have no video dimension preset.
@@ -371,7 +382,7 @@ nonisolated enum AspectRatioOption: String, CaseIterable, Identifiable, Sendable
     switch self {
     case .ratio4x3, .ratio16x9, .ratio3x2, .ratio5x4, .ratio2x1:
       true
-    case .auto, .free, .square:
+    case .auto, .original, .free, .square:
       false
     }
   }
@@ -392,8 +403,19 @@ nonisolated enum AspectRatioOption: String, CaseIterable, Identifiable, Sendable
       return "4:5"
     case .ratio2x1:
       return "1:2"
-    case .auto, .free, .square:
+    case .auto, .original, .free, .square:
       return displayName
+    }
+  }
+
+  func annotateEffectiveDisplayName(orientation: AspectRatioOrientation) -> String {
+    switch self {
+    case .auto, .free:
+      return L10n.AnnotateBackdrop.auto
+    case .original:
+      return L10n.Common.original
+    case .square, .ratio4x3, .ratio3x2, .ratio16x9, .ratio5x4, .ratio2x1:
+      return effectiveDisplayName(orientation: orientation)
     }
   }
 
@@ -403,11 +425,11 @@ nonisolated enum AspectRatioOption: String, CaseIterable, Identifiable, Sendable
   ) -> CGFloat? {
     let baseRatio: CGFloat?
     switch self {
-    case .auto:
+    case .auto, .free:
+      baseRatio = nil
+    case .original:
       guard foregroundSize.width > 0, foregroundSize.height > 0 else { return nil }
       baseRatio = foregroundSize.width / foregroundSize.height
-    case .free:
-      baseRatio = nil
     case .square:
       baseRatio = 1
     case .ratio4x3:

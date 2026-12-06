@@ -370,6 +370,14 @@ final class AppStatusBarController: ObservableObject {
         self?.scheduleRenderStatusItem()
       }
       .store(in: &cancellables)
+
+    NotificationCenter.default.publisher(for: .appLanguageDidChange)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.buildMenu()
+        self?.renderStatusItem()
+      }
+      .store(in: &cancellables)
   }
 
   private var isStatusItemRenderScheduled = false
@@ -660,6 +668,18 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = viewModel.hasPermission
       return item
 
+    case .capturePin:
+      let item = NSMenuItem(
+        title: L10n.Actions.capturePin,
+        action: #selector(capturePinAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .capturePin, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin")
+      item.isEnabled = viewModel.hasPermission
+      return item
+
     case .captureApplication:
       let item = NSMenuItem(
         title: L10n.PreferencesShortcuts.applicationCaptureTitle,
@@ -887,6 +907,17 @@ final class AppStatusBarController: ObservableObject {
       item.target = self
       item.image = MenuBarItemImage.symbol("ruler")
       item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .pinClipboard:
+      let item = NSMenuItem(
+        title: L10n.Actions.pinClipboard,
+        action: #selector(pinClipboardAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .pinClipboard, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin.square")
       return item
 
     case .editVideo:
@@ -1127,6 +1158,16 @@ final class AppStatusBarController: ObservableObject {
   @objc private func measureScreenAction() {
     logMenuAction("measureScreen")
     viewModel?.measureScreen()
+  }
+
+  @objc private func capturePinAction() {
+    logMenuAction("capturePin")
+    viewModel?.capturePin()
+  }
+
+  @objc private func pinClipboardAction() {
+    logMenuAction("pinClipboard")
+    viewModel?.pinClipboard()
   }
 
   @objc private func editVideoAction() {

@@ -158,8 +158,11 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       .receive(on: DispatchQueue.main)
       .sink { [weak self] event in
         guard let self else { return }
+        let upgradedRouting: PostCaptureRouting = AreaSelectionController.shared.consumePinToScreenRequest() && event.routing == .standard
+          ? .pinToScreen
+          : event.routing
         Task {
-          await self.postCaptureHandler.handleScreenshotCapture(url: event.url, routing: event.routing)
+          await self.postCaptureHandler.handleScreenshotCapture(url: event.url, routing: upgradedRouting)
         }
       }
       .store(in: &cancellables)
@@ -407,6 +410,10 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       captureDelayedFullscreen()
     case .captureAreaAnnotate:
       captureAreaAnnotate()
+    case .capturePin:
+      capturePin()
+    case .pinClipboard:
+      pinClipboard()
     case .captureApplication:
       captureApplication()
     case .captureActiveWindow:
@@ -719,6 +726,18 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
 
   func captureAreaAnnotate() {
     startInlineAreaAnnotateCapture()
+  }
+
+  /// Selects any region or window and pins it directly onto the desktop as a Super Pin.
+  func capturePin() {
+    captureArea(routing: .pinToScreen)
+  }
+
+  /// Floats the current clipboard image, color code, or text snippet onto the desktop as a Super Pin.
+  func pinClipboard() {
+    Task { @MainActor in
+      _ = await ClipboardPinService.shared.pinFromClipboard()
+    }
   }
 
   /// Self-timer area capture: count down (Preferences › Capture › Delayed

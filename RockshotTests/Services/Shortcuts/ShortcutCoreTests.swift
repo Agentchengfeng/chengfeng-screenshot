@@ -71,12 +71,12 @@ final class ShortcutCoreTests: XCTestCase {
   }
 
   @MainActor
-  func testOccamGlobalShortcutDefaults_keepsEightCoreAndUnbindsSeventeenOptional() {
+  func testOccamGlobalShortcutDefaults_keepsNineCoreAndUnbindsEighteenOptional() {
     let coreSet = Set(KeyboardShortcutManager.coreGlobalKindsOrder)
     XCTAssertEqual(coreSet, [
-      .objectCutout, .ocr, .fullscreen, .area, .recording, .scrollingCapture, .areaAnnotate, .clipboard,
+      .objectCutout, .ocr, .fullscreen, .area, .recording, .scrollingCapture, .areaAnnotate, .capturePin, .clipboard,
     ])
-    XCTAssertEqual(KeyboardShortcutManager.occamOptionalGlobalKinds.count, 17)
+    XCTAssertEqual(KeyboardShortcutManager.occamOptionalGlobalKinds.count, 18)
     XCTAssertTrue(coreSet.isDisjoint(with: KeyboardShortcutManager.occamOptionalGlobalKinds))
 
     for kind in KeyboardShortcutManager.coreGlobalKindsOrder {

@@ -147,10 +147,13 @@ extension View {
   /// Hover never creates glass. Inside a `GlassEffectContainer` a new glass shape merges with the
   /// selected neighbour a few points away, then splits again as the pointer moves on. Users see
   /// that merge-and-split as flicker. A flat fill gives the same cue at no cost.
-  func controlHoverFill<S: Shape>(_ shape: S, isVisible: Bool) -> some View {
+  func controlHoverFill<S: InsettableShape>(_ shape: S, isVisible: Bool) -> some View {
     background {
       shape
         .fill(Color.primary.opacity(LiquidGlassTokens.hoverFillOpacity))
+        .overlay(
+          shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+        )
         .opacity(isVisible ? 1 : 0)
     }
   }
@@ -200,7 +203,7 @@ private struct LiquidGlassControlChrome<S: InsettableShape>: ViewModifier {
         emphasis: emphasis,
         glassTint: isActive ? activeGlassTint : nil
       )
-      .onHover { hovering in
+      .alwaysHover { hovering in
         // Disabling a hovered control never delivers an exit event, so clear it explicitly.
         withAnimation(LiquidGlassTokens.hoverFade) {
           isHovering = isEnabled && hovering

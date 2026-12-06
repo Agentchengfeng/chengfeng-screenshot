@@ -2,12 +2,33 @@
 //  L10n.swift
 //  Rockshot
 //
-//  Small localization helper for AppKit and shared string surfaces.
-//
+/**
+ * [INPUT]: 依赖 Foundation Bundle 本地化表与运行时语言覆写标识 `overrideLocaleIdentifier`。
+ * [OUTPUT]: 对外提供 `L10n` 动态本地化访问入口，支持应用内即时切换语言而无需重启。
+ * [POS]: `Rockshot/Shared/Localization` 核心入口，统一路由所有 `.xcstrings` 表查询与格式化。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
 nonisolated enum L10n {
+  private nonisolated static let overrideLock = NSLock()
+  private nonisolated(unsafe) static var _overrideLocaleIdentifier: String?
+  private nonisolated(unsafe) static var bundleCache: [String: Bundle] = [:]
+
+  /// Runtime locale override used by Onboarding and Settings so switching language updates all `L10n` surfaces immediately.
+  nonisolated static var overrideLocaleIdentifier: String? {
+    get {
+      overrideLock.lock()
+      defer { overrideLock.unlock() }
+      return _overrideLocaleIdentifier
+    }
+    set {
+      overrideLock.lock()
+      _overrideLocaleIdentifier = newValue
+      overrideLock.unlock()
+    }
+  }
   private nonisolated static let tableMappings: [(prefix: String, tableName: String)] = [
     ("action.", "Common"),
     ("automations.", "Automations"),
@@ -86,19 +107,39 @@ nonisolated enum L10n {
   }
 
   private nonisolated static func bundle(for localeIdentifier: String) -> Bundle {
+    guard !localeIdentifier.isEmpty else { return .main }
+
+    overrideLock.lock()
+    if let cached = bundleCache[localeIdentifier] {
+      overrideLock.unlock()
+      return cached
+    }
+    overrideLock.unlock()
+
     guard
-      !localeIdentifier.isEmpty,
       let resourcePath = Bundle.main.path(forResource: localeIdentifier, ofType: "lproj"),
-      let bundle = Bundle(path: resourcePath)
+      let resolved = Bundle(path: resourcePath)
     else {
       return .main
     }
 
-    return bundle
+    overrideLock.lock()
+    bundleCache[localeIdentifier] = resolved
+    overrideLock.unlock()
+    return resolved
   }
 
   nonisolated static func string(_ key: String, defaultValue: String, comment: String) -> String {
-    NSLocalizedString(
+    if let overrideLocale = overrideLocaleIdentifier, !overrideLocale.isEmpty {
+      return string(
+        key,
+        defaultValue: defaultValue,
+        localeIdentifier: overrideLocale,
+        comment: comment
+      )
+    }
+
+    return NSLocalizedString(
       key,
       tableName: tableName(for: key),
       bundle: .main,
@@ -127,6 +168,20 @@ nonisolated enum L10n {
     comment: String,
     _ arguments: CVarArg...
   ) -> String {
+    if let overrideLocale = overrideLocaleIdentifier, !overrideLocale.isEmpty {
+      let formatString = string(
+        key,
+        defaultValue: defaultValue,
+        localeIdentifier: overrideLocale,
+        comment: comment
+      )
+      return String(
+        format: formatString,
+        locale: Locale(identifier: overrideLocale),
+        arguments: arguments
+      )
+    }
+
     let format = string(key, defaultValue: defaultValue, comment: comment)
     return String(format: format, locale: Locale.current, arguments: arguments)
   }
@@ -152,304 +207,416 @@ nonisolated enum L10n {
   }
 
   enum Preferences {
-    static let generalTab = string(
-      "preferences.tab.general",
-      defaultValue: "General",
-      comment: "Preferences tab title"
-    )
-    static let captureTab = string(
-      "preferences.tab.capture",
-      defaultValue: "Capture",
-      comment: "Preferences tab title"
-    )
-    static let menuBarTab = string(
-      "preferences.tab.menu-bar",
-      defaultValue: "Menu Bar",
-      comment: "Preferences tab title"
-    )
-    static let annotateTab = string(
-      "preferences.tab.annotate",
-      defaultValue: "Annotate",
-      comment: "Preferences tab title"
-    )
-    static let quickAccessTab = string(
-      "preferences.tab.quick-access",
-      defaultValue: "Quick Access",
-      comment: "Preferences tab title"
-    )
-    static let historyTab = string(
-      "preferences.tab.history",
-      defaultValue: "History",
-      comment: "Preferences tab title"
-    )
-    static let shortcutsTab = string(
-      "preferences.tab.shortcuts",
-      defaultValue: "Shortcuts",
-      comment: "Preferences tab title"
-    )
-    static let permissionsTab = string(
-      "preferences.tab.permissions",
-      defaultValue: "Permissions",
-      comment: "Preferences tab title"
-    )
-    static let cloudTab = string(
-      "preferences.tab.cloud",
-      defaultValue: "Cloud",
-      comment: "Preferences tab title"
-    )
-    static let aiTab = string(
-      "preferences.tab.ai",
-      defaultValue: "AI",
-      comment: "Preferences tab title for the Annotate AI prompt (Ask) settings"
-    )
-    static let automationsTab = string(
-      "preferences.tab.automations",
-      defaultValue: "Automations",
-      comment: "Settings sidebar tab title for automations"
-    )
-    static let commandLineTab = string(
-      "preferences.tab.command-line",
-      defaultValue: "Command Line",
-      comment: "Preferences tab title for the rockshot command line tool"
-    )
-    static let advancedTab = string(
-      "preferences.tab.advanced",
-      defaultValue: "Advanced",
-      comment: "Preferences tab title"
-    )
-    static let aboutTab = string(
-      "preferences.tab.about",
-      defaultValue: "About",
-      comment: "Preferences tab title"
-    )
+    static var generalTab: String {
+      string(
+        "preferences.tab.general",
+        defaultValue: "General",
+        comment: "Preferences tab title"
+      )
+    }
+    static var captureTab: String {
+      string(
+        "preferences.tab.capture",
+        defaultValue: "Capture",
+        comment: "Preferences tab title"
+      )
+    }
+    static var menuBarTab: String {
+      string(
+        "preferences.tab.menu-bar",
+        defaultValue: "Menu Bar",
+        comment: "Preferences tab title"
+      )
+    }
+    static var annotateTab: String {
+      string(
+        "preferences.tab.annotate",
+        defaultValue: "Annotate",
+        comment: "Preferences tab title"
+      )
+    }
+    static var quickAccessTab: String {
+      string(
+        "preferences.tab.quick-access",
+        defaultValue: "Quick Access",
+        comment: "Preferences tab title"
+      )
+    }
+    static var historyTab: String {
+      string(
+        "preferences.tab.history",
+        defaultValue: "History",
+        comment: "Preferences tab title"
+      )
+    }
+    static var shortcutsTab: String {
+      string(
+        "preferences.tab.shortcuts",
+        defaultValue: "Shortcuts",
+        comment: "Preferences tab title"
+      )
+    }
+    static var permissionsTab: String {
+      string(
+        "preferences.tab.permissions",
+        defaultValue: "Permissions",
+        comment: "Preferences tab title"
+      )
+    }
+    static var cloudTab: String {
+      string(
+        "preferences.tab.cloud",
+        defaultValue: "Cloud",
+        comment: "Preferences tab title"
+      )
+    }
+    static var aiTab: String {
+      string(
+        "preferences.tab.ai",
+        defaultValue: "AI",
+        comment: "Preferences tab title for the Annotate AI prompt (Ask) settings"
+      )
+    }
+    static var automationsTab: String {
+      string(
+        "preferences.tab.automations",
+        defaultValue: "Automations",
+        comment: "Settings sidebar tab title for automations"
+      )
+    }
+    static var commandLineTab: String {
+      string(
+        "preferences.tab.command-line",
+        defaultValue: "Command Line",
+        comment: "Preferences tab title for the rockshot command line tool"
+      )
+    }
+    static var advancedTab: String {
+      string(
+        "preferences.tab.advanced",
+        defaultValue: "Advanced",
+        comment: "Preferences tab title"
+      )
+    }
+    static var aboutTab: String {
+      string(
+        "preferences.tab.about",
+        defaultValue: "About",
+        comment: "Preferences tab title"
+      )
+    }
   }
 
   enum PreferencesMenuBar {
-    static let iconSection = string(
-      "preferences-menubar.icon-section",
-      defaultValue: "Menu Bar Icon",
-      comment: "Menu Bar preferences icon customization section title"
-    )
-    static let iconSectionDescription = string(
-      "preferences-menubar.icon-section-description",
-      defaultValue: "Choose a built-in icon, or click + or drop a PNG to add your own (18×18 recommended). Icons render as monochrome templates in the menu bar.",
-      comment: "Menu Bar preferences icon customization section description"
-    )
-    static let showItemIconsTitle = string(
-      "preferences-menubar.show-item-icons-title",
-      defaultValue: "Show icons in menus",
-      comment: "Menu Bar preferences toggle opting back into menu item icons on macOS 27"
-    )
-    static let showItemIconsDescription = string(
-      "preferences-menubar.show-item-icons-description",
-      defaultValue: "macOS 27 hides icons in menus by default. Turn this on to show them again.",
-      comment: "Menu Bar preferences explanation for the menu item icons toggle"
-    )
-    static let iconDefault = string(
-      "preferences-menubar.icon-default",
-      defaultValue: "Default",
-      comment: "Menu Bar preferences default icon choice label"
-    )
-    static let iconCustom = string(
-      "preferences-menubar.icon-custom",
-      defaultValue: "Custom",
-      comment: "Menu Bar preferences custom icon choice label"
-    )
-    static let importButton = string(
-      "preferences-menubar.import-button",
-      defaultValue: "Import PNG…",
-      comment: "Menu Bar preferences import custom icon button title"
-    )
-    static let importFailedTitle = string(
-      "preferences-menubar.import-failed-title",
-      defaultValue: "Import Failed",
-      comment: "Menu Bar preferences custom icon import failure alert title"
-    )
-    static let importFailedMessage = string(
-      "preferences-menubar.import-failed-message",
-      defaultValue: "The selected file could not be read. Please choose a valid PNG image.",
-      comment: "Menu Bar preferences custom icon import failure alert message"
-    )
-    static let removeCustomButton = string(
-      "preferences-menubar.remove-custom-button",
-      defaultValue: "Remove",
-      comment: "Menu Bar preferences remove custom icon button title"
-    )
-    static let captureSection = string(
-      "preferences-menubar.capture-section",
-      defaultValue: "Capture",
-      comment: "Menu Bar preferences capture items section title"
-    )
-    static let recordingSection = string(
-      "preferences-menubar.recording-section",
-      defaultValue: "Recording",
-      comment: "Menu Bar preferences recording items section title"
-    )
-    static let toolsSection = string(
-      "preferences-menubar.tools-section",
-      defaultValue: "Tools",
-      comment: "Menu Bar preferences tools items section title"
-    )
-    static let appSection = string(
-      "preferences-menubar.app-section",
-      defaultValue: "App",
-      comment: "Menu Bar preferences app items section title"
-    )
-    static let itemsDescription = string(
-      "preferences-menubar.items-description",
-      defaultValue: "Toggle items to show or hide them in the menu bar. Drag the handle to reorder within a section. Hidden features remain available via keyboard shortcuts.",
-      comment: "Menu Bar preferences menu items customization description"
-    )
-    static let resetButton = string(
-      "preferences-menubar.reset-button",
-      defaultValue: "Reset to Defaults",
-      comment: "Menu Bar preferences reset customization button title"
-    )
+    static var iconSection: String {
+      string(
+        "preferences-menubar.icon-section",
+        defaultValue: "Menu Bar Icon",
+        comment: "Menu Bar preferences icon customization section title"
+      )
+    }
+    static var iconSectionDescription: String {
+      string(
+        "preferences-menubar.icon-section-description",
+        defaultValue: "Choose a built-in icon, or click + or drop a PNG to add your own (18×18 recommended). Icons render as monochrome templates in the menu bar.",
+        comment: "Menu Bar preferences icon customization section description"
+      )
+    }
+    static var showItemIconsTitle: String {
+      string(
+        "preferences-menubar.show-item-icons-title",
+        defaultValue: "Show icons in menus",
+        comment: "Menu Bar preferences toggle opting back into menu item icons on macOS 27"
+      )
+    }
+    static var showItemIconsDescription: String {
+      string(
+        "preferences-menubar.show-item-icons-description",
+        defaultValue: "macOS 27 hides icons in menus by default. Turn this on to show them again.",
+        comment: "Menu Bar preferences explanation for the menu item icons toggle"
+      )
+    }
+    static var iconDefault: String {
+      string(
+        "preferences-menubar.icon-default",
+        defaultValue: "Default",
+        comment: "Menu Bar preferences default icon choice label"
+      )
+    }
+    static var iconCustom: String {
+      string(
+        "preferences-menubar.icon-custom",
+        defaultValue: "Custom",
+        comment: "Menu Bar preferences custom icon choice label"
+      )
+    }
+    static var importButton: String {
+      string(
+        "preferences-menubar.import-button",
+        defaultValue: "Import PNG…",
+        comment: "Menu Bar preferences import custom icon button title"
+      )
+    }
+    static var importFailedTitle: String {
+      string(
+        "preferences-menubar.import-failed-title",
+        defaultValue: "Import Failed",
+        comment: "Menu Bar preferences custom icon import failure alert title"
+      )
+    }
+    static var importFailedMessage: String {
+      string(
+        "preferences-menubar.import-failed-message",
+        defaultValue: "The selected file could not be read. Please choose a valid PNG image.",
+        comment: "Menu Bar preferences custom icon import failure alert message"
+      )
+    }
+    static var removeCustomButton: String {
+      string(
+        "preferences-menubar.remove-custom-button",
+        defaultValue: "Remove",
+        comment: "Menu Bar preferences remove custom icon button title"
+      )
+    }
+    static var captureSection: String {
+      string(
+        "preferences-menubar.capture-section",
+        defaultValue: "Capture",
+        comment: "Menu Bar preferences capture items section title"
+      )
+    }
+    static var recordingSection: String {
+      string(
+        "preferences-menubar.recording-section",
+        defaultValue: "Recording",
+        comment: "Menu Bar preferences recording items section title"
+      )
+    }
+    static var toolsSection: String {
+      string(
+        "preferences-menubar.tools-section",
+        defaultValue: "Tools",
+        comment: "Menu Bar preferences tools items section title"
+      )
+    }
+    static var appSection: String {
+      string(
+        "preferences-menubar.app-section",
+        defaultValue: "App",
+        comment: "Menu Bar preferences app items section title"
+      )
+    }
+    static var itemsDescription: String {
+      string(
+        "preferences-menubar.items-description",
+        defaultValue: "Toggle items to show or hide them in the menu bar. Drag the handle to reorder within a section. Hidden features remain available via keyboard shortcuts.",
+        comment: "Menu Bar preferences menu items customization description"
+      )
+    }
+    static var resetButton: String {
+      string(
+        "preferences-menubar.reset-button",
+        defaultValue: "Reset to Defaults",
+        comment: "Menu Bar preferences reset customization button title"
+      )
+    }
   }
 
   enum PreferencesAdvanced {
-    static let backupSection = string(
-      "preferences-advanced.backup-section",
-      defaultValue: "Backup",
-      comment: "Advanced preferences backup section title"
-    )
-    static let integrationSection = string(
-      "preferences-advanced.section-integration",
-      defaultValue: "Integration",
-      comment: "Advanced preferences integration section title"
-    )
-    static let urlSchemeTitle = string(
-      "preferences-advanced.url-scheme-title",
-      defaultValue: "URL Scheme integration",
-      comment: "Advanced preferences setting title"
-    )
-    static let urlSchemeDescription = string(
-      "preferences-advanced.url-scheme-description",
-      defaultValue: "Allow external triggers via rockshot:// URLs",
-      comment: "Advanced preferences setting description"
-    )
-    static let diagnosticsSection = PreferencesGeneral.diagnosticsSection
-    static let diagnosticLoggingTitle = PreferencesGeneral.diagnosticLoggingTitle
-    static let diagnosticLoggingDescription = PreferencesGeneral.diagnosticLoggingDescription
-    static let logFilesTitle = PreferencesGeneral.logFilesTitle
-    static let logRetentionTitle = PreferencesGeneral.logRetentionTitle
+    static var backupSection: String {
+      string(
+        "preferences-advanced.backup-section",
+        defaultValue: "Backup",
+        comment: "Advanced preferences backup section title"
+      )
+    }
+    static var integrationSection: String {
+      string(
+        "preferences-advanced.section-integration",
+        defaultValue: "Integration",
+        comment: "Advanced preferences integration section title"
+      )
+    }
+    static var urlSchemeTitle: String {
+      string(
+        "preferences-advanced.url-scheme-title",
+        defaultValue: "URL Scheme integration",
+        comment: "Advanced preferences setting title"
+      )
+    }
+    static var urlSchemeDescription: String {
+      string(
+        "preferences-advanced.url-scheme-description",
+        defaultValue: "Allow external triggers via rockshot:// URLs",
+        comment: "Advanced preferences setting description"
+      )
+    }
+    static var diagnosticsSection: String { PreferencesGeneral.diagnosticsSection }
+    static var diagnosticLoggingTitle: String { PreferencesGeneral.diagnosticLoggingTitle }
+    static var diagnosticLoggingDescription: String { PreferencesGeneral.diagnosticLoggingDescription }
+    static var logFilesTitle: String { PreferencesGeneral.logFilesTitle }
+    static var logRetentionTitle: String { PreferencesGeneral.logRetentionTitle }
     static func logRetentionDescription(_ days: Int) -> String {
       PreferencesGeneral.logRetentionDescription(days)
     }
 
-    static let openFolderButton = PreferencesGeneral.openFolderButton
-    static let calculating = PreferencesGeneral.calculating
-    static let noLogs = PreferencesGeneral.noLogs
-    static let exportTitle = string(
-      "preferences-advanced.export-title",
-      defaultValue: "Export backup",
-      comment: "Advanced preferences export row title"
-    )
-    static let exportDescription = string(
-      "preferences-advanced.export-description",
-      defaultValue: "Save portable copy",
-      comment: "Advanced preferences export row description"
-    )
-    static let importTitle = string(
-      "preferences-advanced.import-title",
-      defaultValue: "Import backup",
-      comment: "Advanced preferences import row title"
-    )
-    static let importDescription = string(
-      "preferences-advanced.import-description",
-      defaultValue: "Replace from .toml file",
-      comment: "Advanced preferences import row description"
-    )
-    static let restoreDefaultsTitle = string(
-      "preferences-advanced.restore-defaults-title",
-      defaultValue: "Restore defaults",
-      comment: "Advanced preferences restore defaults row title"
-    )
-    static let restoreDefaultsDescription = string(
-      "preferences-advanced.restore-defaults-description",
-      defaultValue: "Reset all settings",
-      comment: "Advanced preferences restore defaults row description"
-    )
-    static let exportButton = string(
-      "preferences-advanced.export-button",
-      defaultValue: "Export",
-      comment: "Export config button"
-    )
-    static let importButton = string(
-      "preferences-advanced.import-button",
-      defaultValue: "Import",
-      comment: "Import config button"
-    )
-    static let restoreDefaultsButton = string(
-      "preferences-advanced.restore-defaults-button",
-      defaultValue: "Restore",
-      comment: "Restore default config button"
-    )
-    static let restoreDefaultsConfirmButton = string(
-      "preferences-advanced.restore-defaults-confirm-button",
-      defaultValue: "Restore Defaults",
-      comment: "Destructive confirmation button for restoring default settings"
-    )
-    static let openConfigButton = string(
-      "preferences-advanced.open-config-button",
-      defaultValue: "Open config.toml",
-      comment: "Open TOML config file button"
-    )
-    static let configSyncStatusTitle = string(
-      "preferences-advanced.config-sync-status-title",
-      defaultValue: "config.toml sync",
-      comment: "Settings row title for config.toml background sync status"
-    )
-    static let syncNowButton = string(
-      "preferences-advanced.sync-now-button",
-      defaultValue: "Sync Now",
-      comment: "Button title for manually syncing current settings into config.toml"
-    )
-    static let configSyncBadgeSynced = string(
-      "preferences-advanced.config-sync-badge-synced",
-      defaultValue: "Synced",
-      comment: "Badge label when config.toml matches current settings"
-    )
-    static let configSyncBadgeQueued = string(
-      "preferences-advanced.config-sync-badge-queued",
-      defaultValue: "Queued",
-      comment: "Badge label when config.toml sync is queued"
-    )
-    static let configSyncBadgeSyncing = string(
-      "preferences-advanced.config-sync-badge-syncing",
-      defaultValue: "Syncing",
-      comment: "Badge label while config.toml is syncing"
-    )
-    static let configSyncBadgeAccessNeeded = string(
-      "preferences-advanced.config-sync-badge-access-needed",
-      defaultValue: "Access Needed",
-      comment: "Badge label when config folder access is required before syncing config.toml"
-    )
-    static let configSyncBadgeReviewNeeded = string(
-      "preferences-advanced.config-sync-badge-review-needed",
-      defaultValue: "Review Needed",
-      comment: "Badge label when config.toml has external changes that need user review"
-    )
-    static let configSyncBadgeFailed = string(
-      "preferences-advanced.config-sync-badge-failed",
-      defaultValue: "Failed",
-      comment: "Badge label when config.toml sync failed"
-    )
-    static let configSyncIdleDescription = string(
-      "preferences-advanced.config-sync-idle-description",
-      defaultValue: "Current settings will sync to config.toml automatically.",
-      comment: "Config sync row description before the first sync result is available"
-    )
-    static let configSyncQueuedDescription = string(
-      "preferences-advanced.config-sync-queued-description",
-      defaultValue: "Sync queued. Rockshot will update config.toml shortly.",
-      comment: "Config sync row description when sync is queued"
-    )
-    static let configSyncWritingDescription = string(
-      "preferences-advanced.config-sync-writing-description",
-      defaultValue: "Writing current settings to config.toml.",
-      comment: "Config sync row description while sync is writing config.toml"
-    )
+    static var openFolderButton: String { PreferencesGeneral.openFolderButton }
+    static var calculating: String { PreferencesGeneral.calculating }
+    static var noLogs: String { PreferencesGeneral.noLogs }
+    static var exportTitle: String {
+      string(
+        "preferences-advanced.export-title",
+        defaultValue: "Export backup",
+        comment: "Advanced preferences export row title"
+      )
+    }
+    static var exportDescription: String {
+      string(
+        "preferences-advanced.export-description",
+        defaultValue: "Save portable copy",
+        comment: "Advanced preferences export row description"
+      )
+    }
+    static var importTitle: String {
+      string(
+        "preferences-advanced.import-title",
+        defaultValue: "Import backup",
+        comment: "Advanced preferences import row title"
+      )
+    }
+    static var importDescription: String {
+      string(
+        "preferences-advanced.import-description",
+        defaultValue: "Replace from .toml file",
+        comment: "Advanced preferences import row description"
+      )
+    }
+    static var restoreDefaultsTitle: String {
+      string(
+        "preferences-advanced.restore-defaults-title",
+        defaultValue: "Restore defaults",
+        comment: "Advanced preferences restore defaults row title"
+      )
+    }
+    static var restoreDefaultsDescription: String {
+      string(
+        "preferences-advanced.restore-defaults-description",
+        defaultValue: "Reset all settings",
+        comment: "Advanced preferences restore defaults row description"
+      )
+    }
+    static var exportButton: String {
+      string(
+        "preferences-advanced.export-button",
+        defaultValue: "Export",
+        comment: "Export config button"
+      )
+    }
+    static var importButton: String {
+      string(
+        "preferences-advanced.import-button",
+        defaultValue: "Import",
+        comment: "Import config button"
+      )
+    }
+    static var restoreDefaultsButton: String {
+      string(
+        "preferences-advanced.restore-defaults-button",
+        defaultValue: "Restore",
+        comment: "Restore default config button"
+      )
+    }
+    static var restoreDefaultsConfirmButton: String {
+      string(
+        "preferences-advanced.restore-defaults-confirm-button",
+        defaultValue: "Restore Defaults",
+        comment: "Destructive confirmation button for restoring default settings"
+      )
+    }
+    static var openConfigButton: String {
+      string(
+        "preferences-advanced.open-config-button",
+        defaultValue: "Open config.toml",
+        comment: "Open TOML config file button"
+      )
+    }
+    static var configSyncStatusTitle: String {
+      string(
+        "preferences-advanced.config-sync-status-title",
+        defaultValue: "config.toml sync",
+        comment: "Settings row title for config.toml background sync status"
+      )
+    }
+    static var syncNowButton: String {
+      string(
+        "preferences-advanced.sync-now-button",
+        defaultValue: "Sync Now",
+        comment: "Button title for manually syncing current settings into config.toml"
+      )
+    }
+    static var configSyncBadgeSynced: String {
+      string(
+        "preferences-advanced.config-sync-badge-synced",
+        defaultValue: "Synced",
+        comment: "Badge label when config.toml matches current settings"
+      )
+    }
+    static var configSyncBadgeQueued: String {
+      string(
+        "preferences-advanced.config-sync-badge-queued",
+        defaultValue: "Queued",
+        comment: "Badge label when config.toml sync is queued"
+      )
+    }
+    static var configSyncBadgeSyncing: String {
+      string(
+        "preferences-advanced.config-sync-badge-syncing",
+        defaultValue: "Syncing",
+        comment: "Badge label while config.toml is syncing"
+      )
+    }
+    static var configSyncBadgeAccessNeeded: String {
+      string(
+        "preferences-advanced.config-sync-badge-access-needed",
+        defaultValue: "Access Needed",
+        comment: "Badge label when config folder access is required before syncing config.toml"
+      )
+    }
+    static var configSyncBadgeReviewNeeded: String {
+      string(
+        "preferences-advanced.config-sync-badge-review-needed",
+        defaultValue: "Review Needed",
+        comment: "Badge label when config.toml has external changes that need user review"
+      )
+    }
+    static var configSyncBadgeFailed: String {
+      string(
+        "preferences-advanced.config-sync-badge-failed",
+        defaultValue: "Failed",
+        comment: "Badge label when config.toml sync failed"
+      )
+    }
+    static var configSyncIdleDescription: String {
+      string(
+        "preferences-advanced.config-sync-idle-description",
+        defaultValue: "Current settings will sync to config.toml automatically.",
+        comment: "Config sync row description before the first sync result is available"
+      )
+    }
+    static var configSyncQueuedDescription: String {
+      string(
+        "preferences-advanced.config-sync-queued-description",
+        defaultValue: "Sync queued. Rockshot will update config.toml shortly.",
+        comment: "Config sync row description when sync is queued"
+      )
+    }
+    static var configSyncWritingDescription: String {
+      string(
+        "preferences-advanced.config-sync-writing-description",
+        defaultValue: "Writing current settings to config.toml.",
+        comment: "Config sync row description while sync is writing config.toml"
+      )
+    }
     static func configSyncUpToDateDescription(_ time: String) -> String {
       format(
         "preferences-advanced.config-sync-up-to-date-description",
@@ -468,11 +635,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let configAccessWarningTitle = string(
-      "preferences-advanced.config-access-warning-title",
-      defaultValue: "Config folder access needed",
-      comment: "Warning title when Rockshot has not been granted config folder access"
-    )
+    static var configAccessWarningTitle: String {
+      string(
+        "preferences-advanced.config-access-warning-title",
+        defaultValue: "Config folder access needed",
+        comment: "Warning title when Rockshot has not been granted config folder access"
+      )
+    }
     static func configAccessWarningDescription(_ path: String) -> String {
       format(
         "preferences-advanced.config-access-warning-description",
@@ -482,91 +651,125 @@ nonisolated enum L10n {
       )
     }
 
-    static let grantConfigAccessButton = string(
-      "preferences-advanced.grant-config-access-button",
-      defaultValue: "Grant Access",
-      comment: "Button title to grant config folder access"
-    )
-    static let configAccessRequiredToast = string(
-      "preferences-advanced.config-access-required-toast",
-      defaultValue: "Grant config folder access first.",
-      comment: "Toast shown when a config backup action requires folder access first"
-    )
-    static let configAccessReady = string(
-      "preferences-advanced.config-access-ready",
-      defaultValue: "config.toml is ready.",
-      comment: "Toast shown after config folder access is granted"
-    )
-    static let exportSucceeded = string(
-      "preferences-advanced.export-succeeded",
-      defaultValue: "Config backup exported.",
-      comment: "Toast shown after config export succeeds"
-    )
-    static let openConfigSucceeded = string(
-      "preferences-advanced.open-config-succeeded",
-      defaultValue: "config.toml opened.",
-      comment: "Toast shown after config.toml is opened"
-    )
-    static let configSyncNeedsConfirmation = string(
-      "preferences-advanced.config-sync-needs-confirmation",
-      defaultValue: "config.toml has external changes.",
-      comment: "Toast shown when Rockshot needs confirmation before replacing externally changed config.toml"
-    )
-    static let configSyncConfirmationTitle = string(
-      "preferences-advanced.config-sync-confirmation-title",
-      defaultValue: "Sync config.toml?",
-      comment: "Confirmation alert title before replacing a config file with external changes"
-    )
-    static let configSyncConfirmationMessage = string(
-      "preferences-advanced.config-sync-confirmation-message",
-      defaultValue: "config.toml no longer matches Rockshot settings and may have edits from outside the app. Syncing will replace it with current settings.",
-      comment: "Confirmation alert message before replacing a config file with external changes"
-    )
-    static let syncConfigConfirmButton = string(
-      "preferences-advanced.sync-config-confirm-button",
-      defaultValue: "Sync & Open",
-      comment: "Confirmation button that replaces config.toml with current settings and opens it"
-    )
-    static let openExistingConfigButton = string(
-      "preferences-advanced.open-existing-config-button",
-      defaultValue: "Open Existing",
-      comment: "Confirmation button that opens config.toml without syncing current settings"
-    )
-    static let importSucceeded = string(
-      "preferences-advanced.import-succeeded",
-      defaultValue: "Backup imported and config.toml replaced.",
-      comment: "Toast shown after a backup import replaces the managed config file"
-    )
-    static let restoreDefaultsSucceeded = string(
-      "preferences-advanced.restore-defaults-succeeded",
-      defaultValue: "Defaults restored.",
-      comment: "Toast shown after settings are restored to defaults"
-    )
-    static let operationFinished = string(
-      "preferences-advanced.operation-finished",
-      defaultValue: "Done.",
-      comment: "Fallback toast when a config backup operation completes"
-    )
-    static let openConfigUnavailable = string(
-      "preferences-advanced.open-config-unavailable",
-      defaultValue: "Could not open config.toml.",
-      comment: "Open config file unavailable result message"
-    )
-    static let exportPanelTitle = string(
-      "preferences-advanced.export-panel-title",
-      defaultValue: "Export Rockshot Config",
-      comment: "Config export save panel title"
-    )
-    static let importPanelTitle = string(
-      "preferences-advanced.import-panel-title",
-      defaultValue: "Import Rockshot Config",
-      comment: "Config import open panel title"
-    )
-    static let configDirectoryPanelTitle = string(
-      "preferences-advanced.config-directory-panel-title",
-      defaultValue: "Grant Config Folder Access",
-      comment: "Config directory access panel title"
-    )
+    static var grantConfigAccessButton: String {
+      string(
+        "preferences-advanced.grant-config-access-button",
+        defaultValue: "Grant Access",
+        comment: "Button title to grant config folder access"
+      )
+    }
+    static var configAccessRequiredToast: String {
+      string(
+        "preferences-advanced.config-access-required-toast",
+        defaultValue: "Grant config folder access first.",
+        comment: "Toast shown when a config backup action requires folder access first"
+      )
+    }
+    static var configAccessReady: String {
+      string(
+        "preferences-advanced.config-access-ready",
+        defaultValue: "config.toml is ready.",
+        comment: "Toast shown after config folder access is granted"
+      )
+    }
+    static var exportSucceeded: String {
+      string(
+        "preferences-advanced.export-succeeded",
+        defaultValue: "Config backup exported.",
+        comment: "Toast shown after config export succeeds"
+      )
+    }
+    static var openConfigSucceeded: String {
+      string(
+        "preferences-advanced.open-config-succeeded",
+        defaultValue: "config.toml opened.",
+        comment: "Toast shown after config.toml is opened"
+      )
+    }
+    static var configSyncNeedsConfirmation: String {
+      string(
+        "preferences-advanced.config-sync-needs-confirmation",
+        defaultValue: "config.toml has external changes.",
+        comment: "Toast shown when Rockshot needs confirmation before replacing externally changed config.toml"
+      )
+    }
+    static var configSyncConfirmationTitle: String {
+      string(
+        "preferences-advanced.config-sync-confirmation-title",
+        defaultValue: "Sync config.toml?",
+        comment: "Confirmation alert title before replacing a config file with external changes"
+      )
+    }
+    static var configSyncConfirmationMessage: String {
+      string(
+        "preferences-advanced.config-sync-confirmation-message",
+        defaultValue: "config.toml no longer matches Rockshot settings and may have edits from outside the app. Syncing will replace it with current settings.",
+        comment: "Confirmation alert message before replacing a config file with external changes"
+      )
+    }
+    static var syncConfigConfirmButton: String {
+      string(
+        "preferences-advanced.sync-config-confirm-button",
+        defaultValue: "Sync & Open",
+        comment: "Confirmation button that replaces config.toml with current settings and opens it"
+      )
+    }
+    static var openExistingConfigButton: String {
+      string(
+        "preferences-advanced.open-existing-config-button",
+        defaultValue: "Open Existing",
+        comment: "Confirmation button that opens config.toml without syncing current settings"
+      )
+    }
+    static var importSucceeded: String {
+      string(
+        "preferences-advanced.import-succeeded",
+        defaultValue: "Backup imported and config.toml replaced.",
+        comment: "Toast shown after a backup import replaces the managed config file"
+      )
+    }
+    static var restoreDefaultsSucceeded: String {
+      string(
+        "preferences-advanced.restore-defaults-succeeded",
+        defaultValue: "Defaults restored.",
+        comment: "Toast shown after settings are restored to defaults"
+      )
+    }
+    static var operationFinished: String {
+      string(
+        "preferences-advanced.operation-finished",
+        defaultValue: "Done.",
+        comment: "Fallback toast when a config backup operation completes"
+      )
+    }
+    static var openConfigUnavailable: String {
+      string(
+        "preferences-advanced.open-config-unavailable",
+        defaultValue: "Could not open config.toml.",
+        comment: "Open config file unavailable result message"
+      )
+    }
+    static var exportPanelTitle: String {
+      string(
+        "preferences-advanced.export-panel-title",
+        defaultValue: "Export Rockshot Config",
+        comment: "Config export save panel title"
+      )
+    }
+    static var importPanelTitle: String {
+      string(
+        "preferences-advanced.import-panel-title",
+        defaultValue: "Import Rockshot Config",
+        comment: "Config import open panel title"
+      )
+    }
+    static var configDirectoryPanelTitle: String {
+      string(
+        "preferences-advanced.config-directory-panel-title",
+        defaultValue: "Grant Config Folder Access",
+        comment: "Config directory access panel title"
+      )
+    }
     static func configDirectoryPanelMessage(_ path: String) -> String {
       format(
         "preferences-advanced.config-directory-panel-message",
@@ -576,11 +779,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let configDirectoryPanelPrompt = string(
-      "preferences-advanced.config-directory-panel-prompt",
-      defaultValue: "Grant Access",
-      comment: "Config directory access panel confirmation button"
-    )
+    static var configDirectoryPanelPrompt: String {
+      string(
+        "preferences-advanced.config-directory-panel-prompt",
+        defaultValue: "Grant Access",
+        comment: "Config directory access panel confirmation button"
+      )
+    }
     static func configDirectoryPanelOnboardingMessage(_ path: String) -> String {
       format(
         "preferences-advanced.config-directory-panel-onboarding-message",
@@ -608,31 +813,41 @@ nonisolated enum L10n {
       )
     }
 
-    static let exportFailed = string(
-      "preferences-advanced.export-failed",
-      defaultValue: "Config export failed.",
-      comment: "Config export failure message"
-    )
-    static let importFailed = string(
-      "preferences-advanced.import-failed",
-      defaultValue: "Config import failed.",
-      comment: "Config import failure message"
-    )
-    static let restoreDefaultsFailed = string(
-      "preferences-advanced.restore-defaults-failed",
-      defaultValue: "Could not restore defaults.",
-      comment: "Config restore defaults failure message"
-    )
-    static let restoreDefaultsConfirmationTitle = string(
-      "preferences-advanced.restore-defaults-confirmation-title",
-      defaultValue: "Restore default settings?",
-      comment: "Restore defaults confirmation alert title"
-    )
-    static let restoreDefaultsConfirmationMessage = string(
-      "preferences-advanced.restore-defaults-confirmation-message",
-      defaultValue: "If you confirm, Rockshot will replace config.toml with default values, reset app settings, and clear cloud credentials. Saved captures are not deleted.",
-      comment: "Restore defaults confirmation alert message"
-    )
+    static var exportFailed: String {
+      string(
+        "preferences-advanced.export-failed",
+        defaultValue: "Config export failed.",
+        comment: "Config export failure message"
+      )
+    }
+    static var importFailed: String {
+      string(
+        "preferences-advanced.import-failed",
+        defaultValue: "Config import failed.",
+        comment: "Config import failure message"
+      )
+    }
+    static var restoreDefaultsFailed: String {
+      string(
+        "preferences-advanced.restore-defaults-failed",
+        defaultValue: "Could not restore defaults.",
+        comment: "Config restore defaults failure message"
+      )
+    }
+    static var restoreDefaultsConfirmationTitle: String {
+      string(
+        "preferences-advanced.restore-defaults-confirmation-title",
+        defaultValue: "Restore default settings?",
+        comment: "Restore defaults confirmation alert title"
+      )
+    }
+    static var restoreDefaultsConfirmationMessage: String {
+      string(
+        "preferences-advanced.restore-defaults-confirmation-message",
+        defaultValue: "If you confirm, Rockshot will replace config.toml with default values, reset app settings, and clear cloud credentials. Saved captures are not deleted.",
+        comment: "Restore defaults confirmation alert message"
+      )
+    }
     static func importFailedWithErrors(_ count: Int) -> String {
       format(
         "preferences-advanced.import-failed-with-errors",
@@ -663,126 +878,188 @@ nonisolated enum L10n {
   }
 
   enum Actions {
-    static let captureArea = string(
-      "action.capture-area",
-      defaultValue: "Capture Area",
-      comment: "Action title for area screenshot capture"
-    )
-    static let captureRepeatArea = string(
-      "action.capture-repeat-area",
-      defaultValue: "Repeat Area Screenshot",
-      comment: "Action title for repeating the last area screenshot"
-    )
-    static let captureDelayed = string(
-      "action.capture-delayed",
-      defaultValue: "Delayed Capture",
-      comment: "Action title for capturing an area after a countdown"
-    )
-    static let captureDelayedFullscreen = string(
-      "action.capture-delayed-fullscreen",
-      defaultValue: "Delayed Fullscreen",
-      comment: "Action title for capturing the full screen after a countdown"
-    )
-    static let captureAreaAnnotate = string(
-      "action.capture-area-annotate",
-      defaultValue: "Capture Markup",
-      comment: "Action title for the inline capture markup flow"
-    )
-    static let captureFullscreen = string(
-      "action.capture-fullscreen",
-      defaultValue: "Capture Fullscreen",
-      comment: "Action title for fullscreen screenshot capture"
-    )
-    static let captureActiveWindow = string(
-      "action.capture-active-window",
-      defaultValue: "Capture Active Window",
-      comment: "Action title for instant active-window screenshot capture"
-    )
-    static let scrollingCapture = string(
-      "action.scrolling-capture",
-      defaultValue: "Scrolling Capture",
-      comment: "Action title for scrolling screenshot capture"
-    )
-    static let captureTextOCR = string(
-      "action.capture-text-ocr",
-      defaultValue: "Capture Text (OCR)",
-      comment: "Action title for OCR capture"
-    )
-    static let captureSmartElement = string(
-      "action.capture-smart-element",
-      defaultValue: "Smart Element Capture",
-      comment: "Action title for smart element capture"
-    )
-    static let captureSubject = string(
-      "action.capture-subject",
-      defaultValue: "Capture Subject",
-      comment: "Action title for subject cutout capture"
-    )
-    static let pickColor = string(
-      "action.pick-color",
-      defaultValue: "Pick Color",
-      comment: "Action title for picking a color from the screen and copying its hex value"
-    )
-    static let measureScreen = string(
-      "action.measure-screen",
-      defaultValue: "Measure Screen",
-      comment: "Action title for the screen ruler that measures distances and sizes on screen"
-    )
-    static let recordVideo = string(
-      "action.record-video",
-      defaultValue: "Record Video",
-      comment: "Action title for video recording shortcut"
-    )
-    static let pauseResumeRecording = string(
-      "action.pause-resume-recording",
-      defaultValue: "Pause/Resume Recording",
-      comment: "Action title for the optional pause/resume recording shortcut"
-    )
-    static let togglePenRecording = string(
-      "action.toggle-pen-recording",
-      defaultValue: "Toggle Pen/Annotations",
-      comment: "Action title for toggling drawing/annotations overlay"
-    )
-    static let restartRecording = string(
-      "action.restart-recording",
-      defaultValue: "Re-record / Restart",
-      comment: "Action title for restarting the recording session"
-    )
-    static let deleteRecording = string(
-      "action.delete-recording",
-      defaultValue: "Delete / Cancel",
-      comment: "Action title for cancelling and deleting the active recording"
-    )
-    static let openAnnotate = string(
-      "action.open-annotate",
-      defaultValue: "Open Editor",
-      comment: "Action title for opening editor"
-    )
-    static let openVideoEditor = string(
-      "action.open-video-editor",
-      defaultValue: "Open Video Editor",
-      comment: "Action title for opening the video editor"
-    )
-    static let cloudUploads = string(
-      "action.cloud-uploads",
-      defaultValue: "Cloud Uploads",
-      comment: "Action title for opening cloud uploads"
-    )
-    static let showShortcutList = string(
-      "action.show-shortcut-list",
-      defaultValue: "Show Shortcut List",
-      comment: "Action title for showing shortcut list"
-    )
-    static let showQuickAccessOverlay = string(
-      "action.show-quick-access-overlay",
-      defaultValue: "Show Floating Preview",
-      comment: "Action title for showing the floating preview card after capture"
-    )
-    static let openHistory = string(
-      "action.open-history",
-      defaultValue: "Open History",
-      comment: "Action title for opening capture history"
-    )
+    static var captureArea: String {
+      string(
+        "action.capture-area",
+        defaultValue: "Capture Area",
+        comment: "Action title for area screenshot capture"
+      )
+    }
+    static var captureRepeatArea: String {
+      string(
+        "action.capture-repeat-area",
+        defaultValue: "Repeat Area Screenshot",
+        comment: "Action title for repeating the last area screenshot"
+      )
+    }
+    static var captureDelayed: String {
+      string(
+        "action.capture-delayed",
+        defaultValue: "Delayed Capture",
+        comment: "Action title for capturing an area after a countdown"
+      )
+    }
+    static var captureDelayedFullscreen: String {
+      string(
+        "action.capture-delayed-fullscreen",
+        defaultValue: "Delayed Fullscreen",
+        comment: "Action title for capturing the full screen after a countdown"
+      )
+    }
+    static var captureAreaAnnotate: String {
+      string(
+        "action.capture-area-annotate",
+        defaultValue: "Capture Markup",
+        comment: "Action title for the inline capture markup flow"
+      )
+    }
+    static var capturePin: String {
+      string(
+        "action.capture-pin",
+        defaultValue: "Capture & Pin",
+        comment: "Action title for capturing a region and pinning it directly to the desktop"
+      )
+    }
+    static var pinClipboard: String {
+      string(
+        "action.pin-clipboard",
+        defaultValue: "Pin from Clipboard",
+        comment: "Action title for pinning clipboard image, color, or text directly to the desktop"
+      )
+    }
+    static var captureFullscreen: String {
+      string(
+        "action.capture-fullscreen",
+        defaultValue: "Capture Fullscreen",
+        comment: "Action title for fullscreen screenshot capture"
+      )
+    }
+    static var captureActiveWindow: String {
+      string(
+        "action.capture-active-window",
+        defaultValue: "Capture Active Window",
+        comment: "Action title for instant active-window screenshot capture"
+      )
+    }
+    static var scrollingCapture: String {
+      string(
+        "action.scrolling-capture",
+        defaultValue: "Scrolling Capture",
+        comment: "Action title for scrolling screenshot capture"
+      )
+    }
+    static var captureTextOCR: String {
+      string(
+        "action.capture-text-ocr",
+        defaultValue: "Capture Text (OCR)",
+        comment: "Action title for OCR capture"
+      )
+    }
+    static var captureSmartElement: String {
+      string(
+        "action.capture-smart-element",
+        defaultValue: "Smart Element Capture",
+        comment: "Action title for smart element capture"
+      )
+    }
+    static var captureSubject: String {
+      string(
+        "action.capture-subject",
+        defaultValue: "Capture Subject",
+        comment: "Action title for subject cutout capture"
+      )
+    }
+    static var pickColor: String {
+      string(
+        "action.pick-color",
+        defaultValue: "Pick Color",
+        comment: "Action title for picking a color from the screen and copying its hex value"
+      )
+    }
+    static var measureScreen: String {
+      string(
+        "action.measure-screen",
+        defaultValue: "Measure Screen",
+        comment: "Action title for the screen ruler that measures distances and sizes on screen"
+      )
+    }
+    static var recordVideo: String {
+      string(
+        "action.record-video",
+        defaultValue: "Record Video",
+        comment: "Action title for video recording shortcut"
+      )
+    }
+    static var pauseResumeRecording: String {
+      string(
+        "action.pause-resume-recording",
+        defaultValue: "Pause/Resume Recording",
+        comment: "Action title for the optional pause/resume recording shortcut"
+      )
+    }
+    static var togglePenRecording: String {
+      string(
+        "action.toggle-pen-recording",
+        defaultValue: "Toggle Pen/Annotations",
+        comment: "Action title for toggling drawing/annotations overlay"
+      )
+    }
+    static var restartRecording: String {
+      string(
+        "action.restart-recording",
+        defaultValue: "Re-record / Restart",
+        comment: "Action title for restarting the recording session"
+      )
+    }
+    static var deleteRecording: String {
+      string(
+        "action.delete-recording",
+        defaultValue: "Delete / Cancel",
+        comment: "Action title for cancelling and deleting the active recording"
+      )
+    }
+    static var openAnnotate: String {
+      string(
+        "action.open-annotate",
+        defaultValue: "Open Editor",
+        comment: "Action title for opening editor"
+      )
+    }
+    static var openVideoEditor: String {
+      string(
+        "action.open-video-editor",
+        defaultValue: "Open Video Editor",
+        comment: "Action title for opening the video editor"
+      )
+    }
+    static var cloudUploads: String {
+      string(
+        "action.cloud-uploads",
+        defaultValue: "Cloud Uploads",
+        comment: "Action title for opening cloud uploads"
+      )
+    }
+    static var showShortcutList: String {
+      string(
+        "action.show-shortcut-list",
+        defaultValue: "Show Shortcut List",
+        comment: "Action title for showing shortcut list"
+      )
+    }
+    static var showQuickAccessOverlay: String {
+      string(
+        "action.show-quick-access-overlay",
+        defaultValue: "Show Floating Preview",
+        comment: "Action title for showing the floating preview card after capture"
+      )
+    }
+    static var openHistory: String {
+      string(
+        "action.open-history",
+        defaultValue: "Open History",
+        comment: "Action title for opening capture history"
+      )
+    }
   }
 
   enum Menu {
@@ -813,553 +1090,767 @@ nonisolated enum L10n {
       )
     }
 
-    static let recordScreen = string(
-      "menu.record-screen",
-      defaultValue: "Record Screen",
-      comment: "Status bar menu item title for screen recording"
-    )
-    static let editVideo = string(
-      "menu.edit-video",
-      defaultValue: "Edit Video...",
-      comment: "Status bar menu item title for opening the video editor"
-    )
-    static let keyboardShortcuts = string(
-      "menu.keyboard-shortcuts",
-      defaultValue: "Keyboard Shortcuts",
-      comment: "Status bar menu item title for shortcut list"
-    )
-    static let grantPermission = string(
-      "menu.grant-permission",
-      defaultValue: "Grant Permission...",
-      comment: "Status bar menu item title to request missing permissions"
-    )
-    static let checkForUpdates = string(
-      "menu.check-for-updates",
-      defaultValue: "Check for Updates...",
-      comment: "Status bar menu item title for update checking"
-    )
-    static let preferences = string(
-      "menu.preferences",
-      defaultValue: "Preferences...",
-      comment: "Status bar menu item title for opening preferences"
-    )
-    static let quitRockshot = string(
-      "menu.quit-rockshot",
-      defaultValue: "Quit Rockshot",
-      comment: "Status bar menu item title for quitting the app"
-    )
+    static var recordScreen: String {
+      string(
+        "menu.record-screen",
+        defaultValue: "Record Screen",
+        comment: "Status bar menu item title for screen recording"
+      )
+    }
+    static var editVideo: String {
+      string(
+        "menu.edit-video",
+        defaultValue: "Edit Video...",
+        comment: "Status bar menu item title for opening the video editor"
+      )
+    }
+    static var keyboardShortcuts: String {
+      string(
+        "menu.keyboard-shortcuts",
+        defaultValue: "Keyboard Shortcuts",
+        comment: "Status bar menu item title for shortcut list"
+      )
+    }
+    static var grantPermission: String {
+      string(
+        "menu.grant-permission",
+        defaultValue: "Grant Permission...",
+        comment: "Status bar menu item title to request missing permissions"
+      )
+    }
+    static var checkForUpdates: String {
+      string(
+        "menu.check-for-updates",
+        defaultValue: "Check for Updates...",
+        comment: "Status bar menu item title for update checking"
+      )
+    }
+    static var preferences: String {
+      string(
+        "menu.preferences",
+        defaultValue: "Preferences...",
+        comment: "Status bar menu item title for opening preferences"
+      )
+    }
+    static var quitRockshot: String {
+      string(
+        "menu.quit-rockshot",
+        defaultValue: "Quit Rockshot",
+        comment: "Status bar menu item title for quitting the app"
+      )
+    }
   }
 
   enum Combine {
-    static let mode = string("combine.mode", defaultValue: "Combine mode", comment: "Label for combine mode picker")
-    static let autoStitch = string(
-      "combine.auto-stitch",
-      defaultValue: "Auto Stitch",
-      comment: "Automatic image stitching mode"
-    )
-    static let freeCanvas = string(
-      "combine.free-canvas",
-      defaultValue: "Free Canvas",
-      comment: "Free image arrangement mode"
-    )
-    static let spacing = string("combine.spacing", defaultValue: "Spacing", comment: "Combine spacing section title")
-    static let imageGap = string("combine.image-gap", defaultValue: "Image Gap", comment: "Gap between combined images")
+    static var mode: String { string("combine.mode", defaultValue: "Combine mode", comment: "Label for combine mode picker") }
+    static var autoStitch: String {
+      string(
+        "combine.auto-stitch",
+        defaultValue: "Auto Stitch",
+        comment: "Automatic image stitching mode"
+      )
+    }
+    static var freeCanvas: String {
+      string(
+        "combine.free-canvas",
+        defaultValue: "Free Canvas",
+        comment: "Free image arrangement mode"
+      )
+    }
+    static var spacing: String { string("combine.spacing", defaultValue: "Spacing", comment: "Combine spacing section title") }
+    static var imageGap: String { string("combine.image-gap", defaultValue: "Image Gap", comment: "Gap between combined images") }
 
-    static let open = string("combine.open", defaultValue: "Combine Images", comment: "Open combine images action")
-    static let pickerTitle = string(
-      "combine.picker-title",
-      defaultValue: "Choose Images to Combine",
-      comment: "Combine image picker title"
-    )
-    static let pickerMessage = string(
-      "combine.picker-message",
-      defaultValue: "Select two or more images.",
-      comment: "Combine image picker message"
-    )
-    static let pickerConfirm = string(
-      "combine.picker-confirm",
-      defaultValue: "Combine",
-      comment: "Combine image picker confirmation"
-    )
-    static let saveTitle = string(
-      "combine.save-title",
-      defaultValue: "Save Combined Image",
-      comment: "Combine save dialog title"
-    )
-    static let saveMessage = string(
-      "combine.save-message",
-      defaultValue: "Choose how to export the stitched result.",
-      comment: "Combine save dialog message"
-    )
-    static let saveToFile = string(
-      "combine.save-to-file",
-      defaultValue: "Save to File…",
-      comment: "Save combined image to file"
-    )
-    static let copyToClipboard = string(
-      "combine.copy-to-clipboard",
-      defaultValue: "Copy to Clipboard",
-      comment: "Copy combined image to clipboard"
-    )
+    static var open: String { string("combine.open", defaultValue: "Combine Images", comment: "Open combine images action") }
+    static var pickerTitle: String {
+      string(
+        "combine.picker-title",
+        defaultValue: "Choose Images to Combine",
+        comment: "Combine image picker title"
+      )
+    }
+    static var pickerMessage: String {
+      string(
+        "combine.picker-message",
+        defaultValue: "Select two or more images.",
+        comment: "Combine image picker message"
+      )
+    }
+    static var pickerConfirm: String {
+      string(
+        "combine.picker-confirm",
+        defaultValue: "Combine",
+        comment: "Combine image picker confirmation"
+      )
+    }
+    static var saveTitle: String {
+      string(
+        "combine.save-title",
+        defaultValue: "Save Combined Image",
+        comment: "Combine save dialog title"
+      )
+    }
+    static var saveMessage: String {
+      string(
+        "combine.save-message",
+        defaultValue: "Choose how to export the stitched result.",
+        comment: "Combine save dialog message"
+      )
+    }
+    static var saveToFile: String {
+      string(
+        "combine.save-to-file",
+        defaultValue: "Save to File…",
+        comment: "Save combined image to file"
+      )
+    }
+    static var copyToClipboard: String {
+      string(
+        "combine.copy-to-clipboard",
+        defaultValue: "Copy to Clipboard",
+        comment: "Copy combined image to clipboard"
+      )
+    }
   }
 
   enum Common {
-    static let next = string(
-      "common.next",
-      defaultValue: "Next",
-      comment: "Primary next action button title"
-    )
-    static let continueAction = string(
-      "common.continue",
-      defaultValue: "Continue",
-      comment: "Generic continue button title"
-    )
-    static let close = string(
-      "common.close",
-      defaultValue: "Close",
-      comment: "Generic close button title"
-    )
-    static let off = string(
-      "common.off",
-      defaultValue: "Off",
-      comment: "Label shown when a shortcut or feature is turned off"
-    )
-    static let preferences = string(
-      "common.preferences",
-      defaultValue: "Preferences",
-      comment: "Generic label for preferences without an ellipsis"
-    )
-    static let width = string(
-      "common.width",
-      defaultValue: "Width",
-      comment: "Generic label for width"
-    )
-    static let height = string(
-      "common.height",
-      defaultValue: "Height",
-      comment: "Generic label for height"
-    )
-    static let on = string(
-      "common.on",
-      defaultValue: "On",
-      comment: "Label shown when a shortcut or feature is turned on"
-    )
-    static let display = string(
-      "common.display",
-      defaultValue: "Display",
-      comment: "Generic label for display settings or options"
-    )
-    static let cancel = string(
-      "common.cancel",
-      defaultValue: "Cancel",
-      comment: "Generic cancel button title"
-    )
-    static let ok = string(
-      "common.ok",
-      defaultValue: "OK",
-      comment: "Generic confirmation button title"
-    )
-    static let notGranted = string(
-      "common.not-granted",
-      defaultValue: "Not Granted",
-      comment: "Status label shown when a permission or access has not been granted"
-    )
-    static let openSettings = string(
-      "common.open-settings",
-      defaultValue: "Open Settings",
-      comment: "Generic button title to open System Settings"
-    )
-    static let refresh = string(
-      "common.refresh",
-      defaultValue: "Refresh",
-      comment: "Generic refresh button title"
-    )
-    static let disable = string(
-      "common.disable",
-      defaultValue: "Disable",
-      comment: "Generic destructive disable button title"
-    )
-    static let openSystemSettings = string(
-      "common.open-system-settings",
-      defaultValue: "Open System Settings",
-      comment: "Generic button title to open System Settings"
-    )
-    static let resetToDefault = string(
-      "common.reset-to-default",
-      defaultValue: "Reset to Default",
-      comment: "Generic button title to reset a setting to its default value"
-    )
-    static let importAction = string(
-      "common.import",
-      defaultValue: "Import",
-      comment: "Generic import button title"
-    )
-    static let exportAction = string(
-      "common.export",
-      defaultValue: "Export",
-      comment: "Generic export button title"
-    )
-    static let share = string(
-      "common.share",
-      defaultValue: "Share",
-      comment: "Generic share button title"
-    )
-    static let saveAs = string(
-      "common.save-as",
-      defaultValue: "Save as...",
-      comment: "Generic save as button title"
-    )
-    static let save = string(
-      "common.save",
-      defaultValue: "Save",
-      comment: "Generic save button title"
-    )
-    static let none = string(
-      "common.none",
-      defaultValue: "None",
-      comment: "Generic none option label"
-    )
-    static let more = string(
-      "common.more",
-      defaultValue: "More",
-      comment: "Generic more button title"
-    )
-    static let reset = string(
-      "common.reset",
-      defaultValue: "Reset",
-      comment: "Generic reset button title"
-    )
-    static let done = string(
-      "common.done",
-      defaultValue: "Done",
-      comment: "Generic done button title"
-    )
-    static let apply = string(
-      "common.apply",
-      defaultValue: "Apply",
-      comment: "Generic apply button title"
-    )
-    static let deleteAction = string(
-      "common.delete",
-      defaultValue: "Delete",
-      comment: "Generic delete button title"
-    )
-    static let delete = deleteAction
-    static let overwrite = string(
-      "common.overwrite",
-      defaultValue: "Overwrite",
-      comment: "Generic overwrite button title"
-    )
-    static let undo = string(
-      "common.undo",
-      defaultValue: "Undo",
-      comment: "Generic undo button title"
-    )
-    static let redo = string(
-      "common.redo",
-      defaultValue: "Redo",
-      comment: "Generic redo button title"
-    )
-    static let copyToClipboard = string(
-      "common.copy-to-clipboard",
-      defaultValue: "Copy to Clipboard",
-      comment: "Generic copy to clipboard button title"
-    )
-    static let copiedToClipboard = string(
-      "common.copied-to-clipboard",
-      defaultValue: "Copied to clipboard",
-      comment: "Generic toast shown after copying content to the clipboard"
-    )
-    static let copy = string(
-      "common.copy",
-      defaultValue: "Copy",
-      comment: "Generic copy button title"
-    )
-    static let edit = string(
-      "common.edit",
-      defaultValue: "Edit",
-      comment: "Generic edit button title"
-    )
-    static let open = string(
-      "common.open",
-      defaultValue: "Open",
-      comment: "Generic open button title"
-    )
-    static let restore = string(
-      "common.restore",
-      defaultValue: "Restore",
-      comment: "Generic restore button title"
-    )
-    static let openInFinder = string(
-      "common.open-in-finder",
-      defaultValue: "Open in Finder",
-      comment: "Generic button or tooltip title for opening a file in Finder"
-    )
-    static let moveToTrash = string(
-      "common.move-to-trash",
-      defaultValue: "Move to Trash",
-      comment: "Generic destructive action title for moving a file to the system Trash"
-    )
-    static let renameFile = string(
-      "common.rename-file",
-      defaultValue: "Rename file",
-      comment: "Generic tooltip or label for renaming a file"
-    )
-    static let preview = string(
-      "common.preview",
-      defaultValue: "Preview",
-      comment: "Generic preview section title"
-    )
-    static let file = string(
-      "common.file",
-      defaultValue: "File",
-      comment: "Generic file section title"
-    )
-    static let name = string(
-      "common.name",
-      defaultValue: "Name",
-      comment: "Generic name field label"
-    )
-    static let path = string(
-      "common.path",
-      defaultValue: "Path",
-      comment: "Generic path field label"
-    )
-    static let size = string(
-      "common.size",
-      defaultValue: "Size",
-      comment: "Generic size field label"
-    )
-    static let scale = string(
-      "common.scale",
-      defaultValue: "Scale",
-      comment: "Generic scale field label"
-    )
-    static let format = string(
-      "common.format",
-      defaultValue: "Format",
-      comment: "Generic format field label"
-    )
-    static let resolution = string(
-      "common.resolution",
-      defaultValue: "Resolution",
-      comment: "Generic resolution field label"
-    )
-    static let aspectRatio = string(
-      "common.aspect-ratio",
-      defaultValue: "Aspect Ratio",
-      comment: "Generic aspect ratio field label"
-    )
-    static let duration = string(
-      "common.duration",
-      defaultValue: "Duration",
-      comment: "Generic duration field label"
-    )
-    static let created = string(
-      "common.created",
-      defaultValue: "Created",
-      comment: "Generic created date field label"
-    )
-    static let modified = string(
-      "common.modified",
-      defaultValue: "Modified",
-      comment: "Generic modified date field label"
-    )
-    static let status = string(
-      "common.status",
-      defaultValue: "Status",
-      comment: "Generic status field label"
-    )
-    static let currentSize = string(
-      "common.current-size",
-      defaultValue: "Current Size",
-      comment: "Generic current file size label"
-    )
-    static let estimated = string(
-      "common.estimated",
-      defaultValue: "Estimated",
-      comment: "Generic estimated value label"
-    )
-    static let estimatedSize = string(
-      "common.estimated-size",
-      defaultValue: "Estimated Size",
-      comment: "Generic estimated file size label"
-    )
-    static let quality = string(
-      "common.quality",
-      defaultValue: "Quality",
-      comment: "Generic quality section title"
-    )
-    static let dimensions = string(
-      "common.dimensions",
-      defaultValue: "Dimensions",
-      comment: "Generic dimensions section title"
-    )
-    static let audio = string(
-      "common.audio",
-      defaultValue: "Audio",
-      comment: "Generic audio section title"
-    )
-    static let video = string(
-      "common.video",
-      defaultValue: "Video",
-      comment: "Generic video section title"
-    )
-    static let background = string(
-      "common.background",
-      defaultValue: "Background",
-      comment: "Generic background section title"
-    )
-    static let colors = string(
-      "common.colors",
-      defaultValue: "Colors",
-      comment: "Generic colors section title"
-    )
-    static let gradients = string(
-      "common.gradients",
-      defaultValue: "Gradients",
-      comment: "Generic gradients section title"
-    )
-    static let wallpapers = string(
-      "common.wallpapers",
-      defaultValue: "Wallpapers",
-      comment: "Generic wallpapers section title"
-    )
-    static let padding = string(
-      "common.padding",
-      defaultValue: "Padding",
-      comment: "Generic padding setting label"
-    )
-    static let inset = string(
-      "common.inset",
-      defaultValue: "Inset",
-      comment: "Generic inset setting label"
-    )
-    static let shadow = string(
-      "common.shadow",
-      defaultValue: "Shadow",
-      comment: "Generic shadow setting label"
-    )
-    static let corners = string(
-      "common.corners",
-      defaultValue: "Corners",
-      comment: "Generic corners setting label"
-    )
-    static let rotation = string(
-      "common.rotation",
-      defaultValue: "Rotation",
-      comment: "Generic rotation section title"
-    )
-    static let perspective = string(
-      "common.perspective",
-      defaultValue: "Perspective",
-      comment: "Generic perspective section title"
-    )
-    static let style = string(
-      "common.style",
-      defaultValue: "Style",
-      comment: "Generic style setting label"
-    )
-    static let fill = string(
-      "common.fill",
-      defaultValue: "Fill",
-      comment: "Generic fill setting label"
-    )
-    static let text = string(
-      "common.text",
-      defaultValue: "Text",
-      comment: "Generic text label"
-    )
-    static let color = string(
-      "common.color",
-      defaultValue: "Color",
-      comment: "Generic color label"
-    )
-    static let stroke = string(
-      "common.stroke",
-      defaultValue: "Stroke",
-      comment: "Generic stroke setting label"
-    )
-    static let solid = string(
-      "common.solid",
-      defaultValue: "Solid",
-      comment: "Generic solid color label"
-    )
-    static let free = string(
-      "common.free",
-      defaultValue: "Free",
-      comment: "Generic free-form option label"
-    )
-    static let dates = string(
-      "common.dates",
-      defaultValue: "Dates",
-      comment: "Generic dates section title"
-    )
-    static let low = string(
-      "common.low",
-      defaultValue: "Low",
-      comment: "Generic low option label"
-    )
-    static let medium = string(
-      "common.medium",
-      defaultValue: "Medium",
-      comment: "Generic medium option label"
-    )
-    static let high = string(
-      "common.high",
-      defaultValue: "High",
-      comment: "Generic high option label"
-    )
-    static let original = string(
-      "common.original",
-      defaultValue: "Original",
-      comment: "Generic original option label"
-    )
-    static let favorite = string(
-      "common.favorite",
-      defaultValue: "Favorite",
-      comment: "Generic favorite section title"
-    )
-    static let dragColorsHere = string(
-      "common.drag-colors-here",
-      defaultValue: "Drag colors here",
-      comment: "Instruction shown in color favorite drop zones"
-    )
-    static let custom = string(
-      "common.custom",
-      defaultValue: "Custom",
-      comment: "Generic custom option label"
-    )
-    static let unsaved = string(
-      "common.unsaved",
-      defaultValue: "Unsaved",
-      comment: "Generic unsaved status label"
-    )
-    static let active = string(
-      "common.active",
-      defaultValue: "Active",
-      comment: "Generic active status label"
-    )
-    static let ready = string(
-      "common.ready",
-      defaultValue: "Ready",
-      comment: "Generic ready status label"
-    )
-    static let enabled = string(
-      "common.enabled",
-      defaultValue: "Enabled",
-      comment: "Generic enabled state label"
-    )
-    static let disabled = string(
-      "common.disabled",
-      defaultValue: "Disabled",
-      comment: "Generic disabled state label"
-    )
-    static let options = string(
-      "common.options",
-      defaultValue: "Options",
-      comment: "Generic options menu title"
-    )
+    static var next: String {
+      string(
+        "common.next",
+        defaultValue: "Next",
+        comment: "Primary next action button title"
+      )
+    }
+    static var continueAction: String {
+      string(
+        "common.continue",
+        defaultValue: "Continue",
+        comment: "Generic continue button title"
+      )
+    }
+    static var close: String {
+      string(
+        "common.close",
+        defaultValue: "Close",
+        comment: "Generic close button title"
+      )
+    }
+    static var off: String {
+      string(
+        "common.off",
+        defaultValue: "Off",
+        comment: "Label shown when a shortcut or feature is turned off"
+      )
+    }
+    static var preferences: String {
+      string(
+        "common.preferences",
+        defaultValue: "Preferences",
+        comment: "Generic label for preferences without an ellipsis"
+      )
+    }
+    static var width: String {
+      string(
+        "common.width",
+        defaultValue: "Width",
+        comment: "Generic label for width"
+      )
+    }
+    static var height: String {
+      string(
+        "common.height",
+        defaultValue: "Height",
+        comment: "Generic label for height"
+      )
+    }
+    static var on: String {
+      string(
+        "common.on",
+        defaultValue: "On",
+        comment: "Label shown when a shortcut or feature is turned on"
+      )
+    }
+    static var display: String {
+      string(
+        "common.display",
+        defaultValue: "Display",
+        comment: "Generic label for display settings or options"
+      )
+    }
+    static var cancel: String {
+      string(
+        "common.cancel",
+        defaultValue: "Cancel",
+        comment: "Generic cancel button title"
+      )
+    }
+    static var ok: String {
+      string(
+        "common.ok",
+        defaultValue: "OK",
+        comment: "Generic confirmation button title"
+      )
+    }
+    static var notGranted: String {
+      string(
+        "common.not-granted",
+        defaultValue: "Not Granted",
+        comment: "Status label shown when a permission or access has not been granted"
+      )
+    }
+    static var openSettings: String {
+      string(
+        "common.open-settings",
+        defaultValue: "Open Settings",
+        comment: "Generic button title to open System Settings"
+      )
+    }
+    static var refresh: String {
+      string(
+        "common.refresh",
+        defaultValue: "Refresh",
+        comment: "Generic refresh button title"
+      )
+    }
+    static var disable: String {
+      string(
+        "common.disable",
+        defaultValue: "Disable",
+        comment: "Generic destructive disable button title"
+      )
+    }
+    static var openSystemSettings: String {
+      string(
+        "common.open-system-settings",
+        defaultValue: "Open System Settings",
+        comment: "Generic button title to open System Settings"
+      )
+    }
+    static var resetToDefault: String {
+      string(
+        "common.reset-to-default",
+        defaultValue: "Reset to Default",
+        comment: "Generic button title to reset a setting to its default value"
+      )
+    }
+    static var importAction: String {
+      string(
+        "common.import",
+        defaultValue: "Import",
+        comment: "Generic import button title"
+      )
+    }
+    static var exportAction: String {
+      string(
+        "common.export",
+        defaultValue: "Export",
+        comment: "Generic export button title"
+      )
+    }
+    static var share: String {
+      string(
+        "common.share",
+        defaultValue: "Share",
+        comment: "Generic share button title"
+      )
+    }
+    static var saveAs: String {
+      string(
+        "common.save-as",
+        defaultValue: "Save as...",
+        comment: "Generic save as button title"
+      )
+    }
+    static var save: String {
+      string(
+        "common.save",
+        defaultValue: "Save",
+        comment: "Generic save button title"
+      )
+    }
+    static var none: String {
+      string(
+        "common.none",
+        defaultValue: "None",
+        comment: "Generic none option label"
+      )
+    }
+    static var more: String {
+      string(
+        "common.more",
+        defaultValue: "More",
+        comment: "Generic more button title"
+      )
+    }
+    static var reset: String {
+      string(
+        "common.reset",
+        defaultValue: "Reset",
+        comment: "Generic reset button title"
+      )
+    }
+    static var done: String {
+      string(
+        "common.done",
+        defaultValue: "Done",
+        comment: "Generic done button title"
+      )
+    }
+    static var apply: String {
+      string(
+        "common.apply",
+        defaultValue: "Apply",
+        comment: "Generic apply button title"
+      )
+    }
+    static var deleteAction: String {
+      string(
+        "common.delete",
+        defaultValue: "Delete",
+        comment: "Generic delete button title"
+      )
+    }
+    static var delete: String { deleteAction }
+    static var overwrite: String {
+      string(
+        "common.overwrite",
+        defaultValue: "Overwrite",
+        comment: "Generic overwrite button title"
+      )
+    }
+    static var undo: String {
+      string(
+        "common.undo",
+        defaultValue: "Undo",
+        comment: "Generic undo button title"
+      )
+    }
+    static var redo: String {
+      string(
+        "common.redo",
+        defaultValue: "Redo",
+        comment: "Generic redo button title"
+      )
+    }
+    static var copyToClipboard: String {
+      string(
+        "common.copy-to-clipboard",
+        defaultValue: "Copy to Clipboard",
+        comment: "Generic copy to clipboard button title"
+      )
+    }
+    static var copiedToClipboard: String {
+      string(
+        "common.copied-to-clipboard",
+        defaultValue: "Copied to clipboard",
+        comment: "Generic toast shown after copying content to the clipboard"
+      )
+    }
+    static var copy: String {
+      string(
+        "common.copy",
+        defaultValue: "Copy",
+        comment: "Generic copy button title"
+      )
+    }
+    static var edit: String {
+      string(
+        "common.edit",
+        defaultValue: "Edit",
+        comment: "Generic edit button title"
+      )
+    }
+    static var open: String {
+      string(
+        "common.open",
+        defaultValue: "Open",
+        comment: "Generic open button title"
+      )
+    }
+    static var restore: String {
+      string(
+        "common.restore",
+        defaultValue: "Restore",
+        comment: "Generic restore button title"
+      )
+    }
+    static var openInFinder: String {
+      string(
+        "common.open-in-finder",
+        defaultValue: "Open in Finder",
+        comment: "Generic button or tooltip title for opening a file in Finder"
+      )
+    }
+    static var moveToTrash: String {
+      string(
+        "common.move-to-trash",
+        defaultValue: "Move to Trash",
+        comment: "Generic destructive action title for moving a file to the system Trash"
+      )
+    }
+    static var renameFile: String {
+      string(
+        "common.rename-file",
+        defaultValue: "Rename file",
+        comment: "Generic tooltip or label for renaming a file"
+      )
+    }
+    static var preview: String {
+      string(
+        "common.preview",
+        defaultValue: "Preview",
+        comment: "Generic preview section title"
+      )
+    }
+    static var file: String {
+      string(
+        "common.file",
+        defaultValue: "File",
+        comment: "Generic file section title"
+      )
+    }
+    static var name: String {
+      string(
+        "common.name",
+        defaultValue: "Name",
+        comment: "Generic name field label"
+      )
+    }
+    static var path: String {
+      string(
+        "common.path",
+        defaultValue: "Path",
+        comment: "Generic path field label"
+      )
+    }
+    static var size: String {
+      string(
+        "common.size",
+        defaultValue: "Size",
+        comment: "Generic size field label"
+      )
+    }
+    static var scale: String {
+      string(
+        "common.scale",
+        defaultValue: "Scale",
+        comment: "Generic scale field label"
+      )
+    }
+    static var format: String {
+      string(
+        "common.format",
+        defaultValue: "Format",
+        comment: "Generic format field label"
+      )
+    }
+    static var resolution: String {
+      string(
+        "common.resolution",
+        defaultValue: "Resolution",
+        comment: "Generic resolution field label"
+      )
+    }
+    static var aspectRatio: String {
+      string(
+        "common.aspect-ratio",
+        defaultValue: "Aspect Ratio",
+        comment: "Generic aspect ratio field label"
+      )
+    }
+    static var duration: String {
+      string(
+        "common.duration",
+        defaultValue: "Duration",
+        comment: "Generic duration field label"
+      )
+    }
+    static var created: String {
+      string(
+        "common.created",
+        defaultValue: "Created",
+        comment: "Generic created date field label"
+      )
+    }
+    static var modified: String {
+      string(
+        "common.modified",
+        defaultValue: "Modified",
+        comment: "Generic modified date field label"
+      )
+    }
+    static var status: String {
+      string(
+        "common.status",
+        defaultValue: "Status",
+        comment: "Generic status field label"
+      )
+    }
+    static var currentSize: String {
+      string(
+        "common.current-size",
+        defaultValue: "Current Size",
+        comment: "Generic current file size label"
+      )
+    }
+    static var estimated: String {
+      string(
+        "common.estimated",
+        defaultValue: "Estimated",
+        comment: "Generic estimated value label"
+      )
+    }
+    static var estimatedSize: String {
+      string(
+        "common.estimated-size",
+        defaultValue: "Estimated Size",
+        comment: "Generic estimated file size label"
+      )
+    }
+    static var quality: String {
+      string(
+        "common.quality",
+        defaultValue: "Quality",
+        comment: "Generic quality section title"
+      )
+    }
+    static var dimensions: String {
+      string(
+        "common.dimensions",
+        defaultValue: "Dimensions",
+        comment: "Generic dimensions section title"
+      )
+    }
+    static var audio: String {
+      string(
+        "common.audio",
+        defaultValue: "Audio",
+        comment: "Generic audio section title"
+      )
+    }
+    static var video: String {
+      string(
+        "common.video",
+        defaultValue: "Video",
+        comment: "Generic video section title"
+      )
+    }
+    static var background: String {
+      string(
+        "common.background",
+        defaultValue: "Background",
+        comment: "Generic background section title"
+      )
+    }
+    static var colors: String {
+      string(
+        "common.colors",
+        defaultValue: "Colors",
+        comment: "Generic colors section title"
+      )
+    }
+    static var gradients: String {
+      string(
+        "common.gradients",
+        defaultValue: "Gradients",
+        comment: "Generic gradients section title"
+      )
+    }
+    static var wallpapers: String {
+      string(
+        "common.wallpapers",
+        defaultValue: "Wallpapers",
+        comment: "Generic wallpapers section title"
+      )
+    }
+    static var padding: String {
+      string(
+        "common.padding",
+        defaultValue: "Padding",
+        comment: "Generic padding setting label"
+      )
+    }
+    static var inset: String {
+      string(
+        "common.inset",
+        defaultValue: "Inset",
+        comment: "Generic inset setting label"
+      )
+    }
+    static var shadow: String {
+      string(
+        "common.shadow",
+        defaultValue: "Shadow",
+        comment: "Generic shadow setting label"
+      )
+    }
+    static var corners: String {
+      string(
+        "common.corners",
+        defaultValue: "Corners",
+        comment: "Generic corners setting label"
+      )
+    }
+    static var rotation: String {
+      string(
+        "common.rotation",
+        defaultValue: "Rotation",
+        comment: "Generic rotation section title"
+      )
+    }
+    static var perspective: String {
+      string(
+        "common.perspective",
+        defaultValue: "Perspective",
+        comment: "Generic perspective section title"
+      )
+    }
+    static var style: String {
+      string(
+        "common.style",
+        defaultValue: "Style",
+        comment: "Generic style setting label"
+      )
+    }
+    static var fill: String {
+      string(
+        "common.fill",
+        defaultValue: "Fill",
+        comment: "Generic fill setting label"
+      )
+    }
+    static var text: String {
+      string(
+        "common.text",
+        defaultValue: "Text",
+        comment: "Generic text label"
+      )
+    }
+    static var color: String {
+      string(
+        "common.color",
+        defaultValue: "Color",
+        comment: "Generic color label"
+      )
+    }
+    static var stroke: String {
+      string(
+        "common.stroke",
+        defaultValue: "Stroke",
+        comment: "Generic stroke setting label"
+      )
+    }
+    static var solid: String {
+      string(
+        "common.solid",
+        defaultValue: "Solid",
+        comment: "Generic solid color label"
+      )
+    }
+    static var free: String {
+      string(
+        "common.free",
+        defaultValue: "Free",
+        comment: "Generic free-form option label"
+      )
+    }
+    static var dates: String {
+      string(
+        "common.dates",
+        defaultValue: "Dates",
+        comment: "Generic dates section title"
+      )
+    }
+    static var low: String {
+      string(
+        "common.low",
+        defaultValue: "Low",
+        comment: "Generic low option label"
+      )
+    }
+    static var medium: String {
+      string(
+        "common.medium",
+        defaultValue: "Medium",
+        comment: "Generic medium option label"
+      )
+    }
+    static var high: String {
+      string(
+        "common.high",
+        defaultValue: "High",
+        comment: "Generic high option label"
+      )
+    }
+    static var original: String {
+      string(
+        "common.original",
+        defaultValue: "Original",
+        comment: "Generic original option label"
+      )
+    }
+    static var favorite: String {
+      string(
+        "common.favorite",
+        defaultValue: "Favorite",
+        comment: "Generic favorite section title"
+      )
+    }
+    static var dragColorsHere: String {
+      string(
+        "common.drag-colors-here",
+        defaultValue: "Drag colors here",
+        comment: "Instruction shown in color favorite drop zones"
+      )
+    }
+    static var custom: String {
+      string(
+        "common.custom",
+        defaultValue: "Custom",
+        comment: "Generic custom option label"
+      )
+    }
+    static var unsaved: String {
+      string(
+        "common.unsaved",
+        defaultValue: "Unsaved",
+        comment: "Generic unsaved status label"
+      )
+    }
+    static var active: String {
+      string(
+        "common.active",
+        defaultValue: "Active",
+        comment: "Generic active status label"
+      )
+    }
+    static var ready: String {
+      string(
+        "common.ready",
+        defaultValue: "Ready",
+        comment: "Generic ready status label"
+      )
+    }
+    static var enabled: String {
+      string(
+        "common.enabled",
+        defaultValue: "Enabled",
+        comment: "Generic enabled state label"
+      )
+    }
+    static var disabled: String {
+      string(
+        "common.disabled",
+        defaultValue: "Disabled",
+        comment: "Generic disabled state label"
+      )
+    }
+    static var options: String {
+      string(
+        "common.options",
+        defaultValue: "Options",
+        comment: "Generic options menu title"
+      )
+    }
     static func withShortcut(_ title: String, _ shortcut: String) -> String {
       L10n.format(
         "common.with-shortcut",
@@ -1372,141 +1863,189 @@ nonisolated enum L10n {
   }
 
   enum CaptureKind {
-    static let screenshot = string(
-      "capture-kind.screenshot",
-      defaultValue: "Screenshot",
-      comment: "Generic label for screenshot capture type"
-    )
-    static let recording = string(
-      "capture-kind.recording",
-      defaultValue: "Recording",
-      comment: "Generic label for recording capture type"
-    )
+    static var screenshot: String {
+      string(
+        "capture-kind.screenshot",
+        defaultValue: "Screenshot",
+        comment: "Generic label for screenshot capture type"
+      )
+    }
+    static var recording: String {
+      string(
+        "capture-kind.recording",
+        defaultValue: "Recording",
+        comment: "Generic label for recording capture type"
+      )
+    }
   }
 
   enum Appearance {
-    static let system = string(
-      "appearance.system",
-      defaultValue: "System",
-      comment: "Appearance mode label"
-    )
-    static let light = string(
-      "appearance.light",
-      defaultValue: "Light",
-      comment: "Appearance mode label"
-    )
-    static let dark = string(
-      "appearance.dark",
-      defaultValue: "Dark",
-      comment: "Appearance mode label"
-    )
+    static var system: String {
+      string(
+        "appearance.system",
+        defaultValue: "System",
+        comment: "Appearance mode label"
+      )
+    }
+    static var light: String {
+      string(
+        "appearance.light",
+        defaultValue: "Light",
+        comment: "Appearance mode label"
+      )
+    }
+    static var dark: String {
+      string(
+        "appearance.dark",
+        defaultValue: "Dark",
+        comment: "Appearance mode label"
+      )
+    }
   }
 
   enum Splash {
-    static let welcomeTitle = string(
-      "splash.welcome-title",
-      defaultValue: "Welcome to Rockshot",
-      comment: "Splash screen welcome title"
-    )
-    static let welcomeSubtitle = string(
-      "splash.welcome-subtitle",
-      defaultValue: "Screenshot & recording, simplified.",
-      comment: "Splash screen welcome subtitle"
-    )
-    static let pressEnter = string(
-      "splash.press-enter",
-      defaultValue: "Press Enter ↵",
-      comment: "Hint shown on splash and onboarding completion to press Enter"
-    )
-    static let doNotShowAgain = string(
-      "splash.do-not-show-again",
-      defaultValue: "Do not show again",
-      comment: "Checkbox label on splash screen"
-    )
+    static var welcomeTitle: String {
+      string(
+        "splash.welcome-title",
+        defaultValue: "Welcome to Rockshot",
+        comment: "Splash screen welcome title"
+      )
+    }
+    static var welcomeSubtitle: String {
+      string(
+        "splash.welcome-subtitle",
+        defaultValue: "Screenshot & recording, simplified.",
+        comment: "Splash screen welcome subtitle"
+      )
+    }
+    static var pressEnter: String {
+      string(
+        "splash.press-enter",
+        defaultValue: "Press Enter ↵",
+        comment: "Hint shown on splash and onboarding completion to press Enter"
+      )
+    }
+    static var doNotShowAgain: String {
+      string(
+        "splash.do-not-show-again",
+        defaultValue: "Do not show again",
+        comment: "Checkbox label on splash screen"
+      )
+    }
   }
 
   enum PermissionRow {
-    static let required = string(
-      "permission-row.required",
-      defaultValue: "Required",
-      comment: "Badge shown for required permissions"
-    )
-    static let optional = string(
-      "permission-row.optional",
-      defaultValue: "Optional",
-      comment: "Badge shown for optional permissions"
-    )
-    static let granted = string(
-      "permission-row.granted",
-      defaultValue: "Granted",
-      comment: "Status badge shown when a permission is granted"
-    )
+    static var required: String {
+      string(
+        "permission-row.required",
+        defaultValue: "Required",
+        comment: "Badge shown for required permissions"
+      )
+    }
+    static var optional: String {
+      string(
+        "permission-row.optional",
+        defaultValue: "Optional",
+        comment: "Badge shown for optional permissions"
+      )
+    }
+    static var granted: String {
+      string(
+        "permission-row.granted",
+        defaultValue: "Granted",
+        comment: "Status badge shown when a permission is granted"
+      )
+    }
   }
 
   enum Sponsor {
-    static let recurringSupport = string(
-      "sponsor.recurring-support",
-      defaultValue: "Recurring support",
-      comment: "Subtitle for GitHub Sponsors option"
-    )
-    static let oneTimeTip = string(
-      "sponsor.one-time-tip",
-      defaultValue: "One-time tip",
-      comment: "Subtitle for Ko-fi option"
-    )
-    static let directSupport = string(
-      "sponsor.direct-support",
-      defaultValue: "Direct support",
-      comment: "Subtitle for PayPal option"
-    )
+    static var recurringSupport: String {
+      string(
+        "sponsor.recurring-support",
+        defaultValue: "Recurring support",
+        comment: "Subtitle for GitHub Sponsors option"
+      )
+    }
+    static var oneTimeTip: String {
+      string(
+        "sponsor.one-time-tip",
+        defaultValue: "One-time tip",
+        comment: "Subtitle for Ko-fi option"
+      )
+    }
+    static var directSupport: String {
+      string(
+        "sponsor.direct-support",
+        defaultValue: "Direct support",
+        comment: "Subtitle for PayPal option"
+      )
+    }
   }
 
   enum Onboarding {
-    static let welcomeHeadline = string(
-      "onboarding.welcome.headline",
-      defaultValue: "Meet Rockshot.",
-      comment: "Large headline on the welcome bloom screen that opens onboarding"
-    )
-    static let welcomeSubtitle = string(
-      "onboarding.welcome.subtitle",
-      defaultValue: "A powerful screenshot & screen recording app for macOS",
-      comment: "Welcome onboarding subtitle"
-    )
-    static let welcomeFeatureCapture = string(
-      "onboarding.welcome.feature-capture",
-      defaultValue: "Capture area or fullscreen screenshots",
-      comment: "Welcome onboarding feature highlight"
-    )
-    static let welcomeFeatureRecord = string(
-      "onboarding.welcome.feature-record",
-      defaultValue: "Record screen with audio",
-      comment: "Welcome onboarding feature highlight"
-    )
-    static let welcomeFeatureAnnotate = string(
-      "onboarding.welcome.feature-annotate",
-      defaultValue: "Annotate and edit captures",
-      comment: "Welcome onboarding feature highlight"
-    )
-    static let letsDoIt = string(
-      "onboarding.welcome.cta",
-      defaultValue: "Let's do it!",
-      comment: "Primary call to action on onboarding welcome screen"
-    )
-    static let languageTitle = string(
-      "onboarding.language.title",
-      defaultValue: "Choose your language",
-      comment: "Onboarding language step title"
-    )
-    static let languageSubtitle = string(
-      "onboarding.language.subtitle",
-      defaultValue: "Rockshot can follow your Mac or preview a specific app language during setup.",
-      comment: "Onboarding language step subtitle"
-    )
-    static let languageAutoTitle = string(
-      "onboarding.language.auto-title",
-      defaultValue: "Auto",
-      comment: "Auto language option title shown during onboarding"
-    )
+    static var welcomeHeadline: String {
+      string(
+        "onboarding.welcome.headline",
+        defaultValue: "Meet Rockshot.",
+        comment: "Large headline on the welcome bloom screen that opens onboarding"
+      )
+    }
+    static var welcomeSubtitle: String {
+      string(
+        "onboarding.welcome.subtitle",
+        defaultValue: "A powerful screenshot & screen recording app for macOS",
+        comment: "Welcome onboarding subtitle"
+      )
+    }
+    static var welcomeFeatureCapture: String {
+      string(
+        "onboarding.welcome.feature-capture",
+        defaultValue: "Capture area or fullscreen screenshots",
+        comment: "Welcome onboarding feature highlight"
+      )
+    }
+    static var welcomeFeatureRecord: String {
+      string(
+        "onboarding.welcome.feature-record",
+        defaultValue: "Record screen with audio",
+        comment: "Welcome onboarding feature highlight"
+      )
+    }
+    static var welcomeFeatureAnnotate: String {
+      string(
+        "onboarding.welcome.feature-annotate",
+        defaultValue: "Annotate and edit captures",
+        comment: "Welcome onboarding feature highlight"
+      )
+    }
+    static var letsDoIt: String {
+      string(
+        "onboarding.welcome.cta",
+        defaultValue: "Let's do it!",
+        comment: "Primary call to action on onboarding welcome screen"
+      )
+    }
+    static var languageTitle: String {
+      string(
+        "onboarding.language.title",
+        defaultValue: "Choose your language",
+        comment: "Onboarding language step title"
+      )
+    }
+    static var languageSubtitle: String {
+      string(
+        "onboarding.language.subtitle",
+        defaultValue: "Rockshot can follow your Mac or preview a specific app language during setup.",
+        comment: "Onboarding language step subtitle"
+      )
+    }
+    static var languageAutoTitle: String {
+      string(
+        "onboarding.language.auto-title",
+        defaultValue: "Auto",
+        comment: "Auto language option title shown during onboarding"
+      )
+    }
     static func languageAutoDescription(_ languageName: String) -> String {
       format(
         "onboarding.language.auto-description",
@@ -1516,377 +2055,521 @@ nonisolated enum L10n {
       )
     }
 
-    static let languageApplyLater = string(
-      "onboarding.language.apply-later",
-      defaultValue: "Continue and Apply on Finish",
-      comment: "Primary button title when onboarding language changes will be applied after completing onboarding"
-    )
-    static let languagePreferencesHint = string(
-      "onboarding.language.preferences-hint",
-      defaultValue: "You can change this anytime in Preferences -> General.",
-      comment: "Hint shown below the onboarding language picker"
-    )
+    static var languageApplyLater: String {
+      string(
+        "onboarding.language.apply-later",
+        defaultValue: "Continue and Apply on Finish",
+        comment: "Primary button title when onboarding language changes will be applied after completing onboarding"
+      )
+    }
+    static var languagePreferencesHint: String {
+      string(
+        "onboarding.language.preferences-hint",
+        defaultValue: "You can change this anytime in Preferences -> General.",
+        comment: "Hint shown below the onboarding language picker"
+      )
+    }
 
-    static let permissionsTitle = string(
-      "onboarding.permissions.title",
-      defaultValue: "Grant Permissions",
-      comment: "Onboarding permissions step title"
-    )
-    static let permissionsSubtitle = string(
-      "onboarding.permissions.subtitle",
-      defaultValue: "Rockshot needs permissions for capture, audio, notifications, and save location.",
-      comment: "Onboarding permissions step subtitle"
-    )
-    static let screenRecording = string(
-      "onboarding.permissions.screen-recording",
-      defaultValue: "Screen Recording",
-      comment: "Screen recording permission label"
-    )
-    static let saveFolder = string(
-      "onboarding.permissions.save-folder",
-      defaultValue: "Save Folder",
-      comment: "Save folder permission label"
-    )
-    static let microphone = string(
-      "onboarding.permissions.microphone",
-      defaultValue: "Microphone",
-      comment: "Microphone permission label"
-    )
-    static let accessibility = string(
-      "onboarding.permissions.accessibility",
-      defaultValue: "Accessibility",
-      comment: "Accessibility permission label"
-    )
-    static let requiredForCaptures = string(
-      "onboarding.permissions.required-for-captures",
-      defaultValue: "Required for screenshots and recordings",
-      comment: "Permission description for required capture-related permissions"
-    )
-    static let optionalForVoiceRecording = string(
-      "onboarding.permissions.optional-voice-recording",
-      defaultValue: "Optional for voice recording",
-      comment: "Permission description for microphone access"
-    )
-    static let optionalForGlobalShortcuts = string(
-      "onboarding.permissions.optional-global-shortcuts",
-      defaultValue: "Optional for global shortcuts",
-      comment: "Permission description for accessibility access"
-    )
-    static let notifications = string(
-      "onboarding.permissions.notifications",
-      defaultValue: "Notifications",
-      comment: "Notifications permission label"
-    )
-    static let optionalForNotifications = string(
-      "onboarding.permissions.optional-notifications",
-      defaultValue: "Optional for OCR results and capture alerts",
-      comment: "Permission description for notification access"
-    )
-    static let turnedOff = string(
-      "onboarding.permissions.turned-off",
-      defaultValue: "Turned Off",
-      comment: "Badge shown when notifications are switched off for Rockshot in System Settings"
-    )
-    static let grantAccess = string(
-      "onboarding.permissions.grant-access",
-      defaultValue: "Grant Access",
-      comment: "Button title to grant permission or folder access"
-    )
-    static let refreshStatus = string(
-      "onboarding.permissions.refresh-status",
-      defaultValue: "Refresh Status",
-      comment: "Button title to refresh permission or identity status"
-    )
-    static let unavailable = string(
-      "onboarding.permissions.unavailable",
-      defaultValue: "Unavailable",
-      comment: "Badge shown when permission is unavailable due to app identity state"
-    )
-    static let buildIdentityNeedsAttention = string(
-      "onboarding.permissions.identity-attention",
-      defaultValue: "Build Identity Needs Attention",
-      comment: "Warning title when app identity health issues block permission usage"
-    )
-    static let chooseFolderMessage = string(
-      "onboarding.permissions.choose-folder-message",
-      defaultValue: "Choose a folder for Rockshot captures (default: Desktop/Rockshot)",
-      comment: "Open panel message for selecting export directory during onboarding"
-    )
-    static let screenRecordingIdentityBlocked = string(
-      "onboarding.permissions.identity-blocked-description",
-      defaultValue: "Granted in System Settings, but this build cannot use the permission until the identity issues below are fixed.",
-      comment: "Description shown when screen recording permission exists but app identity prevents using it"
-    )
+    static var permissionsTitle: String {
+      string(
+        "onboarding.permissions.title",
+        defaultValue: "Grant Permissions",
+        comment: "Onboarding permissions step title"
+      )
+    }
+    static var permissionsSubtitle: String {
+      string(
+        "onboarding.permissions.subtitle",
+        defaultValue: "Rockshot needs permissions for capture, audio, notifications, and save location.",
+        comment: "Onboarding permissions step subtitle"
+      )
+    }
+    static var screenRecording: String {
+      string(
+        "onboarding.permissions.screen-recording",
+        defaultValue: "Screen Recording",
+        comment: "Screen recording permission label"
+      )
+    }
+    static var saveFolder: String {
+      string(
+        "onboarding.permissions.save-folder",
+        defaultValue: "Save Folder",
+        comment: "Save folder permission label"
+      )
+    }
+    static var microphone: String {
+      string(
+        "onboarding.permissions.microphone",
+        defaultValue: "Microphone",
+        comment: "Microphone permission label"
+      )
+    }
+    static var accessibility: String {
+      string(
+        "onboarding.permissions.accessibility",
+        defaultValue: "Accessibility",
+        comment: "Accessibility permission label"
+      )
+    }
+    static var requiredForCaptures: String {
+      string(
+        "onboarding.permissions.required-for-captures",
+        defaultValue: "Required for screenshots and recordings",
+        comment: "Permission description for required capture-related permissions"
+      )
+    }
+    static var optionalForVoiceRecording: String {
+      string(
+        "onboarding.permissions.optional-voice-recording",
+        defaultValue: "Optional for voice recording",
+        comment: "Permission description for microphone access"
+      )
+    }
+    static var optionalForGlobalShortcuts: String {
+      string(
+        "onboarding.permissions.optional-global-shortcuts",
+        defaultValue: "Optional for global shortcuts",
+        comment: "Permission description for accessibility access"
+      )
+    }
+    static var notifications: String {
+      string(
+        "onboarding.permissions.notifications",
+        defaultValue: "Notifications",
+        comment: "Notifications permission label"
+      )
+    }
+    static var optionalForNotifications: String {
+      string(
+        "onboarding.permissions.optional-notifications",
+        defaultValue: "Optional for OCR results and capture alerts",
+        comment: "Permission description for notification access"
+      )
+    }
+    static var turnedOff: String {
+      string(
+        "onboarding.permissions.turned-off",
+        defaultValue: "Turned Off",
+        comment: "Badge shown when notifications are switched off for Rockshot in System Settings"
+      )
+    }
+    static var grantAccess: String {
+      string(
+        "onboarding.permissions.grant-access",
+        defaultValue: "Grant Access",
+        comment: "Button title to grant permission or folder access"
+      )
+    }
+    static var refreshStatus: String {
+      string(
+        "onboarding.permissions.refresh-status",
+        defaultValue: "Refresh Status",
+        comment: "Button title to refresh permission or identity status"
+      )
+    }
+    static var unavailable: String {
+      string(
+        "onboarding.permissions.unavailable",
+        defaultValue: "Unavailable",
+        comment: "Badge shown when permission is unavailable due to app identity state"
+      )
+    }
+    static var buildIdentityNeedsAttention: String {
+      string(
+        "onboarding.permissions.identity-attention",
+        defaultValue: "Build Identity Needs Attention",
+        comment: "Warning title when app identity health issues block permission usage"
+      )
+    }
+    static var chooseFolderMessage: String {
+      string(
+        "onboarding.permissions.choose-folder-message",
+        defaultValue: "Choose a folder for Rockshot captures (default: Desktop/Rockshot)",
+        comment: "Open panel message for selecting export directory during onboarding"
+      )
+    }
+    static var screenRecordingIdentityBlocked: String {
+      string(
+        "onboarding.permissions.identity-blocked-description",
+        defaultValue: "Granted in System Settings, but this build cannot use the permission until the identity issues below are fixed.",
+        comment: "Description shown when screen recording permission exists but app identity prevents using it"
+      )
+    }
 
-    static let configAccessTitle = string(
-      "onboarding.config-access.title",
-      defaultValue: "Set Up config.toml",
-      comment: "Onboarding config access step title"
-    )
-    static let configAccessSubtitle = string(
-      "onboarding.config-access.subtitle",
-      defaultValue: "Rockshot uses a TOML file for portable settings, backups, and dotfile workflows.",
-      comment: "Onboarding config access step subtitle"
-    )
-    static let configAccessFolderTitle = string(
-      "onboarding.config-access.folder-title",
-      defaultValue: "Config Folder",
-      comment: "Onboarding config access permission row title"
-    )
-    static let configAccessFolderCardDescription = string(
-      "onboarding.config-access.folder-card-description",
-      defaultValue: "Required for config.toml",
-      comment: "Short permission row description for config folder access"
-    )
-    static let configAccessFolderDescription = string(
-      "onboarding.config-access.folder-description",
-      defaultValue: "Grant access once. Rockshot will create config.toml if needed and apply valid direct edits on launch.",
-      comment: "Onboarding config access description"
-    )
-    static let configAccessPrivacyNote = string(
-      "onboarding.config-access.privacy-note",
-      defaultValue: "This only grants Rockshot access to its config folder. It does not import secrets or scan your files.",
-      comment: "Privacy note on onboarding config access step"
-    )
-    static let configAccessReady = string(
-      "onboarding.config-access.ready",
-      defaultValue: "config.toml is ready.",
-      comment: "Success message after config folder access is granted"
-    )
-    static let configAccessLater = string(
-      "onboarding.config-access.later",
-      defaultValue: "Later",
-      comment: "Secondary action to skip config access setup for now"
-    )
+    static var configAccessTitle: String {
+      string(
+        "onboarding.config-access.title",
+        defaultValue: "Set Up config.toml",
+        comment: "Onboarding config access step title"
+      )
+    }
+    static var configAccessSubtitle: String {
+      string(
+        "onboarding.config-access.subtitle",
+        defaultValue: "Rockshot uses a TOML file for portable settings, backups, and dotfile workflows.",
+        comment: "Onboarding config access step subtitle"
+      )
+    }
+    static var configAccessFolderTitle: String {
+      string(
+        "onboarding.config-access.folder-title",
+        defaultValue: "Config Folder",
+        comment: "Onboarding config access permission row title"
+      )
+    }
+    static var configAccessFolderCardDescription: String {
+      string(
+        "onboarding.config-access.folder-card-description",
+        defaultValue: "Required for config.toml",
+        comment: "Short permission row description for config folder access"
+      )
+    }
+    static var configAccessFolderDescription: String {
+      string(
+        "onboarding.config-access.folder-description",
+        defaultValue: "Grant access once. Rockshot will create config.toml if needed and apply valid direct edits on launch.",
+        comment: "Onboarding config access description"
+      )
+    }
+    static var configAccessPrivacyNote: String {
+      string(
+        "onboarding.config-access.privacy-note",
+        defaultValue: "This only grants Rockshot access to its config folder. It does not import secrets or scan your files.",
+        comment: "Privacy note on onboarding config access step"
+      )
+    }
+    static var configAccessReady: String {
+      string(
+        "onboarding.config-access.ready",
+        defaultValue: "config.toml is ready.",
+        comment: "Success message after config folder access is granted"
+      )
+    }
+    static var configAccessLater: String {
+      string(
+        "onboarding.config-access.later",
+        defaultValue: "Later",
+        comment: "Secondary action to skip config access setup for now"
+      )
+    }
 
-    static let shortcutsTitle = string(
-      "onboarding.shortcuts.title",
-      defaultValue: "Set as default screenshot tool?",
-      comment: "Onboarding shortcuts step title"
-    )
-    static let shortcutsSubtitle = string(
-      "onboarding.shortcuts.subtitle",
-      defaultValue: "Assign system shortcuts to Rockshot for quick access.",
-      comment: "Onboarding shortcuts step subtitle"
-    )
-    static let recordingSection = string(
-      "onboarding.shortcuts.section-recording",
-      defaultValue: "Recording",
-      comment: "Shortcut group title in onboarding"
-    )
-    static let toolsSection = string(
-      "onboarding.shortcuts.section-tools",
-      defaultValue: "Tools",
-      comment: "Shortcut group title in onboarding"
-    )
-    static let resolveShortcutOverlap = string(
-      "onboarding.shortcuts.resolve-overlap",
-      defaultValue: "Resolve macOS shortcut overlap",
-      comment: "Warning title when system screenshot shortcuts overlap with Rockshot shortcuts"
-    )
-    static let openSettings = string(
-      "onboarding.shortcuts.open-settings",
-      defaultValue: "Open Settings →",
-      comment: "Action hint to open system settings"
-    )
-    static let guideStep1 = string(
-      "onboarding.shortcuts.guide-step-1",
-      defaultValue: "Open System Settings → Keyboard → Keyboard Shortcuts",
-      comment: "Step 1 in onboarding shortcut conflict resolution guide"
-    )
-    static let guideStep2 = string(
-      "onboarding.shortcuts.guide-step-2",
-      defaultValue: "Select Screenshots from the sidebar",
-      comment: "Step 2 in onboarding shortcut conflict resolution guide"
-    )
-    static let guideStep3 = string(
-      "onboarding.shortcuts.guide-step-3",
-      defaultValue: "Uncheck the macOS screenshot shortcuts that overlap with the Rockshot shortcuts you want to keep on",
-      comment: "Step 3 in onboarding shortcut conflict resolution guide"
-    )
-    static let noConflictDetected = string(
-      "onboarding.shortcuts.no-conflict",
-      defaultValue: "No overlapping macOS screenshot shortcuts detected — ready to go!",
-      comment: "Success message when no system shortcut conflict exists"
-    )
-    static let customizeHint = string(
-      "onboarding.shortcuts.customize-hint",
-      defaultValue: "You can customize or turn off shortcuts anytime in Preferences → Shortcuts.",
-      comment: "Hint text below shortcut setup card"
-    )
-    static let noThanks = string(
-      "onboarding.shortcuts.no-thanks",
-      defaultValue: "No, thanks",
-      comment: "Secondary decline button on shortcut setup screen"
-    )
-    static let enableShortcuts = string(
-      "onboarding.shortcuts.enable",
-      defaultValue: "Yes, enable shortcuts",
-      comment: "Primary accept button on shortcut setup screen"
-    )
+    static var shortcutsTitle: String {
+      string(
+        "onboarding.shortcuts.title",
+        defaultValue: "Set as default screenshot tool?",
+        comment: "Onboarding shortcuts step title"
+      )
+    }
+    static var shortcutsSubtitle: String {
+      string(
+        "onboarding.shortcuts.subtitle",
+        defaultValue: "Assign system shortcuts to Rockshot for quick access.",
+        comment: "Onboarding shortcuts step subtitle"
+      )
+    }
+    static var recordingSection: String {
+      string(
+        "onboarding.shortcuts.section-recording",
+        defaultValue: "Recording",
+        comment: "Shortcut group title in onboarding"
+      )
+    }
+    static var toolsSection: String {
+      string(
+        "onboarding.shortcuts.section-tools",
+        defaultValue: "Tools",
+        comment: "Shortcut group title in onboarding"
+      )
+    }
+    static var resolveShortcutOverlap: String {
+      string(
+        "onboarding.shortcuts.resolve-overlap",
+        defaultValue: "Resolve macOS shortcut overlap",
+        comment: "Warning title when system screenshot shortcuts overlap with Rockshot shortcuts"
+      )
+    }
+    static var openSettings: String {
+      string(
+        "onboarding.shortcuts.open-settings",
+        defaultValue: "Open Settings →",
+        comment: "Action hint to open system settings"
+      )
+    }
+    static var guideStep1: String {
+      string(
+        "onboarding.shortcuts.guide-step-1",
+        defaultValue: "Open System Settings → Keyboard → Keyboard Shortcuts",
+        comment: "Step 1 in onboarding shortcut conflict resolution guide"
+      )
+    }
+    static var guideStep2: String {
+      string(
+        "onboarding.shortcuts.guide-step-2",
+        defaultValue: "Select Screenshots from the sidebar",
+        comment: "Step 2 in onboarding shortcut conflict resolution guide"
+      )
+    }
+    static var guideStep3: String {
+      string(
+        "onboarding.shortcuts.guide-step-3",
+        defaultValue: "Uncheck the macOS screenshot shortcuts that overlap with the Rockshot shortcuts you want to keep on",
+        comment: "Step 3 in onboarding shortcut conflict resolution guide"
+      )
+    }
+    static var noConflictDetected: String {
+      string(
+        "onboarding.shortcuts.no-conflict",
+        defaultValue: "No overlapping macOS screenshot shortcuts detected — ready to go!",
+        comment: "Success message when no system shortcut conflict exists"
+      )
+    }
+    static var customizeHint: String {
+      string(
+        "onboarding.shortcuts.customize-hint",
+        defaultValue: "You can customize or turn off shortcuts anytime in Preferences → Shortcuts.",
+        comment: "Hint text below shortcut setup card"
+      )
+    }
+    static var noThanks: String {
+      string(
+        "onboarding.shortcuts.no-thanks",
+        defaultValue: "No, thanks",
+        comment: "Secondary decline button on shortcut setup screen"
+      )
+    }
+    static var enableShortcuts: String {
+      string(
+        "onboarding.shortcuts.enable",
+        defaultValue: "Yes, enable shortcuts",
+        comment: "Primary accept button on shortcut setup screen"
+      )
+    }
 
-    static let diagnosticsTitle = string(
-      "onboarding.diagnostics.title",
-      defaultValue: "Help Us Improve",
-      comment: "Diagnostics opt-in title"
-    )
-    static let diagnosticsDescription = string(
-      "onboarding.diagnostics.description",
-      defaultValue: "Rockshot can collect anonymous diagnostic logs when something goes wrong. These logs help us find and fix bugs faster.",
-      comment: "Diagnostics opt-in description"
-    )
-    static let enableDiagnosticLogging = string(
-      "onboarding.diagnostics.enable-crash-logging",
-      defaultValue: "Enable Diagnostic Logging",
-      comment: "Diagnostics toggle title"
-    )
-    static let logsStoredLocally = string(
-      "onboarding.diagnostics.logs-stored-locally",
-      defaultValue: "Logs are stored locally on your device",
-      comment: "Diagnostics toggle description"
-    )
-    static let diagnosticsPrivacyNote = string(
-      "onboarding.diagnostics.privacy-note",
-      defaultValue: "No personal data is collected. Nothing is sent without your action.",
-      comment: "Diagnostics opt-in privacy note"
-    )
+    static var diagnosticsTitle: String {
+      string(
+        "onboarding.diagnostics.title",
+        defaultValue: "Help Us Improve",
+        comment: "Diagnostics opt-in title"
+      )
+    }
+    static var diagnosticsDescription: String {
+      string(
+        "onboarding.diagnostics.description",
+        defaultValue: "Rockshot can collect anonymous diagnostic logs when something goes wrong. These logs help us find and fix bugs faster.",
+        comment: "Diagnostics opt-in description"
+      )
+    }
+    static var enableDiagnosticLogging: String {
+      string(
+        "onboarding.diagnostics.enable-crash-logging",
+        defaultValue: "Enable Diagnostic Logging",
+        comment: "Diagnostics toggle title"
+      )
+    }
+    static var logsStoredLocally: String {
+      string(
+        "onboarding.diagnostics.logs-stored-locally",
+        defaultValue: "Logs are stored locally on your device",
+        comment: "Diagnostics toggle description"
+      )
+    }
+    static var diagnosticsPrivacyNote: String {
+      string(
+        "onboarding.diagnostics.privacy-note",
+        defaultValue: "No personal data is collected. Nothing is sent without your action.",
+        comment: "Diagnostics opt-in privacy note"
+      )
+    }
 
-    static let skipTitle = string(
-      "onboarding.skip.title",
-      defaultValue: "Skip remaining setup?",
-      comment: "Skip onboarding confirmation title"
-    )
-    static let skipDescription = string(
-      "onboarding.skip.description",
-      defaultValue: "All remaining settings will use their defaults. You can always change them later in Preferences.",
-      comment: "Skip onboarding confirmation description"
-    )
-    static let skipShortcutDefaults = string(
-      "onboarding.skip.shortcut-defaults",
-      defaultValue: "Keyboard shortcuts — system defaults",
-      comment: "List item describing what will be skipped during onboarding"
-    )
-    static let goBack = string(
-      "onboarding.skip.go-back",
-      defaultValue: "Go Back",
-      comment: "Button title to return from skip onboarding confirmation"
-    )
-    static let skipSetup = string(
-      "onboarding.skip.skip-setup",
-      defaultValue: "Skip Setup",
-      comment: "Button title to confirm skipping onboarding setup"
-    )
+    static var skipTitle: String {
+      string(
+        "onboarding.skip.title",
+        defaultValue: "Skip remaining setup?",
+        comment: "Skip onboarding confirmation title"
+      )
+    }
+    static var skipDescription: String {
+      string(
+        "onboarding.skip.description",
+        defaultValue: "All remaining settings will use their defaults. You can always change them later in Preferences.",
+        comment: "Skip onboarding confirmation description"
+      )
+    }
+    static var skipShortcutDefaults: String {
+      string(
+        "onboarding.skip.shortcut-defaults",
+        defaultValue: "Keyboard shortcuts — system defaults",
+        comment: "List item describing what will be skipped during onboarding"
+      )
+    }
+    static var goBack: String {
+      string(
+        "onboarding.skip.go-back",
+        defaultValue: "Go Back",
+        comment: "Button title to return from skip onboarding confirmation"
+      )
+    }
+    static var skipSetup: String {
+      string(
+        "onboarding.skip.skip-setup",
+        defaultValue: "Skip Setup",
+        comment: "Button title to confirm skipping onboarding setup"
+      )
+    }
 
-    static let sponsorTitle = string(
-      "onboarding.sponsor.title",
-      defaultValue: "Sponsor the Author",
-      comment: "Onboarding sponsor step title"
-    )
-    static let sponsorDescription = string(
-      "onboarding.sponsor.description",
-      defaultValue: "Rockshot is now open-source. If it saves you time, consider supporting ongoing development.",
-      comment: "Onboarding sponsor step description"
-    )
-    static let sponsorOptionalNote = string(
-      "onboarding.sponsor.optional-note",
-      defaultValue: "Support is optional. Rockshot remains fully usable without sponsoring.",
-      comment: "Note under sponsor options"
-    )
+    static var sponsorTitle: String {
+      string(
+        "onboarding.sponsor.title",
+        defaultValue: "Sponsor the Author",
+        comment: "Onboarding sponsor step title"
+      )
+    }
+    static var sponsorDescription: String {
+      string(
+        "onboarding.sponsor.description",
+        defaultValue: "Rockshot is now open-source. If it saves you time, consider supporting ongoing development.",
+        comment: "Onboarding sponsor step description"
+      )
+    }
+    static var sponsorOptionalNote: String {
+      string(
+        "onboarding.sponsor.optional-note",
+        defaultValue: "Support is optional. Rockshot remains fully usable without sponsoring.",
+        comment: "Note under sponsor options"
+      )
+    }
 
-    static let completionTitle = string(
-      "onboarding.completion.title",
-      defaultValue: "You're all set!",
-      comment: "Onboarding completion title"
-    )
-    static let completionDescription = string(
-      "onboarding.completion.description",
-      defaultValue: "Rockshot is ready. Access it from the menu bar or use your keyboard shortcuts.",
-      comment: "Onboarding completion description"
-    )
-    static let menuBar = string(
-      "onboarding.completion.menu-bar",
-      defaultValue: "Menu Bar",
-      comment: "Completion card title"
-    )
-    static let menuBarHint = string(
-      "onboarding.completion.menu-bar-hint",
-      defaultValue: "Look for the camera icon in your menu bar",
-      comment: "Completion card description"
-    )
-    static let shortcutsHint = string(
-      "onboarding.completion.shortcuts-hint",
-      defaultValue: "Use ⇧⌘3, ⇧⌘4, ⇧⌘5 to capture anytime",
-      comment: "Completion card description"
-    )
-    static let preferencesHint = string(
-      "onboarding.completion.preferences-hint",
-      defaultValue: "Customize shortcuts, output format, and more",
-      comment: "Completion card description"
-    )
-    static let openPreferences = string(
-      "onboarding.completion.open-preferences",
-      defaultValue: "Open Preferences",
-      comment: "Secondary action on onboarding completion screen"
-    )
-    static let getStarted = string(
-      "onboarding.completion.get-started",
-      defaultValue: "Get Started",
-      comment: "Primary action on onboarding completion screen"
-    )
+    static var completionTitle: String {
+      string(
+        "onboarding.completion.title",
+        defaultValue: "You're all set!",
+        comment: "Onboarding completion title"
+      )
+    }
+    static var completionDescription: String {
+      string(
+        "onboarding.completion.description",
+        defaultValue: "Rockshot is ready. Access it from the menu bar or use your keyboard shortcuts.",
+        comment: "Onboarding completion description"
+      )
+    }
+    static var menuBar: String {
+      string(
+        "onboarding.completion.menu-bar",
+        defaultValue: "Menu Bar",
+        comment: "Completion card title"
+      )
+    }
+    static var menuBarHint: String {
+      string(
+        "onboarding.completion.menu-bar-hint",
+        defaultValue: "Look for the camera icon in your menu bar",
+        comment: "Completion card description"
+      )
+    }
+    static var shortcutsHint: String {
+      string(
+        "onboarding.completion.shortcuts-hint",
+        defaultValue: "Use ⇧⌘3, ⇧⌘4, ⇧⌘5 to capture anytime",
+        comment: "Completion card description"
+      )
+    }
+    static var preferencesHint: String {
+      string(
+        "onboarding.completion.preferences-hint",
+        defaultValue: "Customize shortcuts, output format, and more",
+        comment: "Completion card description"
+      )
+    }
+    static var openPreferences: String {
+      string(
+        "onboarding.completion.open-preferences",
+        defaultValue: "Open Preferences",
+        comment: "Secondary action on onboarding completion screen"
+      )
+    }
+    static var getStarted: String {
+      string(
+        "onboarding.completion.get-started",
+        defaultValue: "Get Started",
+        comment: "Primary action on onboarding completion screen"
+      )
+    }
 
     /// Action bar & hints
-    static let actionSkip = string(
-      "onboarding.action.skip",
-      defaultValue: "Skip",
-      comment: "Skip onboarding step action button"
-    )
-    static let actionContinue = string(
-      "onboarding.action.continue",
-      defaultValue: "Continue",
-      comment: "Continue onboarding step action button"
-    )
-    static let actionFinish = string(
-      "onboarding.action.finish",
-      defaultValue: "Finish",
-      comment: "Finish onboarding step action button"
-    )
-    static let goBackHint = string(
-      "onboarding.action.go-back-hint",
-      defaultValue: "Go back a step",
-      comment: "Escape key hint when navigation back is available"
-    )
-    static let closeHint = string(
-      "onboarding.action.close-hint",
-      defaultValue: "Close onboarding",
-      comment: "Escape key hint when at first step or closing onboarding"
-    )
-    static let continueHint = string(
-      "onboarding.action.continue-hint",
-      defaultValue: "Click Continue to proceed",
-      comment: "Hint arrow pointing to continue button when step completed"
-    )
+    static var actionSkip: String {
+      string(
+        "onboarding.action.skip",
+        defaultValue: "Skip",
+        comment: "Skip onboarding step action button"
+      )
+    }
+    static var actionContinue: String {
+      string(
+        "onboarding.action.continue",
+        defaultValue: "Continue",
+        comment: "Continue onboarding step action button"
+      )
+    }
+    static var actionFinish: String {
+      string(
+        "onboarding.action.finish",
+        defaultValue: "Finish",
+        comment: "Finish onboarding step action button"
+      )
+    }
+    static var goBackHint: String {
+      string(
+        "onboarding.action.go-back-hint",
+        defaultValue: "Go back a step",
+        comment: "Escape key hint when navigation back is available"
+      )
+    }
+    static var closeHint: String {
+      string(
+        "onboarding.action.close-hint",
+        defaultValue: "Close onboarding",
+        comment: "Escape key hint when at first step or closing onboarding"
+      )
+    }
+    static var continueHint: String {
+      string(
+        "onboarding.action.continue-hint",
+        defaultValue: "Click Continue to proceed",
+        comment: "Hint arrow pointing to continue button when step completed"
+      )
+    }
 
     /// Chrome
-    static let chromeCloseAccessibility = string(
-      "onboarding.chrome.close-accessibility",
-      defaultValue: "Close onboarding",
-      comment: "Accessibility label for onboarding close button"
-    )
-    static let chromeLanguageAutoSystem = string(
-      "onboarding.chrome.language-auto-system",
-      defaultValue: "Auto (System)",
-      comment: "Onboarding header language menu system auto option"
-    )
-    static let chromeLanguageAuto = string(
-      "onboarding.chrome.language-auto",
-      defaultValue: "Auto",
-      comment: "Fallback short label for system auto language"
-    )
-    static let chromeLanguageLabel = string(
-      "onboarding.chrome.language-label",
-      defaultValue: "Language",
-      comment: "Fallback label for language selector pill"
-    )
+    static var chromeCloseAccessibility: String {
+      string(
+        "onboarding.chrome.close-accessibility",
+        defaultValue: "Close onboarding",
+        comment: "Accessibility label for onboarding close button"
+      )
+    }
+    static var chromeLanguageAutoSystem: String {
+      string(
+        "onboarding.chrome.language-auto-system",
+        defaultValue: "Auto (System)",
+        comment: "Onboarding header language menu system auto option"
+      )
+    }
+    static var chromeLanguageAuto: String {
+      string(
+        "onboarding.chrome.language-auto",
+        defaultValue: "Auto",
+        comment: "Fallback short label for system auto language"
+      )
+    }
+    static var chromeLanguageLabel: String {
+      string(
+        "onboarding.chrome.language-label",
+        defaultValue: "Language",
+        comment: "Fallback label for language selector pill"
+      )
+    }
     static func stepIndicator(_ current: Int, _ total: Int) -> String {
       format(
         "onboarding.step-indicator",
@@ -1897,90 +2580,122 @@ nonisolated enum L10n {
       )
     }
 
-    static let demoOverline = string(
-      "onboarding.demo.overline",
-      defaultValue: "Interactive Demo",
-      comment: "Overline header for prompt card"
-    )
-    static let demoTooltip = string(
-      "onboarding.demo.tooltip",
-      defaultValue: "Run simulation on mock stage",
-      comment: "Tooltip for interactive simulation prompt card"
-    )
+    static var demoOverline: String {
+      string(
+        "onboarding.demo.overline",
+        defaultValue: "Interactive Preview · Click a step, press Space, or try on the right",
+        comment: "Overline header for prompt card"
+      )
+    }
+    static var demoTooltip: String {
+      string(
+        "onboarding.demo.tooltip",
+        defaultValue: "Run simulation on mock stage",
+        comment: "Tooltip for interactive simulation prompt card"
+      )
+    }
 
     /// Step 1: Capture
-    static let stepCaptureShortTitle = string(
-      "onboarding.step.capture.short-title",
-      defaultValue: "Capture",
-      comment: "Short title for Step 1 Capture"
-    )
-    static let stepCaptureTitle = string(
-      "onboarding.step.capture.title",
-      defaultValue: "Screen Capture & Annotate",
-      comment: "Title for Step 1 Capture"
-    )
-    static let stepCaptureSubtitle = string(
-      "onboarding.step.capture.subtitle",
-      defaultValue: "Press ⇧⌘4 to freeze and select an area. Your capture instantly lands in a floating Quick Access card—ready to copy, save, or open in Annotate.",
-      comment: "Subtitle narrative for Step 1 Capture"
-    )
-    static let stepCaptureTip = string(
-      "onboarding.step.capture.tip",
-      defaultValue: "Clicking the Quick Access card directly opens the full vector Annotate window.",
-      comment: "Tip footer for Step 1 Capture"
-    )
-    static let stepCapturePromptReady = string(
-      "onboarding.step.capture.prompt-ready",
-      defaultValue: "Click to freeze the screen and simulate selecting an area with ⇧⌘4.",
-      comment: "Simulation prompt for Step 1 ready to capture"
-    )
-    static let stepCapturePromptSelecting = string(
-      "onboarding.step.capture.prompt-selecting",
-      defaultValue: "Area selected! Click to complete capture and send to Quick Access.",
-      comment: "Simulation prompt for Step 1 selecting area"
-    )
-    static let stepCapturePromptFloating = string(
-      "onboarding.step.capture.prompt-floating",
-      defaultValue: "Capture is in Quick Access! Click card or ✎ to open Annotate window.",
-      comment: "Simulation prompt for Step 1 quick access floating"
-    )
-    static let stepCapturePromptOpen = string(
-      "onboarding.step.capture.prompt-open",
-      defaultValue: "Annotate window open! Click to replay the complete flow from the beginning.",
-      comment: "Simulation prompt for Step 1 annotate window open"
-    )
+    static var stepCaptureShortTitle: String {
+      string(
+        "onboarding.step.capture.short-title",
+        defaultValue: "Capture",
+        comment: "Short title for Step 1 Capture"
+      )
+    }
+    static var stepCaptureTitle: String {
+      string(
+        "onboarding.step.capture.title",
+        defaultValue: "Screen Capture & Annotate",
+        comment: "Title for Step 1 Capture"
+      )
+    }
+    static var stepCaptureSubtitle: String {
+      string(
+        "onboarding.step.capture.subtitle",
+        defaultValue: "Press ⇧⌘4 to freeze and select an area. Your capture instantly lands in a floating Quick Access card—ready to copy, save, or open in Annotate.",
+        comment: "Subtitle narrative for Step 1 Capture"
+      )
+    }
+    static var stepCaptureTip: String {
+      string(
+        "onboarding.step.capture.tip",
+        defaultValue: "Clicking the Quick Access card directly opens the full vector Annotate window.",
+        comment: "Tip footer for Step 1 Capture"
+      )
+    }
+    static var stepCapturePromptReady: String {
+      string(
+        "onboarding.step.capture.prompt-ready",
+        defaultValue: "Press ⇧⌘4 or Space, or click any step or the right preview to walk through area capture (system shortcuts are handed over in Step 3).",
+        comment: "Simulation prompt for Step 1 ready to capture"
+      )
+    }
+    static var stepCapturePromptSelecting: String {
+      string(
+        "onboarding.step.capture.prompt-selecting",
+        defaultValue: "Area selected! Click to complete capture and send to Quick Access.",
+        comment: "Simulation prompt for Step 1 selecting area"
+      )
+    }
+    static var stepCapturePromptFloating: String {
+      string(
+        "onboarding.step.capture.prompt-floating",
+        defaultValue: "Capture is in Quick Access! Click card or ✎ to open Annotate window.",
+        comment: "Simulation prompt for Step 1 quick access floating"
+      )
+    }
+    static var stepCapturePromptOpen: String {
+      string(
+        "onboarding.step.capture.prompt-open",
+        defaultValue: "Annotate window open! Click to replay the complete flow from the beginning.",
+        comment: "Simulation prompt for Step 1 annotate window open"
+      )
+    }
 
     /// Step 2: Recording
-    static let stepRecordingShortTitle = string(
-      "onboarding.step.recording.short-title",
-      defaultValue: "Recording",
-      comment: "Short title for Step 2 Recording"
-    )
-    static let stepRecordingTitle = string(
-      "onboarding.step.recording.title",
-      defaultValue: "Screen Recording & Video Editor",
-      comment: "Title for Step 2 Recording"
-    )
-    static let stepRecordingSubtitle = string(
-      "onboarding.step.recording.subtitle",
-      defaultValue: "Press ⇧⌘5 to frame any region. Capture system audio & microphone, trim in the timeline, and export crisp MP4 or GIF.",
-      comment: "Subtitle narrative for Step 2 Recording"
-    )
-    static let stepRecordingTip = string(
-      "onboarding.step.recording.tip",
-      defaultValue: "You can pause, resume, and annotate on screen while recording video.",
-      comment: "Tip footer for Step 2 Recording"
-    )
-    static let stepRecordingPromptReady = string(
-      "onboarding.step.recording.prompt-ready",
-      defaultValue: "Click to simulate ⇧⌘5 recording shortcut and open prerecord area.",
-      comment: "Simulation prompt for Step 2 ready to record"
-    )
-    static let stepRecordingPromptFramed = string(
-      "onboarding.step.recording.prompt-framed",
-      defaultValue: "Region framed! Click 'Record MP4' or tap here to start 3s countdown.",
-      comment: "Simulation prompt for Step 2 region framed"
-    )
+    static var stepRecordingShortTitle: String {
+      string(
+        "onboarding.step.recording.short-title",
+        defaultValue: "Recording",
+        comment: "Short title for Step 2 Recording"
+      )
+    }
+    static var stepRecordingTitle: String {
+      string(
+        "onboarding.step.recording.title",
+        defaultValue: "Screen Recording & Video Editor",
+        comment: "Title for Step 2 Recording"
+      )
+    }
+    static var stepRecordingSubtitle: String {
+      string(
+        "onboarding.step.recording.subtitle",
+        defaultValue: "Press ⇧⌘5 to frame any region. Capture system audio & microphone, trim in the timeline, and export crisp MP4 or GIF.",
+        comment: "Subtitle narrative for Step 2 Recording"
+      )
+    }
+    static var stepRecordingTip: String {
+      string(
+        "onboarding.step.recording.tip",
+        defaultValue: "You can pause, resume, and annotate on screen while recording video.",
+        comment: "Tip footer for Step 2 Recording"
+      )
+    }
+    static var stepRecordingPromptReady: String {
+      string(
+        "onboarding.step.recording.prompt-ready",
+        defaultValue: "Press ⇧⌘5 or Space, or click any step or the right preview to walk through screen recording (system shortcuts are handed over in Step 3).",
+        comment: "Simulation prompt for Step 2 ready to record"
+      )
+    }
+    static var stepRecordingPromptFramed: String {
+      string(
+        "onboarding.step.recording.prompt-framed",
+        defaultValue: "Region framed! Click 'Record MP4' or tap here to start 3s countdown.",
+        comment: "Simulation prompt for Step 2 region framed"
+      )
+    }
     static func stepRecordingPromptActive(_ seconds: Int) -> String {
       format(
         "onboarding.step.recording.prompt-active",
@@ -1990,403 +2705,557 @@ nonisolated enum L10n {
       )
     }
 
-    static let stepRecordingPromptFloating = string(
-      "onboarding.step.recording.prompt-floating",
-      defaultValue: "Video in Quick Access! Click card or tap here to open Video Editor.",
-      comment: "Simulation prompt for Step 2 video quick access"
-    )
-    static let stepRecordingPromptOpen = string(
-      "onboarding.step.recording.prompt-open",
-      defaultValue: "Video Editor open! Click here or 'Replay' to test the recording flow again.",
-      comment: "Simulation prompt for Step 2 video editor open"
-    )
+    static var stepRecordingPromptFloating: String {
+      string(
+        "onboarding.step.recording.prompt-floating",
+        defaultValue: "Video in Quick Access! Click card or tap here to open Video Editor.",
+        comment: "Simulation prompt for Step 2 video quick access"
+      )
+    }
+    static var stepRecordingPromptOpen: String {
+      string(
+        "onboarding.step.recording.prompt-open",
+        defaultValue: "Video Editor open! Click here or 'Replay' to test the recording flow again.",
+        comment: "Simulation prompt for Step 2 video editor open"
+      )
+    }
 
     /// Step 3: Shortcuts
-    static let stepShortcutsShortTitle = string(
-      "onboarding.step.shortcuts.short-title",
-      defaultValue: "Shortcuts",
-      comment: "Short title for Step 3 Shortcuts"
-    )
-    static let stepShortcutsTitle = string(
-      "onboarding.step.shortcuts.title",
-      defaultValue: "Set your shortcuts",
-      comment: "Title for Step 3 Shortcuts"
-    )
-    static let stepShortcutsSubtitle = string(
-      "onboarding.step.shortcuts.subtitle",
-      defaultValue: "Turn off the system screenshot shortcuts so ⇧⌘3/4/5 go to Rockshot.",
-      comment: "Subtitle narrative for Step 3 Shortcuts"
-    )
-    static let stepShortcutsTip = string(
-      "onboarding.step.shortcuts.tip",
-      defaultValue: "Change them later in Preferences → Shortcuts.",
-      comment: "Tip footer for Step 3 Shortcuts"
-    )
-    static let stepShortcutsPromptConflicts = string(
-      "onboarding.step.shortcuts.prompt-conflicts",
-      defaultValue: "Conflicts with the system shortcuts. Click to fix.",
-      comment: "Simulation prompt for Step 3 conflicts active"
-    )
-    static let stepShortcutsPromptResolved = string(
-      "onboarding.step.shortcuts.prompt-resolved",
-      defaultValue: "No conflicts. Try a shortcut.",
-      comment: "Simulation prompt for Step 3 conflicts resolved"
-    )
+    static var stepShortcutsShortTitle: String {
+      string(
+        "onboarding.step.shortcuts.short-title",
+        defaultValue: "Shortcuts",
+        comment: "Short title for Step 3 Shortcuts"
+      )
+    }
+    static var stepShortcutsTitle: String {
+      string(
+        "onboarding.step.shortcuts.title",
+        defaultValue: "Set your shortcuts",
+        comment: "Title for Step 3 Shortcuts"
+      )
+    }
+    static var stepShortcutsSubtitle: String {
+      string(
+        "onboarding.step.shortcuts.subtitle",
+        defaultValue: "Turn off the system screenshot shortcuts so ⇧⌘3/4/5 go to Rockshot.",
+        comment: "Subtitle narrative for Step 3 Shortcuts"
+      )
+    }
+    static var stepShortcutsTip: String {
+      string(
+        "onboarding.step.shortcuts.tip",
+        defaultValue: "Change them later in Preferences → Shortcuts.",
+        comment: "Tip footer for Step 3 Shortcuts"
+      )
+    }
+    static var stepShortcutsPromptConflicts: String {
+      string(
+        "onboarding.step.shortcuts.prompt-conflicts",
+        defaultValue: "Conflicts with the system shortcuts. Click to fix.",
+        comment: "Simulation prompt for Step 3 conflicts active"
+      )
+    }
+    static var stepShortcutsPromptResolved: String {
+      string(
+        "onboarding.step.shortcuts.prompt-resolved",
+        defaultValue: "No conflicts. Try a shortcut.",
+        comment: "Simulation prompt for Step 3 conflicts resolved"
+      )
+    }
 
     /// Step 4: Permissions
-    static let stepPermissionsShortTitle = string(
-      "onboarding.step.permissions.short-title",
-      defaultValue: "Permissions",
-      comment: "Short title for Step 4 Permissions"
-    )
-    static let stepPermissionsTitle = string(
-      "onboarding.step.permissions.title",
-      defaultValue: "Permissions & Privacy",
-      comment: "Title for Step 4 Permissions"
-    )
-    static let stepPermissionsSubtitle = string(
-      "onboarding.step.permissions.subtitle",
-      defaultValue: "Rockshot runs entirely on your Mac. These macOS grants enable screen capture, audio recording, and global shortcuts.",
-      comment: "Subtitle narrative for Step 4 Permissions"
-    )
-    static let stepPermissionsTip = string(
-      "onboarding.step.permissions.tip",
-      defaultValue: "All OCR and processing happen on-device using Apple Vision.",
-      comment: "Tip footer for Step 4 Permissions"
-    )
+    static var stepPermissionsShortTitle: String {
+      string(
+        "onboarding.step.permissions.short-title",
+        defaultValue: "Permissions",
+        comment: "Short title for Step 4 Permissions"
+      )
+    }
+    static var stepPermissionsTitle: String {
+      string(
+        "onboarding.step.permissions.title",
+        defaultValue: "Permissions & Privacy",
+        comment: "Title for Step 4 Permissions"
+      )
+    }
+    static var stepPermissionsSubtitle: String {
+      string(
+        "onboarding.step.permissions.subtitle",
+        defaultValue: "Rockshot runs entirely on your Mac. These macOS grants enable screen capture, audio recording, and global shortcuts.",
+        comment: "Subtitle narrative for Step 4 Permissions"
+      )
+    }
+    static var stepPermissionsTip: String {
+      string(
+        "onboarding.step.permissions.tip",
+        defaultValue: "All OCR and processing happen on-device using Apple Vision.",
+        comment: "Tip footer for Step 4 Permissions"
+      )
+    }
 
     /// Challenges
-    static let challengeSelectArea = string(
-      "onboarding.challenge.select-area",
-      defaultValue: "Select an area on the screen.",
-      comment: "Challenge label for selectArea"
-    )
-    static let challengeAddAnnotation = string(
-      "onboarding.challenge.add-annotation",
-      defaultValue: "Pick an annotation tool (arrow, rect, blur).",
-      comment: "Challenge label for addAnnotation"
-    )
-    static let challengeCaptureToQuickAccess = string(
-      "onboarding.challenge.capture-to-quick-access",
-      defaultValue: "Capture lands in Quick Access card.",
-      comment: "Challenge label for captureToQuickAccess"
-    )
-    static let challengeOpenAnnotateWindow = string(
-      "onboarding.challenge.open-annotate-window",
-      defaultValue: "Click card to open Annotate window.",
-      comment: "Challenge label for openAnnotateWindow"
-    )
-    static let challengeSelectRecordArea = string(
-      "onboarding.challenge.select-record-area",
-      defaultValue: "Select an area for screen recording.",
-      comment: "Challenge label for selectRecordArea"
-    )
-    static let challengeRecordVideo3s = string(
-      "onboarding.challenge.record-video-3s",
-      defaultValue: "Record a short 3-second video clip.",
-      comment: "Challenge label for recordVideo3s"
-    )
-    static let challengeOpenVideoEditor = string(
-      "onboarding.challenge.open-video-editor",
-      defaultValue: "Open the video editor from the card.",
-      comment: "Challenge label for openVideoEditor"
-    )
-    static let challengeHoverCard = string(
-      "onboarding.challenge.hover-card",
-      defaultValue: "Hover over the Quick Access card.",
-      comment: "Challenge label for hoverCard"
-    )
-    static let challengeTriggerQuickAction = string(
-      "onboarding.challenge.trigger-quick-action",
-      defaultValue: "Press ⌘C to copy or ⌘E to edit.",
-      comment: "Challenge label for triggerQuickAction"
-    )
-    static let challengeCheckShortcuts = string(
-      "onboarding.challenge.check-shortcuts",
-      defaultValue: "Turn off the system screenshot shortcuts",
-      comment: "Challenge label for checkShortcuts"
-    )
-    static let challengeGrantScreenRecording = string(
-      "onboarding.challenge.grant-screen-recording",
-      defaultValue: "Allow Screen Recording.",
-      comment: "Challenge label for grantScreenRecording"
-    )
-    static let challengeGrantSaveFolder = string(
-      "onboarding.challenge.grant-save-folder",
-      defaultValue: "Select captures save folder.",
-      comment: "Challenge label for grantSaveFolder"
-    )
-    static let challengeGrantAccessibility = string(
-      "onboarding.challenge.grant-accessibility",
-      defaultValue: "Allow Accessibility (optional).",
-      comment: "Challenge label for grantAccessibility"
-    )
+    static var challengeSelectArea: String {
+      string(
+        "onboarding.challenge.select-area",
+        defaultValue: "Select an area on the screen.",
+        comment: "Challenge label for selectArea"
+      )
+    }
+    static var challengeAddAnnotation: String {
+      string(
+        "onboarding.challenge.add-annotation",
+        defaultValue: "Pick an annotation tool (arrow, rect, blur).",
+        comment: "Challenge label for addAnnotation"
+      )
+    }
+    static var challengeCaptureToQuickAccess: String {
+      string(
+        "onboarding.challenge.capture-to-quick-access",
+        defaultValue: "Capture lands in Quick Access card.",
+        comment: "Challenge label for captureToQuickAccess"
+      )
+    }
+    static var challengeOpenAnnotateWindow: String {
+      string(
+        "onboarding.challenge.open-annotate-window",
+        defaultValue: "Click card to open Annotate window.",
+        comment: "Challenge label for openAnnotateWindow"
+      )
+    }
+    static var challengeSelectRecordArea: String {
+      string(
+        "onboarding.challenge.select-record-area",
+        defaultValue: "Select an area for screen recording.",
+        comment: "Challenge label for selectRecordArea"
+      )
+    }
+    static var challengeRecordVideo3s: String {
+      string(
+        "onboarding.challenge.record-video-3s",
+        defaultValue: "Record a short 3-second video clip.",
+        comment: "Challenge label for recordVideo3s"
+      )
+    }
+    static var challengeOpenVideoEditor: String {
+      string(
+        "onboarding.challenge.open-video-editor",
+        defaultValue: "Open the video editor from the card.",
+        comment: "Challenge label for openVideoEditor"
+      )
+    }
+    static var challengeHoverCard: String {
+      string(
+        "onboarding.challenge.hover-card",
+        defaultValue: "Hover over the Quick Access card.",
+        comment: "Challenge label for hoverCard"
+      )
+    }
+    static var challengeTriggerQuickAction: String {
+      string(
+        "onboarding.challenge.trigger-quick-action",
+        defaultValue: "Press ⌘C to copy or ⌘E to edit.",
+        comment: "Challenge label for triggerQuickAction"
+      )
+    }
+    static var challengeCheckShortcuts: String {
+      string(
+        "onboarding.challenge.check-shortcuts",
+        defaultValue: "Turn off the system screenshot shortcuts",
+        comment: "Challenge label for checkShortcuts"
+      )
+    }
+    static var challengeGrantScreenRecording: String {
+      string(
+        "onboarding.challenge.grant-screen-recording",
+        defaultValue: "Allow Screen Recording.",
+        comment: "Challenge label for grantScreenRecording"
+      )
+    }
+    static var challengeGrantSaveFolder: String {
+      string(
+        "onboarding.challenge.grant-save-folder",
+        defaultValue: "Select captures save folder.",
+        comment: "Challenge label for grantSaveFolder"
+      )
+    }
+    static var challengeGrantAccessibility: String {
+      string(
+        "onboarding.challenge.grant-accessibility",
+        defaultValue: "Allow Accessibility (optional).",
+        comment: "Challenge label for grantAccessibility"
+      )
+    }
 
     /// Permissions Grid & Assurances
-    static let permissionsAdjustAnytime = string(
-      "onboarding.permissions.adjust-anytime",
-      defaultValue: "Take them all or take some — you can adjust permissions in System Settings anytime.",
-      comment: "Hint on permissions step that grants can be adjusted anytime"
-    )
-    static let permissionsScreenRecordingPromise = string(
-      "onboarding.permissions.screen-recording-promise",
-      defaultValue: "Captures your displays, windows, and selections with pixel precision",
-      comment: "Promise description for Screen Recording permission"
-    )
-    static let permissionsScreenRecordingAssurance1 = string(
-      "onboarding.permissions.screen-recording-assurance-1",
-      defaultValue: "Captures only when you invoke a shortcut or action.",
-      comment: "Assurance 1 for Screen Recording"
-    )
-    static let permissionsScreenRecordingAssurance2 = string(
-      "onboarding.permissions.screen-recording-assurance-2",
-      defaultValue: "No background streaming or hidden recording.",
-      comment: "Assurance 2 for Screen Recording"
-    )
-    static let permissionsScreenRecordingAssurance3 = string(
-      "onboarding.permissions.screen-recording-assurance-3",
-      defaultValue: "OCR text extraction runs completely on-device.",
-      comment: "Assurance 3 for Screen Recording"
-    )
-    static let permissionsScreenRecordingAction = string(
-      "onboarding.permissions.screen-recording-action",
-      defaultValue: "Allow Screen Recording…",
-      comment: "Action button title for Screen Recording"
-    )
-    static let permissionsSaveFolderPromise = string(
-      "onboarding.permissions.save-folder-promise",
-      defaultValue: "Stores your captures in your chosen folder without permission prompts",
-      comment: "Promise description for Save Folder permission"
-    )
-    static let permissionsSaveFolderAssurance1 = string(
-      "onboarding.permissions.save-folder-assurance-1",
-      defaultValue: "Rockshot only touches its assigned folder (default: Desktop/Rockshot).",
-      comment: "Assurance 1 for Save Folder"
-    )
-    static let permissionsSaveFolderAssurance2 = string(
-      "onboarding.permissions.save-folder-assurance-2",
-      defaultValue: "Saves with customizable naming tokens and subfolders.",
-      comment: "Assurance 2 for Save Folder"
-    )
-    static let permissionsSaveFolderAssurance3 = string(
-      "onboarding.permissions.save-folder-assurance-3",
-      defaultValue: "Files remain completely local on your Mac.",
-      comment: "Assurance 3 for Save Folder"
-    )
-    static let permissionsSaveFolderAction = string(
-      "onboarding.permissions.save-folder-action",
-      defaultValue: "Choose Folder…",
-      comment: "Action button title for Save Folder"
-    )
-    static let permissionsAccessibilityPromise = string(
-      "onboarding.permissions.accessibility-promise",
-      defaultValue: "Listens for ⇧⌘4 and your custom global hotkeys from any application",
-      comment: "Promise description for Accessibility permission"
-    )
-    static let permissionsAccessibilityAssurance1 = string(
-      "onboarding.permissions.accessibility-assurance-1",
-      defaultValue: "Only checks keys against configured capture shortcuts.",
-      comment: "Assurance 1 for Accessibility"
-    )
-    static let permissionsAccessibilityAssurance2 = string(
-      "onboarding.permissions.accessibility-assurance-2",
-      defaultValue: "Never reads passwords or logs your keystrokes.",
-      comment: "Assurance 2 for Accessibility"
-    )
-    static let permissionsAccessibilityAssurance3 = string(
-      "onboarding.permissions.accessibility-assurance-3",
-      defaultValue: "Can be toggled off anytime in System Settings.",
-      comment: "Assurance 3 for Accessibility"
-    )
-    static let permissionsAccessibilityAction = string(
-      "onboarding.permissions.accessibility-action",
-      defaultValue: "Enable Shortcuts…",
-      comment: "Action button title for Accessibility"
-    )
-    static let permissionsBadgeRequired = string(
-      "onboarding.permissions.badge-required",
-      defaultValue: "REQUIRED",
-      comment: "Badge for required permissions"
-    )
-    static let permissionsBadgeOptional = string(
-      "onboarding.permissions.badge-optional",
-      defaultValue: "OPTIONAL",
-      comment: "Badge for optional permissions"
-    )
-    static let permissionsStatusGranted = string(
-      "onboarding.permissions.status-granted",
-      defaultValue: "Granted",
-      comment: "Status indicator when permission is granted"
-    )
-    static let permissionsPrivacyOverline = string(
-      "onboarding.permissions.privacy-overline",
-      defaultValue: "No matter what you choose",
-      comment: "Overline for privacy band in permissions step"
-    )
-    static let permissionsPrivacyTriggerTitle = string(
-      "onboarding.permissions.privacy-trigger-title",
-      defaultValue: "You trigger every capture",
-      comment: "Title for user-triggered capture guarantee"
-    )
-    static let permissionsPrivacyTriggerDetail = string(
-      "onboarding.permissions.privacy-trigger-detail",
-      defaultValue: "Rockshot stays completely idle until you press a shortcut. There is zero background scanning of your display.",
-      comment: "Detail for user-triggered capture guarantee"
-    )
-    static let permissionsPrivacyLocalTitle = string(
-      "onboarding.permissions.privacy-local-title",
-      defaultValue: "100% On-Device & Private",
-      comment: "Title for on-device processing guarantee"
-    )
-    static let permissionsPrivacyLocalDetail = string(
-      "onboarding.permissions.privacy-local-detail",
-      defaultValue: "Vision OCR, image annotations, and audio capture are processed entirely locally on your Mac's hardware.",
-      comment: "Detail for on-device processing guarantee"
-    )
-    static let permissionsPrivacySettingsTitle = string(
-      "onboarding.permissions.privacy-settings-title",
-      defaultValue: "Undo anytime in Settings",
-      comment: "Title for revocable permissions guarantee"
-    )
-    static let permissionsPrivacySettingsDetail = string(
-      "onboarding.permissions.privacy-settings-detail",
-      defaultValue: "Withdraw grants in System Settings whenever you like, and Rockshot gracefully continues with remaining tools.",
-      comment: "Detail for revocable permissions guarantee"
-    )
+    static var permissionsAdjustAnytime: String {
+      string(
+        "onboarding.permissions.adjust-anytime",
+        defaultValue: "Take them all or take some — you can adjust permissions in System Settings anytime.",
+        comment: "Hint on permissions step that grants can be adjusted anytime"
+      )
+    }
+    static var permissionsScreenRecordingPromise: String {
+      string(
+        "onboarding.permissions.screen-recording-promise",
+        defaultValue: "Captures your displays, windows, and selections with pixel precision",
+        comment: "Promise description for Screen Recording permission"
+      )
+    }
+    static var permissionsScreenRecordingAssurance1: String {
+      string(
+        "onboarding.permissions.screen-recording-assurance-1",
+        defaultValue: "Captures only when you invoke a shortcut or action.",
+        comment: "Assurance 1 for Screen Recording"
+      )
+    }
+    static var permissionsScreenRecordingAssurance2: String {
+      string(
+        "onboarding.permissions.screen-recording-assurance-2",
+        defaultValue: "No background streaming or hidden recording.",
+        comment: "Assurance 2 for Screen Recording"
+      )
+    }
+    static var permissionsScreenRecordingAssurance3: String {
+      string(
+        "onboarding.permissions.screen-recording-assurance-3",
+        defaultValue: "OCR text extraction runs completely on-device.",
+        comment: "Assurance 3 for Screen Recording"
+      )
+    }
+    static var permissionsScreenRecordingAction: String {
+      string(
+        "onboarding.permissions.screen-recording-action",
+        defaultValue: "Allow Screen Recording…",
+        comment: "Action button title for Screen Recording"
+      )
+    }
+    static var permissionsSaveFolderPromise: String {
+      string(
+        "onboarding.permissions.save-folder-promise",
+        defaultValue: "Stores your captures in your chosen folder without permission prompts",
+        comment: "Promise description for Save Folder permission"
+      )
+    }
+    static var permissionsSaveFolderAssurance1: String {
+      string(
+        "onboarding.permissions.save-folder-assurance-1",
+        defaultValue: "Rockshot only touches its assigned folder (default: Desktop/Rockshot).",
+        comment: "Assurance 1 for Save Folder"
+      )
+    }
+    static var permissionsSaveFolderAssurance2: String {
+      string(
+        "onboarding.permissions.save-folder-assurance-2",
+        defaultValue: "Saves with customizable naming tokens and subfolders.",
+        comment: "Assurance 2 for Save Folder"
+      )
+    }
+    static var permissionsSaveFolderAssurance3: String {
+      string(
+        "onboarding.permissions.save-folder-assurance-3",
+        defaultValue: "Files remain completely local on your Mac.",
+        comment: "Assurance 3 for Save Folder"
+      )
+    }
+    static var permissionsSaveFolderAction: String {
+      string(
+        "onboarding.permissions.save-folder-action",
+        defaultValue: "Choose Folder…",
+        comment: "Action button title for Save Folder"
+      )
+    }
+    static var permissionsAccessibilityPromise: String {
+      string(
+        "onboarding.permissions.accessibility-promise",
+        defaultValue: "Listens for ⇧⌘4 and your custom global hotkeys from any application",
+        comment: "Promise description for Accessibility permission"
+      )
+    }
+    static var permissionsAccessibilityAssurance1: String {
+      string(
+        "onboarding.permissions.accessibility-assurance-1",
+        defaultValue: "Only checks keys against configured capture shortcuts.",
+        comment: "Assurance 1 for Accessibility"
+      )
+    }
+    static var permissionsAccessibilityAssurance2: String {
+      string(
+        "onboarding.permissions.accessibility-assurance-2",
+        defaultValue: "Never reads passwords or logs your keystrokes.",
+        comment: "Assurance 2 for Accessibility"
+      )
+    }
+    static var permissionsAccessibilityAssurance3: String {
+      string(
+        "onboarding.permissions.accessibility-assurance-3",
+        defaultValue: "Can be toggled off anytime in System Settings.",
+        comment: "Assurance 3 for Accessibility"
+      )
+    }
+    static var permissionsAccessibilityAction: String {
+      string(
+        "onboarding.permissions.accessibility-action",
+        defaultValue: "Enable Shortcuts…",
+        comment: "Action button title for Accessibility"
+      )
+    }
+    static var permissionsBadgeRequired: String {
+      string(
+        "onboarding.permissions.badge-required",
+        defaultValue: "REQUIRED",
+        comment: "Badge for required permissions"
+      )
+    }
+    static var permissionsBadgeOptional: String {
+      string(
+        "onboarding.permissions.badge-optional",
+        defaultValue: "OPTIONAL",
+        comment: "Badge for optional permissions"
+      )
+    }
+    static var permissionsStatusGranted: String {
+      string(
+        "onboarding.permissions.status-granted",
+        defaultValue: "Granted",
+        comment: "Status indicator when permission is granted"
+      )
+    }
+    static var permissionsPrivacyOverline: String {
+      string(
+        "onboarding.permissions.privacy-overline",
+        defaultValue: "No matter what you choose",
+        comment: "Overline for privacy band in permissions step"
+      )
+    }
+    static var permissionsPrivacyTriggerTitle: String {
+      string(
+        "onboarding.permissions.privacy-trigger-title",
+        defaultValue: "You trigger every capture",
+        comment: "Title for user-triggered capture guarantee"
+      )
+    }
+    static var permissionsPrivacyTriggerDetail: String {
+      string(
+        "onboarding.permissions.privacy-trigger-detail",
+        defaultValue: "Rockshot stays completely idle until you press a shortcut. There is zero background scanning of your display.",
+        comment: "Detail for user-triggered capture guarantee"
+      )
+    }
+    static var permissionsPrivacyLocalTitle: String {
+      string(
+        "onboarding.permissions.privacy-local-title",
+        defaultValue: "100% On-Device & Private",
+        comment: "Title for on-device processing guarantee"
+      )
+    }
+    static var permissionsPrivacyLocalDetail: String {
+      string(
+        "onboarding.permissions.privacy-local-detail",
+        defaultValue: "Vision OCR, image annotations, and audio capture are processed entirely locally on your Mac's hardware.",
+        comment: "Detail for on-device processing guarantee"
+      )
+    }
+    static var permissionsPrivacySettingsTitle: String {
+      string(
+        "onboarding.permissions.privacy-settings-title",
+        defaultValue: "Undo anytime in Settings",
+        comment: "Title for revocable permissions guarantee"
+      )
+    }
+    static var permissionsPrivacySettingsDetail: String {
+      string(
+        "onboarding.permissions.privacy-settings-detail",
+        defaultValue: "Withdraw grants in System Settings whenever you like, and Rockshot gracefully continues with remaining tools.",
+        comment: "Detail for revocable permissions guarantee"
+      )
+    }
 
     /// Completion Card
-    static let completionCardOverline = string(
-      "onboarding.completion.card-overline",
-      defaultValue: "SETUP COMPLETE",
-      comment: "Overline badge on onboarding completion card"
-    )
-    static let completionCardTitle = string(
-      "onboarding.completion.card-title",
-      defaultValue: "You're All Set!",
-      comment: "Title on onboarding completion card"
-    )
-    static let completionCardSubtitle = string(
-      "onboarding.completion.card-subtitle",
-      defaultValue: "Rockshot is ready in your menu bar. Take screenshots, record clips, extract text, and annotate anytime.",
-      comment: "Subtitle on onboarding completion card"
-    )
-    static let completionAreaCaptureTitle = string(
-      "onboarding.completion.area-capture-title",
-      defaultValue: "Area Capture",
-      comment: "Title for Area Capture capability card"
-    )
-    static let completionAreaCaptureDetail = string(
-      "onboarding.completion.area-capture-detail",
-      defaultValue: "Freeze, crop, and drop straight into Annotate or copy.",
-      comment: "Detail for Area Capture capability card"
-    )
-    static let completionScreenRecordingTitle = string(
-      "onboarding.completion.screen-recording-title",
-      defaultValue: "Screen Recording",
-      comment: "Title for Screen Recording capability card"
-    )
-    static let completionScreenRecordingDetail = string(
-      "onboarding.completion.screen-recording-detail",
-      defaultValue: "Capture mic, system audio, and clicks. Export MP4 or GIF.",
-      comment: "Detail for Screen Recording capability card"
-    )
-    static let completionOcrTitle = string(
-      "onboarding.completion.ocr-title",
-      defaultValue: "Text Grab (OCR)",
-      comment: "Title for Text Grab OCR capability card"
-    )
-    static let completionOcrDetail = string(
-      "onboarding.completion.ocr-detail",
-      defaultValue: "Extract text on-device with Apple Vision to clipboard.",
-      comment: "Detail for Text Grab OCR capability card"
-    )
-    static let completionMenubarHubTitle = string(
-      "onboarding.completion.menubar-hub-title",
-      defaultValue: "Menu Bar Hub",
-      comment: "Title for Menu Bar Hub capability card"
-    )
-    static let completionMenubarHubDetail = string(
-      "onboarding.completion.menubar-hub-detail",
-      defaultValue: "Access recent captures, history, hotkeys, and preferences.",
-      comment: "Detail for Menu Bar Hub capability card"
-    )
-    static let completionStarGithub = string(
-      "onboarding.completion.star-github",
-      defaultValue: "Star on GitHub",
-      comment: "Button label for starring on GitHub"
-    )
-    static let completionJoinDiscord = string(
-      "onboarding.completion.join-discord",
-      defaultValue: "Join Discord",
-      comment: "Button label for joining Discord"
-    )
-    static let completionSponsorProject = string(
-      "onboarding.completion.sponsor-project",
-      defaultValue: "Sponsor Project",
-      comment: "Button label for sponsoring project"
-    )
-    static let completionStartUsing = string(
-      "onboarding.completion.start-using",
-      defaultValue: "Start Using Rockshot",
-      comment: "Primary action button title on completion screen"
-    )
-    static let completionReviewHint = string(
-      "onboarding.completion.review-hint",
-      defaultValue: "Press Esc to review previous steps",
-      comment: "Hint for escaping back to previous steps from completion screen"
-    )
+    static var completionCardOverline: String {
+      string(
+        "onboarding.completion.card-overline",
+        defaultValue: "SETUP COMPLETE",
+        comment: "Overline badge on onboarding completion card"
+      )
+    }
+    static var completionCardTitle: String {
+      string(
+        "onboarding.completion.card-title",
+        defaultValue: "You're All Set!",
+        comment: "Title on onboarding completion card"
+      )
+    }
+    static var completionCardSubtitle: String {
+      string(
+        "onboarding.completion.card-subtitle",
+        defaultValue: "Rockshot is ready in your menu bar. Take screenshots, record clips, extract text, and annotate anytime.",
+        comment: "Subtitle on onboarding completion card"
+      )
+    }
+    static var completionAreaCaptureTitle: String {
+      string(
+        "onboarding.completion.area-capture-title",
+        defaultValue: "Area Capture",
+        comment: "Title for Area Capture capability card"
+      )
+    }
+    static var completionAreaCaptureDetail: String {
+      string(
+        "onboarding.completion.area-capture-detail",
+        defaultValue: "Freeze, crop, and drop straight into Annotate or copy.",
+        comment: "Detail for Area Capture capability card"
+      )
+    }
+    static var completionScreenRecordingTitle: String {
+      string(
+        "onboarding.completion.screen-recording-title",
+        defaultValue: "Screen Recording",
+        comment: "Title for Screen Recording capability card"
+      )
+    }
+    static var completionScreenRecordingDetail: String {
+      string(
+        "onboarding.completion.screen-recording-detail",
+        defaultValue: "Capture mic, system audio, and clicks. Export MP4 or GIF.",
+        comment: "Detail for Screen Recording capability card"
+      )
+    }
+    static var completionOcrTitle: String {
+      string(
+        "onboarding.completion.ocr-title",
+        defaultValue: "Text Grab (OCR)",
+        comment: "Title for Text Grab OCR capability card"
+      )
+    }
+    static var completionOcrDetail: String {
+      string(
+        "onboarding.completion.ocr-detail",
+        defaultValue: "Extract text on-device with Apple Vision to clipboard.",
+        comment: "Detail for Text Grab OCR capability card"
+      )
+    }
+    static var completionMenubarHubTitle: String {
+      string(
+        "onboarding.completion.menubar-hub-title",
+        defaultValue: "Menu Bar Hub",
+        comment: "Title for Menu Bar Hub capability card"
+      )
+    }
+    static var completionMenubarHubDetail: String {
+      string(
+        "onboarding.completion.menubar-hub-detail",
+        defaultValue: "Access recent captures, history, hotkeys, and preferences.",
+        comment: "Detail for Menu Bar Hub capability card"
+      )
+    }
+    static var completionStarGithub: String {
+      string(
+        "onboarding.completion.star-github",
+        defaultValue: "Star on GitHub",
+        comment: "Button label for starring on GitHub"
+      )
+    }
+    static var completionJoinDiscord: String {
+      string(
+        "onboarding.completion.join-discord",
+        defaultValue: "Join Discord",
+        comment: "Button label for joining Discord"
+      )
+    }
+    static var completionSponsorProject: String {
+      string(
+        "onboarding.completion.sponsor-project",
+        defaultValue: "Sponsor Project",
+        comment: "Button label for sponsoring project"
+      )
+    }
+    static var completionStartUsing: String {
+      string(
+        "onboarding.completion.start-using",
+        defaultValue: "Start Using Rockshot",
+        comment: "Primary action button title on completion screen"
+      )
+    }
+    static var completionReviewHint: String {
+      string(
+        "onboarding.completion.review-hint",
+        defaultValue: "Press Esc to review previous steps",
+        comment: "Hint for escaping back to previous steps from completion screen"
+      )
+    }
 
     /// Interactive Mockups
-    static let mockPressToCapture = string(
-      "onboarding.mock.press-to-capture",
-      defaultValue: "Press ⇧⌘4 or Click to Capture",
-      comment: "Stage banner on Area Capture mock screen"
-    )
-    static let mockRecordHint = string(
-      "onboarding.mock.record-hint",
-      defaultValue: "Click Record to start (3s demo)",
-      comment: "Hint arrow text pointing to record button"
-    )
-    static let mockRecordMp4 = string(
-      "onboarding.mock.record-mp4",
-      defaultValue: "Record MP4",
-      comment: "Button label on prerecord toolbar"
-    )
-    static let mockStop = string(
-      "onboarding.mock.stop",
-      defaultValue: "Stop",
-      comment: "Button label on recording status bar"
-    )
-    static let mockReplay = string(
-      "onboarding.mock.replay",
-      defaultValue: "Replay Demo",
-      comment: "Button label on mock video editor window"
-    )
-    static let mockExportMp4 = string(
-      "onboarding.mock.export-mp4",
-      defaultValue: "Export MP4 (⌘S)",
-      comment: "Button label on mock video editor window"
-    )
-    static let mockSwipeToDismiss = string(
-      "onboarding.mock.swipe-to-dismiss",
-      defaultValue: "Swipe to dismiss",
-      comment: "Instruction hint above floating quick access card"
-    )
-    static let mockConflictsDetected = string(
-      "onboarding.mock.conflicts-detected",
-      defaultValue: "macOS shortcut conflicts detected (⇧⌘3, ⇧⌘4, ⇧⌘5)",
-      comment: "Banner text when shortcut conflicts are active in mock"
-    )
-    static let mockResolveAll = string(
-      "onboarding.mock.resolve-all",
-      defaultValue: "Resolve All",
-      comment: "Action button to resolve all conflicts in mock"
-    )
-    static let mockShortcutsActive = string(
-      "onboarding.mock.shortcuts-active",
-      defaultValue: "All global shortcuts active & conflict-free",
-      comment: "Banner text when shortcuts are conflict-free in mock"
-    )
+    static var mockPressToCapture: String {
+      string(
+        "onboarding.mock.press-to-capture",
+        defaultValue: "Press ⇧⌘4 or Click to Capture",
+        comment: "Stage banner on Area Capture mock screen"
+      )
+    }
+    static var mockRecordHint: String {
+      string(
+        "onboarding.mock.record-hint",
+        defaultValue: "Click Record to start (3s demo)",
+        comment: "Hint arrow text pointing to record button"
+      )
+    }
+    static var mockRecordMp4: String {
+      string(
+        "onboarding.mock.record-mp4",
+        defaultValue: "Record MP4",
+        comment: "Button label on prerecord toolbar"
+      )
+    }
+    static var mockStop: String {
+      string(
+        "onboarding.mock.stop",
+        defaultValue: "Stop",
+        comment: "Button label on recording status bar"
+      )
+    }
+    static var mockReplay: String {
+      string(
+        "onboarding.mock.replay",
+        defaultValue: "Replay Demo",
+        comment: "Button label on mock video editor window"
+      )
+    }
+    static var mockExportMp4: String {
+      string(
+        "onboarding.mock.export-mp4",
+        defaultValue: "Export MP4 (⌘S)",
+        comment: "Button label on mock video editor window"
+      )
+    }
+    static var mockSwipeToDismiss: String {
+      string(
+        "onboarding.mock.swipe-to-dismiss",
+        defaultValue: "Swipe to dismiss",
+        comment: "Instruction hint above floating quick access card"
+      )
+    }
+    static var mockConflictsDetected: String {
+      string(
+        "onboarding.mock.conflicts-detected",
+        defaultValue: "macOS shortcut conflicts detected (⇧⌘3, ⇧⌘4, ⇧⌘5)",
+        comment: "Banner text when shortcut conflicts are active in mock"
+      )
+    }
+    static var mockResolveAll: String {
+      string(
+        "onboarding.mock.resolve-all",
+        defaultValue: "Resolve All",
+        comment: "Action button to resolve all conflicts in mock"
+      )
+    }
+    static var mockShortcutsActive: String {
+      string(
+        "onboarding.mock.shortcuts-active",
+        defaultValue: "All global shortcuts active & conflict-free",
+        comment: "Banner text when shortcuts are conflict-free in mock"
+      )
+    }
     static func mockCapturedMode(_ mode: String) -> String {
       format(
         "onboarding.mock.captured-mode",
@@ -2396,191 +3265,263 @@ nonisolated enum L10n {
       )
     }
 
-    static let mockPortableConfig = string(
-      "onboarding.mock.portable-config",
-      defaultValue: "Portable plaintext settings",
-      comment: "Subtitle for config.toml card in mock"
-    )
-    static let mockLinked = string(
-      "onboarding.mock.linked",
-      defaultValue: "Linked",
-      comment: "Status badge when config.toml is linked in mock"
-    )
-    static let mockGrant = string(
-      "onboarding.mock.grant",
-      defaultValue: "Grant",
-      comment: "Action button to link config.toml in mock"
-    )
-    static let mockAnonymousDiagnostics = string(
-      "onboarding.mock.anonymous-diagnostics",
-      defaultValue: "Anonymous Diagnostics",
-      comment: "Title for anonymous diagnostics toggle in mock"
-    )
-    static let mockDiagnosticsDetail = string(
-      "onboarding.mock.diagnostics-detail",
-      defaultValue: "Crash reports only, zero capture content",
-      comment: "Detail for anonymous diagnostics toggle in mock"
-    )
-    static let mockRestoreDefaults = string(
-      "onboarding.mock.restore-defaults",
-      defaultValue: "Restore Defaults",
-      comment: "Button label in mock system settings window"
-    )
-    static let mockOpenSystemSettings = string(
-      "onboarding.mock.open-system-settings",
-      defaultValue: "Open System Settings...",
-      comment: "Button label in mock system settings window"
-    )
-    static let mockUncheckToResolve = string(
-      "onboarding.mock.uncheck-to-resolve",
-      defaultValue: "Uncheck to Resolve",
-      comment: "Instruction header in mock system settings window"
-    )
-    static let mockShortcutsReady = string(
-      "onboarding.mock.shortcuts-ready",
-      defaultValue: "Rockshot shortcuts ready",
-      comment: "Success message in mock system settings window"
-    )
-    static let mockConflictBadge = string(
-      "onboarding.mock.conflict-badge",
-      defaultValue: "Conflict",
-      comment: "Warning badge next to conflicting shortcut row in mock"
-    )
-    static let mockUncheckInstruction = string(
-      "onboarding.mock.uncheck-instruction",
-      defaultValue: "Uncheck ⇧⌘3, ⇧⌘4, ⇧⌘5 below to disable macOS native shortcuts.",
-      comment: "Instruction text in mock system settings window"
-    )
-    static let mockConflictsActive = string(
-      "onboarding.mock.conflicts-active",
-      defaultValue: "Conflicts active",
-      comment: "Status badge when conflicts are active in mock system settings"
-    )
-    static let mockNoConflicts = string(
-      "onboarding.mock.no-conflicts",
-      defaultValue: "No conflicts",
-      comment: "Status badge when no conflicts exist in mock system settings"
-    )
-    static let mockDone = string(
-      "onboarding.mock.done",
-      defaultValue: "Done",
-      comment: "Done button in mock system settings window"
-    )
-    static let mockToastCopied = string(
-      "onboarding.mock.toast-copied",
-      defaultValue: "Copied to Clipboard (⌘C)",
-      comment: "Feedback toast inside the onboarding capture mock"
-    )
-    static let mockToastSaved = string(
-      "onboarding.mock.toast-saved",
-      defaultValue: "Saved to Desktop (⌘S)",
-      comment: "Feedback toast inside the onboarding capture mock"
-    )
-    static let mockToastPinned = string(
-      "onboarding.mock.toast-pinned",
-      defaultValue: "Pinned on Screen (⌘P)",
-      comment: "Feedback toast inside the onboarding capture mock"
-    )
-    static let mockToastUnpinned = string(
-      "onboarding.mock.toast-unpinned",
-      defaultValue: "Unpinned",
-      comment: "Feedback toast inside the onboarding capture mock"
-    )
-    static let mockToastExported = string(
-      "onboarding.mock.toast-exported",
-      defaultValue: "Exported MP4 (⌘S)",
-      comment: "Feedback toast after exporting in the onboarding recording mock"
-    )
-    static let mockPressToRecord = string(
-      "onboarding.mock.press-to-record",
-      defaultValue: "Simulate ⇧⌘5 Area Selection",
-      comment: "Stage banner on Screen Recording mock screen"
-    )
-    static let mockOpenEditorHint = string(
-      "onboarding.mock.open-editor-hint",
-      defaultValue: "Click card to open Video Editor",
-      comment: "Hint arrow text pointing to the video quick access card"
-    )
-    static let mockModeArea = string(
-      "onboarding.mock.mode-area",
-      defaultValue: "Area",
-      comment: "Short HUD label for the area capture mode in mock"
-    )
-    static let mockModeFull = string(
-      "onboarding.mock.mode-full",
-      defaultValue: "Full",
-      comment: "Short HUD label for the fullscreen capture mode in mock"
-    )
-    static let mockModeRecord = string(
-      "onboarding.mock.mode-record",
-      defaultValue: "Record",
-      comment: "Short HUD label for the recording mode in mock"
-    )
+    static var mockPortableConfig: String {
+      string(
+        "onboarding.mock.portable-config",
+        defaultValue: "Portable plaintext settings",
+        comment: "Subtitle for config.toml card in mock"
+      )
+    }
+    static var mockLinked: String {
+      string(
+        "onboarding.mock.linked",
+        defaultValue: "Linked",
+        comment: "Status badge when config.toml is linked in mock"
+      )
+    }
+    static var mockGrant: String {
+      string(
+        "onboarding.mock.grant",
+        defaultValue: "Grant",
+        comment: "Action button to link config.toml in mock"
+      )
+    }
+    static var mockAnonymousDiagnostics: String {
+      string(
+        "onboarding.mock.anonymous-diagnostics",
+        defaultValue: "Anonymous Diagnostics",
+        comment: "Title for anonymous diagnostics toggle in mock"
+      )
+    }
+    static var mockDiagnosticsDetail: String {
+      string(
+        "onboarding.mock.diagnostics-detail",
+        defaultValue: "Crash reports only, zero capture content",
+        comment: "Detail for anonymous diagnostics toggle in mock"
+      )
+    }
+    static var mockRestoreDefaults: String {
+      string(
+        "onboarding.mock.restore-defaults",
+        defaultValue: "Restore Defaults",
+        comment: "Button label in mock system settings window"
+      )
+    }
+    static var mockOpenSystemSettings: String {
+      string(
+        "onboarding.mock.open-system-settings",
+        defaultValue: "Open System Settings...",
+        comment: "Button label in mock system settings window"
+      )
+    }
+    static var mockUncheckToResolve: String {
+      string(
+        "onboarding.mock.uncheck-to-resolve",
+        defaultValue: "Uncheck to Resolve",
+        comment: "Instruction header in mock system settings window"
+      )
+    }
+    static var mockShortcutsReady: String {
+      string(
+        "onboarding.mock.shortcuts-ready",
+        defaultValue: "Rockshot shortcuts ready",
+        comment: "Success message in mock system settings window"
+      )
+    }
+    static var mockConflictBadge: String {
+      string(
+        "onboarding.mock.conflict-badge",
+        defaultValue: "Conflict",
+        comment: "Warning badge next to conflicting shortcut row in mock"
+      )
+    }
+    static var mockUncheckInstruction: String {
+      string(
+        "onboarding.mock.uncheck-instruction",
+        defaultValue: "Uncheck ⇧⌘3, ⇧⌘4, ⇧⌘5 below to disable macOS native shortcuts.",
+        comment: "Instruction text in mock system settings window"
+      )
+    }
+    static var mockConflictsActive: String {
+      string(
+        "onboarding.mock.conflicts-active",
+        defaultValue: "Conflicts active",
+        comment: "Status badge when conflicts are active in mock system settings"
+      )
+    }
+    static var mockNoConflicts: String {
+      string(
+        "onboarding.mock.no-conflicts",
+        defaultValue: "No conflicts",
+        comment: "Status badge when no conflicts exist in mock system settings"
+      )
+    }
+    static var mockDone: String {
+      string(
+        "onboarding.mock.done",
+        defaultValue: "Done",
+        comment: "Done button in mock system settings window"
+      )
+    }
+    static var mockToastCopied: String {
+      string(
+        "onboarding.mock.toast-copied",
+        defaultValue: "Copied to Clipboard (⌘C)",
+        comment: "Feedback toast inside the onboarding capture mock"
+      )
+    }
+    static var mockToastSaved: String {
+      string(
+        "onboarding.mock.toast-saved",
+        defaultValue: "Saved to Desktop (⌘S)",
+        comment: "Feedback toast inside the onboarding capture mock"
+      )
+    }
+    static var mockToastPinned: String {
+      string(
+        "onboarding.mock.toast-pinned",
+        defaultValue: "Pinned on Screen (⌘P)",
+        comment: "Feedback toast inside the onboarding capture mock"
+      )
+    }
+    static var mockToastUnpinned: String {
+      string(
+        "onboarding.mock.toast-unpinned",
+        defaultValue: "Unpinned",
+        comment: "Feedback toast inside the onboarding capture mock"
+      )
+    }
+    static var mockToastExported: String {
+      string(
+        "onboarding.mock.toast-exported",
+        defaultValue: "Exported MP4 (⌘S)",
+        comment: "Feedback toast after exporting in the onboarding recording mock"
+      )
+    }
+    static var mockPressToRecord: String {
+      string(
+        "onboarding.mock.press-to-record",
+        defaultValue: "Simulate ⇧⌘5 Area Selection",
+        comment: "Stage banner on Screen Recording mock screen"
+      )
+    }
+    static var mockOpenEditorHint: String {
+      string(
+        "onboarding.mock.open-editor-hint",
+        defaultValue: "Click card to open Video Editor",
+        comment: "Hint arrow text pointing to the video quick access card"
+      )
+    }
+    static var mockModeArea: String {
+      string(
+        "onboarding.mock.mode-area",
+        defaultValue: "Area",
+        comment: "Short HUD label for the area capture mode in mock"
+      )
+    }
+    static var mockModeFull: String {
+      string(
+        "onboarding.mock.mode-full",
+        defaultValue: "Full",
+        comment: "Short HUD label for the fullscreen capture mode in mock"
+      )
+    }
+    static var mockModeRecord: String {
+      string(
+        "onboarding.mock.mode-record",
+        defaultValue: "Record",
+        comment: "Short HUD label for the recording mode in mock"
+      )
+    }
   }
 
   enum ShortcutOverlay {
-    static let title = string(
-      "shortcut-overlay.title",
-      defaultValue: "Keyboard Shortcuts",
-      comment: "Shortcut overlay title"
-    )
-    static let subtitle = string(
-      "shortcut-overlay.subtitle",
-      defaultValue: "Press Esc or click outside to close",
-      comment: "Shortcut overlay subtitle"
-    )
-    static let closeHelp = string(
-      "shortcut-overlay.close-help",
-      defaultValue: "Close",
-      comment: "Tooltip on close button in shortcut overlay"
-    )
-    static let customizeInSettings = string(
-      "shortcut-overlay.customize-in-settings",
-      defaultValue: "Customize in Settings…",
-      comment: "Button title to open settings from shortcut overlay"
-    )
-    static let captureSection = string(
-      "shortcut-overlay.section-capture",
-      defaultValue: "Capture",
-      comment: "Shortcut overlay section title"
-    )
-    static let toolsSection = string(
-      "shortcut-overlay.section-tools",
-      defaultValue: "Tools",
-      comment: "Shortcut overlay section title"
-    )
-    static let annotateActions = string(
-      "shortcut-overlay.annotate-actions",
-      defaultValue: "Annotate Actions",
-      comment: "Shortcut overlay section title"
-    )
-    static let annotateToolKeys = string(
-      "shortcut-overlay.annotate-tool-keys",
-      defaultValue: "Annotate Tool Keys",
-      comment: "Shortcut overlay section title"
-    )
-    static let annotateReference = string(
-      "shortcut-overlay.annotate-reference",
-      defaultValue: "Annotate Reference",
-      comment: "Shortcut overlay section title"
-    )
-    static let insideAnnotateEditor = string(
-      "shortcut-overlay.inside-annotate-editor",
-      defaultValue: "Inside annotate editor",
-      comment: "Subtitle for annotate action shortcuts in overlay"
-    )
+    static var title: String {
+      string(
+        "shortcut-overlay.title",
+        defaultValue: "Keyboard Shortcuts",
+        comment: "Shortcut overlay title"
+      )
+    }
+    static var subtitle: String {
+      string(
+        "shortcut-overlay.subtitle",
+        defaultValue: "Press Esc or click outside to close",
+        comment: "Shortcut overlay subtitle"
+      )
+    }
+    static var closeHelp: String {
+      string(
+        "shortcut-overlay.close-help",
+        defaultValue: "Close",
+        comment: "Tooltip on close button in shortcut overlay"
+      )
+    }
+    static var customizeInSettings: String {
+      string(
+        "shortcut-overlay.customize-in-settings",
+        defaultValue: "Customize in Settings…",
+        comment: "Button title to open settings from shortcut overlay"
+      )
+    }
+    static var captureSection: String {
+      string(
+        "shortcut-overlay.section-capture",
+        defaultValue: "Capture",
+        comment: "Shortcut overlay section title"
+      )
+    }
+    static var toolsSection: String {
+      string(
+        "shortcut-overlay.section-tools",
+        defaultValue: "Tools",
+        comment: "Shortcut overlay section title"
+      )
+    }
+    static var annotateActions: String {
+      string(
+        "shortcut-overlay.annotate-actions",
+        defaultValue: "Annotate Actions",
+        comment: "Shortcut overlay section title"
+      )
+    }
+    static var annotateToolKeys: String {
+      string(
+        "shortcut-overlay.annotate-tool-keys",
+        defaultValue: "Annotate Tool Keys",
+        comment: "Shortcut overlay section title"
+      )
+    }
+    static var annotateReference: String {
+      string(
+        "shortcut-overlay.annotate-reference",
+        defaultValue: "Annotate Reference",
+        comment: "Shortcut overlay section title"
+      )
+    }
+    static var insideAnnotateEditor: String {
+      string(
+        "shortcut-overlay.inside-annotate-editor",
+        defaultValue: "Inside annotate editor",
+        comment: "Subtitle for annotate action shortcuts in overlay"
+      )
+    }
 
-    static let videoEditorActions = string(
-      "shortcut-overlay.video-editor-actions",
-      defaultValue: "Video Editor Actions",
-      comment: "Shortcut overlay section title and Settings → Shortcuts card title for Video Editor action shortcuts"
-    )
+    static var videoEditorActions: String {
+      string(
+        "shortcut-overlay.video-editor-actions",
+        defaultValue: "Video Editor Actions",
+        comment: "Shortcut overlay section title and Settings → Shortcuts card title for Video Editor action shortcuts"
+      )
+    }
 
-    static let insideVideoEditor = string(
-      "shortcut-overlay.inside-video-editor",
-      defaultValue: "Inside video editor",
-      comment: "Subtitle for Video Editor action shortcuts in overlay"
-    )
+    static var insideVideoEditor: String {
+      string(
+        "shortcut-overlay.inside-video-editor",
+        defaultValue: "Inside video editor",
+        comment: "Subtitle for Video Editor action shortcuts in overlay"
+      )
+    }
     static func applicationCapture(_ shortcut: String) -> String {
       format(
         "shortcut-overlay.application-capture",
@@ -2599,104 +3540,142 @@ nonisolated enum L10n {
       )
     }
 
-    static let saveDone = string(
-      "shortcut-overlay.save-done",
-      defaultValue: "Save (Done)",
-      comment: "Annotate reference item title"
-    )
-    static let saveAs = string(
-      "shortcut-overlay.save-as",
-      defaultValue: "Save As…",
-      comment: "Annotate reference item title"
-    )
-    static let undo = string(
-      "shortcut-overlay.undo",
-      defaultValue: "Undo",
-      comment: "Annotate reference item title"
-    )
-    static let redo = string(
-      "shortcut-overlay.redo",
-      defaultValue: "Redo",
-      comment: "Annotate reference item title"
-    )
-    static let deleteAnnotation = string(
-      "shortcut-overlay.delete-annotation",
-      defaultValue: "Delete Annotation",
-      comment: "Annotate reference item title"
-    )
-    static let cancelDeselect = string(
-      "shortcut-overlay.cancel-deselect",
-      defaultValue: "Cancel / Deselect",
-      comment: "Annotate reference item title"
-    )
-    static let confirmCrop = string(
-      "shortcut-overlay.confirm-crop",
-      defaultValue: "Confirm Crop",
-      comment: "Annotate reference item title"
-    )
-    static let nudgeAnnotation = string(
-      "shortcut-overlay.nudge-annotation",
-      defaultValue: "Nudge Annotation",
-      comment: "Annotate reference item title"
-    )
-    static let nudgeTenPixels = string(
-      "shortcut-overlay.nudge-10px",
-      defaultValue: "Nudge 10px",
-      comment: "Annotate reference item title"
-    )
-    static let screenshotAndRecording = string(
-      "shortcut-overlay.screenshot-and-recording",
-      defaultValue: "Screenshot + Recording",
-      comment: "Subtitle for annotate tools available in both screenshot and recording contexts"
-    )
-    static let recordingOnly = string(
-      "shortcut-overlay.recording-only",
-      defaultValue: "Recording only",
-      comment: "Subtitle for annotate tools available only in recording context"
-    )
-    static let screenshotOnly = string(
-      "shortcut-overlay.screenshot-only",
-      defaultValue: "Screenshot only",
-      comment: "Subtitle for annotate tools available only in screenshot context"
-    )
-    static let copyAndClose = string(
-      "shortcut-overlay.copy-and-close",
-      defaultValue: "Copy & Close",
-      comment: "Annotate action shortcut title"
-    )
-    static let togglePin = string(
-      "shortcut-overlay.toggle-pin",
-      defaultValue: "Toggle Pin",
-      comment: "Annotate action shortcut title"
-    )
-    static let cloudUpload = string(
-      "shortcut-overlay.cloud-upload",
-      defaultValue: "Cloud Upload",
-      comment: "Annotate action shortcut title"
-    )
-    static let autoRedactSensitiveData = string(
-      "shortcut-overlay.auto-redact-sensitive-data",
-      defaultValue: "Auto Redact Sensitive Data",
-      comment: "Annotate action shortcut title"
-    )
+    static var saveDone: String {
+      string(
+        "shortcut-overlay.save-done",
+        defaultValue: "Save (Done)",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var saveAs: String {
+      string(
+        "shortcut-overlay.save-as",
+        defaultValue: "Save As…",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var undo: String {
+      string(
+        "shortcut-overlay.undo",
+        defaultValue: "Undo",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var redo: String {
+      string(
+        "shortcut-overlay.redo",
+        defaultValue: "Redo",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var deleteAnnotation: String {
+      string(
+        "shortcut-overlay.delete-annotation",
+        defaultValue: "Delete Annotation",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var cancelDeselect: String {
+      string(
+        "shortcut-overlay.cancel-deselect",
+        defaultValue: "Cancel / Deselect",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var confirmCrop: String {
+      string(
+        "shortcut-overlay.confirm-crop",
+        defaultValue: "Confirm Crop",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var nudgeAnnotation: String {
+      string(
+        "shortcut-overlay.nudge-annotation",
+        defaultValue: "Nudge Annotation",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var nudgeTenPixels: String {
+      string(
+        "shortcut-overlay.nudge-10px",
+        defaultValue: "Nudge 10px",
+        comment: "Annotate reference item title"
+      )
+    }
+    static var screenshotAndRecording: String {
+      string(
+        "shortcut-overlay.screenshot-and-recording",
+        defaultValue: "Screenshot + Recording",
+        comment: "Subtitle for annotate tools available in both screenshot and recording contexts"
+      )
+    }
+    static var recordingOnly: String {
+      string(
+        "shortcut-overlay.recording-only",
+        defaultValue: "Recording only",
+        comment: "Subtitle for annotate tools available only in recording context"
+      )
+    }
+    static var screenshotOnly: String {
+      string(
+        "shortcut-overlay.screenshot-only",
+        defaultValue: "Screenshot only",
+        comment: "Subtitle for annotate tools available only in screenshot context"
+      )
+    }
+    static var copyAndClose: String {
+      string(
+        "shortcut-overlay.copy-and-close",
+        defaultValue: "Copy & Close",
+        comment: "Annotate action shortcut title"
+      )
+    }
+    static var togglePin: String {
+      string(
+        "shortcut-overlay.toggle-pin",
+        defaultValue: "Toggle Pin",
+        comment: "Annotate action shortcut title"
+      )
+    }
+    static var cloudUpload: String {
+      string(
+        "shortcut-overlay.cloud-upload",
+        defaultValue: "Cloud Upload",
+        comment: "Annotate action shortcut title"
+      )
+    }
+    static var autoRedactSensitiveData: String {
+      string(
+        "shortcut-overlay.auto-redact-sensitive-data",
+        defaultValue: "Auto Redact Sensitive Data",
+        comment: "Annotate action shortcut title"
+      )
+    }
   }
 
   enum ShortcutRecorder {
-    static let pressKeys = string(
-      "shortcut-recorder.press-keys",
-      defaultValue: "Press keys...",
-      comment: "Placeholder text shown while recording a shortcut"
-    )
-    static let clickToRecord = string(
-      "shortcut-recorder.click-to-record",
-      defaultValue: "Click to record a shortcut.",
-      comment: "Help text for shortcut recorder button"
-    )
-    static let turnOnToEdit = string(
-      "shortcut-recorder.turn-on-to-edit",
-      defaultValue: "Turn this shortcut on to edit it.",
-      comment: "Help text shown when shortcut recorder is disabled"
-    )
+    static var pressKeys: String {
+      string(
+        "shortcut-recorder.press-keys",
+        defaultValue: "Press keys...",
+        comment: "Placeholder text shown while recording a shortcut"
+      )
+    }
+    static var clickToRecord: String {
+      string(
+        "shortcut-recorder.click-to-record",
+        defaultValue: "Click to record a shortcut.",
+        comment: "Help text for shortcut recorder button"
+      )
+    }
+    static var turnOnToEdit: String {
+      string(
+        "shortcut-recorder.turn-on-to-edit",
+        defaultValue: "Turn this shortcut on to edit it.",
+        comment: "Help text shown when shortcut recorder is disabled"
+      )
+    }
     static func usedBy(_ displayName: String) -> String {
       format(
         "shortcut-recorder.used-by",
@@ -2705,16 +3684,20 @@ nonisolated enum L10n {
         displayName
       )
     }
-    static let swap = string(
-      "shortcut-recorder.swap",
-      defaultValue: "Swap",
-      comment: "Button in the duplicate-shortcut popover that swaps shortcuts between the two actions"
-    )
-    static let swapHelp = string(
-      "shortcut-recorder.swap-help",
-      defaultValue: "Use this shortcut here and give this action's previous shortcut to the other action.",
-      comment: "Help text for the Swap button in the duplicate-shortcut popover"
-    )
+    static var swap: String {
+      string(
+        "shortcut-recorder.swap",
+        defaultValue: "Swap",
+        comment: "Button in the duplicate-shortcut popover that swaps shortcuts between the two actions"
+      )
+    }
+    static var swapHelp: String {
+      string(
+        "shortcut-recorder.swap-help",
+        defaultValue: "Use this shortcut here and give this action's previous shortcut to the other action.",
+        comment: "Help text for the Swap button in the duplicate-shortcut popover"
+      )
+    }
   }
 
   enum ShortcutValidation {
@@ -2745,11 +3728,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let reservedByVideoEditor = string(
-      "shortcut-validation.reserved-by-video-editor",
-      defaultValue: "The Video Editor already uses this shortcut.",
-      comment: "Validation error when a Video Editor action shortcut matches a built-in editor shortcut such as ⌘Z or ⌘S"
-    )
+    static var reservedByVideoEditor: String {
+      string(
+        "shortcut-validation.reserved-by-video-editor",
+        defaultValue: "The Video Editor already uses this shortcut.",
+        comment: "Validation error when a Video Editor action shortcut matches a built-in editor shortcut such as ⌘Z or ⌘S"
+      )
+    }
 
     static func matchesSystemConflict(_ displayName: String) -> String {
       format(
@@ -2760,17 +3745,21 @@ nonisolated enum L10n {
       )
     }
 
-    static let quickAccessModifierRequired = string(
-      "shortcut-validation.quick-access-modifier-required",
-      defaultValue: "Add ⌘, ⌥, or ⌃. Card shortcuts capture the key while you hover.",
-      comment: "Validation error when a Quick Access card shortcut has no command, option, or control modifier"
-    )
+    static var quickAccessModifierRequired: String {
+      string(
+        "shortcut-validation.quick-access-modifier-required",
+        defaultValue: "Add ⌘, ⌥, or ⌃. Card shortcuts capture the key while you hover.",
+        comment: "Validation error when a Quick Access card shortcut has no command, option, or control modifier"
+      )
+    }
 
-    static let quickAccessFnUnsupported = string(
-      "shortcut-validation.quick-access-fn-unsupported",
-      defaultValue: "The fn key is not supported for card shortcuts.",
-      comment: "Validation error when a Quick Access card shortcut uses the fn modifier"
-    )
+    static var quickAccessFnUnsupported: String {
+      string(
+        "shortcut-validation.quick-access-fn-unsupported",
+        defaultValue: "The fn key is not supported for card shortcuts.",
+        comment: "Validation error when a Quick Access card shortcut uses the fn modifier"
+      )
+    }
 
     static func quickAccessShadowsGlobal(_ displayName: String) -> String {
       format(
@@ -2783,86 +3772,118 @@ nonisolated enum L10n {
   }
 
   enum PreferencesGeneral {
-    static let startupSection = string(
-      "preferences-general.section-startup",
-      defaultValue: "Startup",
-      comment: "General preferences section title"
-    )
-    static let appearanceSection = string(
-      "preferences-general.section-appearance",
-      defaultValue: "Appearance",
-      comment: "General preferences section title"
-    )
-    static let storageSection = string(
-      "preferences-general.section-storage",
-      defaultValue: "Storage",
-      comment: "General preferences section title"
-    )
-    static let updatesSection = string(
-      "preferences-general.section-updates",
-      defaultValue: "Software Updates",
-      comment: "General preferences section title"
-    )
-    static let diagnosticsSection = string(
-      "preferences-general.section-diagnostics",
-      defaultValue: "Diagnostics",
-      comment: "General preferences section title"
-    )
-    static let helpSection = string(
-      "preferences-general.section-help",
-      defaultValue: "Help",
-      comment: "General preferences section title"
-    )
-    static let startAtLoginTitle = string(
-      "preferences-general.start-at-login-title",
-      defaultValue: "Start at login",
-      comment: "General preferences setting title"
-    )
-    static let startAtLoginDescription = string(
-      "preferences-general.start-at-login-description",
-      defaultValue: "Launch Rockshot when you log in",
-      comment: "General preferences setting description"
-    )
-    static let playSoundsTitle = string(
-      "preferences-general.play-sounds-title",
-      defaultValue: "Play sounds",
-      comment: "General preferences setting title"
-    )
-    static let playSoundsDescription = string(
-      "preferences-general.play-sounds-description",
-      defaultValue: "Audio feedback for captures",
-      comment: "General preferences setting description"
-    )
-    static let screenshotSoundTitle = string(
-      "preferences-general.screenshot-sound",
-      defaultValue: "Screenshot sound",
-      comment: "General preferences screenshot sound title"
-    )
-    static let screenshotSoundDescription = string(
-      "preferences-general.screenshot-sound-description",
-      defaultValue: "Played when a screenshot is taken. Choosing one plays a preview.",
-      comment: "General preferences screenshot sound description"
-    )
-    static let screenshotSoundTick = string(
-      "preferences-general.screenshot-sound-tick",
-      defaultValue: "Crisp tick",
-      comment: "General preferences screenshot sound option"
-    )
-    static let screenshotSoundRangefinder = string(
-      "preferences-general.screenshot-sound-rangefinder",
-      defaultValue: "Rangefinder",
-      comment: "General preferences screenshot sound option: short rangefinder camera shutter"
-    )
-    static let screenshotSoundRangefinderFull = string(
-      "preferences-general.screenshot-sound-rangefinder-full",
-      defaultValue: "Rangefinder (full)",
-      comment: "General preferences screenshot sound option: rangefinder shutter with wind"
-    )
-    static let screenshotSoundRangefinderChime = string(
-      "preferences-general.screenshot-sound-rangefinder-chime",
-      defaultValue: "Rangefinder + chime",
-      comment: "General preferences screenshot sound option: rangefinder shutter followed by a low chime"
-    )
+    static var startupSection: String {
+      string(
+        "preferences-general.section-startup",
+        defaultValue: "Startup",
+        comment: "General preferences section title"
+      )
+    }
+    static var appearanceSection: String {
+      string(
+        "preferences-general.section-appearance",
+        defaultValue: "Appearance",
+        comment: "General preferences section title"
+      )
+    }
+    static var storageSection: String {
+      string(
+        "preferences-general.section-storage",
+        defaultValue: "Storage",
+        comment: "General preferences section title"
+      )
+    }
+    static var updatesSection: String {
+      string(
+        "preferences-general.section-updates",
+        defaultValue: "Software Updates",
+        comment: "General preferences section title"
+      )
+    }
+    static var diagnosticsSection: String {
+      string(
+        "preferences-general.section-diagnostics",
+        defaultValue: "Diagnostics",
+        comment: "General preferences section title"
+      )
+    }
+    static var helpSection: String {
+      string(
+        "preferences-general.section-help",
+        defaultValue: "Help",
+        comment: "General preferences section title"
+      )
+    }
+    static var startAtLoginTitle: String {
+      string(
+        "preferences-general.start-at-login-title",
+        defaultValue: "Start at login",
+        comment: "General preferences setting title"
+      )
+    }
+    static var startAtLoginDescription: String {
+      string(
+        "preferences-general.start-at-login-description",
+        defaultValue: "Launch Rockshot when you log in",
+        comment: "General preferences setting description"
+      )
+    }
+    static var playSoundsTitle: String {
+      string(
+        "preferences-general.play-sounds-title",
+        defaultValue: "Play sounds",
+        comment: "General preferences setting title"
+      )
+    }
+    static var playSoundsDescription: String {
+      string(
+        "preferences-general.play-sounds-description",
+        defaultValue: "Audio feedback for captures",
+        comment: "General preferences setting description"
+      )
+    }
+    static var screenshotSoundTitle: String {
+      string(
+        "preferences-general.screenshot-sound",
+        defaultValue: "Screenshot sound",
+        comment: "General preferences screenshot sound title"
+      )
+    }
+    static var screenshotSoundDescription: String {
+      string(
+        "preferences-general.screenshot-sound-description",
+        defaultValue: "Played when a screenshot is taken. Choosing one plays a preview.",
+        comment: "General preferences screenshot sound description"
+      )
+    }
+    static var screenshotSoundTick: String {
+      string(
+        "preferences-general.screenshot-sound-tick",
+        defaultValue: "Crisp tick",
+        comment: "General preferences screenshot sound option"
+      )
+    }
+    static var screenshotSoundRangefinder: String {
+      string(
+        "preferences-general.screenshot-sound-rangefinder",
+        defaultValue: "Rangefinder",
+        comment: "General preferences screenshot sound option: short rangefinder camera shutter"
+      )
+    }
+    static var screenshotSoundRangefinderFull: String {
+      string(
+        "preferences-general.screenshot-sound-rangefinder-full",
+        defaultValue: "Rangefinder (full)",
+        comment: "General preferences screenshot sound option: rangefinder shutter with wind"
+      )
+    }
+    static var screenshotSoundRangefinderChime: String {
+      string(
+        "preferences-general.screenshot-sound-rangefinder-chime",
+        defaultValue: "Rangefinder + chime",
+        comment: "General preferences screenshot sound option: rangefinder shutter followed by a low chime"
+      )
+    }
     static func screenshotSoundCamera(_ number: Int) -> String {
       format(
         "preferences-general.screenshot-sound-camera",
@@ -2871,156 +3892,216 @@ nonisolated enum L10n {
         Int64(number)
       )
     }
-    static let screenshotSoundPreview = string(
-      "preferences-general.screenshot-sound-preview",
-      defaultValue: "Play preview",
-      comment: "Tooltip for the button that replays the selected screenshot sound"
-    )
-    static let screenshotSoundSystem = string(
-      "preferences-general.screenshot-sound-system",
-      defaultValue: "macOS shutter",
-      comment: "General preferences screenshot sound option"
-    )
-    static let screenshotSoundClassic = string(
-      "preferences-general.screenshot-sound-classic",
-      defaultValue: "Classic shutter",
-      comment: "General preferences screenshot sound option"
-    )
-    static let screenshotSoundSilent = string(
-      "preferences-general.screenshot-sound-silent",
-      defaultValue: "None",
-      comment: "General preferences screenshot sound option"
-    )
-    static let menuBarIconTitle = string(
-      "preferences-general.menu-bar-icon-title",
-      defaultValue: "Show menu bar icon",
-      comment: "General preferences setting title"
-    )
-    static let menuBarIconDescription = string(
-      "preferences-general.menu-bar-icon-description",
-      defaultValue: "Access Rockshot from the menu bar. When hidden, open Rockshot again to show settings.",
-      comment: "General preferences setting description"
-    )
-    static let themeTitle = string(
-      "preferences-general.theme-title",
-      defaultValue: "Theme",
-      comment: "General preferences setting title"
-    )
-    static let themeDescription = string(
-      "preferences-general.theme-description",
-      defaultValue: "Choose your preferred appearance",
-      comment: "General preferences setting description"
-    )
-    static let liquidGlassTitle = string(
-      "preferences-general.liquid-glass-title",
-      defaultValue: "Liquid Glass Effect",
-      comment: "General preferences setting title"
-    )
-    static let liquidGlassDescription = string(
-      "preferences-general.liquid-glass-description",
-      defaultValue: "Use translucent Liquid Glass on macOS 26+. Turn off to use solid native controls.",
-      comment: "General preferences setting description"
-    )
-    static let languageTitle = string(
-      "preferences-general.language-title",
-      defaultValue: "App Language",
-      comment: "General preferences setting title"
-    )
-    static let languageDescription = string(
-      "preferences-general.language-description",
-      defaultValue: "Choose the language used across Rockshot",
-      comment: "General preferences setting description"
-    )
-    static let languageSystem = string(
-      "preferences-general.language-system",
-      defaultValue: "System Default",
-      comment: "General preferences picker option that follows the macOS app language"
-    )
-    static let languageRestartHint = string(
-      "preferences-general.language-restart-hint",
-      defaultValue: "Language changes apply after relaunch",
-      comment: "General preferences helper text shown when a language change is pending"
-    )
-    static let languageRelaunchConfirmationTitle = string(
-      "preferences-general.language-relaunch-confirmation-title",
-      defaultValue: "Relaunch Rockshot?",
-      comment: "Alert title shown before the app relaunches to apply a language change"
-    )
-    static let languageRelaunchConfirmationMessage = string(
-      "preferences-general.language-relaunch-confirmation-message",
-      defaultValue: "Rockshot needs to quit and reopen to apply this language change everywhere.",
-      comment: "Alert message shown before the app relaunches to apply a language change"
-    )
-    static let languageRelaunchConfirmationAction = string(
-      "preferences-general.language-relaunch-confirmation-action",
-      defaultValue: "Relaunch Rockshot",
-      comment: "Alert button title that confirms relaunching the app after changing language"
-    )
-    static let languageRelaunchErrorTitle = string(
-      "preferences-general.language-relaunch-error-title",
-      defaultValue: "Could Not Relaunch Rockshot",
-      comment: "Alert title shown when the app cannot relaunch after changing language"
-    )
-    static let saveLocationTitle = string(
-      "preferences-general.save-location-title",
-      defaultValue: "Save location",
-      comment: "General preferences setting title"
-    )
-    static let chooseButton = string(
-      "preferences-general.choose-button",
-      defaultValue: "Choose...",
-      comment: "General preferences button title"
-    )
-    static let checkAutomaticallyTitle = string(
-      "preferences-general.check-automatically-title",
-      defaultValue: "Check automatically",
-      comment: "General preferences setting title"
-    )
-    static let checkAutomaticallyDescription = string(
-      "preferences-general.check-automatically-description",
-      defaultValue: "Look for updates on launch",
-      comment: "General preferences setting description"
-    )
-    static let downloadAutomaticallyTitle = string(
-      "preferences-general.download-automatically-title",
-      defaultValue: "Download automatically",
-      comment: "General preferences setting title"
-    )
-    static let downloadAutomaticallyDescription = string(
-      "preferences-general.download-automatically-description",
-      defaultValue: "Download updates in background",
-      comment: "General preferences setting description"
-    )
-    static let lastCheckedTitle = string(
-      "preferences-general.last-checked-title",
-      defaultValue: "Last checked",
-      comment: "General preferences setting title"
-    )
-    static let never = string(
-      "preferences-general.never",
-      defaultValue: "Never",
-      comment: "Label shown when an event has never happened"
-    )
-    static let diagnosticLoggingTitle = string(
-      "preferences-general.crash-logging-title",
-      defaultValue: "Diagnostic Logging",
-      comment: "General preferences setting title"
-    )
-    static let diagnosticLoggingDescription = string(
-      "preferences-general.crash-logging-description",
-      defaultValue: "Save local logs for app, capture, recording, and crash diagnostics",
-      comment: "General preferences setting description"
-    )
-    static let logFilesTitle = string(
-      "preferences-general.log-files-title",
-      defaultValue: "Log Files",
-      comment: "General preferences setting title"
-    )
-    static let logRetentionTitle = string(
-      "preferences-general.log-retention-title",
-      defaultValue: "Keep Logs For",
-      comment: "General preferences setting title"
-    )
+    static var screenshotSoundPreview: String {
+      string(
+        "preferences-general.screenshot-sound-preview",
+        defaultValue: "Play preview",
+        comment: "Tooltip for the button that replays the selected screenshot sound"
+      )
+    }
+    static var screenshotSoundSystem: String {
+      string(
+        "preferences-general.screenshot-sound-system",
+        defaultValue: "macOS shutter",
+        comment: "General preferences screenshot sound option"
+      )
+    }
+    static var screenshotSoundClassic: String {
+      string(
+        "preferences-general.screenshot-sound-classic",
+        defaultValue: "Classic shutter",
+        comment: "General preferences screenshot sound option"
+      )
+    }
+    static var screenshotSoundSilent: String {
+      string(
+        "preferences-general.screenshot-sound-silent",
+        defaultValue: "None",
+        comment: "General preferences screenshot sound option"
+      )
+    }
+    static var menuBarIconTitle: String {
+      string(
+        "preferences-general.menu-bar-icon-title",
+        defaultValue: "Show menu bar icon",
+        comment: "General preferences setting title"
+      )
+    }
+    static var menuBarIconDescription: String {
+      string(
+        "preferences-general.menu-bar-icon-description",
+        defaultValue: "Access Rockshot from the menu bar. When hidden, open Rockshot again to show settings.",
+        comment: "General preferences setting description"
+      )
+    }
+    static var themeTitle: String {
+      string(
+        "preferences-general.theme-title",
+        defaultValue: "Theme",
+        comment: "General preferences setting title"
+      )
+    }
+    static var themeDescription: String {
+      string(
+        "preferences-general.theme-description",
+        defaultValue: "Choose your preferred appearance",
+        comment: "General preferences setting description"
+      )
+    }
+    static var liquidGlassTitle: String {
+      string(
+        "preferences-general.liquid-glass-title",
+        defaultValue: "Liquid Glass Effect",
+        comment: "General preferences setting title"
+      )
+    }
+    static var liquidGlassDescription: String {
+      string(
+        "preferences-general.liquid-glass-description",
+        defaultValue: "Use translucent Liquid Glass on macOS 26+. Turn off to use solid native controls.",
+        comment: "General preferences setting description"
+      )
+    }
+    static var languageTitle: String {
+      string(
+        "preferences-general.language-title",
+        defaultValue: "App Language",
+        comment: "General preferences setting title"
+      )
+    }
+    static var languageDescription: String {
+      string(
+        "preferences-general.language-description",
+        defaultValue: "Choose the language used across Rockshot",
+        comment: "General preferences setting description"
+      )
+    }
+    static var languageSystem: String {
+      string(
+        "preferences-general.language-system",
+        defaultValue: "System Default",
+        comment: "General preferences picker option that follows the macOS app language"
+      )
+    }
+    static var languageRestartHint: String {
+      string(
+        "preferences-general.language-restart-hint",
+        defaultValue: "Language changes apply after relaunch",
+        comment: "General preferences helper text shown when a language change is pending"
+      )
+    }
+    static var languageRelaunchConfirmationTitle: String {
+      string(
+        "preferences-general.language-relaunch-confirmation-title",
+        defaultValue: "Relaunch Rockshot?",
+        comment: "Alert title shown before the app relaunches to apply a language change"
+      )
+    }
+    static var languageRelaunchConfirmationMessage: String {
+      string(
+        "preferences-general.language-relaunch-confirmation-message",
+        defaultValue: "Rockshot needs to quit and reopen to apply this language change everywhere.",
+        comment: "Alert message shown before the app relaunches to apply a language change"
+      )
+    }
+    static var languageRelaunchConfirmationAction: String {
+      string(
+        "preferences-general.language-relaunch-confirmation-action",
+        defaultValue: "Relaunch Rockshot",
+        comment: "Alert button title that confirms relaunching the app after changing language"
+      )
+    }
+    static var languageRelaunchErrorTitle: String {
+      string(
+        "preferences-general.language-relaunch-error-title",
+        defaultValue: "Could Not Relaunch Rockshot",
+        comment: "Alert title shown when the app cannot relaunch after changing language"
+      )
+    }
+    static var saveLocationTitle: String {
+      string(
+        "preferences-general.save-location-title",
+        defaultValue: "Save location",
+        comment: "General preferences setting title"
+      )
+    }
+    static var chooseButton: String {
+      string(
+        "preferences-general.choose-button",
+        defaultValue: "Choose...",
+        comment: "General preferences button title"
+      )
+    }
+    static var checkAutomaticallyTitle: String {
+      string(
+        "preferences-general.check-automatically-title",
+        defaultValue: "Check automatically",
+        comment: "General preferences setting title"
+      )
+    }
+    static var checkAutomaticallyDescription: String {
+      string(
+        "preferences-general.check-automatically-description",
+        defaultValue: "Look for updates on launch",
+        comment: "General preferences setting description"
+      )
+    }
+    static var downloadAutomaticallyTitle: String {
+      string(
+        "preferences-general.download-automatically-title",
+        defaultValue: "Download automatically",
+        comment: "General preferences setting title"
+      )
+    }
+    static var downloadAutomaticallyDescription: String {
+      string(
+        "preferences-general.download-automatically-description",
+        defaultValue: "Download updates in background",
+        comment: "General preferences setting description"
+      )
+    }
+    static var lastCheckedTitle: String {
+      string(
+        "preferences-general.last-checked-title",
+        defaultValue: "Last checked",
+        comment: "General preferences setting title"
+      )
+    }
+    static var never: String {
+      string(
+        "preferences-general.never",
+        defaultValue: "Never",
+        comment: "Label shown when an event has never happened"
+      )
+    }
+    static var diagnosticLoggingTitle: String {
+      string(
+        "preferences-general.crash-logging-title",
+        defaultValue: "Diagnostic Logging",
+        comment: "General preferences setting title"
+      )
+    }
+    static var diagnosticLoggingDescription: String {
+      string(
+        "preferences-general.crash-logging-description",
+        defaultValue: "Save local logs for app, capture, recording, and crash diagnostics",
+        comment: "General preferences setting description"
+      )
+    }
+    static var logFilesTitle: String {
+      string(
+        "preferences-general.log-files-title",
+        defaultValue: "Log Files",
+        comment: "General preferences setting title"
+      )
+    }
+    static var logRetentionTitle: String {
+      string(
+        "preferences-general.log-retention-title",
+        defaultValue: "Keep Logs For",
+        comment: "General preferences setting title"
+      )
+    }
     static func logRetentionDescription(_ days: Int) -> String {
       format(
         "preferences-general.log-retention-description",
@@ -3030,21 +4111,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let openFolderButton = string(
-      "preferences-general.open-folder-button",
-      defaultValue: "Open Folder",
-      comment: "General preferences button title"
-    )
-    static let openReportPageButton = string(
-      "preferences-general.open-report-page-button",
-      defaultValue: "Open Report Page",
-      comment: "General preferences button title"
-    )
-    static let reportIssueTitle = string(
-      "preferences-general.report-issue-title",
-      defaultValue: "Report a Problem",
-      comment: "General preferences setting title"
-    )
+    static var openFolderButton: String {
+      string(
+        "preferences-general.open-folder-button",
+        defaultValue: "Open Folder",
+        comment: "General preferences button title"
+      )
+    }
+    static var openReportPageButton: String {
+      string(
+        "preferences-general.open-report-page-button",
+        defaultValue: "Open Report Page",
+        comment: "General preferences button title"
+      )
+    }
+    static var reportIssueTitle: String {
+      string(
+        "preferences-general.report-issue-title",
+        defaultValue: "Report a Problem",
+        comment: "General preferences setting title"
+      )
+    }
     static func reportIssueDescription(_ destination: String) -> String {
       format(
         "preferences-general.report-issue-description",
@@ -3054,36 +4141,48 @@ nonisolated enum L10n {
       )
     }
 
-    static let restartOnboardingTitle = string(
-      "preferences-general.restart-onboarding-title",
-      defaultValue: "Restart Onboarding",
-      comment: "General preferences setting title"
-    )
-    static let restartOnboardingDescription = string(
-      "preferences-general.restart-onboarding-description",
-      defaultValue: "Show the welcome tutorial again",
-      comment: "General preferences setting description"
-    )
-    static let restartButton = string(
-      "preferences-general.restart-button",
-      defaultValue: "Restart",
-      comment: "General preferences button title"
-    )
-    static let calculating = string(
-      "preferences-general.calculating",
-      defaultValue: "Calculating...",
-      comment: "Placeholder while a storage value is being calculated"
-    )
-    static let noLogs = string(
-      "preferences-general.no-logs",
-      defaultValue: "No logs",
-      comment: "Label shown when there are no diagnostic log files"
-    )
-    static let defaultSaveLocation = string(
-      "preferences-general.default-save-location",
-      defaultValue: "Desktop/Rockshot",
-      comment: "Default export location display label"
-    )
+    static var restartOnboardingTitle: String {
+      string(
+        "preferences-general.restart-onboarding-title",
+        defaultValue: "Restart Onboarding",
+        comment: "General preferences setting title"
+      )
+    }
+    static var restartOnboardingDescription: String {
+      string(
+        "preferences-general.restart-onboarding-description",
+        defaultValue: "Show the welcome tutorial again",
+        comment: "General preferences setting description"
+      )
+    }
+    static var restartButton: String {
+      string(
+        "preferences-general.restart-button",
+        defaultValue: "Restart",
+        comment: "General preferences button title"
+      )
+    }
+    static var calculating: String {
+      string(
+        "preferences-general.calculating",
+        defaultValue: "Calculating...",
+        comment: "Placeholder while a storage value is being calculated"
+      )
+    }
+    static var noLogs: String {
+      string(
+        "preferences-general.no-logs",
+        defaultValue: "No logs",
+        comment: "Label shown when there are no diagnostic log files"
+      )
+    }
+    static var defaultSaveLocation: String {
+      string(
+        "preferences-general.default-save-location",
+        defaultValue: "Desktop/Rockshot",
+        comment: "Default export location display label"
+      )
+    }
     static func accessNotGranted(_ folderName: String) -> String {
       format(
         "preferences-general.access-not-granted",
@@ -3093,246 +4192,338 @@ nonisolated enum L10n {
       )
     }
 
-    static let chooseSaveLocationMessage = string(
-      "preferences-general.choose-save-location-message",
-      defaultValue: "Choose where Rockshot saves captures",
-      comment: "Open panel message for selecting the default export location"
-    )
-    static let saveHereButton = string(
-      "preferences-general.save-here-button",
-      defaultValue: "Save Here",
-      comment: "Open panel prompt for choosing export location"
-    )
-    static let sidebarAccessibilityLabel = string(
-      "preferences-general.sidebar-accessibility-label",
-      defaultValue: "Settings categories",
-      comment: "Accessibility label for settings sidebar categories"
-    )
-    static let sidebarSearchPlaceholder = string(
-      "preferences-general.sidebar-search-placeholder",
-      defaultValue: "Search settings",
-      comment: "Placeholder for the settings sidebar search field"
-    )
-    static let sidebarSearchNoResults = string(
-      "preferences-general.sidebar-search-no-results",
-      defaultValue: "No matching settings",
-      comment: "Shown in the settings sidebar when the search matches no page"
-    )
-    static let navigationBack = string(
-      "preferences-general.navigation-back",
-      defaultValue: "Back (⌘[)",
-      comment: "Tooltip for preferences back navigation button"
-    )
-    static let navigationForward = string(
-      "preferences-general.navigation-forward",
-      defaultValue: "Forward (⌘])",
-      comment: "Tooltip for preferences forward navigation button"
-    )
+    static var chooseSaveLocationMessage: String {
+      string(
+        "preferences-general.choose-save-location-message",
+        defaultValue: "Choose where Rockshot saves captures",
+        comment: "Open panel message for selecting the default export location"
+      )
+    }
+    static var saveHereButton: String {
+      string(
+        "preferences-general.save-here-button",
+        defaultValue: "Save Here",
+        comment: "Open panel prompt for choosing export location"
+      )
+    }
+    static var sidebarAccessibilityLabel: String {
+      string(
+        "preferences-general.sidebar-accessibility-label",
+        defaultValue: "Settings categories",
+        comment: "Accessibility label for settings sidebar categories"
+      )
+    }
+    static var sidebarSearchPlaceholder: String {
+      string(
+        "preferences-general.sidebar-search-placeholder",
+        defaultValue: "Search settings",
+        comment: "Placeholder for the settings sidebar search field"
+      )
+    }
+    static var sidebarSearchNoResults: String {
+      string(
+        "preferences-general.sidebar-search-no-results",
+        defaultValue: "No matching settings",
+        comment: "Shown in the settings sidebar when the search matches no page"
+      )
+    }
+    static var navigationBack: String {
+      string(
+        "preferences-general.navigation-back",
+        defaultValue: "Back (⌘[)",
+        comment: "Tooltip for preferences back navigation button"
+      )
+    }
+    static var navigationForward: String {
+      string(
+        "preferences-general.navigation-forward",
+        defaultValue: "Forward (⌘])",
+        comment: "Tooltip for preferences forward navigation button"
+      )
+    }
   }
 
   enum PreferencesPermissions {
-    static let intro = string(
-      "preferences-permissions.intro",
-      defaultValue: "Rockshot requires certain permissions to capture your screen and audio.",
-      comment: "Introductory text for the permissions preferences tab"
-    )
+    static var intro: String {
+      string(
+        "preferences-permissions.intro",
+        defaultValue: "Rockshot requires certain permissions to capture your screen and audio.",
+        comment: "Introductory text for the permissions preferences tab"
+      )
+    }
   }
 
   enum PreferencesQuickAccess {
-    static let pinZoomSection = string("preferences-quick-access.pin-zoom-section", defaultValue: "Pinned Image", comment: "Quick access section for pinned image zoom behavior")
-    static let pinZoomModeWindow = string("preferences-quick-access.pin-zoom-mode-window", defaultValue: "Resize window with image", comment: "Pinned image zoom mode that grows the window with the image")
-    static let pinZoomModeFixed = string("preferences-quick-access.pin-zoom-mode-fixed", defaultValue: "Keep window size fixed", comment: "Pinned image zoom mode that keeps a fixed viewport")
-    static let actionDisabledFootnote = string(
-      "preferences-quick-access.action-disabled-footnote",
-      defaultValue: "Turned off in Quick Access settings",
-      comment: "Footnote shown when a card action shortcut points at an action the user removed from the card"
-    )
-    static let positionSection = string(
-      "preferences-quick-access.section-position",
-      defaultValue: "Position",
-      comment: "Quick access preferences section title"
-    )
-    static let appearanceSection = string(
-      "preferences-quick-access.section-appearance",
-      defaultValue: "Appearance",
-      comment: "Quick access preferences section title"
-    )
-    static let hideCardWhenWindowOpenTitle = string(
-      "preferences-quick-access.hide-card-when-window-open-title",
-      defaultValue: "Auto-hide Opened Items",
-      comment: "Quick access preferences setting title"
-    )
-    static let hideCardWhenWindowOpenDescription = string(
-      "preferences-quick-access.hide-card-when-window-open-description",
-      defaultValue: "Temporarily hide the item from the stack when its window is open.",
-      comment: "Quick access preferences setting description"
-    )
-    static let animationStyleTitle = string(
-      "preferences-quick-access.animation-style-title",
-      defaultValue: "Animation Style",
-      comment: "Quick access preferences setting title"
-    )
-    static let animationStyleDescription = string(
-      "preferences-quick-access.animation-style-description",
-      defaultValue: "Choose how cards animate in and out of the stack.",
-      comment: "Quick access preferences setting description"
-    )
-    static let animationStyleSlide = string(
-      "preferences-quick-access.animation-style-slide",
-      defaultValue: "Slide",
-      comment: "Quick access animation style option"
-    )
-    static let animationStyleScale = string(
-      "preferences-quick-access.animation-style-scale",
-      defaultValue: "Scale & Fade",
-      comment: "Quick access animation style option"
-    )
+    static var pinZoomSection: String { string("preferences-quick-access.pin-zoom-section", defaultValue: "Pinned Image", comment: "Quick access section for pinned image zoom behavior") }
+    static var pinZoomModeWindow: String { string("preferences-quick-access.pin-zoom-mode-window", defaultValue: "Resize window with image", comment: "Pinned image zoom mode that grows the window with the image") }
+    static var pinZoomModeFixed: String { string("preferences-quick-access.pin-zoom-mode-fixed", defaultValue: "Keep window size fixed", comment: "Pinned image zoom mode that keeps a fixed viewport") }
+    static var actionDisabledFootnote: String {
+      string(
+        "preferences-quick-access.action-disabled-footnote",
+        defaultValue: "Turned off in Quick Access settings",
+        comment: "Footnote shown when a card action shortcut points at an action the user removed from the card"
+      )
+    }
+    static var positionSection: String {
+      string(
+        "preferences-quick-access.section-position",
+        defaultValue: "Position",
+        comment: "Quick access preferences section title"
+      )
+    }
+    static var appearanceSection: String {
+      string(
+        "preferences-quick-access.section-appearance",
+        defaultValue: "Appearance",
+        comment: "Quick access preferences section title"
+      )
+    }
+    static var hideCardWhenWindowOpenTitle: String {
+      string(
+        "preferences-quick-access.hide-card-when-window-open-title",
+        defaultValue: "Auto-hide Opened Items",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var hideCardWhenWindowOpenDescription: String {
+      string(
+        "preferences-quick-access.hide-card-when-window-open-description",
+        defaultValue: "Temporarily hide the item from the stack when its window is open.",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var animationStyleTitle: String {
+      string(
+        "preferences-quick-access.animation-style-title",
+        defaultValue: "Animation Style",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var animationStyleDescription: String {
+      string(
+        "preferences-quick-access.animation-style-description",
+        defaultValue: "Choose how cards animate in and out of the stack.",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var animationStyleSlide: String {
+      string(
+        "preferences-quick-access.animation-style-slide",
+        defaultValue: "Slide",
+        comment: "Quick access animation style option"
+      )
+    }
+    static var animationStyleScale: String {
+      string(
+        "preferences-quick-access.animation-style-scale",
+        defaultValue: "Scale & Fade",
+        comment: "Quick access animation style option"
+      )
+    }
 
-    static let behaviorsSection = string(
-      "preferences-quick-access.section-behaviors",
-      defaultValue: "Behaviors",
-      comment: "Quick access preferences section title"
-    )
-    static let screenEdgeTitle = string(
-      "preferences-quick-access.screen-edge-title",
-      defaultValue: "Screen Edge",
-      comment: "Quick access preferences setting title"
-    )
-    static let screenEdgeDescription = string(
-      "preferences-quick-access.screen-edge-description",
-      defaultValue: "Where the overlay appears",
-      comment: "Quick access preferences setting description"
-    )
-    static let left = string(
-      "preferences-quick-access.left",
-      defaultValue: "Left",
-      comment: "Quick access side label"
-    )
-    static let right = string(
-      "preferences-quick-access.right",
-      defaultValue: "Right",
-      comment: "Quick access side label"
-    )
-    static let overlaySizeTitle = string(
-      "preferences-quick-access.overlay-size-title",
-      defaultValue: "Overlay Size",
-      comment: "Quick access preferences setting title"
-    )
-    static let overlaySizeDescription = string(
-      "preferences-quick-access.overlay-size-description",
-      defaultValue: "Adjust the floating preview size",
-      comment: "Quick access preferences setting description"
-    )
-    static let floatingOverlayTitle = string(
-      "preferences-quick-access.floating-overlay-title",
-      defaultValue: "Floating Overlay",
-      comment: "Quick access preferences setting title"
-    )
-    static let floatingOverlayDescription = string(
-      "preferences-quick-access.floating-overlay-description",
-      defaultValue: "Show preview after capture",
-      comment: "Quick access preferences setting description"
-    )
-    static let soundEffectsTitle = string(
-      "preferences-quick-access.sound-effects-title",
-      defaultValue: "Sound Effects",
-      comment: "Quick access preferences setting title"
-    )
-    static let soundEffectsDescription = string(
-      "preferences-quick-access.sound-effects-description",
-      defaultValue: "Play sounds when the overlay appears or an action completes",
-      comment: "Quick access preferences setting description"
-    )
-    static let openInFinderAfterSaveTitle = string(
-      "preferences-quick-access.open-in-finder-after-save-title",
-      defaultValue: "Open in Finder After Saving",
-      comment: "Quick access preferences setting title"
-    )
-    static let openInFinderAfterSaveDescription = string(
-      "preferences-quick-access.open-in-finder-after-save-description",
-      defaultValue: "Show the saved file in Finder when saving from the overlay",
-      comment: "Quick access preferences setting description"
-    )
-    static let autoCloseTitle = string(
-      "preferences-quick-access.auto-close-title",
-      defaultValue: "Auto-close",
-      comment: "Quick access preferences setting title"
-    )
-    static let closeAfter = string(
-      "preferences-quick-access.close-after",
-      defaultValue: "Close after",
-      comment: "Quick access slider label"
-    )
-    static let pauseOnHoverTitle = string(
-      "preferences-quick-access.pause-on-hover-title",
-      defaultValue: "Pause on Hover",
-      comment: "Quick access preferences setting title"
-    )
-    static let pauseOnHoverDescription = string(
-      "preferences-quick-access.pause-on-hover-description",
-      defaultValue: "Pause countdown when hovering over the card",
-      comment: "Quick access preferences setting description"
-    )
-    static let dragAndDropTitle = string(
-      "preferences-quick-access.drag-and-drop-title",
-      defaultValue: "Drag & Drop",
-      comment: "Quick access preferences setting title"
-    )
-    static let dragAndDropDescription = string(
-      "preferences-quick-access.drag-and-drop-description",
-      defaultValue: "Drag captures to other apps",
-      comment: "Quick access preferences setting description"
-    )
-    static let twoFingerSwipeTitle = string(
-      "preferences-quick-access.two-finger-swipe-title",
-      defaultValue: "Two-finger Swipe",
-      comment: "Quick access preferences setting title"
-    )
-    static let twoFingerSwipeDescription = string(
-      "preferences-quick-access.two-finger-swipe-description",
-      defaultValue: "Swipe horizontally on the preview to close it",
-      comment: "Quick access preferences setting description"
-    )
-    static let swipeTowardEdgeCollapsesTitle = string(
-      "preferences-quick-access.swipe-toward-edge-collapses-title",
-      defaultValue: "Swipe Toward Edge to Collapse",
-      comment: "Quick access preferences setting title"
-    )
-    static let swipeTowardEdgeCollapsesDescription = string(
-      "preferences-quick-access.swipe-toward-edge-collapses-description",
-      defaultValue: "Tuck the preview into the screen edge instead of running the swipe action for that side. Click the strip to bring it back.",
-      comment: "Quick access preferences setting description"
-    )
-    static let swipeSensitivityTitle = string(
-      "preferences-quick-access.swipe-sensitivity-title",
-      defaultValue: "Swipe Sensitivity",
-      comment: "Quick access preferences setting title"
-    )
-    static let swipeSensitivityDescription = string(
-      "preferences-quick-access.swipe-sensitivity-description",
-      defaultValue: "Adjust how fast the card follows your trackpad swipe",
-      comment: "Quick access preferences setting description"
-    )
-    static let trackpadSwipeModeTitle = string(
-      "preferences-quick-access.trackpad-swipe-mode-title",
-      defaultValue: "Trackpad Swipe Direction",
-      comment: "Quick access trackpad swipe mode setting title"
-    )
-    static let trackpadSwipeModeDescription = string(
-      "preferences-quick-access.trackpad-swipe-mode-description",
-      defaultValue: "Choose whether the card follows your finger or moves in the opposite direction",
-      comment: "Quick access trackpad swipe mode setting description"
-    )
-    static let trackpadSwipeModeNatural = string(
-      "preferences-quick-access.trackpad-swipe-mode-natural",
-      defaultValue: "Natural (follow finger)",
-      comment: "Quick access trackpad swipe mode option"
-    )
-    static let trackpadSwipeModeInverted = string(
-      "preferences-quick-access.trackpad-swipe-mode-inverted",
-      defaultValue: "Inverted (follow scroll)",
-      comment: "Quick access trackpad swipe mode option"
-    )
+    static var behaviorsSection: String {
+      string(
+        "preferences-quick-access.section-behaviors",
+        defaultValue: "Behaviors",
+        comment: "Quick access preferences section title"
+      )
+    }
+    static var screenEdgeTitle: String {
+      string(
+        "preferences-quick-access.screen-edge-title",
+        defaultValue: "Screen Edge",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var screenEdgeDescription: String {
+      string(
+        "preferences-quick-access.screen-edge-description",
+        defaultValue: "Where the overlay appears",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var left: String {
+      string(
+        "preferences-quick-access.left",
+        defaultValue: "Left",
+        comment: "Quick access side label"
+      )
+    }
+    static var right: String {
+      string(
+        "preferences-quick-access.right",
+        defaultValue: "Right",
+        comment: "Quick access side label"
+      )
+    }
+    static var overlaySizeTitle: String {
+      string(
+        "preferences-quick-access.overlay-size-title",
+        defaultValue: "Overlay Size",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var overlaySizeDescription: String {
+      string(
+        "preferences-quick-access.overlay-size-description",
+        defaultValue: "Adjust the floating preview size",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var floatingOverlayTitle: String {
+      string(
+        "preferences-quick-access.floating-overlay-title",
+        defaultValue: "Floating Overlay",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var floatingOverlayDescription: String {
+      string(
+        "preferences-quick-access.floating-overlay-description",
+        defaultValue: "Show preview after capture",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var soundEffectsTitle: String {
+      string(
+        "preferences-quick-access.sound-effects-title",
+        defaultValue: "Sound Effects",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var soundEffectsDescription: String {
+      string(
+        "preferences-quick-access.sound-effects-description",
+        defaultValue: "Play sounds when the overlay appears or an action completes",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var openInFinderAfterSaveTitle: String {
+      string(
+        "preferences-quick-access.open-in-finder-after-save-title",
+        defaultValue: "Open in Finder After Saving",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var openInFinderAfterSaveDescription: String {
+      string(
+        "preferences-quick-access.open-in-finder-after-save-description",
+        defaultValue: "Show the saved file in Finder when saving from the overlay",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var autoCloseTitle: String {
+      string(
+        "preferences-quick-access.auto-close-title",
+        defaultValue: "Auto-close",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var closeAfter: String {
+      string(
+        "preferences-quick-access.close-after",
+        defaultValue: "Close after",
+        comment: "Quick access slider label"
+      )
+    }
+    static var pauseOnHoverTitle: String {
+      string(
+        "preferences-quick-access.pause-on-hover-title",
+        defaultValue: "Pause on Hover",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var pauseOnHoverDescription: String {
+      string(
+        "preferences-quick-access.pause-on-hover-description",
+        defaultValue: "Pause countdown when hovering over the card",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var dragAndDropTitle: String {
+      string(
+        "preferences-quick-access.drag-and-drop-title",
+        defaultValue: "Drag & Drop",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var dragAndDropDescription: String {
+      string(
+        "preferences-quick-access.drag-and-drop-description",
+        defaultValue: "Drag captures to other apps",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var twoFingerSwipeTitle: String {
+      string(
+        "preferences-quick-access.two-finger-swipe-title",
+        defaultValue: "Two-finger Swipe",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var twoFingerSwipeDescription: String {
+      string(
+        "preferences-quick-access.two-finger-swipe-description",
+        defaultValue: "Swipe horizontally on the preview to close it",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var swipeTowardEdgeCollapsesTitle: String {
+      string(
+        "preferences-quick-access.swipe-toward-edge-collapses-title",
+        defaultValue: "Swipe Toward Edge to Collapse",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var swipeTowardEdgeCollapsesDescription: String {
+      string(
+        "preferences-quick-access.swipe-toward-edge-collapses-description",
+        defaultValue: "Tuck the preview into the screen edge instead of running the swipe action for that side. Click the strip to bring it back.",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var swipeSensitivityTitle: String {
+      string(
+        "preferences-quick-access.swipe-sensitivity-title",
+        defaultValue: "Swipe Sensitivity",
+        comment: "Quick access preferences setting title"
+      )
+    }
+    static var swipeSensitivityDescription: String {
+      string(
+        "preferences-quick-access.swipe-sensitivity-description",
+        defaultValue: "Adjust how fast the card follows your trackpad swipe",
+        comment: "Quick access preferences setting description"
+      )
+    }
+    static var trackpadSwipeModeTitle: String {
+      string(
+        "preferences-quick-access.trackpad-swipe-mode-title",
+        defaultValue: "Trackpad Swipe Direction",
+        comment: "Quick access trackpad swipe mode setting title"
+      )
+    }
+    static var trackpadSwipeModeDescription: String {
+      string(
+        "preferences-quick-access.trackpad-swipe-mode-description",
+        defaultValue: "Choose whether the card follows your finger or moves in the opposite direction",
+        comment: "Quick access trackpad swipe mode setting description"
+      )
+    }
+    static var trackpadSwipeModeNatural: String {
+      string(
+        "preferences-quick-access.trackpad-swipe-mode-natural",
+        defaultValue: "Natural (follow finger)",
+        comment: "Quick access trackpad swipe mode option"
+      )
+    }
+    static var trackpadSwipeModeInverted: String {
+      string(
+        "preferences-quick-access.trackpad-swipe-mode-inverted",
+        defaultValue: "Inverted (follow scroll)",
+        comment: "Quick access trackpad swipe mode option"
+      )
+    }
     static func closesAfter(_ seconds: Int) -> String {
       format(
         "preferences-quick-access.closes-after",
@@ -3342,421 +4533,585 @@ nonisolated enum L10n {
       )
     }
 
-    static let keepOpenUntilDismissed = string(
-      "preferences-quick-access.keep-open",
-      defaultValue: "Keep overlay open until dismissed",
-      comment: "Quick access description when auto-close is disabled"
-    )
-    static let previewSection = string(
-      "preferences-quick-access.section-preview",
-      defaultValue: "Preview",
-      comment: "Quick access preferences section title"
-    )
-    static let quickActionsSection = string(
-      "preferences-quick-access.section-quick-actions",
-      defaultValue: "Quick Actions",
-      comment: "Quick access preferences section title"
-    )
-    static let quickActionsDescription = string(
-      "preferences-quick-access.quick-actions-description",
-      defaultValue: "Drag list rows to reorder the context menu. Drag actions onto the preview to set card positions.",
-      comment: "Quick access preferences quick actions helper text"
-    )
-    static let resetActions = string(
-      "preferences-quick-access.reset-actions",
-      defaultValue: "Reset Actions",
-      comment: "Quick access preferences reset button title"
-    )
-    static let saveOrOpenAction = string(
-      "preferences-quick-access.action-save-or-open",
-      defaultValue: "Save / Open",
-      comment: "Quick access configurable action title"
-    )
-    static let editAction = string(
-      "preferences-quick-access.action-edit",
-      defaultValue: "Edit",
-      comment: "Quick access configurable action title"
-    )
-    static let pinToScreenAction = string(
-      "preferences-quick-access.action-pin-to-screen",
-      defaultValue: "Pin to Screen",
-      comment: "Quick access configurable action title"
-    )
-    static let optimizeAction = string(
-      "preferences-quick-access.action-optimize",
-      defaultValue: "Optimize",
-      comment: "Quick access configurable action title for shrinking a screenshot"
-    )
-    static let optimizePresetsSection = string(
-      "preferences-quick-access.optimize-presets-section",
-      defaultValue: "Optimize Presets",
-      comment: "Quick access settings section listing Optimize presets"
-    )
-    static let optimizePresetsDescription = string(
-      "preferences-quick-access.optimize-presets-description",
-      defaultValue: "Presets appear in the Optimize menu and the card’s context menu.",
-      comment: "Footer of the Optimize presets settings section"
-    )
-    static let optimizePresetsEmpty = string(
-      "preferences-quick-access.optimize-presets-empty",
-      defaultValue: "No presets yet.",
-      comment: "Shown when there are no Optimize presets"
-    )
-    static let addOptimizePreset = string(
-      "preferences-quick-access.add-optimize-preset",
-      defaultValue: "Add Preset",
-      comment: "Button that adds an Optimize preset"
-    )
-    static let newOptimizePresetTitle = string(
-      "preferences-quick-access.new-optimize-preset-title",
-      defaultValue: "New Preset",
-      comment: "Title of the sheet that creates an Optimize preset"
-    )
-    static let editOptimizePresetTitle = string(
-      "preferences-quick-access.edit-optimize-preset-title",
-      defaultValue: "Edit Preset",
-      comment: "Title of the sheet that edits an Optimize preset"
-    )
-    static let optimizePresetNameLabel = string(
-      "preferences-quick-access.optimize-preset-name-label",
-      defaultValue: "Name",
-      comment: "Label of the name field in the Optimize preset editor"
-    )
-    static let unpinAction = string(
-      "preferences-quick-access.action-unpin",
-      defaultValue: "Unpin",
-      comment: "Quick access configurable action title"
-    )
-    static let primaryActionBadge = string(
-      "preferences-quick-access.badge-primary",
-      defaultValue: "Primary",
-      comment: "Quick access configurable action placement badge"
-    )
-    static let cornerActionBadge = string(
-      "preferences-quick-access.badge-corner",
-      defaultValue: "Corner",
-      comment: "Quick access configurable action placement badge"
-    )
-    static let notOnCard = string(
-      "preferences-quick-access.not-on-card",
-      defaultValue: "Not on card",
-      comment: "Quick access configurable action placement badge when action is not assigned to the preview card"
-    )
-    static let slotCenterTop = string(
-      "preferences-quick-access.slot-center-top",
-      defaultValue: "Center top",
-      comment: "Quick access preview placement slot title"
-    )
-    static let slotCenterBottom = string(
-      "preferences-quick-access.slot-center-bottom",
-      defaultValue: "Center bottom",
-      comment: "Quick access preview placement slot title"
-    )
-    static let slotTopRight = string(
-      "preferences-quick-access.slot-top-right",
-      defaultValue: "Top right",
-      comment: "Quick access preview placement slot title"
-    )
-    static let slotTopLeft = string(
-      "preferences-quick-access.slot-top-left",
-      defaultValue: "Top left",
-      comment: "Quick access preview placement slot title"
-    )
-    static let slotBottomLeft = string(
-      "preferences-quick-access.slot-bottom-left",
-      defaultValue: "Bottom left",
-      comment: "Quick access preview placement slot title"
-    )
-    static let slotBottomRight = string(
-      "preferences-quick-access.slot-bottom-right",
-      defaultValue: "Bottom right",
-      comment: "Quick access preview placement slot title"
-    )
-    static let swipeActionsSection = string(
-      "preferences-quick-access.section-swipe-actions",
-      defaultValue: "Swipe Actions",
-      comment: "Quick access preferences section title for swipe action zones"
-    )
-    static let swipeLeftAction = string(
-      "preferences-quick-access.swipe-left-action",
-      defaultValue: "Swipe Left",
-      comment: "Quick access swipe direction label"
-    )
-    static let swipeRightAction = string(
-      "preferences-quick-access.swipe-right-action",
-      defaultValue: "Swipe Right",
-      comment: "Quick access swipe direction label"
-    )
-    static let swipeActionDismiss = string(
-      "preferences-quick-access.swipe-action-dismiss",
-      defaultValue: "Dismiss",
-      comment: "Quick access swipe action label for dismiss behavior"
-    )
-    static let swipeActionsDescription = string(
-      "preferences-quick-access.swipe-actions-description",
-      defaultValue: "Drag actions onto the circular swipe targets to choose what runs after a two-finger swipe.",
-      comment: "Quick access swipe actions helper text"
-    )
-    static let swipeZoneResetToDismiss = string(
-      "preferences-quick-access.swipe-zone-reset-to-dismiss",
-      defaultValue: "Reset to Dismiss",
-      comment: "Quick access swipe zone context menu reset action"
-    )
-    static let swipeZoneClearAction = string(
-      "preferences-quick-access.swipe-zone-clear-action",
-      defaultValue: "Clear Action",
-      comment: "Quick access swipe zone context menu clear action"
-    )
+    static var keepOpenUntilDismissed: String {
+      string(
+        "preferences-quick-access.keep-open",
+        defaultValue: "Keep overlay open until dismissed",
+        comment: "Quick access description when auto-close is disabled"
+      )
+    }
+    static var previewSection: String {
+      string(
+        "preferences-quick-access.section-preview",
+        defaultValue: "Preview",
+        comment: "Quick access preferences section title"
+      )
+    }
+    static var quickActionsSection: String {
+      string(
+        "preferences-quick-access.section-quick-actions",
+        defaultValue: "Quick Actions",
+        comment: "Quick access preferences section title"
+      )
+    }
+    static var quickActionsDescription: String {
+      string(
+        "preferences-quick-access.quick-actions-description",
+        defaultValue: "Drag list rows to reorder the context menu. Drag actions onto the preview to set card positions.",
+        comment: "Quick access preferences quick actions helper text"
+      )
+    }
+    static var resetActions: String {
+      string(
+        "preferences-quick-access.reset-actions",
+        defaultValue: "Reset Actions",
+        comment: "Quick access preferences reset button title"
+      )
+    }
+    static var saveOrOpenAction: String {
+      string(
+        "preferences-quick-access.action-save-or-open",
+        defaultValue: "Save / Open",
+        comment: "Quick access configurable action title"
+      )
+    }
+    static var editAction: String {
+      string(
+        "preferences-quick-access.action-edit",
+        defaultValue: "Edit",
+        comment: "Quick access configurable action title"
+      )
+    }
+    static var pinToScreenAction: String {
+      string(
+        "preferences-quick-access.action-pin-to-screen",
+        defaultValue: "Pin to Screen",
+        comment: "Quick access configurable action title"
+      )
+    }
+    static var optimizeAction: String {
+      string(
+        "preferences-quick-access.action-optimize",
+        defaultValue: "Optimize",
+        comment: "Quick access configurable action title for shrinking a screenshot"
+      )
+    }
+    static var optimizePresetsSection: String {
+      string(
+        "preferences-quick-access.optimize-presets-section",
+        defaultValue: "Optimize Presets",
+        comment: "Quick access settings section listing Optimize presets"
+      )
+    }
+    static var optimizePresetsDescription: String {
+      string(
+        "preferences-quick-access.optimize-presets-description",
+        defaultValue: "Presets appear in the Optimize menu and the card’s context menu.",
+        comment: "Footer of the Optimize presets settings section"
+      )
+    }
+    static var optimizePresetsEmpty: String {
+      string(
+        "preferences-quick-access.optimize-presets-empty",
+        defaultValue: "No presets yet.",
+        comment: "Shown when there are no Optimize presets"
+      )
+    }
+    static var addOptimizePreset: String {
+      string(
+        "preferences-quick-access.add-optimize-preset",
+        defaultValue: "Add Preset",
+        comment: "Button that adds an Optimize preset"
+      )
+    }
+    static var newOptimizePresetTitle: String {
+      string(
+        "preferences-quick-access.new-optimize-preset-title",
+        defaultValue: "New Preset",
+        comment: "Title of the sheet that creates an Optimize preset"
+      )
+    }
+    static var editOptimizePresetTitle: String {
+      string(
+        "preferences-quick-access.edit-optimize-preset-title",
+        defaultValue: "Edit Preset",
+        comment: "Title of the sheet that edits an Optimize preset"
+      )
+    }
+    static var optimizePresetNameLabel: String {
+      string(
+        "preferences-quick-access.optimize-preset-name-label",
+        defaultValue: "Name",
+        comment: "Label of the name field in the Optimize preset editor"
+      )
+    }
+    static var unpinAction: String {
+      string(
+        "preferences-quick-access.action-unpin",
+        defaultValue: "Unpin",
+        comment: "Quick access configurable action title"
+      )
+    }
+    static var primaryActionBadge: String {
+      string(
+        "preferences-quick-access.badge-primary",
+        defaultValue: "Primary",
+        comment: "Quick access configurable action placement badge"
+      )
+    }
+    static var cornerActionBadge: String {
+      string(
+        "preferences-quick-access.badge-corner",
+        defaultValue: "Corner",
+        comment: "Quick access configurable action placement badge"
+      )
+    }
+    static var notOnCard: String {
+      string(
+        "preferences-quick-access.not-on-card",
+        defaultValue: "Not on card",
+        comment: "Quick access configurable action placement badge when action is not assigned to the preview card"
+      )
+    }
+    static var slotCenterTop: String {
+      string(
+        "preferences-quick-access.slot-center-top",
+        defaultValue: "Center top",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var slotCenterBottom: String {
+      string(
+        "preferences-quick-access.slot-center-bottom",
+        defaultValue: "Center bottom",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var slotTopRight: String {
+      string(
+        "preferences-quick-access.slot-top-right",
+        defaultValue: "Top right",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var slotTopLeft: String {
+      string(
+        "preferences-quick-access.slot-top-left",
+        defaultValue: "Top left",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var slotBottomLeft: String {
+      string(
+        "preferences-quick-access.slot-bottom-left",
+        defaultValue: "Bottom left",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var slotBottomRight: String {
+      string(
+        "preferences-quick-access.slot-bottom-right",
+        defaultValue: "Bottom right",
+        comment: "Quick access preview placement slot title"
+      )
+    }
+    static var swipeActionsSection: String {
+      string(
+        "preferences-quick-access.section-swipe-actions",
+        defaultValue: "Swipe Actions",
+        comment: "Quick access preferences section title for swipe action zones"
+      )
+    }
+    static var swipeLeftAction: String {
+      string(
+        "preferences-quick-access.swipe-left-action",
+        defaultValue: "Swipe Left",
+        comment: "Quick access swipe direction label"
+      )
+    }
+    static var swipeRightAction: String {
+      string(
+        "preferences-quick-access.swipe-right-action",
+        defaultValue: "Swipe Right",
+        comment: "Quick access swipe direction label"
+      )
+    }
+    static var swipeActionDismiss: String {
+      string(
+        "preferences-quick-access.swipe-action-dismiss",
+        defaultValue: "Dismiss",
+        comment: "Quick access swipe action label for dismiss behavior"
+      )
+    }
+    static var swipeActionsDescription: String {
+      string(
+        "preferences-quick-access.swipe-actions-description",
+        defaultValue: "Drag actions onto the circular swipe targets to choose what runs after a two-finger swipe.",
+        comment: "Quick access swipe actions helper text"
+      )
+    }
+    static var swipeZoneResetToDismiss: String {
+      string(
+        "preferences-quick-access.swipe-zone-reset-to-dismiss",
+        defaultValue: "Reset to Dismiss",
+        comment: "Quick access swipe zone context menu reset action"
+      )
+    }
+    static var swipeZoneClearAction: String {
+      string(
+        "preferences-quick-access.swipe-zone-clear-action",
+        defaultValue: "Clear Action",
+        comment: "Quick access swipe zone context menu clear action"
+      )
+    }
   }
 
   enum PreferencesCapture {
-    static let appWindowsSection = string(
-      "preferences-capture.section-app-windows",
-      defaultValue: "App Windows",
-      comment: "Capture preferences section title"
-    )
-    static let desktopSection = string(
-      "preferences-capture.section-desktop",
-      defaultValue: "Desktop",
-      comment: "Capture preferences section title"
-    )
-    static let screenshotFormatSection = string(
-      "preferences-capture.section-screenshot-format",
-      defaultValue: "Format",
-      comment: "Capture preferences section title"
-    )
-    static let screenshotPresetSection = string(
-      "preferences-capture.section-screenshot-preset",
-      defaultValue: "Preset",
-      comment: "Capture preferences section title"
-    )
+    static var appWindowsSection: String {
+      string(
+        "preferences-capture.section-app-windows",
+        defaultValue: "App Windows",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var desktopSection: String {
+      string(
+        "preferences-capture.section-desktop",
+        defaultValue: "Desktop",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var screenshotFormatSection: String {
+      string(
+        "preferences-capture.section-screenshot-format",
+        defaultValue: "Format",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var screenshotPresetSection: String {
+      string(
+        "preferences-capture.section-screenshot-preset",
+        defaultValue: "Preset",
+        comment: "Capture preferences section title"
+      )
+    }
 
-    static let scrollingCaptureSection = string(
-      "preferences-capture.section-scrolling-capture",
-      defaultValue: "Scrolling Capture",
-      comment: "Capture preferences section title"
-    )
-    static let outputNamingSection = string(
-      "preferences-capture.section-output-naming",
-      defaultValue: "Output Naming",
-      comment: "Capture preferences section title"
-    )
-    static let recordingFormatSection = string(
-      "preferences-capture.section-recording-format",
-      defaultValue: "Recording Format",
-      comment: "Capture preferences section title"
-    )
-    static let recordingQualitySection = string(
-      "preferences-capture.section-recording-quality",
-      defaultValue: "Recording Quality",
-      comment: "Capture preferences section title"
-    )
-    static let recordingBehaviorSection = string(
-      "preferences-capture.section-recording-behavior",
-      defaultValue: "Recording Behavior",
-      comment: "Capture preferences section title"
-    )
-    static let recordingControlsSection = string(
-      "preferences-capture.section-recording-controls",
-      defaultValue: "Recording Controls",
-      comment: "Capture preferences section title"
-    )
-    static let mouseHighlightSection = string(
-      "preferences-capture.section-mouse-highlight",
-      defaultValue: "Mouse Highlight",
-      comment: "Capture preferences section title"
-    )
-    static let keystrokeOverlaySection = string(
-      "preferences-capture.section-keystroke-overlay",
-      defaultValue: "Keystroke Overlay",
-      comment: "Capture preferences section title"
-    )
-    static let audioSection = string(
-      "preferences-capture.section-audio",
-      defaultValue: "Audio",
-      comment: "Capture preferences section title"
-    )
-    static let afterCaptureSection = string(
-      "preferences-capture.section-after-capture",
-      defaultValue: "After Capture & Recording",
-      comment: "Capture preferences section title"
-    )
+    static var scrollingCaptureSection: String {
+      string(
+        "preferences-capture.section-scrolling-capture",
+        defaultValue: "Scrolling Capture",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var outputNamingSection: String {
+      string(
+        "preferences-capture.section-output-naming",
+        defaultValue: "Output Naming",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var recordingFormatSection: String {
+      string(
+        "preferences-capture.section-recording-format",
+        defaultValue: "Recording Format",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var recordingQualitySection: String {
+      string(
+        "preferences-capture.section-recording-quality",
+        defaultValue: "Recording Quality",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var recordingBehaviorSection: String {
+      string(
+        "preferences-capture.section-recording-behavior",
+        defaultValue: "Recording Behavior",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var recordingControlsSection: String {
+      string(
+        "preferences-capture.section-recording-controls",
+        defaultValue: "Recording Controls",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var mouseHighlightSection: String {
+      string(
+        "preferences-capture.section-mouse-highlight",
+        defaultValue: "Mouse Highlight",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var keystrokeOverlaySection: String {
+      string(
+        "preferences-capture.section-keystroke-overlay",
+        defaultValue: "Keystroke Overlay",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var audioSection: String {
+      string(
+        "preferences-capture.section-audio",
+        defaultValue: "Audio",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var afterCaptureSection: String {
+      string(
+        "preferences-capture.section-after-capture",
+        defaultValue: "After Capture & Recording",
+        comment: "Capture preferences section title"
+      )
+    }
 
-    static let includeInScreenshotsTitle = string(
-      "preferences-capture.include-in-screenshots-title",
-      defaultValue: "Include in Screenshots",
-      comment: "Capture preferences setting title"
-    )
-    static let includeInScreenshotsDescription = string(
-      "preferences-capture.include-in-screenshots-description",
-      defaultValue: "Show Rockshot windows such as Annotate in captured images",
-      comment: "Capture preferences setting description"
-    )
-    static let includeInRecordingsTitle = string(
-      "preferences-capture.include-in-recordings-title",
-      defaultValue: "Include in Recordings",
-      comment: "Capture preferences setting title"
-    )
-    static let includeInRecordingsDescription = string(
-      "preferences-capture.include-in-recordings-description",
-      defaultValue: "Show Rockshot windows such as Annotate in recorded videos",
-      comment: "Capture preferences setting description"
-    )
-    static let hideDesktopIconsTitle = string(
-      "preferences-capture.hide-desktop-icons-title",
-      defaultValue: "Hide desktop icons",
-      comment: "Capture preferences setting title"
-    )
-    static let hideDesktopIconsDescription = string(
-      "preferences-capture.hide-desktop-icons-description",
-      defaultValue: "Temporarily hide icons during capture",
-      comment: "Capture preferences setting description"
-    )
-    static let hideDesktopWidgetsTitle = string(
-      "preferences-capture.hide-desktop-widgets-title",
-      defaultValue: "Hide desktop widgets",
-      comment: "Capture preferences setting title"
-    )
-    static let hideDesktopWidgetsDescription = string(
-      "preferences-capture.hide-desktop-widgets-description",
-      defaultValue: "Temporarily hide widgets during capture",
-      comment: "Capture preferences setting description"
-    )
-    static let showSelectionAreaOverlayTitle = string(
-      "preferences-capture.show-selection-area-overlay-title",
-      defaultValue: "Show selection area overlay",
-      comment: "Capture preferences setting title"
-    )
-    static let showSelectionAreaOverlayDescription = string(
-      "preferences-capture.show-selection-area-overlay-description",
-      defaultValue: "Dim the background outside the selection area during capture",
-      comment: "Capture preferences setting description"
-    )
-    static let autoDetectWindowUnderCursorTitle = string(
-      "preferences-capture.auto-detect-window-under-cursor-title",
-      defaultValue: "Automatically detect window under cursor",
-      comment: "Capture preferences setting title"
-    )
-    static let autoDetectWindowUnderCursorDescription = string(
-      "preferences-capture.auto-detect-window-under-cursor-description",
-      defaultValue: "Highlight and select the window under the cursor without pressing a key first; drag to draw a manual selection instead",
-      comment: "Capture preferences setting description"
-    )
-    static let autoDetectElementUnderCursorTitle = string(
-      "preferences-capture.auto-detect-element-under-cursor-title",
-      defaultValue: "Also detect specific elements, not just windows",
-      comment: "Capture preferences setting title"
-    )
-    static let autoDetectElementUnderCursorDescription = string(
-      "preferences-capture.auto-detect-element-under-cursor-description",
-      defaultValue: "Highlight a specific button, popup, or webpage element when hovering, instead of the whole window. Requires the setting above.",
-      comment: "Capture preferences setting description"
-    )
-    static let reverseMagnifierZoomDirectionTitle = string(
-      "preferences-capture.reverse-magnifier-zoom-direction-title",
-      defaultValue: "Reverse magnifier zoom direction",
-      comment: "Capture preferences setting title"
-    )
-    static let reverseMagnifierZoomDirectionDescription = string(
-      "preferences-capture.reverse-magnifier-zoom-direction-description",
-      defaultValue: "Invert the scroll wheel zoom direction (scroll down to zoom in)",
-      comment: "Capture preferences setting description"
-    )
-    static let showMagnifierByDefaultTitle = string(
-      "preferences-capture.show-magnifier-by-default-title",
-      defaultValue: "Show magnifier by default",
-      comment: "Capture preferences setting title"
-    )
-    static let showMagnifierByDefaultDescription = string(
-      "preferences-capture.show-magnifier-by-default-description",
-      defaultValue: "Start area selection with the magnifier already active, instead of requiring ⌘+scroll",
-      comment: "Capture preferences setting description"
-    )
-    static let showMagnifierColorPanelTitle = string(
-      "preferences-capture.show-magnifier-color-panel-title",
-      defaultValue: "Show color picker panel",
-      comment: "Capture preferences setting title"
-    )
-    static let showMagnifierColorPanelDescription = string(
-      "preferences-capture.show-magnifier-color-panel-description",
-      defaultValue: "Show the color swatch and hex value below the magnifier preview; turn off to keep only the pixel grid and crosshair",
-      comment: "Capture preferences setting description"
-    )
-    static let magnifierSizeTitle = string(
-      "preferences-capture.magnifier-size-title",
-      defaultValue: "Magnifier size",
-      comment: "Capture preferences setting title"
-    )
-    static let magnifierSizeDescription = string(
-      "preferences-capture.magnifier-size-description",
-      defaultValue: "Size of the magnifier preview and the color picker panel below it",
-      comment: "Capture preferences setting description"
-    )
-    static let magnifierSizeSmall = string(
-      "preferences-capture.magnifier-size.small",
-      defaultValue: "Small",
-      comment: "Magnifier size option"
-    )
-    static let magnifierSizeMedium = string(
-      "preferences-capture.magnifier-size.medium",
-      defaultValue: "Medium",
-      comment: "Magnifier size option"
-    )
-    static let magnifierSizeLarge = string(
-      "preferences-capture.magnifier-size.large",
-      defaultValue: "Large",
-      comment: "Magnifier size option"
-    )
-    static let overlaySection = string(
-      "preferences-capture.overlay-section",
-      defaultValue: "Overlay",
-      comment: "Capture preferences section title"
-    )
-    static let magnifierZoomSection = string(
-      "preferences-capture.magnifier-zoom-section",
-      defaultValue: "Magnifier Zoom",
-      comment: "Capture preferences section title"
-    )
-    static let showCursorTitle = string(
-      "preferences-capture.show-cursor-title",
-      defaultValue: "Show cursor",
-      comment: "Capture preferences setting title"
-    )
-    static let showCursorDescription = string(
-      "preferences-capture.show-cursor-description",
-      defaultValue: "Include mouse pointer in captured screenshots",
-      comment: "Capture preferences setting description"
-    )
-    static let includeWindowShadowTitle = string(
-      "preferences-capture.include-window-shadow-title",
-      defaultValue: "Include window shadow",
-      comment: "Capture preferences setting title"
-    )
-    static let includeWindowShadowDescription = string(
-      "preferences-capture.include-window-shadow-description",
-      defaultValue: "Show the window drop shadow in Application Capture",
-      comment: "Capture preferences setting description"
-    )
-    static let freezeAreaTitle = string(
-      "preferences-capture.freeze-area-title",
-      defaultValue: "Freeze screen",
-      comment: "Capture preferences setting title"
-    )
-    static let freezeAreaDescription = string(
-      "preferences-capture.freeze-area-description",
-      defaultValue: "Freeze the screen while selecting. Enable to hold a still snapshot.",
-      comment: "Capture preferences setting description"
-    )
-    static let delayedCaptureTitle = string(
-      "preferences-capture.delayed-capture-title",
-      defaultValue: "Delayed capture countdown",
-      comment: "Capture preferences setting title"
-    )
-    static let delayedCaptureDescription = string(
-      "preferences-capture.delayed-capture-description",
-      defaultValue: "How long Delayed Capture waits before taking the screenshot. Open menus or hover states during the countdown.",
-      comment: "Capture preferences setting description"
-    )
+    static var includeInScreenshotsTitle: String {
+      string(
+        "preferences-capture.include-in-screenshots-title",
+        defaultValue: "Include in Screenshots",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var includeInScreenshotsDescription: String {
+      string(
+        "preferences-capture.include-in-screenshots-description",
+        defaultValue: "Show Rockshot windows such as Annotate in captured images",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var includeInRecordingsTitle: String {
+      string(
+        "preferences-capture.include-in-recordings-title",
+        defaultValue: "Include in Recordings",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var includeInRecordingsDescription: String {
+      string(
+        "preferences-capture.include-in-recordings-description",
+        defaultValue: "Show Rockshot windows such as Annotate in recorded videos",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var hideDesktopIconsTitle: String {
+      string(
+        "preferences-capture.hide-desktop-icons-title",
+        defaultValue: "Hide desktop icons",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var hideDesktopIconsDescription: String {
+      string(
+        "preferences-capture.hide-desktop-icons-description",
+        defaultValue: "Temporarily hide icons during capture",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var hideDesktopWidgetsTitle: String {
+      string(
+        "preferences-capture.hide-desktop-widgets-title",
+        defaultValue: "Hide desktop widgets",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var hideDesktopWidgetsDescription: String {
+      string(
+        "preferences-capture.hide-desktop-widgets-description",
+        defaultValue: "Temporarily hide widgets during capture",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var showSelectionAreaOverlayTitle: String {
+      string(
+        "preferences-capture.show-selection-area-overlay-title",
+        defaultValue: "Show selection area overlay",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var showSelectionAreaOverlayDescription: String {
+      string(
+        "preferences-capture.show-selection-area-overlay-description",
+        defaultValue: "Dim the background outside the selection area during capture",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var autoDetectWindowUnderCursorTitle: String {
+      string(
+        "preferences-capture.auto-detect-window-under-cursor-title",
+        defaultValue: "Automatically detect window under cursor",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var autoDetectWindowUnderCursorDescription: String {
+      string(
+        "preferences-capture.auto-detect-window-under-cursor-description",
+        defaultValue: "Highlight and select the window under the cursor without pressing a key first; drag to draw a manual selection instead",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var autoDetectElementUnderCursorTitle: String {
+      string(
+        "preferences-capture.auto-detect-element-under-cursor-title",
+        defaultValue: "Also detect specific elements, not just windows",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var autoDetectElementUnderCursorDescription: String {
+      string(
+        "preferences-capture.auto-detect-element-under-cursor-description",
+        defaultValue: "Highlight a specific button, popup, or webpage element when hovering, instead of the whole window. Requires the setting above.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var reverseMagnifierZoomDirectionTitle: String {
+      string(
+        "preferences-capture.reverse-magnifier-zoom-direction-title",
+        defaultValue: "Reverse magnifier zoom direction",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var reverseMagnifierZoomDirectionDescription: String {
+      string(
+        "preferences-capture.reverse-magnifier-zoom-direction-description",
+        defaultValue: "Invert the scroll wheel zoom direction (scroll down to zoom in)",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var showMagnifierByDefaultTitle: String {
+      string(
+        "preferences-capture.show-magnifier-by-default-title",
+        defaultValue: "Show magnifier by default",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var showMagnifierByDefaultDescription: String {
+      string(
+        "preferences-capture.show-magnifier-by-default-description",
+        defaultValue: "Start area selection with the magnifier already active, instead of requiring ⌘+scroll",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var showMagnifierColorPanelTitle: String {
+      string(
+        "preferences-capture.show-magnifier-color-panel-title",
+        defaultValue: "Show color picker panel",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var showMagnifierColorPanelDescription: String {
+      string(
+        "preferences-capture.show-magnifier-color-panel-description",
+        defaultValue: "Show the color swatch and hex value below the magnifier preview; turn off to keep only the pixel grid and crosshair",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var magnifierSizeTitle: String {
+      string(
+        "preferences-capture.magnifier-size-title",
+        defaultValue: "Magnifier size",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var magnifierSizeDescription: String {
+      string(
+        "preferences-capture.magnifier-size-description",
+        defaultValue: "Size of the magnifier preview and the color picker panel below it",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var magnifierSizeSmall: String {
+      string(
+        "preferences-capture.magnifier-size.small",
+        defaultValue: "Small",
+        comment: "Magnifier size option"
+      )
+    }
+    static var magnifierSizeMedium: String {
+      string(
+        "preferences-capture.magnifier-size.medium",
+        defaultValue: "Medium",
+        comment: "Magnifier size option"
+      )
+    }
+    static var magnifierSizeLarge: String {
+      string(
+        "preferences-capture.magnifier-size.large",
+        defaultValue: "Large",
+        comment: "Magnifier size option"
+      )
+    }
+    static var overlaySection: String {
+      string(
+        "preferences-capture.overlay-section",
+        defaultValue: "Overlay",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var magnifierZoomSection: String {
+      string(
+        "preferences-capture.magnifier-zoom-section",
+        defaultValue: "Magnifier Zoom",
+        comment: "Capture preferences section title"
+      )
+    }
+    static var showCursorTitle: String {
+      string(
+        "preferences-capture.show-cursor-title",
+        defaultValue: "Show cursor",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var showCursorDescription: String {
+      string(
+        "preferences-capture.show-cursor-description",
+        defaultValue: "Include mouse pointer in captured screenshots",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var includeWindowShadowTitle: String {
+      string(
+        "preferences-capture.include-window-shadow-title",
+        defaultValue: "Include window shadow",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var includeWindowShadowDescription: String {
+      string(
+        "preferences-capture.include-window-shadow-description",
+        defaultValue: "Show the window drop shadow in Application Capture",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var freezeAreaTitle: String {
+      string(
+        "preferences-capture.freeze-area-title",
+        defaultValue: "Freeze screen",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var freezeAreaDescription: String {
+      string(
+        "preferences-capture.freeze-area-description",
+        defaultValue: "Freeze the screen while selecting. Enable to hold a still snapshot.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var delayedCaptureTitle: String {
+      string(
+        "preferences-capture.delayed-capture-title",
+        defaultValue: "Delayed capture countdown",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var delayedCaptureDescription: String {
+      string(
+        "preferences-capture.delayed-capture-description",
+        defaultValue: "How long Delayed Capture waits before taking the screenshot. Open menus or hover states during the countdown.",
+        comment: "Capture preferences setting description"
+      )
+    }
     static func delayedCaptureSeconds(_ seconds: Int) -> String {
       format(
         "preferences-capture.delayed-capture-seconds",
@@ -3765,91 +5120,125 @@ nonisolated enum L10n {
         seconds
       )
     }
-    static let livePassthroughTitle = string(
-      "preferences-capture.live-passthrough-title",
-      defaultValue: "Hover passthrough",
-      comment: "Capture preferences setting title"
-    )
-    static let livePassthroughDescription = string(
-      "preferences-capture.live-passthrough-description",
-      defaultValue: "Freeze interaction with apps beneath so visible tooltips and hover states can be captured. Requires Accessibility permission.",
-      comment: "Capture preferences setting description"
-    )
-    static let livePassthroughPermissionHint = string(
-      "preferences-capture.live-passthrough-permission-hint",
-      defaultValue: "Hover passthrough needs Accessibility permission to observe global mouse and keyboard events.",
-      comment: "Capture preferences permission hint"
-    )
-    static let recordingStudioModeTitle = string(
-      "preferences-capture.recording-studio-mode-title",
-      defaultValue: "Studio Recording",
-      comment: "Recording preferences setting title"
-    )
-    static let recordingStudioModeDescription = string(
-      "preferences-capture.recording-studio-mode-description",
-      defaultValue: "Edit the cursor after recording in the Video Editor. Saved videos take a few extra seconds to process after you stop.",
-      comment: "Recording preferences setting description"
-    )
-    static let recordingShowCursorDescription = string(
-      "preferences-capture.recording-show-cursor-description",
-      defaultValue: "Include mouse pointer in recorded videos and GIFs",
-      comment: "Recording preferences setting description"
-    )
-    static let recordingDimNonSelectedAreaTitle = string(
-      "preferences-capture.recording-dim-non-selected-area-title",
-      defaultValue: "Dim Non-Selected Area",
-      comment: "Recording preferences setting title"
-    )
-    static let recordingDimNonSelectedAreaDescription = string(
-      "preferences-capture.recording-dim-non-selected-area-description",
-      defaultValue: "Darken everything outside the recording region while recording so the captured area stands out. Turn off to keep other windows fully visible and usable during recording.",
-      comment: "Recording preferences setting description"
-    )
-    static let recordingShowAreaBorderTitle = string(
-      "preferences-capture.recording-show-area-border-title",
-      defaultValue: "Show Recording Area Border",
-      comment: "Recording preferences setting title"
-    )
-    static let recordingShowAreaBorderDescription = string(
-      "preferences-capture.recording-show-area-border-description",
-      defaultValue: "Draw a thin frame around the recording region while recording so you always know what is captured. The frame is not included in the video.",
-      comment: "Recording preferences setting description"
-    )
-    static let imageFormatTitle = string(
-      "preferences-capture.image-format-title",
-      defaultValue: "Image Format",
-      comment: "Capture preferences setting title"
-    )
-    static let imageFormatDescription = string(
-      "preferences-capture.image-format-description",
-      defaultValue: "Output format for captured screenshots",
-      comment: "Capture preferences setting description"
-    )
-    static let clipboardContentTitle = string(
-      "preferences-capture.clipboard-content-title",
-      defaultValue: "Clipboard content",
-      comment: "Capture preferences setting title"
-    )
-    static let clipboardContentDescription = string(
-      "preferences-capture.clipboard-content-description",
-      defaultValue: "What copied images put on the clipboard. Choose Image only if pasting into a remote desktop (Citrix, RDP) or a terminal adds a file instead of an inline image",
-      comment: "Capture preferences setting description"
-    )
-    static let clipboardContentImageAndFile = string(
-      "preferences-capture.clipboard-content.image-and-file",
-      defaultValue: "Image and file",
-      comment: "Clipboard content option: image data plus a file reference"
-    )
-    static let clipboardContentImageOnly = string(
-      "preferences-capture.clipboard-content.image-only",
-      defaultValue: "Image only",
-      comment: "Clipboard content option: image data without a file reference"
-    )
-    static let webpWarning = string(
-      "preferences-capture.webp-warning",
-      defaultValue: "WebP encoding is slower than other formats. For faster capture speed, consider using PNG or JPEG.",
-      comment: "Warning shown when WebP screenshot format is selected"
-    )
+    static var livePassthroughTitle: String {
+      string(
+        "preferences-capture.live-passthrough-title",
+        defaultValue: "Hover passthrough",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var livePassthroughDescription: String {
+      string(
+        "preferences-capture.live-passthrough-description",
+        defaultValue: "Freeze interaction with apps beneath so visible tooltips and hover states can be captured. Requires Accessibility permission.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var livePassthroughPermissionHint: String {
+      string(
+        "preferences-capture.live-passthrough-permission-hint",
+        defaultValue: "Hover passthrough needs Accessibility permission to observe global mouse and keyboard events.",
+        comment: "Capture preferences permission hint"
+      )
+    }
+    static var recordingStudioModeTitle: String {
+      string(
+        "preferences-capture.recording-studio-mode-title",
+        defaultValue: "Studio Recording",
+        comment: "Recording preferences setting title"
+      )
+    }
+    static var recordingStudioModeDescription: String {
+      string(
+        "preferences-capture.recording-studio-mode-description",
+        defaultValue: "Edit the cursor after recording in the Video Editor. Saved videos take a few extra seconds to process after you stop.",
+        comment: "Recording preferences setting description"
+      )
+    }
+    static var recordingShowCursorDescription: String {
+      string(
+        "preferences-capture.recording-show-cursor-description",
+        defaultValue: "Include mouse pointer in recorded videos and GIFs",
+        comment: "Recording preferences setting description"
+      )
+    }
+    static var recordingDimNonSelectedAreaTitle: String {
+      string(
+        "preferences-capture.recording-dim-non-selected-area-title",
+        defaultValue: "Dim Non-Selected Area",
+        comment: "Recording preferences setting title"
+      )
+    }
+    static var recordingDimNonSelectedAreaDescription: String {
+      string(
+        "preferences-capture.recording-dim-non-selected-area-description",
+        defaultValue: "Darken everything outside the recording region while recording so the captured area stands out. Turn off to keep other windows fully visible and usable during recording.",
+        comment: "Recording preferences setting description"
+      )
+    }
+    static var recordingShowAreaBorderTitle: String {
+      string(
+        "preferences-capture.recording-show-area-border-title",
+        defaultValue: "Show Recording Area Border",
+        comment: "Recording preferences setting title"
+      )
+    }
+    static var recordingShowAreaBorderDescription: String {
+      string(
+        "preferences-capture.recording-show-area-border-description",
+        defaultValue: "Draw a thin frame around the recording region while recording so you always know what is captured. The frame is not included in the video.",
+        comment: "Recording preferences setting description"
+      )
+    }
+    static var imageFormatTitle: String {
+      string(
+        "preferences-capture.image-format-title",
+        defaultValue: "Image Format",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var imageFormatDescription: String {
+      string(
+        "preferences-capture.image-format-description",
+        defaultValue: "Output format for captured screenshots",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var clipboardContentTitle: String {
+      string(
+        "preferences-capture.clipboard-content-title",
+        defaultValue: "Clipboard content",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var clipboardContentDescription: String {
+      string(
+        "preferences-capture.clipboard-content-description",
+        defaultValue: "What copied images put on the clipboard. Choose Image only if pasting into a remote desktop (Citrix, RDP) or a terminal adds a file instead of an inline image",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var clipboardContentImageAndFile: String {
+      string(
+        "preferences-capture.clipboard-content.image-and-file",
+        defaultValue: "Image and file",
+        comment: "Clipboard content option: image data plus a file reference"
+      )
+    }
+    static var clipboardContentImageOnly: String {
+      string(
+        "preferences-capture.clipboard-content.image-only",
+        defaultValue: "Image only",
+        comment: "Clipboard content option: image data without a file reference"
+      )
+    }
+    static var webpWarning: String {
+      string(
+        "preferences-capture.webp-warning",
+        defaultValue: "WebP encoding is slower than other formats. For faster capture speed, consider using PNG or JPEG.",
+        comment: "Warning shown when WebP screenshot format is selected"
+      )
+    }
     static func imageFormatUnavailableOption(_ format: String) -> String {
       L10n.format(
         "preferences-capture.image-format-unavailable-option",
@@ -3866,67 +5255,91 @@ nonisolated enum L10n {
         format
       )
     }
-    static let jpegCutoutNote = string(
-      "preferences-capture.jpeg-cutout-note",
-      defaultValue: "Object cutout captures require transparency. Rockshot will save them as PNG even when JPEG is selected.",
-      comment: "Informational note shown when JPEG screenshot format is selected"
-    )
-    static let defaultPresetTitle = string(
-      "preferences-capture.default-preset-title",
-      defaultValue: "Default Preset",
-      comment: "Capture preferences setting title"
-    )
-    static let defaultPresetRecentBackdrop = string(
-      "preferences-capture.default-preset-recent-backdrop",
-      defaultValue: "Recent Backdrop",
-      comment: "Default preset menu item: apply the backdrop last used in the editor to every screenshot"
-    )
-    static let defaultPresetDescription = string(
-      "preferences-capture.default-preset-description",
-      defaultValue: "Apply an Annotate preset right after each screenshot capture",
-      comment: "Capture preferences setting description"
-    )
+    static var jpegCutoutNote: String {
+      string(
+        "preferences-capture.jpeg-cutout-note",
+        defaultValue: "Object cutout captures require transparency. Rockshot will save them as PNG even when JPEG is selected.",
+        comment: "Informational note shown when JPEG screenshot format is selected"
+      )
+    }
+    static var defaultPresetTitle: String {
+      string(
+        "preferences-capture.default-preset-title",
+        defaultValue: "Default Preset",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var defaultPresetRecentBackdrop: String {
+      string(
+        "preferences-capture.default-preset-recent-backdrop",
+        defaultValue: "Recent Backdrop",
+        comment: "Default preset menu item: apply the backdrop last used in the editor to every screenshot"
+      )
+    }
+    static var defaultPresetDescription: String {
+      string(
+        "preferences-capture.default-preset-description",
+        defaultValue: "Apply an Annotate preset right after each screenshot capture",
+        comment: "Capture preferences setting description"
+      )
+    }
 
-    static let showSessionHintsTitle = string(
-      "preferences-capture.show-session-hints-title",
-      defaultValue: "Show Session Hints",
-      comment: "Capture preferences setting title"
-    )
-    static let showSessionHintsDescription = string(
-      "preferences-capture.show-session-hints-description",
-      defaultValue: "Keep guidance visible when starting a scrolling capture session",
-      comment: "Capture preferences setting description"
-    )
-    static let scrollingCaptureInfo = string(
-      "preferences-capture.scrolling-capture-info",
-      defaultValue: "Best results come from selecting only the moving content, then scrolling in one direction at a steady pace.",
-      comment: "Informational note for scrolling capture preferences"
-    )
-    static let screenshotTemplateTitle = string(
-      "preferences-capture.screenshot-template-title",
-      defaultValue: "Screenshot Template",
-      comment: "Capture preferences setting title"
-    )
-    static let screenshotTemplateDescription = string(
-      "preferences-capture.screenshot-template-description",
-      defaultValue: "Pattern for auto-saved screenshot filename or subfolder path",
-      comment: "Capture preferences setting description"
-    )
-    static let recordingTemplateTitle = string(
-      "preferences-capture.recording-template-title",
-      defaultValue: "Recording Template",
-      comment: "Capture preferences setting title"
-    )
-    static let recordingTemplateDescription = string(
-      "preferences-capture.recording-template-description",
-      defaultValue: "Pattern for auto-saved recording filename or subfolder path",
-      comment: "Capture preferences setting description"
-    )
-    static let availableTokens = string(
-      "preferences-capture.available-tokens",
-      defaultValue: "Available tokens: {datetime}, {date}, {year}, {yearShort}, {month}, {monthName}, {monthShort}, {day}, {time}, {ms}, {timestamp}, {type}, {appName}. Use / to create subfolders.",
-      comment: "Informational text listing available filename template tokens"
-    )
+    static var showSessionHintsTitle: String {
+      string(
+        "preferences-capture.show-session-hints-title",
+        defaultValue: "Show Session Hints",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var showSessionHintsDescription: String {
+      string(
+        "preferences-capture.show-session-hints-description",
+        defaultValue: "Keep guidance visible when starting a scrolling capture session",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var scrollingCaptureInfo: String {
+      string(
+        "preferences-capture.scrolling-capture-info",
+        defaultValue: "Best results come from selecting only the moving content, then scrolling in one direction at a steady pace.",
+        comment: "Informational note for scrolling capture preferences"
+      )
+    }
+    static var screenshotTemplateTitle: String {
+      string(
+        "preferences-capture.screenshot-template-title",
+        defaultValue: "Screenshot Template",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var screenshotTemplateDescription: String {
+      string(
+        "preferences-capture.screenshot-template-description",
+        defaultValue: "Pattern for auto-saved screenshot filename or subfolder path",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var recordingTemplateTitle: String {
+      string(
+        "preferences-capture.recording-template-title",
+        defaultValue: "Recording Template",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var recordingTemplateDescription: String {
+      string(
+        "preferences-capture.recording-template-description",
+        defaultValue: "Pattern for auto-saved recording filename or subfolder path",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var availableTokens: String {
+      string(
+        "preferences-capture.available-tokens",
+        defaultValue: "Available tokens: {datetime}, {date}, {year}, {yearShort}, {month}, {monthName}, {monthShort}, {day}, {time}, {ms}, {timestamp}, {type}, {appName}. Use / to create subfolders.",
+        comment: "Informational text listing available filename template tokens"
+      )
+    }
     static func screenshotPreview(_ preview: String) -> String {
       format(
         "preferences-capture.screenshot-preview",
@@ -3945,91 +5358,125 @@ nonisolated enum L10n {
       )
     }
 
-    static let resetNamingDefaults = string(
-      "preferences-capture.reset-naming-defaults",
-      defaultValue: "Reset Naming Defaults",
-      comment: "Button title to reset filename templates"
-    )
-    static let videoFormatTitle = string(
-      "preferences-capture.video-format-title",
-      defaultValue: "Video Format",
-      comment: "Capture preferences setting title"
-    )
-    static let videoFormatDescription = string(
-      "preferences-capture.video-format-description",
-      defaultValue: "MOV offers better quality. MP4 provides wider compatibility.",
-      comment: "Capture preferences setting description"
-    )
-    static let frameRateTitle = string(
-      "preferences-capture.frame-rate-title",
-      defaultValue: "Frame Rate",
-      comment: "Capture preferences setting title"
-    )
-    static let frameRateDescription = string(
-      "preferences-capture.frame-rate-description",
-      defaultValue: "Higher FPS for smoother motion",
-      comment: "Capture preferences setting description"
-    )
-    static let maxResolutionTitle = string(
-      "preferences-capture.max-resolution-title",
-      defaultValue: "Max Resolution",
-      comment: "Capture preferences setting title"
-    )
-    static let maxResolutionDescription = string(
-      "preferences-capture.max-resolution-description",
-      defaultValue: "Improves H.264 browser compatibility by limiting recording resolution.",
-      comment: "Capture preferences setting description"
-    )
-    static let qualityTitle = string(
-      "preferences-capture.quality-title",
-      defaultValue: "Quality",
-      comment: "Capture preferences setting title"
-    )
-    static let qualityDescription = string(
-      "preferences-capture.quality-description",
-      defaultValue: "Higher quality = larger file size",
-      comment: "Capture preferences setting description"
-    )
-    static let gifQualityTitle = string(
-      "preferences-capture.gif-quality-title",
-      defaultValue: "GIF Quality",
-      comment: "Capture preferences GIF recording quality preset picker title"
-    )
-    static let rememberLastAreaTitle = string(
-      "preferences-capture.remember-last-area-title",
-      defaultValue: "Remember Last Area",
-      comment: "Capture preferences setting title"
-    )
-    static let rememberLastAreaDescription = string(
-      "preferences-capture.remember-last-area-description",
-      defaultValue: "Restore previous recording area on next capture",
-      comment: "Capture preferences setting description"
-    )
-    static let hoverBarVisibleTitle = string(
-      "preferences-capture.hover-bar-visible-title",
-      defaultValue: "Show Floating Controls",
-      comment: "Capture preferences setting title"
-    )
-    static let hoverBarVisibleDescription = string(
-      "preferences-capture.hover-bar-visible-description",
-      defaultValue: "Display controls on screen during recording. When hidden, use the menu bar icon to stop.",
-      comment: "Capture preferences setting description"
-    )
-    static let menuBarTimeTitle = string(
-      "preferences-capture.menu-bar-time-title",
-      defaultValue: "Show Timer in Menu Bar",
-      comment: "Capture preferences setting title"
-    )
-    static let menuBarTimeDescription = string(
-      "preferences-capture.menu-bar-time-description",
-      defaultValue: "Display elapsed duration next to the status icon.",
-      comment: "Capture preferences setting description"
-    )
-    static let highlightSizeTitle = string(
-      "preferences-capture.highlight-size-title",
-      defaultValue: "Highlight Size",
-      comment: "Capture preferences setting title"
-    )
+    static var resetNamingDefaults: String {
+      string(
+        "preferences-capture.reset-naming-defaults",
+        defaultValue: "Reset Naming Defaults",
+        comment: "Button title to reset filename templates"
+      )
+    }
+    static var videoFormatTitle: String {
+      string(
+        "preferences-capture.video-format-title",
+        defaultValue: "Video Format",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var videoFormatDescription: String {
+      string(
+        "preferences-capture.video-format-description",
+        defaultValue: "MOV offers better quality. MP4 provides wider compatibility.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var frameRateTitle: String {
+      string(
+        "preferences-capture.frame-rate-title",
+        defaultValue: "Frame Rate",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var frameRateDescription: String {
+      string(
+        "preferences-capture.frame-rate-description",
+        defaultValue: "Higher FPS for smoother motion",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var maxResolutionTitle: String {
+      string(
+        "preferences-capture.max-resolution-title",
+        defaultValue: "Max Resolution",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var maxResolutionDescription: String {
+      string(
+        "preferences-capture.max-resolution-description",
+        defaultValue: "Improves H.264 browser compatibility by limiting recording resolution.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var qualityTitle: String {
+      string(
+        "preferences-capture.quality-title",
+        defaultValue: "Quality",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var qualityDescription: String {
+      string(
+        "preferences-capture.quality-description",
+        defaultValue: "Higher quality = larger file size",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var gifQualityTitle: String {
+      string(
+        "preferences-capture.gif-quality-title",
+        defaultValue: "GIF Quality",
+        comment: "Capture preferences GIF recording quality preset picker title"
+      )
+    }
+    static var rememberLastAreaTitle: String {
+      string(
+        "preferences-capture.remember-last-area-title",
+        defaultValue: "Remember Last Area",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var rememberLastAreaDescription: String {
+      string(
+        "preferences-capture.remember-last-area-description",
+        defaultValue: "Restore previous recording area on next capture",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var hoverBarVisibleTitle: String {
+      string(
+        "preferences-capture.hover-bar-visible-title",
+        defaultValue: "Show Floating Controls",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var hoverBarVisibleDescription: String {
+      string(
+        "preferences-capture.hover-bar-visible-description",
+        defaultValue: "Display controls on screen during recording. When hidden, use the menu bar icon to stop.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var menuBarTimeTitle: String {
+      string(
+        "preferences-capture.menu-bar-time-title",
+        defaultValue: "Show Timer in Menu Bar",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var menuBarTimeDescription: String {
+      string(
+        "preferences-capture.menu-bar-time-description",
+        defaultValue: "Display elapsed duration next to the status icon.",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var highlightSizeTitle: String {
+      string(
+        "preferences-capture.highlight-size-title",
+        defaultValue: "Highlight Size",
+        comment: "Capture preferences setting title"
+      )
+    }
     static func highlightSizeDescription(_ pixels: Int) -> String {
       format(
         "preferences-capture.highlight-size-description",
@@ -4039,11 +5486,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let animationDurationTitle = string(
-      "preferences-capture.animation-duration-title",
-      defaultValue: "Animation Duration",
-      comment: "Capture preferences setting title"
-    )
+    static var animationDurationTitle: String {
+      string(
+        "preferences-capture.animation-duration-title",
+        defaultValue: "Animation Duration",
+        comment: "Capture preferences setting title"
+      )
+    }
     static func animationDurationDescription(_ seconds: String) -> String {
       format(
         "preferences-capture.animation-duration-description",
@@ -4053,31 +5502,41 @@ nonisolated enum L10n {
       )
     }
 
-    static let rippleCountTitle = string(
-      "preferences-capture.ripple-count-title",
-      defaultValue: "Ripple Count",
-      comment: "Capture preferences setting title"
-    )
-    static let rippleCountDescription = string(
-      "preferences-capture.ripple-count-description",
-      defaultValue: "Number of expanding rings",
-      comment: "Capture preferences setting description"
-    )
-    static let highlightColorTitle = string(
-      "preferences-capture.highlight-color-title",
-      defaultValue: "Highlight Color",
-      comment: "Capture preferences setting title"
-    )
-    static let highlightColorDescription = string(
-      "preferences-capture.highlight-color-description",
-      defaultValue: "Color of click rings",
-      comment: "Capture preferences setting description"
-    )
-    static let opacityTitle = string(
-      "preferences-capture.opacity-title",
-      defaultValue: "Opacity",
-      comment: "Capture preferences setting title"
-    )
+    static var rippleCountTitle: String {
+      string(
+        "preferences-capture.ripple-count-title",
+        defaultValue: "Ripple Count",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var rippleCountDescription: String {
+      string(
+        "preferences-capture.ripple-count-description",
+        defaultValue: "Number of expanding rings",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var highlightColorTitle: String {
+      string(
+        "preferences-capture.highlight-color-title",
+        defaultValue: "Highlight Color",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var highlightColorDescription: String {
+      string(
+        "preferences-capture.highlight-color-description",
+        defaultValue: "Color of click rings",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var opacityTitle: String {
+      string(
+        "preferences-capture.opacity-title",
+        defaultValue: "Opacity",
+        comment: "Capture preferences setting title"
+      )
+    }
     static func opacityDescription(_ percent: Int) -> String {
       format(
         "preferences-capture.opacity-description",
@@ -4087,11 +5546,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let fontSizeTitle = string(
-      "preferences-capture.font-size-title",
-      defaultValue: "Font Size",
-      comment: "Capture preferences setting title"
-    )
+    static var fontSizeTitle: String {
+      string(
+        "preferences-capture.font-size-title",
+        defaultValue: "Font Size",
+        comment: "Capture preferences setting title"
+      )
+    }
     static func fontSizeDescription(_ points: Int) -> String {
       format(
         "preferences-capture.font-size-description",
@@ -4101,21 +5562,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let positionTitle = string(
-      "preferences-capture.position-title",
-      defaultValue: "Position",
-      comment: "Capture preferences setting title"
-    )
-    static let positionDescription = string(
-      "preferences-capture.position-description",
-      defaultValue: "Badge placement in recording area",
-      comment: "Capture preferences setting description"
-    )
-    static let displayDurationTitle = string(
-      "preferences-capture.display-duration-title",
-      defaultValue: "Display Duration",
-      comment: "Capture preferences setting title"
-    )
+    static var positionTitle: String {
+      string(
+        "preferences-capture.position-title",
+        defaultValue: "Position",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var positionDescription: String {
+      string(
+        "preferences-capture.position-description",
+        defaultValue: "Badge placement in recording area",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var displayDurationTitle: String {
+      string(
+        "preferences-capture.display-duration-title",
+        defaultValue: "Display Duration",
+        comment: "Capture preferences setting title"
+      )
+    }
     static func displayDurationDescription(_ seconds: String) -> String {
       format(
         "preferences-capture.display-duration-description",
@@ -4125,134 +5592,184 @@ nonisolated enum L10n {
       )
     }
 
-    static let systemAudioTitle = string(
-      "preferences-capture.system-audio-title",
-      defaultValue: "System Audio",
-      comment: "Capture preferences setting title"
-    )
-    static let systemAudioDescription = string(
-      "preferences-capture.system-audio-description",
-      defaultValue: "Capture sounds from apps",
-      comment: "Capture preferences setting description"
-    )
-    static let microphoneDescription = string(
-      "preferences-capture.microphone-description",
-      defaultValue: "Capture your voice",
-      comment: "Capture preferences setting description"
-    )
-    static let microphoneInputTitle = string(
-      "preferences-capture.microphone-input-title",
-      defaultValue: "Microphone Input",
-      comment: "Capture preferences setting title"
-    )
-    static let microphoneInputDescription = string(
-      "preferences-capture.microphone-input-description",
-      defaultValue: "Choose the built-in or external microphone used for recordings",
-      comment: "Capture preferences setting description"
-    )
-    static let removeBackground = string(
-      "preferences-capture.remove-background",
-      defaultValue: "Remove Background",
-      comment: "Caption label for background removal settings"
-    )
-    static let autoCropSubjectTitle = string(
-      "preferences-capture.auto-crop-subject-title",
-      defaultValue: "Auto-Crop Subject",
-      comment: "Capture preferences setting title"
-    )
-    static let autoCropSubjectDescription = string(
-      "preferences-capture.auto-crop-subject-description",
-      defaultValue: "Applies to background removal in capture and Annotate",
-      comment: "Capture preferences setting description"
-    )
-    static let ocrTab = string(
-      "preferences-capture.ocr-tab",
-      defaultValue: "OCR",
-      comment: "Capture preferences pane title for the OCR (text extraction) tab"
-    )
-    static let ocrNotificationsSection = string(
-      "preferences-capture.ocr-notifications-section",
-      defaultValue: "Notifications",
-      comment: "Capture preferences section title grouping OCR notification settings"
-    )
-    static let ocrTextActionsSection = string(
-      "preferences-capture.ocr-text-actions-section",
-      defaultValue: "Text Actions",
-      comment: "Capture preferences section title grouping actions performed on recognized OCR text"
-    )
-    static let ocrNotificationAllowHint = string(
-      "preferences-capture.ocr-notification-allow-hint",
-      defaultValue: "Allow notifications so Rockshot can show you the recognized text.",
-      comment: "Hint shown in OCR preferences when macOS notification permission has not been requested yet"
-    )
-    static let ocrNotificationAllowAction = string(
-      "preferences-capture.ocr-notification-allow-action",
-      defaultValue: "Allow",
-      comment: "Button title that asks macOS for notification permission"
-    )
-    static let ocrNotificationDeniedHint = string(
-      "preferences-capture.ocr-notification-denied-hint",
-      defaultValue: "Notifications are turned off for Rockshot in System Settings. OCR still works and copies text to the clipboard.",
-      comment: "Hint shown in OCR preferences when macOS notification permission is denied"
-    )
-    static let ocrSuccessNotificationTitle = string(
-      "preferences-capture.ocr-success-notification-title",
-      defaultValue: "OCR Notifications",
-      comment: "Capture preferences setting title"
-    )
-    static let ocrSuccessNotificationDescription = string(
-      "preferences-capture.ocr-success-notification-description",
-      defaultValue: "Show a system notification with the recognized text after OCR",
-      comment: "Capture preferences setting description"
-    )
-    static let ocrLinkDetectionTitle = string(
-      "preferences-capture.ocr-link-detection-title",
-      defaultValue: "Detect Links",
-      comment: "Capture preferences setting title"
-    )
-    static let ocrLinkDetectionDescription = string(
-      "preferences-capture.ocr-link-detection-description",
-      defaultValue: "Offer to open web links found in captured text",
-      comment: "Capture preferences setting description"
-    )
+    static var systemAudioTitle: String {
+      string(
+        "preferences-capture.system-audio-title",
+        defaultValue: "System Audio",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var systemAudioDescription: String {
+      string(
+        "preferences-capture.system-audio-description",
+        defaultValue: "Capture sounds from apps",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var microphoneDescription: String {
+      string(
+        "preferences-capture.microphone-description",
+        defaultValue: "Capture your voice",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var microphoneInputTitle: String {
+      string(
+        "preferences-capture.microphone-input-title",
+        defaultValue: "Microphone Input",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var microphoneInputDescription: String {
+      string(
+        "preferences-capture.microphone-input-description",
+        defaultValue: "Choose the built-in or external microphone used for recordings",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var removeBackground: String {
+      string(
+        "preferences-capture.remove-background",
+        defaultValue: "Remove Background",
+        comment: "Caption label for background removal settings"
+      )
+    }
+    static var autoCropSubjectTitle: String {
+      string(
+        "preferences-capture.auto-crop-subject-title",
+        defaultValue: "Auto-Crop Subject",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var autoCropSubjectDescription: String {
+      string(
+        "preferences-capture.auto-crop-subject-description",
+        defaultValue: "Applies to background removal in capture and Annotate",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var ocrTab: String {
+      string(
+        "preferences-capture.ocr-tab",
+        defaultValue: "OCR",
+        comment: "Capture preferences pane title for the OCR (text extraction) tab"
+      )
+    }
+    static var ocrNotificationsSection: String {
+      string(
+        "preferences-capture.ocr-notifications-section",
+        defaultValue: "Notifications",
+        comment: "Capture preferences section title grouping OCR notification settings"
+      )
+    }
+    static var ocrTextActionsSection: String {
+      string(
+        "preferences-capture.ocr-text-actions-section",
+        defaultValue: "Text Actions",
+        comment: "Capture preferences section title grouping actions performed on recognized OCR text"
+      )
+    }
+    static var ocrNotificationAllowHint: String {
+      string(
+        "preferences-capture.ocr-notification-allow-hint",
+        defaultValue: "Allow notifications so Rockshot can show you the recognized text.",
+        comment: "Hint shown in OCR preferences when macOS notification permission has not been requested yet"
+      )
+    }
+    static var ocrNotificationAllowAction: String {
+      string(
+        "preferences-capture.ocr-notification-allow-action",
+        defaultValue: "Allow",
+        comment: "Button title that asks macOS for notification permission"
+      )
+    }
+    static var ocrNotificationDeniedHint: String {
+      string(
+        "preferences-capture.ocr-notification-denied-hint",
+        defaultValue: "Notifications are turned off for Rockshot in System Settings. OCR still works and copies text to the clipboard.",
+        comment: "Hint shown in OCR preferences when macOS notification permission is denied"
+      )
+    }
+    static var ocrSuccessNotificationTitle: String {
+      string(
+        "preferences-capture.ocr-success-notification-title",
+        defaultValue: "OCR Notifications",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var ocrSuccessNotificationDescription: String {
+      string(
+        "preferences-capture.ocr-success-notification-description",
+        defaultValue: "Show a system notification with the recognized text after OCR",
+        comment: "Capture preferences setting description"
+      )
+    }
+    static var ocrLinkDetectionTitle: String {
+      string(
+        "preferences-capture.ocr-link-detection-title",
+        defaultValue: "Detect Links",
+        comment: "Capture preferences setting title"
+      )
+    }
+    static var ocrLinkDetectionDescription: String {
+      string(
+        "preferences-capture.ocr-link-detection-description",
+        defaultValue: "Offer to open web links found in captured text",
+        comment: "Capture preferences setting description"
+      )
+    }
 
     // MARK: - OCR Model
 
-    static let ocrModelSection = string(
-      "preferences-capture.ocr-model-section",
-      defaultValue: "OCR Model",
-      comment: "Capture preferences section title for OCR model selection and management"
-    )
-    static let ocrModelBuiltinTitle = string(
-      "preferences-capture.ocr-model-builtin-title",
-      defaultValue: "Built-in OCR",
-      comment: "OCR model list row title for the Apple Vision model bundled with macOS"
-    )
-    static let ocrModelBuiltinDescription = string(
-      "preferences-capture.ocr-model-builtin-description",
-      defaultValue: "Apple Vision on-device recognition",
-      comment: "OCR model list row subtitle describing the built-in Apple Vision model"
-    )
-    static let ocrModelDefaultBadge = string(
-      "preferences-capture.ocr-model-default-badge",
-      defaultValue: "Default",
-      comment: "Badge shown on the built-in OCR model row marking it as the default"
-    )
-    static let ocrModelCustomBadge = string(
-      "preferences-capture.ocr-model-custom-badge",
-      defaultValue: "Custom",
-      comment: "Badge shown on user-added custom OCR endpoint rows"
-    )
-    static let ocrModelRemove = string(
-      "preferences-capture.ocr-model-remove",
-      defaultValue: "Remove",
-      comment: "Button or menu item title that removes an OCR model"
-    )
-    static let ocrModelRemoveCustomTitle = string(
-      "preferences-capture.ocr-model-remove-custom-title",
-      defaultValue: "Remove Custom Model?",
-      comment: "Confirmation alert title shown before removing a custom OCR endpoint"
-    )
+    static var ocrModelSection: String {
+      string(
+        "preferences-capture.ocr-model-section",
+        defaultValue: "OCR Model",
+        comment: "Capture preferences section title for OCR model selection and management"
+      )
+    }
+    static var ocrModelBuiltinTitle: String {
+      string(
+        "preferences-capture.ocr-model-builtin-title",
+        defaultValue: "Built-in OCR",
+        comment: "OCR model list row title for the Apple Vision model bundled with macOS"
+      )
+    }
+    static var ocrModelBuiltinDescription: String {
+      string(
+        "preferences-capture.ocr-model-builtin-description",
+        defaultValue: "Apple Vision on-device recognition",
+        comment: "OCR model list row subtitle describing the built-in Apple Vision model"
+      )
+    }
+    static var ocrModelDefaultBadge: String {
+      string(
+        "preferences-capture.ocr-model-default-badge",
+        defaultValue: "Default",
+        comment: "Badge shown on the built-in OCR model row marking it as the default"
+      )
+    }
+    static var ocrModelCustomBadge: String {
+      string(
+        "preferences-capture.ocr-model-custom-badge",
+        defaultValue: "Custom",
+        comment: "Badge shown on user-added custom OCR endpoint rows"
+      )
+    }
+    static var ocrModelRemove: String {
+      string(
+        "preferences-capture.ocr-model-remove",
+        defaultValue: "Remove",
+        comment: "Button or menu item title that removes an OCR model"
+      )
+    }
+    static var ocrModelRemoveCustomTitle: String {
+      string(
+        "preferences-capture.ocr-model-remove-custom-title",
+        defaultValue: "Remove Custom Model?",
+        comment: "Confirmation alert title shown before removing a custom OCR endpoint"
+      )
+    }
     static func ocrModelRemoveCustomMessage(_ modelName: String) -> String {
       format(
         "preferences-capture.ocr-model-remove-custom-message",
@@ -4262,31 +5779,41 @@ nonisolated enum L10n {
       )
     }
 
-    static let ocrModelAddCustom = string(
-      "preferences-capture.ocr-model-add-custom",
-      defaultValue: "Add Custom Model…",
-      comment: "Button title that opens the sheet to add a custom OCR endpoint"
-    )
-    static let ocrModelEdit = string(
-      "preferences-capture.ocr-model-edit",
-      defaultValue: "Edit",
-      comment: "Menu item title that opens the edit sheet for a custom OCR endpoint"
-    )
-    static let ocrModelTestConnection = string(
-      "preferences-capture.ocr-model-test-connection",
-      defaultValue: "Test Connection",
-      comment: "Button or menu item title that probes a custom OCR endpoint"
-    )
-    static let ocrModelTestSuccessTitle = string(
-      "preferences-capture.ocr-model-test-success-title",
-      defaultValue: "Connection Successful",
-      comment: "Alert title shown when a custom OCR endpoint test succeeds"
-    )
-    static let ocrModelTestFailedTitle = string(
-      "preferences-capture.ocr-model-test-failed-title",
-      defaultValue: "Connection Failed",
-      comment: "Alert title shown when a custom OCR endpoint test fails"
-    )
+    static var ocrModelAddCustom: String {
+      string(
+        "preferences-capture.ocr-model-add-custom",
+        defaultValue: "Add Custom Model…",
+        comment: "Button title that opens the sheet to add a custom OCR endpoint"
+      )
+    }
+    static var ocrModelEdit: String {
+      string(
+        "preferences-capture.ocr-model-edit",
+        defaultValue: "Edit",
+        comment: "Menu item title that opens the edit sheet for a custom OCR endpoint"
+      )
+    }
+    static var ocrModelTestConnection: String {
+      string(
+        "preferences-capture.ocr-model-test-connection",
+        defaultValue: "Test Connection",
+        comment: "Button or menu item title that probes a custom OCR endpoint"
+      )
+    }
+    static var ocrModelTestSuccessTitle: String {
+      string(
+        "preferences-capture.ocr-model-test-success-title",
+        defaultValue: "Connection Successful",
+        comment: "Alert title shown when a custom OCR endpoint test succeeds"
+      )
+    }
+    static var ocrModelTestFailedTitle: String {
+      string(
+        "preferences-capture.ocr-model-test-failed-title",
+        defaultValue: "Connection Failed",
+        comment: "Alert title shown when a custom OCR endpoint test fails"
+      )
+    }
     static func ocrModelTestSuccessLatency(_ milliseconds: Int) -> String {
       format(
         "preferences-capture.ocr-model-test-success-latency",
@@ -4296,865 +5823,1217 @@ nonisolated enum L10n {
       )
     }
 
-    static let ocrModelSheetAddTitle = string(
-      "preferences-capture.ocr-model-sheet-add-title",
-      defaultValue: "Add Custom Model",
-      comment: "Title of the sheet that adds a custom OCR endpoint"
-    )
-    static let ocrModelSheetEditTitle = string(
-      "preferences-capture.ocr-model-sheet-edit-title",
-      defaultValue: "Edit Custom Model",
-      comment: "Title of the sheet that edits a custom OCR endpoint"
-    )
-    static let ocrModelSheetDescription = string(
-      "preferences-capture.ocr-model-sheet-description",
-      defaultValue: "Connect an OpenAI-compatible endpoint — LLM APIs, Ollama, vLLM, or LM Studio.",
-      comment: "Description text at the top of the custom OCR endpoint sheet"
-    )
-    static let ocrModelSheetName = string(
-      "preferences-capture.ocr-model-sheet-name",
-      defaultValue: "Name",
-      comment: "Field label for the custom OCR endpoint display name"
-    )
-    static let ocrModelSheetBaseURL = string(
-      "preferences-capture.ocr-model-sheet-base-url",
-      defaultValue: "Server / API Base URL",
-      comment: "Field label for the custom OCR endpoint base URL"
-    )
-    static let ocrModelSheetModelIdentifier = string(
-      "preferences-capture.ocr-model-sheet-model-identifier",
-      defaultValue: "Model Identifier",
-      comment: "Field label for the provider-side model name of a custom OCR endpoint"
-    )
-    static let ocrModelSheetAPIKey = string(
-      "preferences-capture.ocr-model-sheet-api-key",
-      defaultValue: "API Key (optional)",
-      comment: "Field label for the custom OCR endpoint API key"
-    )
-    static let ocrModelSheetAPIKeyKeepHint = string(
-      "preferences-capture.ocr-model-sheet-api-key-keep-hint",
-      defaultValue: "Leave blank to keep the existing key.",
-      comment: "Hint shown when editing a custom OCR endpoint that already has an API key"
-    )
-    static let ocrModelSheetPrompt = string(
-      "preferences-capture.ocr-model-sheet-prompt",
-      defaultValue: "Prompt (optional)",
-      comment: "Field label for the custom OCR endpoint prompt override"
-    )
-    static let selectionDesktopSection = string(
-      "preferences-capture.section-selection-desktop",
-      defaultValue: "Selection & Desktop",
-      comment: "Capture preferences section title for window detection and desktop visibility"
-    )
-    static let moreGeneralOptions = string(
-      "preferences-capture.more-general-options",
-      defaultValue: "More General Options (Magnifier, Naming & App Windows)",
-      comment: "Collapsible group label for secondary general capture preferences"
-    )
-    static let screenshotOptionsSection = string(
-      "preferences-capture.section-screenshot-options",
-      defaultValue: "Screenshot Options",
-      comment: "Capture preferences section title for screenshot options"
-    )
-    static let moreScreenshotOptions = string(
-      "preferences-capture.more-screenshot-options",
-      defaultValue: "More Screenshot Options",
-      comment: "Collapsible group label for secondary screenshot preferences"
-    )
-    static let recordingFormatQualitySection = string(
-      "preferences-capture.section-recording-format-quality",
-      defaultValue: "Format & Quality",
-      comment: "Capture preferences section title for recording format, frame rate, and quality"
-    )
-    static let moreRecordingOptions = string(
-      "preferences-capture.more-recording-options",
-      defaultValue: "More Recording & Overlay Options (Studio, Effects, Keystrokes)",
-      comment: "Collapsible group label for advanced recording and overlay preferences"
-    )
+    static var ocrModelSheetAddTitle: String {
+      string(
+        "preferences-capture.ocr-model-sheet-add-title",
+        defaultValue: "Add Custom Model",
+        comment: "Title of the sheet that adds a custom OCR endpoint"
+      )
+    }
+    static var ocrModelSheetEditTitle: String {
+      string(
+        "preferences-capture.ocr-model-sheet-edit-title",
+        defaultValue: "Edit Custom Model",
+        comment: "Title of the sheet that edits a custom OCR endpoint"
+      )
+    }
+    static var ocrModelSheetDescription: String {
+      string(
+        "preferences-capture.ocr-model-sheet-description",
+        defaultValue: "Connect an OpenAI-compatible endpoint — LLM APIs, Ollama, vLLM, or LM Studio.",
+        comment: "Description text at the top of the custom OCR endpoint sheet"
+      )
+    }
+    static var ocrModelSheetName: String {
+      string(
+        "preferences-capture.ocr-model-sheet-name",
+        defaultValue: "Name",
+        comment: "Field label for the custom OCR endpoint display name"
+      )
+    }
+    static var ocrModelSheetBaseURL: String {
+      string(
+        "preferences-capture.ocr-model-sheet-base-url",
+        defaultValue: "Server / API Base URL",
+        comment: "Field label for the custom OCR endpoint base URL"
+      )
+    }
+    static var ocrModelSheetModelIdentifier: String {
+      string(
+        "preferences-capture.ocr-model-sheet-model-identifier",
+        defaultValue: "Model Identifier",
+        comment: "Field label for the provider-side model name of a custom OCR endpoint"
+      )
+    }
+    static var ocrModelSheetAPIKey: String {
+      string(
+        "preferences-capture.ocr-model-sheet-api-key",
+        defaultValue: "API Key (optional)",
+        comment: "Field label for the custom OCR endpoint API key"
+      )
+    }
+    static var ocrModelSheetAPIKeyKeepHint: String {
+      string(
+        "preferences-capture.ocr-model-sheet-api-key-keep-hint",
+        defaultValue: "Leave blank to keep the existing key.",
+        comment: "Hint shown when editing a custom OCR endpoint that already has an API key"
+      )
+    }
+    static var ocrModelSheetPrompt: String {
+      string(
+        "preferences-capture.ocr-model-sheet-prompt",
+        defaultValue: "Prompt (optional)",
+        comment: "Field label for the custom OCR endpoint prompt override"
+      )
+    }
+    static var selectionDesktopSection: String {
+      string(
+        "preferences-capture.section-selection-desktop",
+        defaultValue: "Selection & Desktop",
+        comment: "Capture preferences section title for window detection and desktop visibility"
+      )
+    }
+    static var moreGeneralOptions: String {
+      string(
+        "preferences-capture.more-general-options",
+        defaultValue: "More General Options (Magnifier, Naming & App Windows)",
+        comment: "Collapsible group label for secondary general capture preferences"
+      )
+    }
+    static var screenshotOptionsSection: String {
+      string(
+        "preferences-capture.section-screenshot-options",
+        defaultValue: "Screenshot Options",
+        comment: "Capture preferences section title for screenshot options"
+      )
+    }
+    static var moreScreenshotOptions: String {
+      string(
+        "preferences-capture.more-screenshot-options",
+        defaultValue: "More Screenshot Options",
+        comment: "Collapsible group label for secondary screenshot preferences"
+      )
+    }
+    static var recordingFormatQualitySection: String {
+      string(
+        "preferences-capture.section-recording-format-quality",
+        defaultValue: "Format & Quality",
+        comment: "Capture preferences section title for recording format, frame rate, and quality"
+      )
+    }
+    static var moreRecordingOptions: String {
+      string(
+        "preferences-capture.more-recording-options",
+        defaultValue: "More Recording & Overlay Options (Studio, Effects, Keystrokes)",
+        comment: "Collapsible group label for advanced recording and overlay preferences"
+      )
+    }
   }
 
   enum PreferencesAnnotate {
-    static let toolsSection = string(
-      "preferences-capture.section-annotate-tools",
-      defaultValue: "Tools",
-      comment: "Annotate preferences section title for tools the editor starts with"
-    )
-    static let drawingSection = string(
-      "preferences-capture.section-annotate-drawing",
-      defaultValue: "Drawing Helpers",
-      comment: "Annotate preferences section title for snapping aids while drawing and cropping"
-    )
-    static let openSaveSection = string(
-      "preferences-capture.section-annotate-open-save",
-      defaultValue: "Opening & Saving",
-      comment: "Annotate preferences section title for opening clipboard images and saving combined results"
-    )
-    static let dragSection = string(
-      "preferences-capture.section-annotate-drag",
-      defaultValue: "Drag & Drop",
-      comment: "Annotate preferences section title for what happens after dragging an image out of the editor"
-    )
-    static let defaultToolTitle = string(
-      "preferences-capture.annotate-default-tool-title",
-      defaultValue: "Fallback Tool",
-      comment: "Annotate preferences setting title for the initial screenshot annotation tool"
-    )
-    static let defaultToolDescription = string(
-      "preferences-capture.annotate-default-tool-description",
-      defaultValue: "Used on first launch or when remembering the last drawing tool is off",
-      comment: "Annotate preferences setting description for the initial screenshot annotation tool"
-    )
-    static let interfaceSection = string(
-      "preferences-capture.section-annotate-interface",
-      defaultValue: "Editor Interface",
-      comment: "Annotate preferences section title for optional editor entries"
-    )
-    static let showSidebarOnOpenTitle = string(
-      "preferences-capture.annotate-show-sidebar-on-open-title",
-      defaultValue: "Open Sidebar by Default",
-      comment: "Annotate preferences setting title for opening the left sidebar when the editor opens"
-    )
-    static let showSidebarOnOpenDescription = string(
-      "preferences-capture.annotate-show-sidebar-on-open-description",
-      defaultValue: "Show the background and mockup sidebar on the left when the editor opens",
-      comment: "Annotate preferences setting description for opening the left sidebar when the editor opens"
-    )
-    static let showAIDockTitle = string(
-      "preferences-capture.annotate-show-ai-dock-title",
-      defaultValue: "Show AI Button",
-      comment: "Annotate preferences setting title for showing the AI orb on the canvas"
-    )
-    static let showAIDockDescription = string(
-      "preferences-capture.annotate-show-ai-dock-description",
-      defaultValue: "Show the AI orb for translation and AI annotation at the bottom of the canvas",
-      comment: "Annotate preferences setting description for showing the AI orb on the canvas"
-    )
-    static let showModeSwitcherTitle = string(
-      "preferences-capture.annotate-show-mode-switcher-title",
-      defaultValue: "Show Mode Switcher",
-      comment: "Annotate preferences setting title for showing the Annotate / 3D / Preview switcher"
-    )
-    static let showModeSwitcherDescription = string(
-      "preferences-capture.annotate-show-mode-switcher-description",
-      defaultValue: "Show the Annotate, 3D and Preview switcher in the bottom bar",
-      comment: "Annotate preferences setting description for showing the Annotate / 3D / Preview switcher"
-    )
-    static let rememberLastToolTitle = string(
-      "preferences-capture.annotate-remember-last-tool-title",
-      defaultValue: "Remember Last Tool",
-      comment: "Annotate preferences setting title for remembering the last screenshot annotation tool"
-    )
-    static let rememberLastToolDescription = string(
-      "preferences-capture.annotate-remember-last-tool-description",
-      defaultValue: "Start each screenshot annotation with the last tool you chose",
-      comment: "Annotate preferences setting description for remembering the last screenshot annotation tool"
-    )
-    static let quickPropertiesSyncTitle = string(
-      "preferences-capture.annotate-quick-properties-sync-title",
-      defaultValue: "Sync tool defaults",
-      comment: "Annotate preferences setting title for synchronizing quick annotation properties"
-    )
-    static let quickPropertiesSyncDescription = string(
-      "preferences-capture.annotate-quick-properties-sync-description",
-      defaultValue: "Use one set of defaults for compatible annotation tools. Turn off to keep each tool's color, stroke, radius, text size, and watermark values separate.",
-      comment: "Annotate preferences setting description for synchronizing quick annotation properties"
-    )
-    static let moreAnnotateOptions = string(
-      "preferences-capture.more-annotate-options",
-      defaultValue: "More Editor Options (Interface & Drag Behavior)",
-      comment: "Collapsible group label for secondary annotate preferences"
-    )
-    static let combineSaveAsEditTitle = string(
-      "preferences-capture.combine-save-as-edit-title",
-      defaultValue: "Save combined result as part of current edit",
-      comment: "Annotate preferences toggle title for saving stitched images silently into the current edit"
-    )
-    static let combineSaveAsEditDescription = string(
-      "preferences-capture.combine-save-as-edit-description",
-      defaultValue: "When stitching images in the editor, saving updates the current screenshot instead of asking to export a new combined image.",
-      comment: "Annotate preferences toggle description for combine save-as-edit behavior"
-    )
-    static let clipboardTitle = string(
-      "preferences-capture.annotate-clipboard-title",
-      defaultValue: "Clipboard image on Open Annotate",
-      comment: "Annotate preferences setting title for clipboard image behavior"
-    )
-    static let clipboardDescription = string(
-      "preferences-capture.annotate-clipboard-description",
-      defaultValue: "Choose what happens when a clipboard image is available while opening Annotate",
-      comment: "Annotate preferences setting description for clipboard image behavior"
-    )
-    static let clipboardAsk = string(
-      "preferences-capture.annotate-clipboard-ask",
-      defaultValue: "Ask every time",
-      comment: "Picker option for asking before loading a clipboard image into Annotate"
-    )
-    static let clipboardLoadAutomatically = string(
-      "preferences-capture.annotate-clipboard-load-automatically",
-      defaultValue: "Load automatically",
-      comment: "Picker option for automatically loading a clipboard image into Annotate"
-    )
-    static let clipboardDoNothing = string(
-      "preferences-capture.annotate-clipboard-do-nothing",
-      defaultValue: "Do nothing",
-      comment: "Picker option for not loading a clipboard image into Annotate"
-    )
-    static let closeAfterDragTitle = string(
-      "preferences-capture.annotate-close-after-drag-title",
-      defaultValue: "Close after drop",
-      comment: "Annotate preferences setting title for closing Annotate after drag-to-app"
-    )
-    static let closeAfterDragDescription = string(
-      "preferences-capture.annotate-close-after-drag-description",
-      defaultValue: "Automatically close the Annotate editor after a successful drag-to-app drop",
-      comment: "Annotate preferences setting description for closing Annotate after drag-to-app"
-    )
-    static let bringForwardAfterDragTitle = string(
-      "preferences-capture.annotate-bring-forward-after-drag-title",
-      defaultValue: "Reactivate after drop",
-      comment: "Annotate preferences setting title for activating Annotate after drag-to-app"
-    )
-    static let bringForwardAfterDragDescription = string(
-      "preferences-capture.annotate-bring-forward-after-drag-description",
-      defaultValue: "When the editor stays open, bring Rockshot to the front and focus Annotate after the drop completes",
-      comment: "Annotate preferences setting description for activating Annotate after drag-to-app"
-    )
+    static var toolsSection: String {
+      string(
+        "preferences-capture.section-annotate-tools",
+        defaultValue: "Tools",
+        comment: "Annotate preferences section title for tools the editor starts with"
+      )
+    }
+    static var drawingSection: String {
+      string(
+        "preferences-capture.section-annotate-drawing",
+        defaultValue: "Drawing Helpers",
+        comment: "Annotate preferences section title for snapping aids while drawing and cropping"
+      )
+    }
+    static var openSaveSection: String {
+      string(
+        "preferences-capture.section-annotate-open-save",
+        defaultValue: "Opening & Saving",
+        comment: "Annotate preferences section title for opening clipboard images and saving combined results"
+      )
+    }
+    static var dragSection: String {
+      string(
+        "preferences-capture.section-annotate-drag",
+        defaultValue: "Drag & Drop",
+        comment: "Annotate preferences section title for what happens after dragging an image out of the editor"
+      )
+    }
+    static var defaultToolTitle: String {
+      string(
+        "preferences-capture.annotate-default-tool-title",
+        defaultValue: "Fallback Tool",
+        comment: "Annotate preferences setting title for the initial screenshot annotation tool"
+      )
+    }
+    static var defaultToolDescription: String {
+      string(
+        "preferences-capture.annotate-default-tool-description",
+        defaultValue: "Used on first launch or when remembering the last drawing tool is off",
+        comment: "Annotate preferences setting description for the initial screenshot annotation tool"
+      )
+    }
+    static var interfaceSection: String {
+      string(
+        "preferences-capture.section-annotate-interface",
+        defaultValue: "Editor Interface",
+        comment: "Annotate preferences section title for optional editor entries"
+      )
+    }
+    static var showSidebarOnOpenTitle: String {
+      string(
+        "preferences-capture.annotate-show-sidebar-on-open-title",
+        defaultValue: "Open Sidebar by Default",
+        comment: "Annotate preferences setting title for opening the left sidebar when the editor opens"
+      )
+    }
+    static var showSidebarOnOpenDescription: String {
+      string(
+        "preferences-capture.annotate-show-sidebar-on-open-description",
+        defaultValue: "Show the background and mockup sidebar on the left when the editor opens",
+        comment: "Annotate preferences setting description for opening the left sidebar when the editor opens"
+      )
+    }
+    static var showAIDockTitle: String {
+      string(
+        "preferences-capture.annotate-show-ai-dock-title",
+        defaultValue: "Show AI Button",
+        comment: "Annotate preferences setting title for showing the AI orb on the canvas"
+      )
+    }
+    static var showAIDockDescription: String {
+      string(
+        "preferences-capture.annotate-show-ai-dock-description",
+        defaultValue: "Show the AI orb for translation and AI annotation at the bottom of the canvas",
+        comment: "Annotate preferences setting description for showing the AI orb on the canvas"
+      )
+    }
+    static var showModeSwitcherTitle: String {
+      string(
+        "preferences-capture.annotate-show-mode-switcher-title",
+        defaultValue: "Show Mode Switcher",
+        comment: "Annotate preferences setting title for showing the Annotate / 3D / Preview switcher"
+      )
+    }
+    static var showModeSwitcherDescription: String {
+      string(
+        "preferences-capture.annotate-show-mode-switcher-description",
+        defaultValue: "Show the Annotate, 3D and Preview switcher in the bottom bar",
+        comment: "Annotate preferences setting description for showing the Annotate / 3D / Preview switcher"
+      )
+    }
+    static var rememberLastToolTitle: String {
+      string(
+        "preferences-capture.annotate-remember-last-tool-title",
+        defaultValue: "Remember Last Tool",
+        comment: "Annotate preferences setting title for remembering the last screenshot annotation tool"
+      )
+    }
+    static var rememberLastToolDescription: String {
+      string(
+        "preferences-capture.annotate-remember-last-tool-description",
+        defaultValue: "Start each screenshot annotation with the last tool you chose",
+        comment: "Annotate preferences setting description for remembering the last screenshot annotation tool"
+      )
+    }
+    static var quickPropertiesSyncTitle: String {
+      string(
+        "preferences-capture.annotate-quick-properties-sync-title",
+        defaultValue: "Sync tool defaults",
+        comment: "Annotate preferences setting title for synchronizing quick annotation properties"
+      )
+    }
+    static var quickPropertiesSyncDescription: String {
+      string(
+        "preferences-capture.annotate-quick-properties-sync-description",
+        defaultValue: "Use one set of defaults for compatible annotation tools. Turn off to keep each tool's color, stroke, radius, text size, and watermark values separate.",
+        comment: "Annotate preferences setting description for synchronizing quick annotation properties"
+      )
+    }
+    static var moreAnnotateOptions: String {
+      string(
+        "preferences-capture.more-annotate-options",
+        defaultValue: "More Editor Options (Interface & Drag Behavior)",
+        comment: "Collapsible group label for secondary annotate preferences"
+      )
+    }
+    static var combineSaveAsEditTitle: String {
+      string(
+        "preferences-capture.combine-save-as-edit-title",
+        defaultValue: "Save combined result as part of current edit",
+        comment: "Annotate preferences toggle title for saving stitched images silently into the current edit"
+      )
+    }
+    static var combineSaveAsEditDescription: String {
+      string(
+        "preferences-capture.combine-save-as-edit-description",
+        defaultValue: "When stitching images in the editor, saving updates the current screenshot instead of asking to export a new combined image.",
+        comment: "Annotate preferences toggle description for combine save-as-edit behavior"
+      )
+    }
+    static var clipboardTitle: String {
+      string(
+        "preferences-capture.annotate-clipboard-title",
+        defaultValue: "Clipboard image on Open Annotate",
+        comment: "Annotate preferences setting title for clipboard image behavior"
+      )
+    }
+    static var clipboardDescription: String {
+      string(
+        "preferences-capture.annotate-clipboard-description",
+        defaultValue: "Choose what happens when a clipboard image is available while opening Annotate",
+        comment: "Annotate preferences setting description for clipboard image behavior"
+      )
+    }
+    static var clipboardAsk: String {
+      string(
+        "preferences-capture.annotate-clipboard-ask",
+        defaultValue: "Ask every time",
+        comment: "Picker option for asking before loading a clipboard image into Annotate"
+      )
+    }
+    static var clipboardLoadAutomatically: String {
+      string(
+        "preferences-capture.annotate-clipboard-load-automatically",
+        defaultValue: "Load automatically",
+        comment: "Picker option for automatically loading a clipboard image into Annotate"
+      )
+    }
+    static var clipboardDoNothing: String {
+      string(
+        "preferences-capture.annotate-clipboard-do-nothing",
+        defaultValue: "Do nothing",
+        comment: "Picker option for not loading a clipboard image into Annotate"
+      )
+    }
+    static var closeAfterDragTitle: String {
+      string(
+        "preferences-capture.annotate-close-after-drag-title",
+        defaultValue: "Close after drop",
+        comment: "Annotate preferences setting title for closing Annotate after drag-to-app"
+      )
+    }
+    static var closeAfterDragDescription: String {
+      string(
+        "preferences-capture.annotate-close-after-drag-description",
+        defaultValue: "Automatically close the Annotate editor after a successful drag-to-app drop",
+        comment: "Annotate preferences setting description for closing Annotate after drag-to-app"
+      )
+    }
+    static var bringForwardAfterDragTitle: String {
+      string(
+        "preferences-capture.annotate-bring-forward-after-drag-title",
+        defaultValue: "Reactivate after drop",
+        comment: "Annotate preferences setting title for activating Annotate after drag-to-app"
+      )
+    }
+    static var bringForwardAfterDragDescription: String {
+      string(
+        "preferences-capture.annotate-bring-forward-after-drag-description",
+        defaultValue: "When the editor stays open, bring Rockshot to the front and focus Annotate after the drop completes",
+        comment: "Annotate preferences setting description for activating Annotate after drag-to-app"
+      )
+    }
   }
 
   enum PreferencesShortcuts {
-    static let actionRequired = string(
-      "preferences-shortcuts.action-required",
-      defaultValue: "Action Required",
-      comment: "Shortcuts preferences section header"
-    )
-    static let systemShortcuts = string(
-      "preferences-shortcuts.system-shortcuts",
-      defaultValue: "System Shortcuts",
-      comment: "Shortcuts preferences section header"
-    )
-    static let systemConflictTitle = string(
-      "preferences-shortcuts.system-conflict-title",
-      defaultValue: "macOS screenshot shortcuts overlap with Rockshot",
-      comment: "Title for system shortcut conflict warning"
-    )
-    static let systemConflictDescription = string(
-      "preferences-shortcuts.system-conflict-description",
-      defaultValue: "Turn off the overlapping macOS shortcuts to avoid conflicts with the Rockshot shortcuts you keep enabled.",
-      comment: "Description for system shortcut conflict warning"
-    )
-    static let howToDisable = string(
-      "preferences-shortcuts.how-to-disable",
-      defaultValue: "HOW TO DISABLE",
-      comment: "Caption heading for shortcut conflict resolution steps"
-    )
-    static let openKeyboardShortcutsSettings = string(
-      "preferences-shortcuts.open-keyboard-shortcuts-settings",
-      defaultValue: "Open Keyboard Shortcuts Settings",
-      comment: "Button title to open macOS keyboard shortcut settings"
-    )
-    static let noConflictsDetected = string(
-      "preferences-shortcuts.no-conflicts-detected",
-      defaultValue: "No conflicts detected",
-      comment: "Title for success state when there are no system shortcut conflicts"
-    )
-    static let noConflictsDescription = string(
-      "preferences-shortcuts.no-conflicts-description",
-      defaultValue: "No overlapping macOS screenshot shortcuts were found for the Rockshot shortcuts you currently have enabled.",
-      comment: "Description for success state when there are no system shortcut conflicts"
-    )
-    static let noConflictsBadge = string(
-      "preferences-shortcuts.no-conflicts-badge",
-      defaultValue: "No Conflicts",
-      comment: "Toolbar badge shown when no system shortcut conflicts exist"
-    )
-    static let conflictBadge = string(
-      "preferences-shortcuts.conflict-badge",
-      defaultValue: "Conflict",
-      comment: "Toolbar badge shown when macOS screenshot shortcuts conflict with Rockshot"
-    )
-    static let globalSection = string(
-      "preferences-shortcuts.global-section",
-      defaultValue: "Global Shortcuts",
-      comment: "Shortcuts preferences section title"
-    )
-    static let globalSectionDescription = string(
-      "preferences-shortcuts.global-section-description",
-      defaultValue: "Use keyboard shortcuts to capture from anywhere.",
-      comment: "Shortcuts preferences section description"
-    )
-    static let fnAccessibilityHint = string(
-      "preferences-shortcuts.fn-accessibility-hint",
-      defaultValue: "Shortcuts that use the Fn key need Accessibility permission to work from other apps.",
-      comment: "Warning shown when an Fn-based shortcut is configured but Accessibility permission is missing"
-    )
-    static let enableShortcutsTitle = string(
-      "preferences-shortcuts.enable-shortcuts-title",
-      defaultValue: "Enable Shortcuts",
-      comment: "Shortcuts preferences setting title"
-    )
-    static let enableShortcutsDescription = string(
-      "preferences-shortcuts.enable-shortcuts-description",
-      defaultValue: "Capture from any app",
-      comment: "Shortcuts preferences setting description"
-    )
-    static let disableShortcutsTitle = string(
-      "preferences-shortcuts.disable-shortcuts-title",
-      defaultValue: "Disable Keyboard Shortcuts?",
-      comment: "Alert title for disabling global shortcuts"
-    )
-    static let disableShortcutsMessage = string(
-      "preferences-shortcuts.disable-shortcuts-message",
-      defaultValue: "You won't be able to capture screenshots or recordings using keyboard shortcuts from any app. You'll need to open Rockshot manually to use capture features.",
-      comment: "Alert message for disabling global shortcuts"
-    )
-    static let captureSection = string(
-      "preferences-shortcuts.capture-section",
-      defaultValue: "Capture Shortcuts",
-      comment: "Shortcuts preferences section title"
-    )
-    static let captureFullscreenDescription = string(
-      "preferences-shortcuts.capture-fullscreen-description",
-      defaultValue: "Capture entire screen instantly",
-      comment: "Description for fullscreen capture shortcut"
-    )
-    static let captureAreaDescription = string(
-      "preferences-shortcuts.capture-area-description",
-      defaultValue: "Select a region to capture",
-      comment: "Description for area capture shortcut"
-    )
-    static let captureRepeatAreaDescription = string(
-      "preferences-shortcuts.capture-repeat-area-description",
-      defaultValue: "Capture the previously selected area again",
-      comment: "Description for repeat area capture shortcut"
-    )
-    static let captureDelayedDescription = string(
-      "preferences-shortcuts.capture-delayed-description",
-      defaultValue: "Count down, then select an area on a frozen screen",
-      comment: "Description for delayed capture shortcut"
-    )
-    static let captureDelayedFullscreenDescription = string(
-      "preferences-shortcuts.capture-delayed-fullscreen-description",
-      defaultValue: "Count down, then capture the full screen",
-      comment: "Description for delayed fullscreen capture shortcut"
-    )
-    static let captureAreaAnnotateDescription = string(
-      "preferences-shortcuts.capture-area-annotate-description",
-      defaultValue: "Select a region, annotate in place, then finish with ⌘S or Enter",
-      comment: "Description for inline area annotate capture shortcut"
-    )
-    static let captureActiveWindowDescription = string(
-      "preferences-shortcuts.capture-active-window-description",
-      defaultValue: "Instantly captures the focused window, no selection step",
-      comment: "Description for instant active-window capture shortcut"
-    )
-    static let applicationCaptureTitle = string(
-      "preferences-shortcuts.application-capture-title",
-      defaultValue: "Application Capture",
-      comment: "Title for the single-key shortcut that toggles application capture inside the area capture overlay"
-    )
-    static let applicationCaptureDescription = string(
-      "preferences-shortcuts.application-capture-description",
-      defaultValue: "Single key (A) pairs with Capture Area; modifier combo (⇧⌘A)\nworks independently.",
-      comment: "Description for the shortcut that toggles or starts application capture"
-    )
-    static let applicationRecordingTitle = string(
-      "preferences-shortcuts.application-recording-title",
-      defaultValue: "Application Recording",
-      comment: "Title for the single-key shortcut that toggles application window recording inside the recording selection flow"
-    )
-    static let applicationRecordingDescription = string(
-      "preferences-shortcuts.application-recording-description",
-      defaultValue: "Single key (A) pairs with Record Screen; modifier combo (⇧⌘A)\nworks independently.",
-      comment: "Description for the shortcut that toggles or starts application recording"
-    )
-    static let captureTextDescription = string(
-      "preferences-shortcuts.capture-text-description",
-      defaultValue: "Extract text from screen region",
-      comment: "Description for OCR capture shortcut"
-    )
-    static let smartElementCaptureDescription = string(
-      "preferences-shortcuts.smart-element-capture-description",
-      defaultValue: "Live-highlight an accessible UI element, then click to capture it",
-      comment: "Description for smart element capture shortcut"
-    )
-    static let pickColorDescription = string(
-      "preferences-shortcuts.pick-color-description",
-      defaultValue: "Magnify the screen, then click a pixel to copy its hex color",
-      comment: "Description for the pick color shortcut"
-    )
-    static let measureScreenDescription = string(
-      "preferences-shortcuts.measure-screen-description",
-      defaultValue: "Freeze the screen, then measure gaps and sizes between edges",
-      comment: "Description for the measure screen (screen ruler) shortcut"
-    )
-    static let recordingSection = string(
-      "preferences-shortcuts.recording-section",
-      defaultValue: "Recording Shortcuts",
-      comment: "Shortcuts preferences section title"
-    )
-    static let recordVideoDescription = string(
-      "preferences-shortcuts.record-video-description",
-      defaultValue: "Start or stop screen recording",
-      comment: "Description for recording shortcut"
-    )
-    static let pauseResumeRecordingDescription = string(
-      "preferences-shortcuts.pause-resume-recording-description",
-      defaultValue: "Pause or resume an active recording. Optional. Recommended: ⌘⇧Space.",
-      comment: "Description for the optional pause/resume recording shortcut"
-    )
-    static let togglePenRecordingDescription = string(
-      "preferences-shortcuts.toggle-pen-recording-description",
-      defaultValue: "Toggle drawing toolbar and overlays. Optional.",
-      comment: "Description for the optional toggle pen recording shortcut"
-    )
-    static let restartRecordingDescription = string(
-      "preferences-shortcuts.restart-recording-description",
-      defaultValue: "Restart/Re-record from scratch. Optional.",
-      comment: "Description for the optional restart recording shortcut"
-    )
-    static let deleteRecordingDescription = string(
-      "preferences-shortcuts.delete-recording-description",
-      defaultValue: "Delete active recording and cancel. Optional.",
-      comment: "Description for the optional delete/cancel recording shortcut"
-    )
-    static let activeOnlyWhileRecording = string(
-      "preferences-shortcuts.active-only-while-recording",
-      defaultValue: "Active only while recording",
-      comment: "Footnote for recording-session shortcuts that only hold a global hotkey during an active recording"
-    )
-    static let toolsSection = string(
-      "preferences-shortcuts.tools-section",
-      defaultValue: "Tools Shortcuts",
-      comment: "Shortcuts preferences section title"
-    )
-    static let openAnnotateDescription = string(
-      "preferences-shortcuts.open-annotate-description",
-      defaultValue: "Open image annotation editor",
-      comment: "Description for annotate shortcut"
-    )
-    static let openVideoEditorDescription = string(
-      "preferences-shortcuts.open-video-editor-description",
-      defaultValue: "Open video editing tools",
-      comment: "Description for video editor shortcut"
-    )
-    static let cloudUploadsDescription = string(
-      "preferences-shortcuts.cloud-uploads-description",
-      defaultValue: "Toggle cloud upload history",
-      comment: "Description for cloud uploads shortcut"
-    )
-    static let shortcutListDescription = string(
-      "preferences-shortcuts.shortcut-list-description",
-      defaultValue: "Open keyboard shortcuts overlay",
-      comment: "Description for shortcut list shortcut"
-    )
-    static let historySection = string(
-      "preferences-shortcuts.history-section",
-      defaultValue: "History Shortcuts",
-      comment: "Shortcuts preferences section title for history browser and panels"
-    )
-    static let historySectionDescription = string(
-      "preferences-shortcuts.history-section-description",
-      defaultValue: "Manage keyboard shortcuts for capture history browser and floating mode toggle.",
-      comment: "Description for the History shortcuts section"
-    )
-    static let openHistoryDescription = string(
-      "preferences-shortcuts.open-history-description",
-      defaultValue: "Open the capture history browser",
-      comment: "Description for open history shortcut"
-    )
-    static let quickAccessSection = string(
-      "preferences-shortcuts.quick-access-section",
-      defaultValue: "Quick Access",
-      comment: "Shortcuts preferences section title for Quick Access preview actions"
-    )
-    static let quickAccessSectionDescription = string(
-      "preferences-shortcuts.quick-access-section-description",
-      defaultValue: "Shortcuts active while a Quick Access preview is on screen.",
-      comment: "Description for the Quick Access shortcuts section"
-    )
-    static let editLatestCapture = string(
-      "preferences-shortcuts.edit-latest-capture",
-      defaultValue: "Edit latest capture",
-      comment: "Label for the shortcut that opens the editor for the most recent capture"
-    )
-    static let editLatestCaptureDescription = string(
-      "preferences-shortcuts.edit-latest-capture-description",
-      defaultValue: "Open the editor for the most recent capture while its preview is showing",
-      comment: "Description for the edit latest capture shortcut"
-    )
-    static let cardActionsSection = string(
-      "preferences-shortcuts.card-actions-section",
-      defaultValue: "Quick Access Card Actions",
-      comment: "Shortcuts preferences section title for hover-activated Quick Access card actions"
-    )
-    static let cardActionsSectionDescription = string(
-      "preferences-shortcuts.card-actions-section-description",
-      defaultValue: "Hover a Quick Access card, then press a shortcut to run that action. These keys only work while the pointer is over a card.",
-      comment: "Description for the Quick Access card action shortcuts section"
-    )
-    static let cardActionsEnableTitle = string(
-      "preferences-shortcuts.card-actions-enable-title",
-      defaultValue: "Card action shortcuts",
-      comment: "Title for the master toggle of Quick Access card action shortcuts"
-    )
-    static let cardActionsEnableDescription = string(
-      "preferences-shortcuts.card-actions-enable-description",
-      defaultValue: "Turn every card shortcut on or off at once",
-      comment: "Description for the master toggle of Quick Access card action shortcuts"
-    )
-    static let cardActionsHoverFootnote = string(
-      "preferences-shortcuts.card-actions-hover-footnote",
-      defaultValue: "Active only while hovering a card",
-      comment: "Footnote shown on each Quick Access card action shortcut row"
-    )
-    static let recorderHint = string(
-      "preferences-shortcuts.recorder-hint",
-      defaultValue: "Click a shortcut to record new keys. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
-      comment: "Hint explaining how shortcut recording works"
-    )
-    static let setShortcut = string(
-      "preferences-shortcuts.set-shortcut",
-      defaultValue: "Set shortcut",
-      comment: "CTA shown on an empty shortcut recorder button"
-    )
-    static let setKey = string(
-      "preferences-shortcuts.set-key",
-      defaultValue: "Set key",
-      comment: "CTA shown on an empty single-key shortcut recorder button"
-    )
-    static let annotateActionsDescription = string(
-      "preferences-shortcuts.annotate-actions-description",
-      defaultValue: "Shortcuts for common actions inside the annotation editor.",
-      comment: "Description for annotate action shortcuts section"
-    )
-    static let copyAndCloseDescription = string(
-      "preferences-shortcuts.copy-and-close-description",
-      defaultValue: "Copy annotated image to clipboard and close",
-      comment: "Description for annotate copy and close shortcut"
-    )
-    static let togglePinDescription = string(
-      "preferences-shortcuts.toggle-pin-description",
-      defaultValue: "Pin or unpin the annotation window",
-      comment: "Description for annotate pin shortcut"
-    )
-    static let cloudUploadDescription = string(
-      "preferences-shortcuts.cloud-upload-description",
-      defaultValue: "Upload annotated image to cloud",
-      comment: "Description for annotate cloud upload shortcut"
-    )
-    static let autoRedactSensitiveDataDescription = string(
-      "preferences-shortcuts.auto-redact-sensitive-data-description",
-      defaultValue: "Find sensitive text locally and add editable blur annotations",
-      comment: "Description for annotate auto redaction shortcut"
-    )
-    static let annotationToolDescription = string(
-      "preferences-shortcuts.annotation-tool-description",
-      defaultValue: "Single-key shortcuts for switching tools in the annotation editor.",
-      comment: "Description for annotation tool shortcut section"
-    )
-    static let singleKeyHint = string(
-      "preferences-shortcuts.single-key-hint",
-      defaultValue: "Click to record. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
-      comment: "Hint explaining how single-key shortcut recording works"
-    )
-    static let referenceDescription = string(
-      "preferences-shortcuts.reference-description",
-      defaultValue: "Standard macOS shortcuts used in the annotation editor.",
-      comment: "Description for read-only annotate shortcut reference section"
-    )
-    static let resetToDefaults = string(
-      "preferences-shortcuts.reset-to-defaults",
-      defaultValue: "Reset to Defaults",
-      comment: "Button title for resetting shortcut settings"
-    )
-    static let heroSubtitle = string(
-      "preferences-shortcuts.hero-subtitle",
-      defaultValue: "Every key combination Rockshot listens for, all in one place.",
-      comment: "Subtitle under the Shortcuts page hero"
-    )
-    static let inAppSection = string(
-      "preferences-shortcuts.in-app-section",
-      defaultValue: "In-App Shortcuts",
-      comment: "Shortcuts overview group title for shortcuts that work inside Rockshot windows"
-    )
-    static let shortcutsOff = string(
-      "preferences-shortcuts.shortcuts-off",
-      defaultValue: "Shortcuts are turned off. Use the switch in the toolbar to turn them back on.",
-      comment: "Notice on the Shortcuts page while the master switch is off"
-    )
-    static let recordingPage = string(
-      "preferences-shortcuts.recording-page",
-      defaultValue: "Recording",
-      comment: "Shortcuts overview card title for recording shortcuts"
-    )
-    static let capturePageDescription = string(
-      "preferences-shortcuts.capture-page-description",
-      defaultValue: "Screenshots, scrolling capture, OCR, and more.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let recordingPageDescription = string(
-      "preferences-shortcuts.recording-page-description",
-      defaultValue: "Start a recording and control it while it runs.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let toolsPageDescription = string(
-      "preferences-shortcuts.tools-page-description",
-      defaultValue: "Open the editors, cloud uploads, and the color picker.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let historyPageDescription = string(
-      "preferences-shortcuts.history-page-description",
-      defaultValue: "Open your capture history and switch its panel mode.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let quickAccessPageDescription = string(
-      "preferences-shortcuts.quick-access-page-description",
-      defaultValue: "Edit the latest capture and act on the card you hover.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let annotateActionsPageDescription = string(
-      "preferences-shortcuts.annotate-actions-page-description",
-      defaultValue: "Copy, pin, upload, and redact from the editor.",
-      comment: "Shortcuts overview card subtitle"
-    )
+    static var actionRequired: String {
+      string(
+        "preferences-shortcuts.action-required",
+        defaultValue: "Action Required",
+        comment: "Shortcuts preferences section header"
+      )
+    }
+    static var systemShortcuts: String {
+      string(
+        "preferences-shortcuts.system-shortcuts",
+        defaultValue: "System Shortcuts",
+        comment: "Shortcuts preferences section header"
+      )
+    }
+    static var systemConflictTitle: String {
+      string(
+        "preferences-shortcuts.system-conflict-title",
+        defaultValue: "macOS screenshot shortcuts overlap with Rockshot",
+        comment: "Title for system shortcut conflict warning"
+      )
+    }
+    static var systemConflictDescription: String {
+      string(
+        "preferences-shortcuts.system-conflict-description",
+        defaultValue: "Turn off the overlapping macOS shortcuts to avoid conflicts with the Rockshot shortcuts you keep enabled.",
+        comment: "Description for system shortcut conflict warning"
+      )
+    }
+    static var howToDisable: String {
+      string(
+        "preferences-shortcuts.how-to-disable",
+        defaultValue: "HOW TO DISABLE",
+        comment: "Caption heading for shortcut conflict resolution steps"
+      )
+    }
+    static var openKeyboardShortcutsSettings: String {
+      string(
+        "preferences-shortcuts.open-keyboard-shortcuts-settings",
+        defaultValue: "Open Keyboard Shortcuts Settings",
+        comment: "Button title to open macOS keyboard shortcut settings"
+      )
+    }
+    static var noConflictsDetected: String {
+      string(
+        "preferences-shortcuts.no-conflicts-detected",
+        defaultValue: "No conflicts detected",
+        comment: "Title for success state when there are no system shortcut conflicts"
+      )
+    }
+    static var noConflictsDescription: String {
+      string(
+        "preferences-shortcuts.no-conflicts-description",
+        defaultValue: "No overlapping macOS screenshot shortcuts were found for the Rockshot shortcuts you currently have enabled.",
+        comment: "Description for success state when there are no system shortcut conflicts"
+      )
+    }
+    static var noConflictsBadge: String {
+      string(
+        "preferences-shortcuts.no-conflicts-badge",
+        defaultValue: "No Conflicts",
+        comment: "Toolbar badge shown when no system shortcut conflicts exist"
+      )
+    }
+    static var conflictBadge: String {
+      string(
+        "preferences-shortcuts.conflict-badge",
+        defaultValue: "Conflict",
+        comment: "Toolbar badge shown when macOS screenshot shortcuts conflict with Rockshot"
+      )
+    }
+    static var globalSection: String {
+      string(
+        "preferences-shortcuts.global-section",
+        defaultValue: "Global Shortcuts",
+        comment: "Shortcuts preferences section title"
+      )
+    }
+    static var globalSectionDescription: String {
+      string(
+        "preferences-shortcuts.global-section-description",
+        defaultValue: "Use keyboard shortcuts to capture from anywhere.",
+        comment: "Shortcuts preferences section description"
+      )
+    }
+    static var fnAccessibilityHint: String {
+      string(
+        "preferences-shortcuts.fn-accessibility-hint",
+        defaultValue: "Shortcuts that use the Fn key need Accessibility permission to work from other apps.",
+        comment: "Warning shown when an Fn-based shortcut is configured but Accessibility permission is missing"
+      )
+    }
+    static var enableShortcutsTitle: String {
+      string(
+        "preferences-shortcuts.enable-shortcuts-title",
+        defaultValue: "Enable Shortcuts",
+        comment: "Shortcuts preferences setting title"
+      )
+    }
+    static var enableShortcutsDescription: String {
+      string(
+        "preferences-shortcuts.enable-shortcuts-description",
+        defaultValue: "Capture from any app",
+        comment: "Shortcuts preferences setting description"
+      )
+    }
+    static var disableShortcutsTitle: String {
+      string(
+        "preferences-shortcuts.disable-shortcuts-title",
+        defaultValue: "Disable Keyboard Shortcuts?",
+        comment: "Alert title for disabling global shortcuts"
+      )
+    }
+    static var disableShortcutsMessage: String {
+      string(
+        "preferences-shortcuts.disable-shortcuts-message",
+        defaultValue: "You won't be able to capture screenshots or recordings using keyboard shortcuts from any app. You'll need to open Rockshot manually to use capture features.",
+        comment: "Alert message for disabling global shortcuts"
+      )
+    }
+    static var captureSection: String {
+      string(
+        "preferences-shortcuts.capture-section",
+        defaultValue: "Capture Shortcuts",
+        comment: "Shortcuts preferences section title"
+      )
+    }
+    static var captureFullscreenDescription: String {
+      string(
+        "preferences-shortcuts.capture-fullscreen-description",
+        defaultValue: "Capture entire screen instantly",
+        comment: "Description for fullscreen capture shortcut"
+      )
+    }
+    static var captureAreaDescription: String {
+      string(
+        "preferences-shortcuts.capture-area-description",
+        defaultValue: "Select a region to capture",
+        comment: "Description for area capture shortcut"
+      )
+    }
+    static var captureRepeatAreaDescription: String {
+      string(
+        "preferences-shortcuts.capture-repeat-area-description",
+        defaultValue: "Capture the previously selected area again",
+        comment: "Description for repeat area capture shortcut"
+      )
+    }
+    static var captureDelayedDescription: String {
+      string(
+        "preferences-shortcuts.capture-delayed-description",
+        defaultValue: "Count down, then select an area on a frozen screen",
+        comment: "Description for delayed capture shortcut"
+      )
+    }
+    static var captureDelayedFullscreenDescription: String {
+      string(
+        "preferences-shortcuts.capture-delayed-fullscreen-description",
+        defaultValue: "Count down, then capture the full screen",
+        comment: "Description for delayed fullscreen capture shortcut"
+      )
+    }
+    static var captureAreaAnnotateDescription: String {
+      string(
+        "preferences-shortcuts.capture-area-annotate-description",
+        defaultValue: "Select a region, annotate in place, then finish with ⌘S or Enter",
+        comment: "Description for inline area annotate capture shortcut"
+      )
+    }
+    static var capturePinDescription: String {
+      string(
+        "preferences-shortcuts.capture-pin-description",
+        defaultValue: "Select any region or window and pin it directly onto the desktop",
+        comment: "Description for capture and pin to screen shortcut"
+      )
+    }
+    static var pinClipboardDescription: String {
+      string(
+        "preferences-shortcuts.pin-clipboard-description",
+        defaultValue: "Float copied image, color value, or text snippet on screen as a reference pin",
+        comment: "Description for pin from clipboard shortcut"
+      )
+    }
+    static var captureActiveWindowDescription: String {
+      string(
+        "preferences-shortcuts.capture-active-window-description",
+        defaultValue: "Instantly captures the focused window, no selection step",
+        comment: "Description for instant active-window capture shortcut"
+      )
+    }
+    static var applicationCaptureTitle: String {
+      string(
+        "preferences-shortcuts.application-capture-title",
+        defaultValue: "Application Capture",
+        comment: "Title for the single-key shortcut that toggles application capture inside the area capture overlay"
+      )
+    }
+    static var applicationCaptureDescription: String {
+      string(
+        "preferences-shortcuts.application-capture-description",
+        defaultValue: "Single key (A) pairs with Capture Area; modifier combo (⇧⌘A)\nworks independently.",
+        comment: "Description for the shortcut that toggles or starts application capture"
+      )
+    }
+    static var applicationRecordingTitle: String {
+      string(
+        "preferences-shortcuts.application-recording-title",
+        defaultValue: "Application Recording",
+        comment: "Title for the single-key shortcut that toggles application window recording inside the recording selection flow"
+      )
+    }
+    static var applicationRecordingDescription: String {
+      string(
+        "preferences-shortcuts.application-recording-description",
+        defaultValue: "Single key (A) pairs with Record Screen; modifier combo (⇧⌘A)\nworks independently.",
+        comment: "Description for the shortcut that toggles or starts application recording"
+      )
+    }
+    static var captureTextDescription: String {
+      string(
+        "preferences-shortcuts.capture-text-description",
+        defaultValue: "Extract text from screen region",
+        comment: "Description for OCR capture shortcut"
+      )
+    }
+    static var smartElementCaptureDescription: String {
+      string(
+        "preferences-shortcuts.smart-element-capture-description",
+        defaultValue: "Live-highlight an accessible UI element, then click to capture it",
+        comment: "Description for smart element capture shortcut"
+      )
+    }
+    static var pickColorDescription: String {
+      string(
+        "preferences-shortcuts.pick-color-description",
+        defaultValue: "Magnify the screen, then click a pixel to copy its hex color",
+        comment: "Description for the pick color shortcut"
+      )
+    }
+    static var measureScreenDescription: String {
+      string(
+        "preferences-shortcuts.measure-screen-description",
+        defaultValue: "Freeze the screen, then measure gaps and sizes between edges",
+        comment: "Description for the measure screen (screen ruler) shortcut"
+      )
+    }
+    static var recordingSection: String {
+      string(
+        "preferences-shortcuts.recording-section",
+        defaultValue: "Recording Shortcuts",
+        comment: "Shortcuts preferences section title"
+      )
+    }
+    static var recordVideoDescription: String {
+      string(
+        "preferences-shortcuts.record-video-description",
+        defaultValue: "Start or stop screen recording",
+        comment: "Description for recording shortcut"
+      )
+    }
+    static var pauseResumeRecordingDescription: String {
+      string(
+        "preferences-shortcuts.pause-resume-recording-description",
+        defaultValue: "Pause or resume an active recording. Optional. Recommended: ⌘⇧Space.",
+        comment: "Description for the optional pause/resume recording shortcut"
+      )
+    }
+    static var togglePenRecordingDescription: String {
+      string(
+        "preferences-shortcuts.toggle-pen-recording-description",
+        defaultValue: "Toggle drawing toolbar and overlays. Optional.",
+        comment: "Description for the optional toggle pen recording shortcut"
+      )
+    }
+    static var restartRecordingDescription: String {
+      string(
+        "preferences-shortcuts.restart-recording-description",
+        defaultValue: "Restart/Re-record from scratch. Optional.",
+        comment: "Description for the optional restart recording shortcut"
+      )
+    }
+    static var deleteRecordingDescription: String {
+      string(
+        "preferences-shortcuts.delete-recording-description",
+        defaultValue: "Delete active recording and cancel. Optional.",
+        comment: "Description for the optional delete/cancel recording shortcut"
+      )
+    }
+    static var activeOnlyWhileRecording: String {
+      string(
+        "preferences-shortcuts.active-only-while-recording",
+        defaultValue: "Active only while recording",
+        comment: "Footnote for recording-session shortcuts that only hold a global hotkey during an active recording"
+      )
+    }
+    static var toolsSection: String {
+      string(
+        "preferences-shortcuts.tools-section",
+        defaultValue: "Tools Shortcuts",
+        comment: "Shortcuts preferences section title"
+      )
+    }
+    static var openAnnotateDescription: String {
+      string(
+        "preferences-shortcuts.open-annotate-description",
+        defaultValue: "Open image annotation editor",
+        comment: "Description for annotate shortcut"
+      )
+    }
+    static var openVideoEditorDescription: String {
+      string(
+        "preferences-shortcuts.open-video-editor-description",
+        defaultValue: "Open video editing tools",
+        comment: "Description for video editor shortcut"
+      )
+    }
+    static var cloudUploadsDescription: String {
+      string(
+        "preferences-shortcuts.cloud-uploads-description",
+        defaultValue: "Toggle cloud upload history",
+        comment: "Description for cloud uploads shortcut"
+      )
+    }
+    static var shortcutListDescription: String {
+      string(
+        "preferences-shortcuts.shortcut-list-description",
+        defaultValue: "Open keyboard shortcuts overlay",
+        comment: "Description for shortcut list shortcut"
+      )
+    }
+    static var historySection: String {
+      string(
+        "preferences-shortcuts.history-section",
+        defaultValue: "History Shortcuts",
+        comment: "Shortcuts preferences section title for history browser and panels"
+      )
+    }
+    static var historySectionDescription: String {
+      string(
+        "preferences-shortcuts.history-section-description",
+        defaultValue: "Manage keyboard shortcuts for capture history browser and floating mode toggle.",
+        comment: "Description for the History shortcuts section"
+      )
+    }
+    static var openHistoryDescription: String {
+      string(
+        "preferences-shortcuts.open-history-description",
+        defaultValue: "Open the capture history browser",
+        comment: "Description for open history shortcut"
+      )
+    }
+    static var quickAccessSection: String {
+      string(
+        "preferences-shortcuts.quick-access-section",
+        defaultValue: "Quick Access",
+        comment: "Shortcuts preferences section title for Quick Access preview actions"
+      )
+    }
+    static var quickAccessSectionDescription: String {
+      string(
+        "preferences-shortcuts.quick-access-section-description",
+        defaultValue: "Shortcuts active while a Quick Access preview is on screen.",
+        comment: "Description for the Quick Access shortcuts section"
+      )
+    }
+    static var editLatestCapture: String {
+      string(
+        "preferences-shortcuts.edit-latest-capture",
+        defaultValue: "Edit latest capture",
+        comment: "Label for the shortcut that opens the editor for the most recent capture"
+      )
+    }
+    static var editLatestCaptureDescription: String {
+      string(
+        "preferences-shortcuts.edit-latest-capture-description",
+        defaultValue: "Open the editor for the most recent capture while its preview is showing",
+        comment: "Description for the edit latest capture shortcut"
+      )
+    }
+    static var cardActionsSection: String {
+      string(
+        "preferences-shortcuts.card-actions-section",
+        defaultValue: "Quick Access Card Actions",
+        comment: "Shortcuts preferences section title for hover-activated Quick Access card actions"
+      )
+    }
+    static var cardActionsSectionDescription: String {
+      string(
+        "preferences-shortcuts.card-actions-section-description",
+        defaultValue: "Hover a Quick Access card, then press a shortcut to run that action. These keys only work while the pointer is over a card.",
+        comment: "Description for the Quick Access card action shortcuts section"
+      )
+    }
+    static var cardActionsEnableTitle: String {
+      string(
+        "preferences-shortcuts.card-actions-enable-title",
+        defaultValue: "Card action shortcuts",
+        comment: "Title for the master toggle of Quick Access card action shortcuts"
+      )
+    }
+    static var cardActionsEnableDescription: String {
+      string(
+        "preferences-shortcuts.card-actions-enable-description",
+        defaultValue: "Turn every card shortcut on or off at once",
+        comment: "Description for the master toggle of Quick Access card action shortcuts"
+      )
+    }
+    static var cardActionsHoverFootnote: String {
+      string(
+        "preferences-shortcuts.card-actions-hover-footnote",
+        defaultValue: "Active only while hovering a card",
+        comment: "Footnote shown on each Quick Access card action shortcut row"
+      )
+    }
+    static var recorderHint: String {
+      string(
+        "preferences-shortcuts.recorder-hint",
+        defaultValue: "Click a shortcut to record new keys. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
+        comment: "Hint explaining how shortcut recording works"
+      )
+    }
+    static var setShortcut: String {
+      string(
+        "preferences-shortcuts.set-shortcut",
+        defaultValue: "Set shortcut",
+        comment: "CTA shown on an empty shortcut recorder button"
+      )
+    }
+    static var setKey: String {
+      string(
+        "preferences-shortcuts.set-key",
+        defaultValue: "Set key",
+        comment: "CTA shown on an empty single-key shortcut recorder button"
+      )
+    }
+    static var annotateActionsDescription: String {
+      string(
+        "preferences-shortcuts.annotate-actions-description",
+        defaultValue: "Shortcuts for common actions inside the annotation editor.",
+        comment: "Description for annotate action shortcuts section"
+      )
+    }
+    static var copyAndCloseDescription: String {
+      string(
+        "preferences-shortcuts.copy-and-close-description",
+        defaultValue: "Copy annotated image to clipboard and close",
+        comment: "Description for annotate copy and close shortcut"
+      )
+    }
+    static var togglePinDescription: String {
+      string(
+        "preferences-shortcuts.toggle-pin-description",
+        defaultValue: "Pin or unpin the annotation window",
+        comment: "Description for annotate pin shortcut"
+      )
+    }
+    static var cloudUploadDescription: String {
+      string(
+        "preferences-shortcuts.cloud-upload-description",
+        defaultValue: "Upload annotated image to cloud",
+        comment: "Description for annotate cloud upload shortcut"
+      )
+    }
+    static var autoRedactSensitiveDataDescription: String {
+      string(
+        "preferences-shortcuts.auto-redact-sensitive-data-description",
+        defaultValue: "Find sensitive text locally and add editable blur annotations",
+        comment: "Description for annotate auto redaction shortcut"
+      )
+    }
+    static var annotationToolDescription: String {
+      string(
+        "preferences-shortcuts.annotation-tool-description",
+        defaultValue: "Single-key shortcuts for switching tools in the annotation editor.",
+        comment: "Description for annotation tool shortcut section"
+      )
+    }
+    static var singleKeyHint: String {
+      string(
+        "preferences-shortcuts.single-key-hint",
+        defaultValue: "Click to record. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
+        comment: "Hint explaining how single-key shortcut recording works"
+      )
+    }
+    static var referenceDescription: String {
+      string(
+        "preferences-shortcuts.reference-description",
+        defaultValue: "Standard macOS shortcuts used in the annotation editor.",
+        comment: "Description for read-only annotate shortcut reference section"
+      )
+    }
+    static var resetToDefaults: String {
+      string(
+        "preferences-shortcuts.reset-to-defaults",
+        defaultValue: "Reset to Defaults",
+        comment: "Button title for resetting shortcut settings"
+      )
+    }
+    static var heroSubtitle: String {
+      string(
+        "preferences-shortcuts.hero-subtitle",
+        defaultValue: "Every key combination Rockshot listens for, all in one place.",
+        comment: "Subtitle under the Shortcuts page hero"
+      )
+    }
+    static var inAppSection: String {
+      string(
+        "preferences-shortcuts.in-app-section",
+        defaultValue: "In-App Shortcuts",
+        comment: "Shortcuts overview group title for shortcuts that work inside Rockshot windows"
+      )
+    }
+    static var shortcutsOff: String {
+      string(
+        "preferences-shortcuts.shortcuts-off",
+        defaultValue: "Shortcuts are turned off. Use the switch in the toolbar to turn them back on.",
+        comment: "Notice on the Shortcuts page while the master switch is off"
+      )
+    }
+    static var recordingPage: String {
+      string(
+        "preferences-shortcuts.recording-page",
+        defaultValue: "Recording",
+        comment: "Shortcuts overview card title for recording shortcuts"
+      )
+    }
+    static var capturePageDescription: String {
+      string(
+        "preferences-shortcuts.capture-page-description",
+        defaultValue: "Screenshots, scrolling capture, OCR, and more.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var recordingPageDescription: String {
+      string(
+        "preferences-shortcuts.recording-page-description",
+        defaultValue: "Start a recording and control it while it runs.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var toolsPageDescription: String {
+      string(
+        "preferences-shortcuts.tools-page-description",
+        defaultValue: "Open the editors, cloud uploads, and the color picker.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var historyPageDescription: String {
+      string(
+        "preferences-shortcuts.history-page-description",
+        defaultValue: "Open your capture history and switch its panel mode.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var quickAccessPageDescription: String {
+      string(
+        "preferences-shortcuts.quick-access-page-description",
+        defaultValue: "Edit the latest capture and act on the card you hover.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var annotateActionsPageDescription: String {
+      string(
+        "preferences-shortcuts.annotate-actions-page-description",
+        defaultValue: "Copy, pin, upload, and redact from the editor.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
 
-    static let videoEditorActionsPageDescription = string(
-      "preferences-shortcuts.video-editor-actions-page-description",
-      defaultValue: "Open the AI prompt from the video editor.",
-      comment: "Shortcuts overview card subtitle for Video Editor actions"
-    )
+    static var videoEditorActionsPageDescription: String {
+      string(
+        "preferences-shortcuts.video-editor-actions-page-description",
+        defaultValue: "Open the AI prompt from the video editor.",
+        comment: "Shortcuts overview card subtitle for Video Editor actions"
+      )
+    }
 
-    static let videoEditorActionsDescription = string(
-      "preferences-shortcuts.video-editor-actions-description",
-      defaultValue: "Shortcuts that work only while a Video Editor window is focused. Built-in editor keys such as ⌘Z, ⌘S, ⌘U, and ⌘B can't be reassigned.",
-      comment: "Help text for the Video Editor action shortcuts card"
-    )
-    static let annotateToolsPageDescription = string(
-      "preferences-shortcuts.annotate-tools-page-description",
-      defaultValue: "Single keys that switch tools in the editor.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let annotateReferencePageDescription = string(
-      "preferences-shortcuts.annotate-reference-page-description",
-      defaultValue: "Built-in editor keys, for reference.",
-      comment: "Shortcuts overview card subtitle"
-    )
-    static let coreGlobalSection = string(
-      "preferences-shortcuts.core-global-section",
-      defaultValue: "Essential Global Shortcuts",
-      comment: "Shortcuts preferences section title for the 8 core global shortcuts"
-    )
-    static let coreGlobalSectionDescription = string(
-      "preferences-shortcuts.core-global-section-description",
-      defaultValue: "Only these 8 high-frequency global shortcuts (⌘⇧1–7 & ⌘⇧V) are enabled by default to avoid conflicting with other apps.",
-      comment: "Shortcuts preferences section description for the core global shortcuts"
-    )
-    static let optionalGlobalHint = string(
-      "preferences-shortcuts.optional-global-hint",
-      defaultValue: "Secondary global shortcuts ship unbound by default to avoid conflicting with other apps. Click any field to assign one if needed.",
-      comment: "Hint explaining why secondary global shortcuts are unbound by default"
-    )
-    static let inlineSectionTitle = string(
-      "preferences-shortcuts.inline-section-title",
-      defaultValue: "Shortcuts",
-      comment: "Section title for inline shortcuts shown inside capture/recording/OCR preference tabs"
-    )
-    static let manageAllShortcuts = string(
-      "preferences-shortcuts.manage-all-shortcuts",
-      defaultValue: "Manage All Shortcuts…",
-      comment: "Button label to jump to the full Shortcuts preferences tab"
-    )
-    static let captureScrollingDescription = string(
-      "preferences-shortcuts.capture-scrolling-description",
-      defaultValue: "Guided session for long screenshots",
-      comment: "Description for scrolling capture shortcut"
-    )
-    static let captureCutoutDescription = string(
-      "preferences-shortcuts.capture-cutout-description",
-      defaultValue: "Select an area, isolate the subject, and optionally auto-crop",
-      comment: "Description for object cutout capture shortcut"
-    )
+    static var videoEditorActionsDescription: String {
+      string(
+        "preferences-shortcuts.video-editor-actions-description",
+        defaultValue: "Shortcuts that work only while a Video Editor window is focused. Built-in editor keys such as ⌘Z, ⌘S, ⌘U, and ⌘B can't be reassigned.",
+        comment: "Help text for the Video Editor action shortcuts card"
+      )
+    }
+    static var annotateToolsPageDescription: String {
+      string(
+        "preferences-shortcuts.annotate-tools-page-description",
+        defaultValue: "Single keys that switch tools in the editor.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var annotateReferencePageDescription: String {
+      string(
+        "preferences-shortcuts.annotate-reference-page-description",
+        defaultValue: "Built-in editor keys, for reference.",
+        comment: "Shortcuts overview card subtitle"
+      )
+    }
+    static var coreGlobalSection: String {
+      string(
+        "preferences-shortcuts.core-global-section",
+        defaultValue: "Essential Global Shortcuts",
+        comment: "Shortcuts preferences section title for the 8 core global shortcuts"
+      )
+    }
+    static var coreGlobalSectionDescription: String {
+      string(
+        "preferences-shortcuts.core-global-section-description",
+        defaultValue: "Only these 8 high-frequency global shortcuts (⌘⇧1–7 & ⌘⇧V) are enabled by default to avoid conflicting with other apps.",
+        comment: "Shortcuts preferences section description for the core global shortcuts"
+      )
+    }
+    static var optionalGlobalHint: String {
+      string(
+        "preferences-shortcuts.optional-global-hint",
+        defaultValue: "Secondary global shortcuts ship unbound by default to avoid conflicting with other apps. Click any field to assign one if needed.",
+        comment: "Hint explaining why secondary global shortcuts are unbound by default"
+      )
+    }
+    static var inlineSectionTitle: String {
+      string(
+        "preferences-shortcuts.inline-section-title",
+        defaultValue: "Shortcuts",
+        comment: "Section title for inline shortcuts shown inside capture/recording/OCR preference tabs"
+      )
+    }
+    static var manageAllShortcuts: String {
+      string(
+        "preferences-shortcuts.manage-all-shortcuts",
+        defaultValue: "Manage All Shortcuts…",
+        comment: "Button label to jump to the full Shortcuts preferences tab"
+      )
+    }
+    static var captureScrollingDescription: String {
+      string(
+        "preferences-shortcuts.capture-scrolling-description",
+        defaultValue: "Guided session for long screenshots",
+        comment: "Description for scrolling capture shortcut"
+      )
+    }
+    static var captureCutoutDescription: String {
+      string(
+        "preferences-shortcuts.capture-cutout-description",
+        defaultValue: "Select an area, isolate the subject, and optionally auto-crop",
+        comment: "Description for object cutout capture shortcut"
+      )
+    }
   }
 
   enum PreferencesAbout {
-    static let appSubtitle = string(
-      "preferences-about.app-subtitle",
-      defaultValue: "Screenshot & Recording for macOS",
-      comment: "About screen app subtitle"
-    )
-    static let madeBy = string(
-      "preferences-about.made-by",
-      defaultValue: "Made by",
-      comment: "Label for creator attribution in About"
-    )
-    static let specialThanks = string(
-      "preferences-about.special-thanks",
-      defaultValue: "Special thanks",
-      comment: "Label for contributor thanks section in About"
-    )
-    static let allContributors = string(
-      "preferences-about.all-contributors",
-      defaultValue: "and all GitHub contributors",
-      comment: "Suffix label for GitHub contributors list"
-    )
-    static let viewAllContributors = string(
-      "preferences-about.view-all-contributors",
-      defaultValue: "View all contributors on GitHub",
-      comment: "Tooltip for GitHub contributors link"
-    )
-    static let seeMore = string(
-      "preferences-about.see-more",
-      defaultValue: "See more",
-      comment: "Button to expand all contributors in About"
-    )
-    static let seeLess = string(
-      "preferences-about.see-less",
-      defaultValue: "See less",
-      comment: "Button to collapse contributors in About"
-    )
-    static let appVersion = string(
-      "preferences-about.app-version",
-      defaultValue: "App version",
-      comment: "About screen app version header"
-    )
-    static let checkedLabel = string(
-      "preferences-about.checked-label",
-      defaultValue: "Checked",
-      comment: "About screen label before relative update check time"
-    )
-    static let checkForUpdates = string(
-      "preferences-about.check-for-updates",
-      defaultValue: "Check for Updates",
-      comment: "Button title on the about screen"
-    )
-    static let website = string(
-      "preferences-about.website",
-      defaultValue: "Website",
-      comment: "Tooltip for website link"
-    )
-    static let github = string(
-      "preferences-about.github",
-      defaultValue: "GitHub",
-      comment: "Tooltip for GitHub link"
-    )
-    static let reportBug = string(
-      "preferences-about.report-bug",
-      defaultValue: "Report a Bug",
-      comment: "Tooltip for issue reporting link"
-    )
-    static let support = string(
-      "preferences-about.support",
-      defaultValue: "Support",
-      comment: "About screen support section header"
-    )
-    static let discordCommunity = string(
-      "preferences-about.discord-community",
-      defaultValue: "Discord Community",
-      comment: "Label for Discord community link"
-    )
-    static let supportTitle = string(
-      "preferences-about.support-title",
-      defaultValue: "Support Rockshot",
-      comment: "About screen sponsor card title"
-    )
-    static let updateChannelTitle = string(
-      "preferences-about.update-channel-title",
-      defaultValue: "Update Channel",
-      comment: "About screen update channel row title"
-    )
-    static let updateChannelDescription = string(
-      "preferences-about.update-channel-description",
-      defaultValue: "Choose which releases you receive",
-      comment: "About screen update channel row description"
-    )
-    static let updateChannelStable = string(
-      "preferences-about.update-channel-stable",
-      defaultValue: "Stable",
-      comment: "Update channel picker option for stable releases"
-    )
-    static let updateChannelBeta = string(
-      "preferences-about.update-channel-beta",
-      defaultValue: "Beta",
-      comment: "Update channel picker option for beta releases"
-    )
-    static let updateChannelBetaWarning = string(
-      "preferences-about.update-channel-beta-warning",
-      defaultValue: "Beta builds are early previews and may contain bugs or unfinished features. If you switch back to Stable, this beta stays installed until the next stable release is newer than it.",
-      comment: "Warning shown when the beta update channel is selected"
-    )
+    static var appSubtitle: String {
+      string(
+        "preferences-about.app-subtitle",
+        defaultValue: "Screenshot & Recording for macOS",
+        comment: "About screen app subtitle"
+      )
+    }
+    static var madeBy: String {
+      string(
+        "preferences-about.made-by",
+        defaultValue: "Made by",
+        comment: "Label for creator attribution in About"
+      )
+    }
+    static var specialThanks: String {
+      string(
+        "preferences-about.special-thanks",
+        defaultValue: "Special thanks",
+        comment: "Label for contributor thanks section in About"
+      )
+    }
+    static var allContributors: String {
+      string(
+        "preferences-about.all-contributors",
+        defaultValue: "and all GitHub contributors",
+        comment: "Suffix label for GitHub contributors list"
+      )
+    }
+    static var viewAllContributors: String {
+      string(
+        "preferences-about.view-all-contributors",
+        defaultValue: "View all contributors on GitHub",
+        comment: "Tooltip for GitHub contributors link"
+      )
+    }
+    static var seeMore: String {
+      string(
+        "preferences-about.see-more",
+        defaultValue: "See more",
+        comment: "Button to expand all contributors in About"
+      )
+    }
+    static var seeLess: String {
+      string(
+        "preferences-about.see-less",
+        defaultValue: "See less",
+        comment: "Button to collapse contributors in About"
+      )
+    }
+    static var appVersion: String {
+      string(
+        "preferences-about.app-version",
+        defaultValue: "App version",
+        comment: "About screen app version header"
+      )
+    }
+    static var checkedLabel: String {
+      string(
+        "preferences-about.checked-label",
+        defaultValue: "Checked",
+        comment: "About screen label before relative update check time"
+      )
+    }
+    static var checkForUpdates: String {
+      string(
+        "preferences-about.check-for-updates",
+        defaultValue: "Check for Updates",
+        comment: "Button title on the about screen"
+      )
+    }
+    static var website: String {
+      string(
+        "preferences-about.website",
+        defaultValue: "Website",
+        comment: "Tooltip for website link"
+      )
+    }
+    static var github: String {
+      string(
+        "preferences-about.github",
+        defaultValue: "GitHub",
+        comment: "Tooltip for GitHub link"
+      )
+    }
+    static var reportBug: String {
+      string(
+        "preferences-about.report-bug",
+        defaultValue: "Report a Bug",
+        comment: "Tooltip for issue reporting link"
+      )
+    }
+    static var support: String {
+      string(
+        "preferences-about.support",
+        defaultValue: "Support",
+        comment: "About screen support section header"
+      )
+    }
+    static var discordCommunity: String {
+      string(
+        "preferences-about.discord-community",
+        defaultValue: "Discord Community",
+        comment: "Label for Discord community link"
+      )
+    }
+    static var supportTitle: String {
+      string(
+        "preferences-about.support-title",
+        defaultValue: "Support Rockshot",
+        comment: "About screen sponsor card title"
+      )
+    }
+    static var updateChannelTitle: String {
+      string(
+        "preferences-about.update-channel-title",
+        defaultValue: "Update Channel",
+        comment: "About screen update channel row title"
+      )
+    }
+    static var updateChannelDescription: String {
+      string(
+        "preferences-about.update-channel-description",
+        defaultValue: "Choose which releases you receive",
+        comment: "About screen update channel row description"
+      )
+    }
+    static var updateChannelStable: String {
+      string(
+        "preferences-about.update-channel-stable",
+        defaultValue: "Stable",
+        comment: "Update channel picker option for stable releases"
+      )
+    }
+    static var updateChannelBeta: String {
+      string(
+        "preferences-about.update-channel-beta",
+        defaultValue: "Beta",
+        comment: "Update channel picker option for beta releases"
+      )
+    }
+    static var updateChannelBetaWarning: String {
+      string(
+        "preferences-about.update-channel-beta-warning",
+        defaultValue: "Beta builds are early previews and may contain bugs or unfinished features. If you switch back to Stable, this beta stays installed until the next stable release is newer than it.",
+        comment: "Warning shown when the beta update channel is selected"
+      )
+    }
   }
 
   enum PreferencesCloudHistory {
-    static let windowTitle = string(
-      "preferences-cloud-history.window-title",
-      defaultValue: "Cloud Upload History",
-      comment: "Window title for cloud upload history"
-    )
-    static let statusAll = string(
-      "preferences-cloud-history.status-all",
-      defaultValue: "All",
-      comment: "Cloud upload history status filter label"
-    )
-    static let statusActive = string(
-      "preferences-cloud-history.status-active",
-      defaultValue: "Active",
-      comment: "Cloud upload history status filter label"
-    )
-    static let statusExpired = string(
-      "preferences-cloud-history.status-expired",
-      defaultValue: "Expired",
-      comment: "Cloud upload history status filter label"
-    )
-    static let newestFirst = string(
-      "preferences-cloud-history.newest-first",
-      defaultValue: "Newest First",
-      comment: "Cloud upload history sort order label"
-    )
-    static let oldestFirst = string(
-      "preferences-cloud-history.oldest-first",
-      defaultValue: "Oldest First",
-      comment: "Cloud upload history sort order label"
-    )
-    static let largestFirst = string(
-      "preferences-cloud-history.largest-first",
-      defaultValue: "Largest First",
-      comment: "Cloud upload history sort order label"
-    )
-    static let smallestFirst = string(
-      "preferences-cloud-history.smallest-first",
-      defaultValue: "Smallest First",
-      comment: "Cloud upload history sort order label"
-    )
-    static let clearAllTitle = string(
-      "preferences-cloud-history.clear-all-title",
-      defaultValue: "Clear All Upload History?",
-      comment: "Alert title for clearing cloud upload history"
-    )
-    static let deleteFromCloudAndClear = string(
-      "preferences-cloud-history.delete-from-cloud-and-clear",
-      defaultValue: "Delete from Cloud & Clear",
-      comment: "Button title for deleting cloud files and clearing history"
-    )
-    static let clearHistoryOnly = string(
-      "preferences-cloud-history.clear-history-only",
-      defaultValue: "Clear History Only",
-      comment: "Button title for clearing local cloud upload history only"
-    )
-    static let clearAllMessage = string(
-      "preferences-cloud-history.clear-all-message",
-      defaultValue: "\"Delete from Cloud & Clear\" removes files from cloud storage and local history.\n\"Clear History Only\" removes local records but keeps files on cloud.",
-      comment: "Alert message for clearing cloud upload history"
-    )
-    static let searchUploads = string(
-      "preferences-cloud-history.search-uploads",
-      defaultValue: "Search uploads...",
-      comment: "Placeholder text for cloud upload history search field"
-    )
-    static let filters = string(
-      "preferences-cloud-history.filters",
-      defaultValue: "Filters",
-      comment: "Tooltip for cloud upload history filter button"
-    )
+    static var windowTitle: String {
+      string(
+        "preferences-cloud-history.window-title",
+        defaultValue: "Cloud Upload History",
+        comment: "Window title for cloud upload history"
+      )
+    }
+    static var statusAll: String {
+      string(
+        "preferences-cloud-history.status-all",
+        defaultValue: "All",
+        comment: "Cloud upload history status filter label"
+      )
+    }
+    static var statusActive: String {
+      string(
+        "preferences-cloud-history.status-active",
+        defaultValue: "Active",
+        comment: "Cloud upload history status filter label"
+      )
+    }
+    static var statusExpired: String {
+      string(
+        "preferences-cloud-history.status-expired",
+        defaultValue: "Expired",
+        comment: "Cloud upload history status filter label"
+      )
+    }
+    static var newestFirst: String {
+      string(
+        "preferences-cloud-history.newest-first",
+        defaultValue: "Newest First",
+        comment: "Cloud upload history sort order label"
+      )
+    }
+    static var oldestFirst: String {
+      string(
+        "preferences-cloud-history.oldest-first",
+        defaultValue: "Oldest First",
+        comment: "Cloud upload history sort order label"
+      )
+    }
+    static var largestFirst: String {
+      string(
+        "preferences-cloud-history.largest-first",
+        defaultValue: "Largest First",
+        comment: "Cloud upload history sort order label"
+      )
+    }
+    static var smallestFirst: String {
+      string(
+        "preferences-cloud-history.smallest-first",
+        defaultValue: "Smallest First",
+        comment: "Cloud upload history sort order label"
+      )
+    }
+    static var clearAllTitle: String {
+      string(
+        "preferences-cloud-history.clear-all-title",
+        defaultValue: "Clear All Upload History?",
+        comment: "Alert title for clearing cloud upload history"
+      )
+    }
+    static var deleteFromCloudAndClear: String {
+      string(
+        "preferences-cloud-history.delete-from-cloud-and-clear",
+        defaultValue: "Delete from Cloud & Clear",
+        comment: "Button title for deleting cloud files and clearing history"
+      )
+    }
+    static var clearHistoryOnly: String {
+      string(
+        "preferences-cloud-history.clear-history-only",
+        defaultValue: "Clear History Only",
+        comment: "Button title for clearing local cloud upload history only"
+      )
+    }
+    static var clearAllMessage: String {
+      string(
+        "preferences-cloud-history.clear-all-message",
+        defaultValue: "\"Delete from Cloud & Clear\" removes files from cloud storage and local history.\n\"Clear History Only\" removes local records but keeps files on cloud.",
+        comment: "Alert message for clearing cloud upload history"
+      )
+    }
+    static var searchUploads: String {
+      string(
+        "preferences-cloud-history.search-uploads",
+        defaultValue: "Search uploads...",
+        comment: "Placeholder text for cloud upload history search field"
+      )
+    }
+    static var filters: String {
+      string(
+        "preferences-cloud-history.filters",
+        defaultValue: "Filters",
+        comment: "Tooltip for cloud upload history filter button"
+      )
+    }
     static func uploadsCount(_ count: Int) -> String {
       format(
         "preferences-cloud-history.uploads-count",
@@ -5164,51 +7043,69 @@ nonisolated enum L10n {
       )
     }
 
-    static let clearAllHistory = string(
-      "preferences-cloud-history.clear-all-history",
-      defaultValue: "Clear all history",
-      comment: "Tooltip for clearing all cloud upload history"
-    )
-    static let status = string(
-      "preferences-cloud-history.status",
-      defaultValue: "Status",
-      comment: "Cloud upload history filter section title"
-    )
-    static let provider = string(
-      "preferences-cloud-history.provider",
-      defaultValue: "Provider",
-      comment: "Cloud upload history filter section title"
-    )
-    static let expireTime = string(
-      "preferences-cloud-history.expire-time",
-      defaultValue: "Expire Time",
-      comment: "Cloud upload history filter section title"
-    )
-    static let sortBy = string(
-      "preferences-cloud-history.sort-by",
-      defaultValue: "Sort By",
-      comment: "Cloud upload history filter section title"
-    )
-    static let resetFilters = string(
-      "preferences-cloud-history.reset-filters",
-      defaultValue: "Reset Filters",
-      comment: "Button title for resetting cloud upload history filters"
-    )
-    static let dismiss = string(
-      "preferences-cloud-history.dismiss",
-      defaultValue: "Dismiss",
-      comment: "Button title for dismissing the cloud upload history error banner"
-    )
-    static let noUploadsYet = string(
-      "preferences-cloud-history.no-uploads-yet",
-      defaultValue: "No uploads yet",
-      comment: "Empty state title for cloud upload history"
-    )
-    static let noResultsFound = string(
-      "preferences-cloud-history.no-results-found",
-      defaultValue: "No results found",
-      comment: "Empty state title for cloud upload history when filters remove all matches"
-    )
+    static var clearAllHistory: String {
+      string(
+        "preferences-cloud-history.clear-all-history",
+        defaultValue: "Clear all history",
+        comment: "Tooltip for clearing all cloud upload history"
+      )
+    }
+    static var status: String {
+      string(
+        "preferences-cloud-history.status",
+        defaultValue: "Status",
+        comment: "Cloud upload history filter section title"
+      )
+    }
+    static var provider: String {
+      string(
+        "preferences-cloud-history.provider",
+        defaultValue: "Provider",
+        comment: "Cloud upload history filter section title"
+      )
+    }
+    static var expireTime: String {
+      string(
+        "preferences-cloud-history.expire-time",
+        defaultValue: "Expire Time",
+        comment: "Cloud upload history filter section title"
+      )
+    }
+    static var sortBy: String {
+      string(
+        "preferences-cloud-history.sort-by",
+        defaultValue: "Sort By",
+        comment: "Cloud upload history filter section title"
+      )
+    }
+    static var resetFilters: String {
+      string(
+        "preferences-cloud-history.reset-filters",
+        defaultValue: "Reset Filters",
+        comment: "Button title for resetting cloud upload history filters"
+      )
+    }
+    static var dismiss: String {
+      string(
+        "preferences-cloud-history.dismiss",
+        defaultValue: "Dismiss",
+        comment: "Button title for dismissing the cloud upload history error banner"
+      )
+    }
+    static var noUploadsYet: String {
+      string(
+        "preferences-cloud-history.no-uploads-yet",
+        defaultValue: "No uploads yet",
+        comment: "Empty state title for cloud upload history"
+      )
+    }
+    static var noResultsFound: String {
+      string(
+        "preferences-cloud-history.no-results-found",
+        defaultValue: "No results found",
+        comment: "Empty state title for cloud upload history when filters remove all matches"
+      )
+    }
     static func failedToDelete(_ fileName: String, _ message: String) -> String {
       format(
         "preferences-cloud-history.failed-to-delete",
@@ -5228,240 +7125,330 @@ nonisolated enum L10n {
       )
     }
 
-    static let expired = string(
-      "preferences-cloud-history.expired",
-      defaultValue: "Expired",
-      comment: "Status badge shown for expired cloud uploads"
-    )
-    static let copyLink = string(
-      "preferences-cloud-history.copy-link",
-      defaultValue: "Copy link",
-      comment: "Tooltip for copying a cloud upload link"
-    )
+    static var expired: String {
+      string(
+        "preferences-cloud-history.expired",
+        defaultValue: "Expired",
+        comment: "Status badge shown for expired cloud uploads"
+      )
+    }
+    static var copyLink: String {
+      string(
+        "preferences-cloud-history.copy-link",
+        defaultValue: "Copy link",
+        comment: "Tooltip for copying a cloud upload link"
+      )
+    }
   }
 
   enum Microphone {
-    static let accessRequiredTitle = string(
-      "microphone.access-required-title",
-      defaultValue: "Microphone Access Required",
-      comment: "Alert title when microphone permission is missing"
-    )
-    static let preferencesMessage = string(
-      "microphone.preferences-message",
-      defaultValue: "Rockshot needs microphone permission. Please enable it in System Settings > Privacy & Security > Microphone.",
-      comment: "Alert message when microphone permission is missing from preferences or toolbar"
-    )
-    static let recordingMessage = string(
-      "microphone.recording-message",
-      defaultValue: "Rockshot needs microphone permission to record audio. Please grant access in System Settings.",
-      comment: "Alert message when microphone permission is missing while starting a recording"
-    )
-    static let continueWithoutMic = string(
-      "microphone.continue-without-mic",
-      defaultValue: "Continue Without Mic",
-      comment: "Alert button title to continue recording without microphone access"
-    )
-    static let doNotUse = string(
-      "microphone.do-not-use",
-      defaultValue: "Do Not Use Microphone",
-      comment: "Microphone menu option to disable microphone capture"
-    )
-    static let mute = string(
-      "microphone.mute",
-      defaultValue: "Mute microphone",
-      comment: "Accessibility label for muting the microphone"
-    )
-    static let on = string(
-      "microphone.on",
-      defaultValue: "Microphone on",
-      comment: "Tooltip when microphone capture is enabled"
-    )
-    static let off = string(
-      "microphone.off",
-      defaultValue: "Microphone off",
-      comment: "Tooltip when microphone capture is disabled"
-    )
-    static let options = string(
-      "microphone.options",
-      defaultValue: "Microphone options",
-      comment: "Accessibility label for the microphone options menu button"
-    )
-    static let chooseInput = string(
-      "microphone.choose-input",
-      defaultValue: "Choose a microphone input",
-      comment: "Accessibility hint for the microphone options menu button"
-    )
-    static let systemDefault = string(
-      "microphone.system-default",
-      defaultValue: "System Default Microphone",
-      comment: "Microphone picker option for the current macOS default input device"
-    )
-    static let unavailable = string(
-      "microphone.unavailable",
-      defaultValue: "Unavailable",
-      comment: "Microphone picker suffix for a stored input device that is not currently connected"
-    )
+    static var accessRequiredTitle: String {
+      string(
+        "microphone.access-required-title",
+        defaultValue: "Microphone Access Required",
+        comment: "Alert title when microphone permission is missing"
+      )
+    }
+    static var preferencesMessage: String {
+      string(
+        "microphone.preferences-message",
+        defaultValue: "Rockshot needs microphone permission. Please enable it in System Settings > Privacy & Security > Microphone.",
+        comment: "Alert message when microphone permission is missing from preferences or toolbar"
+      )
+    }
+    static var recordingMessage: String {
+      string(
+        "microphone.recording-message",
+        defaultValue: "Rockshot needs microphone permission to record audio. Please grant access in System Settings.",
+        comment: "Alert message when microphone permission is missing while starting a recording"
+      )
+    }
+    static var continueWithoutMic: String {
+      string(
+        "microphone.continue-without-mic",
+        defaultValue: "Continue Without Mic",
+        comment: "Alert button title to continue recording without microphone access"
+      )
+    }
+    static var doNotUse: String {
+      string(
+        "microphone.do-not-use",
+        defaultValue: "Do Not Use Microphone",
+        comment: "Microphone menu option to disable microphone capture"
+      )
+    }
+    static var mute: String {
+      string(
+        "microphone.mute",
+        defaultValue: "Mute microphone",
+        comment: "Accessibility label for muting the microphone"
+      )
+    }
+    static var on: String {
+      string(
+        "microphone.on",
+        defaultValue: "Microphone on",
+        comment: "Tooltip when microphone capture is enabled"
+      )
+    }
+    static var off: String {
+      string(
+        "microphone.off",
+        defaultValue: "Microphone off",
+        comment: "Tooltip when microphone capture is disabled"
+      )
+    }
+    static var options: String {
+      string(
+        "microphone.options",
+        defaultValue: "Microphone options",
+        comment: "Accessibility label for the microphone options menu button"
+      )
+    }
+    static var chooseInput: String {
+      string(
+        "microphone.choose-input",
+        defaultValue: "Choose a microphone input",
+        comment: "Accessibility hint for the microphone options menu button"
+      )
+    }
+    static var systemDefault: String {
+      string(
+        "microphone.system-default",
+        defaultValue: "System Default Microphone",
+        comment: "Microphone picker option for the current macOS default input device"
+      )
+    }
+    static var unavailable: String {
+      string(
+        "microphone.unavailable",
+        defaultValue: "Unavailable",
+        comment: "Microphone picker suffix for a stored input device that is not currently connected"
+      )
+    }
   }
 
   enum Camera {
-    static let accessRequiredTitle = string(
-      "camera.access-required-title",
-      defaultValue: "Camera Access Required",
-      comment: "Alert title when camera permission is missing"
-    )
-    static let preferencesMessage = string(
-      "camera.preferences-message",
-      defaultValue: "Rockshot needs camera permission. Please enable it in System Settings > Privacy & Security > Camera.",
-      comment: "Alert message when camera permission is missing from the recording toolbar"
-    )
-    static let recordingMessage = string(
-      "camera.recording-message",
-      defaultValue: "Rockshot needs camera permission to add camera video to the recording. Please grant access in System Settings.",
-      comment: "Alert message when camera permission is missing while starting a recording"
-    )
-    static let doNotUse = string(
-      "camera.do-not-use",
-      defaultValue: "Do Not Use Camera",
-      comment: "Camera menu option to disable camera capture"
-    )
-    static let disconnected = string(
-      "camera.disconnected",
-      defaultValue: "Camera disconnected. Waiting to reconnect…",
-      comment: "Message shown in the camera overlay while the selected camera is unavailable"
-    )
-    static let on = string(
-      "camera.on",
-      defaultValue: "Camera on",
-      comment: "Tooltip when camera capture is enabled"
-    )
-    static let off = string(
-      "camera.off",
-      defaultValue: "Camera off",
-      comment: "Tooltip when camera capture is disabled"
-    )
-    static let options = string(
-      "camera.options",
-      defaultValue: "Camera options",
-      comment: "Accessibility label for the camera options menu button"
-    )
-    static let chooseInput = string(
-      "camera.choose-input",
-      defaultValue: "Choose a camera input",
-      comment: "Accessibility hint for the camera options menu button"
-    )
-    static let systemDefault = string(
-      "camera.system-default",
-      defaultValue: "System Default Camera",
-      comment: "Camera picker option for the current macOS default video device"
-    )
-    static let unavailable = string(
-      "camera.unavailable",
-      defaultValue: "Unavailable",
-      comment: "Camera picker suffix for a stored video device that is not currently connected"
-    )
-    static let continuity = string(
-      "camera.continuity",
-      defaultValue: "Continuity Camera",
-      comment: "Camera picker suffix for an iPhone Continuity Camera device"
-    )
-    static let shape = string(
-      "camera.shape",
-      defaultValue: "Shape",
-      comment: "Camera shape menu section title"
-    )
-    static let shapeRectangle = string(
-      "camera.shape.rectangle",
-      defaultValue: "Default (Rectangle)",
-      comment: "Camera rectangle shape option"
-    )
-    static let shapeSquare = string(
-      "camera.shape.square",
-      defaultValue: "Square",
-      comment: "Camera square shape option"
-    )
-    static let shapeCircle = string(
-      "camera.shape.circle",
-      defaultValue: "Circle",
-      comment: "Camera circle shape option"
-    )
-    static let size = string(
-      "camera.size",
-      defaultValue: "Size",
-      comment: "Camera size menu section title"
-    )
-    static let sizeSmall = string(
-      "camera.size.small",
-      defaultValue: "Small",
-      comment: "Camera small size option"
-    )
-    static let sizeMedium = string(
-      "camera.size.medium",
-      defaultValue: "Medium",
-      comment: "Camera medium size option"
-    )
-    static let sizeLarge = string(
-      "camera.size.large",
-      defaultValue: "Large",
-      comment: "Camera large size option"
-    )
-    static let mirrorCamera = string(
-      "camera.mirror-camera",
-      defaultValue: "Mirror Camera",
-      comment: "Camera mirror horizontal toggle option"
-    )
-    static let studioNote = string(
-      "camera.studio-note",
-      defaultValue: "Studio Recording: the camera is saved separately, so you can move, resize or hide it in the editor.",
-      comment: "Recording toolbar camera menu note when Studio Recording is on"
-    )
-    static let turnOffCamera = string(
-      "camera.turn-off-camera",
-      defaultValue: "Turn Off Camera",
-      comment: "Action to turn off camera from overlay context menu"
-    )
+    static var accessRequiredTitle: String {
+      string(
+        "camera.access-required-title",
+        defaultValue: "Camera Access Required",
+        comment: "Alert title when camera permission is missing"
+      )
+    }
+    static var preferencesMessage: String {
+      string(
+        "camera.preferences-message",
+        defaultValue: "Rockshot needs camera permission. Please enable it in System Settings > Privacy & Security > Camera.",
+        comment: "Alert message when camera permission is missing from the recording toolbar"
+      )
+    }
+    static var recordingMessage: String {
+      string(
+        "camera.recording-message",
+        defaultValue: "Rockshot needs camera permission to add camera video to the recording. Please grant access in System Settings.",
+        comment: "Alert message when camera permission is missing while starting a recording"
+      )
+    }
+    static var doNotUse: String {
+      string(
+        "camera.do-not-use",
+        defaultValue: "Do Not Use Camera",
+        comment: "Camera menu option to disable camera capture"
+      )
+    }
+    static var disconnected: String {
+      string(
+        "camera.disconnected",
+        defaultValue: "Camera disconnected. Waiting to reconnect…",
+        comment: "Message shown in the camera overlay while the selected camera is unavailable"
+      )
+    }
+    static var on: String {
+      string(
+        "camera.on",
+        defaultValue: "Camera on",
+        comment: "Tooltip when camera capture is enabled"
+      )
+    }
+    static var off: String {
+      string(
+        "camera.off",
+        defaultValue: "Camera off",
+        comment: "Tooltip when camera capture is disabled"
+      )
+    }
+    static var options: String {
+      string(
+        "camera.options",
+        defaultValue: "Camera options",
+        comment: "Accessibility label for the camera options menu button"
+      )
+    }
+    static var chooseInput: String {
+      string(
+        "camera.choose-input",
+        defaultValue: "Choose a camera input",
+        comment: "Accessibility hint for the camera options menu button"
+      )
+    }
+    static var systemDefault: String {
+      string(
+        "camera.system-default",
+        defaultValue: "System Default Camera",
+        comment: "Camera picker option for the current macOS default video device"
+      )
+    }
+    static var unavailable: String {
+      string(
+        "camera.unavailable",
+        defaultValue: "Unavailable",
+        comment: "Camera picker suffix for a stored video device that is not currently connected"
+      )
+    }
+    static var continuity: String {
+      string(
+        "camera.continuity",
+        defaultValue: "Continuity Camera",
+        comment: "Camera picker suffix for an iPhone Continuity Camera device"
+      )
+    }
+    static var shape: String {
+      string(
+        "camera.shape",
+        defaultValue: "Shape",
+        comment: "Camera shape menu section title"
+      )
+    }
+    static var shapeRectangle: String {
+      string(
+        "camera.shape.rectangle",
+        defaultValue: "Default (Rectangle)",
+        comment: "Camera rectangle shape option"
+      )
+    }
+    static var shapeSquare: String {
+      string(
+        "camera.shape.square",
+        defaultValue: "Square",
+        comment: "Camera square shape option"
+      )
+    }
+    static var shapeCircle: String {
+      string(
+        "camera.shape.circle",
+        defaultValue: "Circle",
+        comment: "Camera circle shape option"
+      )
+    }
+    static var size: String {
+      string(
+        "camera.size",
+        defaultValue: "Size",
+        comment: "Camera size menu section title"
+      )
+    }
+    static var sizeSmall: String {
+      string(
+        "camera.size.small",
+        defaultValue: "Small",
+        comment: "Camera small size option"
+      )
+    }
+    static var sizeMedium: String {
+      string(
+        "camera.size.medium",
+        defaultValue: "Medium",
+        comment: "Camera medium size option"
+      )
+    }
+    static var sizeLarge: String {
+      string(
+        "camera.size.large",
+        defaultValue: "Large",
+        comment: "Camera large size option"
+      )
+    }
+    static var mirrorCamera: String {
+      string(
+        "camera.mirror-camera",
+        defaultValue: "Mirror Camera",
+        comment: "Camera mirror horizontal toggle option"
+      )
+    }
+    static var studioNote: String {
+      string(
+        "camera.studio-note",
+        defaultValue: "Studio Recording: the camera is saved separately, so you can move, resize or hide it in the editor.",
+        comment: "Recording toolbar camera menu note when Studio Recording is on"
+      )
+    }
+    static var turnOffCamera: String {
+      string(
+        "camera.turn-off-camera",
+        defaultValue: "Turn Off Camera",
+        comment: "Action to turn off camera from overlay context menu"
+      )
+    }
   }
 
   enum CloudTransfer {
-    static let importTitle = string(
-      "cloud-transfer.import-title",
-      defaultValue: "Import Cloud Credentials",
-      comment: "Title for cloud credential import sheet"
-    )
-    static let importDescription = string(
-      "cloud-transfer.import-description",
-      defaultValue: "Unlock the encrypted archive to load its values into the Cloud form.",
-      comment: "Description for cloud credential import sheet"
-    )
-    static let selectedArchive = string(
-      "cloud-transfer.selected-archive",
-      defaultValue: "Selected Archive",
-      comment: "Label for selected archive file"
-    )
-    static let archivePassphrase = string(
-      "cloud-transfer.archive-passphrase",
-      defaultValue: "Archive Passphrase",
-      comment: "Label for archive passphrase field"
-    )
-    static let enterArchivePassphrase = string(
-      "cloud-transfer.enter-archive-passphrase",
-      defaultValue: "Enter archive passphrase",
-      comment: "Placeholder for archive passphrase field"
-    )
-    static let exportTitle = string(
-      "cloud-transfer.export-title",
-      defaultValue: "Export Cloud Credentials",
-      comment: "Title for cloud credential export sheet"
-    )
-    static let exportDescription = string(
-      "cloud-transfer.export-description",
-      defaultValue: "Create an encrypted archive you can import on another Mac. Rockshot does not store this archive passphrase.",
-      comment: "Description for cloud credential export sheet"
-    )
-    static let archiveContents = string(
-      "cloud-transfer.archive-contents",
-      defaultValue: "Archive Contents",
-      comment: "Label for archive contents summary"
-    )
+    static var importTitle: String {
+      string(
+        "cloud-transfer.import-title",
+        defaultValue: "Import Cloud Credentials",
+        comment: "Title for cloud credential import sheet"
+      )
+    }
+    static var importDescription: String {
+      string(
+        "cloud-transfer.import-description",
+        defaultValue: "Unlock the encrypted archive to load its values into the Cloud form.",
+        comment: "Description for cloud credential import sheet"
+      )
+    }
+    static var selectedArchive: String {
+      string(
+        "cloud-transfer.selected-archive",
+        defaultValue: "Selected Archive",
+        comment: "Label for selected archive file"
+      )
+    }
+    static var archivePassphrase: String {
+      string(
+        "cloud-transfer.archive-passphrase",
+        defaultValue: "Archive Passphrase",
+        comment: "Label for archive passphrase field"
+      )
+    }
+    static var enterArchivePassphrase: String {
+      string(
+        "cloud-transfer.enter-archive-passphrase",
+        defaultValue: "Enter archive passphrase",
+        comment: "Placeholder for archive passphrase field"
+      )
+    }
+    static var exportTitle: String {
+      string(
+        "cloud-transfer.export-title",
+        defaultValue: "Export Cloud Credentials",
+        comment: "Title for cloud credential export sheet"
+      )
+    }
+    static var exportDescription: String {
+      string(
+        "cloud-transfer.export-description",
+        defaultValue: "Create an encrypted archive you can import on another Mac. Rockshot does not store this archive passphrase.",
+        comment: "Description for cloud credential export sheet"
+      )
+    }
+    static var archiveContents: String {
+      string(
+        "cloud-transfer.archive-contents",
+        defaultValue: "Archive Contents",
+        comment: "Label for archive contents summary"
+      )
+    }
     static func archiveContentsSummary(_ provider: String, bucket: String) -> String {
       format(
         "cloud-transfer.archive-contents-summary",
@@ -5481,21 +7468,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let confirmPassphrase = string(
-      "cloud-transfer.confirm-passphrase",
-      defaultValue: "Confirm Passphrase",
-      comment: "Label for confirming an archive passphrase"
-    )
-    static let reenterPassphrase = string(
-      "cloud-transfer.reenter-passphrase",
-      defaultValue: "Re-enter archive passphrase",
-      comment: "Placeholder for confirming an archive passphrase"
-    )
-    static let chooseDestination = string(
-      "cloud-transfer.choose-destination",
-      defaultValue: "Choose Destination",
-      comment: "Button title to choose an export destination"
-    )
+    static var confirmPassphrase: String {
+      string(
+        "cloud-transfer.confirm-passphrase",
+        defaultValue: "Confirm Passphrase",
+        comment: "Label for confirming an archive passphrase"
+      )
+    }
+    static var reenterPassphrase: String {
+      string(
+        "cloud-transfer.reenter-passphrase",
+        defaultValue: "Re-enter archive passphrase",
+        comment: "Placeholder for confirming an archive passphrase"
+      )
+    }
+    static var chooseDestination: String {
+      string(
+        "cloud-transfer.choose-destination",
+        defaultValue: "Choose Destination",
+        comment: "Button title to choose an export destination"
+      )
+    }
     static func passphraseTooShort(_ count: Int) -> String {
       format(
         "cloud-transfer.passphrase-too-short",
@@ -5505,21 +7498,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let passphrasesDoNotMatch = string(
-      "cloud-transfer.passphrases-do-not-match",
-      defaultValue: "Passphrases do not match.",
-      comment: "Validation message when archive passphrase confirmation does not match"
-    )
-    static let savePanelMessage = string(
-      "cloud-transfer.save-panel-message",
-      defaultValue: "Choose where Rockshot should save the encrypted credential archive.",
-      comment: "Message shown in the save panel for exporting cloud credentials"
-    )
-    static let chooserMessage = string(
-      "cloud-transfer.chooser-message",
-      defaultValue: "Choose a Rockshot encrypted credential archive.",
-      comment: "Message shown in the open panel for importing cloud credentials"
-    )
+    static var passphrasesDoNotMatch: String {
+      string(
+        "cloud-transfer.passphrases-do-not-match",
+        defaultValue: "Passphrases do not match.",
+        comment: "Validation message when archive passphrase confirmation does not match"
+      )
+    }
+    static var savePanelMessage: String {
+      string(
+        "cloud-transfer.save-panel-message",
+        defaultValue: "Choose where Rockshot should save the encrypted credential archive.",
+        comment: "Message shown in the save panel for exporting cloud credentials"
+      )
+    }
+    static var chooserMessage: String {
+      string(
+        "cloud-transfer.chooser-message",
+        defaultValue: "Choose a Rockshot encrypted credential archive.",
+        comment: "Message shown in the open panel for importing cloud credentials"
+      )
+    }
     static func archiveSaved(_ path: String) -> String {
       format(
         "cloud-transfer.archive-saved",
@@ -5529,11 +7528,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let importedCredentialsLoaded = string(
-      "cloud-transfer.imported-credentials-loaded",
-      defaultValue: "Imported credentials loaded. Review the values, then click Save & Test to apply them.",
-      comment: "Notice shown after importing encrypted cloud credentials into the preferences form"
-    )
+    static var importedCredentialsLoaded: String {
+      string(
+        "cloud-transfer.imported-credentials-loaded",
+        defaultValue: "Imported credentials loaded. Review the values, then click Save & Test to apply them.",
+        comment: "Notice shown after importing encrypted cloud credentials into the preferences form"
+      )
+    }
     static func exportPassphraseTooShort(_ minimumLength: Int) -> String {
       format(
         "cloud-transfer.error.passphrase-too-short-export",
@@ -5543,11 +7544,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let invalidArchive = string(
-      "cloud-transfer.error.invalid-archive",
-      defaultValue: "The selected file is not a valid Rockshot cloud credential archive.",
-      comment: "Error shown when an imported cloud credential archive is invalid"
-    )
+    static var invalidArchive: String {
+      string(
+        "cloud-transfer.error.invalid-archive",
+        defaultValue: "The selected file is not a valid Rockshot cloud credential archive.",
+        comment: "Error shown when an imported cloud credential archive is invalid"
+      )
+    }
     static func unsupportedSchemaVersion(_ version: Int) -> String {
       format(
         "cloud-transfer.error.unsupported-schema-version",
@@ -5557,110 +7560,148 @@ nonisolated enum L10n {
       )
     }
 
-    static let unsupportedArchiveFormat = string(
-      "cloud-transfer.error.unsupported-archive-format",
-      defaultValue: "This archive uses an unsupported encryption format.",
-      comment: "Error shown when imported cloud credential archive uses an unsupported encryption format"
-    )
-    static let unlockFailed = string(
-      "cloud-transfer.error.unlock-failed",
-      defaultValue: "Couldn't unlock the archive. Check the passphrase or choose a valid archive.",
-      comment: "Error shown when a cloud credential archive cannot be decrypted"
-    )
-    static let randomizationFailed = string(
-      "cloud-transfer.error.randomization-failed",
-      defaultValue: "Couldn't generate secure random bytes for the archive.",
-      comment: "Error shown when secure random bytes cannot be generated for archive encryption"
-    )
+    static var unsupportedArchiveFormat: String {
+      string(
+        "cloud-transfer.error.unsupported-archive-format",
+        defaultValue: "This archive uses an unsupported encryption format.",
+        comment: "Error shown when imported cloud credential archive uses an unsupported encryption format"
+      )
+    }
+    static var unlockFailed: String {
+      string(
+        "cloud-transfer.error.unlock-failed",
+        defaultValue: "Couldn't unlock the archive. Check the passphrase or choose a valid archive.",
+        comment: "Error shown when a cloud credential archive cannot be decrypted"
+      )
+    }
+    static var randomizationFailed: String {
+      string(
+        "cloud-transfer.error.randomization-failed",
+        defaultValue: "Couldn't generate secure random bytes for the archive.",
+        comment: "Error shown when secure random bytes cannot be generated for archive encryption"
+      )
+    }
   }
 
   enum CloudProvider {
-    static let awsS3 = string(
-      "cloud-provider.aws-s3",
-      defaultValue: "AWS S3",
-      comment: "Cloud provider display name"
-    )
-    static let cloudflareR2 = string(
-      "cloud-provider.cloudflare-r2",
-      defaultValue: "Cloudflare R2",
-      comment: "Cloud provider display name"
-    )
-    static let googleDrive = string(
-      "cloud-provider.google-drive",
-      defaultValue: "Google Drive",
-      comment: "Cloud provider display name"
-    )
-    static let imgbb = string(
-      "cloud-provider.imgbb",
-      defaultValue: "imgbb",
-      comment: "Cloud provider display name for the imgbb image host"
-    )
-    static let customHTTP = string(
-      "cloud-provider.custom-http",
-      defaultValue: "Custom Uploader",
-      comment: "Cloud provider display name for a user-defined HTTP uploader (ShareX-style)"
-    )
+    static var awsS3: String {
+      string(
+        "cloud-provider.aws-s3",
+        defaultValue: "AWS S3",
+        comment: "Cloud provider display name"
+      )
+    }
+    static var cloudflareR2: String {
+      string(
+        "cloud-provider.cloudflare-r2",
+        defaultValue: "Cloudflare R2",
+        comment: "Cloud provider display name"
+      )
+    }
+    static var googleDrive: String {
+      string(
+        "cloud-provider.google-drive",
+        defaultValue: "Google Drive",
+        comment: "Cloud provider display name"
+      )
+    }
+    static var imgbb: String {
+      string(
+        "cloud-provider.imgbb",
+        defaultValue: "imgbb",
+        comment: "Cloud provider display name for the imgbb image host"
+      )
+    }
+    static var customHTTP: String {
+      string(
+        "cloud-provider.custom-http",
+        defaultValue: "Custom Uploader",
+        comment: "Cloud provider display name for a user-defined HTTP uploader (ShareX-style)"
+      )
+    }
   }
 
   enum CloudExpire {
-    static let day1 = string(
-      "cloud-expire.1-day",
-      defaultValue: "1 day",
-      comment: "Cloud file expiration option label"
-    )
-    static let day3 = string(
-      "cloud-expire.3-days",
-      defaultValue: "3 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let day7 = string(
-      "cloud-expire.7-days",
-      defaultValue: "7 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let day14 = string(
-      "cloud-expire.14-days",
-      defaultValue: "14 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let day30 = string(
-      "cloud-expire.30-days",
-      defaultValue: "30 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let day60 = string(
-      "cloud-expire.60-days",
-      defaultValue: "60 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let day90 = string(
-      "cloud-expire.90-days",
-      defaultValue: "90 days",
-      comment: "Cloud file expiration option label"
-    )
-    static let permanent = string(
-      "cloud-expire.permanent",
-      defaultValue: "Permanent",
-      comment: "Cloud file expiration option label"
-    )
+    static var day1: String {
+      string(
+        "cloud-expire.1-day",
+        defaultValue: "1 day",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day3: String {
+      string(
+        "cloud-expire.3-days",
+        defaultValue: "3 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day7: String {
+      string(
+        "cloud-expire.7-days",
+        defaultValue: "7 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day14: String {
+      string(
+        "cloud-expire.14-days",
+        defaultValue: "14 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day30: String {
+      string(
+        "cloud-expire.30-days",
+        defaultValue: "30 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day60: String {
+      string(
+        "cloud-expire.60-days",
+        defaultValue: "60 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var day90: String {
+      string(
+        "cloud-expire.90-days",
+        defaultValue: "90 days",
+        comment: "Cloud file expiration option label"
+      )
+    }
+    static var permanent: String {
+      string(
+        "cloud-expire.permanent",
+        defaultValue: "Permanent",
+        comment: "Cloud file expiration option label"
+      )
+    }
   }
 
   enum CloudOperation {
-    static let notConfigured = string(
-      "cloud-operation.not-configured",
-      defaultValue: "Cloud storage is not configured. Please set up your credentials in Preferences -> Cloud.",
-      comment: "Error shown when a cloud operation is attempted without cloud configuration"
-    )
-    static let invalidCredentials = string(
-      "cloud-operation.invalid-credentials",
-      defaultValue: "Invalid cloud credentials. Please verify your Access Key and Secret Key.",
-      comment: "Error shown when cloud credentials are invalid"
-    )
-    static let googleDriveAuthExpired = string(
-      "cloud-operation.google-drive-auth-expired",
-      defaultValue: "Google Drive sign-in expired or was revoked. Reconnect Google Drive in Preferences -> Cloud.",
-      comment: "Error shown when Google rejects the saved Google Drive sign-in and the user must reconnect"
-    )
+    static var notConfigured: String {
+      string(
+        "cloud-operation.not-configured",
+        defaultValue: "Cloud storage is not configured. Please set up your credentials in Preferences -> Cloud.",
+        comment: "Error shown when a cloud operation is attempted without cloud configuration"
+      )
+    }
+    static var invalidCredentials: String {
+      string(
+        "cloud-operation.invalid-credentials",
+        defaultValue: "Invalid cloud credentials. Please verify your Access Key and Secret Key.",
+        comment: "Error shown when cloud credentials are invalid"
+      )
+    }
+    static var googleDriveAuthExpired: String {
+      string(
+        "cloud-operation.google-drive-auth-expired",
+        defaultValue: "Google Drive sign-in expired or was revoked. Reconnect Google Drive in Preferences -> Cloud.",
+        comment: "Error shown when Google rejects the saved Google Drive sign-in and the user must reconnect"
+      )
+    }
     static func uploadFailed(_ code: Int, message: String) -> String {
       format(
         "cloud-operation.upload-failed",
@@ -5698,11 +7739,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let invalidResponse = string(
-      "cloud-operation.invalid-response",
-      defaultValue: "Invalid response from cloud provider.",
-      comment: "Error shown when the cloud provider response is invalid"
-    )
+    static var invalidResponse: String {
+      string(
+        "cloud-operation.invalid-response",
+        defaultValue: "Invalid response from cloud provider.",
+        comment: "Error shown when the cloud provider response is invalid"
+      )
+    }
     static func unsupportedFileType(_ provider: String) -> String {
       format(
         "cloud-operation.unsupported-file-type",
@@ -5731,11 +7774,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let bucketValidationFailed = string(
-      "cloud-operation.bucket-validation-failed",
-      defaultValue: "Bucket validation failed",
-      comment: "Reason shown when cloud bucket validation fails"
-    )
+    static var bucketValidationFailed: String {
+      string(
+        "cloud-operation.bucket-validation-failed",
+        defaultValue: "Bucket validation failed",
+        comment: "Reason shown when cloud bucket validation fails"
+      )
+    }
     static func deleteFailed(_ body: String) -> String {
       format(
         "cloud-operation.delete-failed",
@@ -5772,11 +7817,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let failedToEncodeKeychainValue = string(
-      "cloud-operation.failed-to-encode-keychain-value",
-      defaultValue: "Failed to encode keychain value",
-      comment: "Reason shown when a value cannot be encoded for the Keychain"
-    )
+    static var failedToEncodeKeychainValue: String {
+      string(
+        "cloud-operation.failed-to-encode-keychain-value",
+        defaultValue: "Failed to encode keychain value",
+        comment: "Reason shown when a value cannot be encoded for the Keychain"
+      )
+    }
     static func secItemUpdateFailed(_ status: Int) -> String {
       format(
         "cloud-operation.sec-item-update-failed",
@@ -5795,92 +7842,124 @@ nonisolated enum L10n {
       )
     }
 
-    static let invalidRequestURLOrMethod = string(
-      "cloud-operation.invalid-request-url-or-method",
-      defaultValue: "Invalid request URL or method",
-      comment: "Reason shown when a cloud request URL or HTTP method is invalid for signing"
-    )
-    static let invalidURLForPresigning = string(
-      "cloud-operation.invalid-url-for-presigning",
-      defaultValue: "Invalid URL for presigning",
-      comment: "Reason shown when a presigned cloud URL cannot be created because the base URL is invalid"
-    )
-    static let failedToConstructPresignedURL = string(
-      "cloud-operation.failed-to-construct-presigned-url",
-      defaultValue: "Failed to construct presigned URL",
-      comment: "Reason shown when a presigned cloud URL cannot be constructed"
-    )
+    static var invalidRequestURLOrMethod: String {
+      string(
+        "cloud-operation.invalid-request-url-or-method",
+        defaultValue: "Invalid request URL or method",
+        comment: "Reason shown when a cloud request URL or HTTP method is invalid for signing"
+      )
+    }
+    static var invalidURLForPresigning: String {
+      string(
+        "cloud-operation.invalid-url-for-presigning",
+        defaultValue: "Invalid URL for presigning",
+        comment: "Reason shown when a presigned cloud URL cannot be created because the base URL is invalid"
+      )
+    }
+    static var failedToConstructPresignedURL: String {
+      string(
+        "cloud-operation.failed-to-construct-presigned-url",
+        defaultValue: "Failed to construct presigned URL",
+        comment: "Reason shown when a presigned cloud URL cannot be constructed"
+      )
+    }
   }
 
   enum CloudPassword {
-    static let notConfigured = string(
-      "cloud-password.not-configured",
-      defaultValue: "Protection password is not configured.",
-      comment: "Error shown when cloud password verification is requested but no password has been configured"
-    )
-    static let keychainAccessDenied = string(
-      "cloud-password.keychain-access-denied",
-      defaultValue: "Keychain access was not granted. Allow access and try again.",
-      comment: "Error shown when cloud password verification cannot access the Keychain"
-    )
-    static let keychainInteractionUnavailable = string(
-      "cloud-password.keychain-interaction-unavailable",
-      defaultValue: "Keychain interaction is unavailable right now. Unlock your Mac and try again.",
-      comment: "Error shown when cloud password verification cannot interact with the Keychain"
-    )
-    static let couldntReadSavedPassword = string(
-      "cloud-password.couldnt-read-saved-password",
-      defaultValue: "Couldn't read the saved protection password from Keychain.",
-      comment: "Error shown when the saved cloud protection password cannot be read from the Keychain"
-    )
+    static var notConfigured: String {
+      string(
+        "cloud-password.not-configured",
+        defaultValue: "Protection password is not configured.",
+        comment: "Error shown when cloud password verification is requested but no password has been configured"
+      )
+    }
+    static var keychainAccessDenied: String {
+      string(
+        "cloud-password.keychain-access-denied",
+        defaultValue: "Keychain access was not granted. Allow access and try again.",
+        comment: "Error shown when cloud password verification cannot access the Keychain"
+      )
+    }
+    static var keychainInteractionUnavailable: String {
+      string(
+        "cloud-password.keychain-interaction-unavailable",
+        defaultValue: "Keychain interaction is unavailable right now. Unlock your Mac and try again.",
+        comment: "Error shown when cloud password verification cannot interact with the Keychain"
+      )
+    }
+    static var couldntReadSavedPassword: String {
+      string(
+        "cloud-password.couldnt-read-saved-password",
+        defaultValue: "Couldn't read the saved protection password from Keychain.",
+        comment: "Error shown when the saved cloud protection password cannot be read from the Keychain"
+      )
+    }
   }
 
   enum CloudUsage {
-    static let loadingStats = string(
-      "cloud-usage.loading-stats",
-      defaultValue: "Loading stats...",
-      comment: "Placeholder shown while cloud usage statistics are loading"
-    )
-    static let storage = string(
-      "cloud-usage.storage",
-      defaultValue: "Storage",
-      comment: "Cloud usage stat label"
-    )
-    static let objects = string(
-      "cloud-usage.objects",
-      defaultValue: "Objects",
-      comment: "Cloud usage stat label"
-    )
-    static let lifecycle = string(
-      "cloud-usage.lifecycle",
-      defaultValue: "Lifecycle",
-      comment: "Cloud usage stat label"
-    )
-    static let estimatedCostPerMonth = string(
-      "cloud-usage.estimated-cost-per-month",
-      defaultValue: "Est. Cost/mo",
-      comment: "Cloud usage stat label"
-    )
-    static let updatedPrefix = string(
-      "cloud-usage.updated-prefix",
-      defaultValue: "Updated",
-      comment: "Prefix shown before a relative cloud usage timestamp"
-    )
-    static let agoSuffix = string(
-      "cloud-usage.ago-suffix",
-      defaultValue: "ago",
-      comment: "Suffix shown after a relative cloud usage timestamp"
-    )
-    static let cloudStatus = string(
-      "cloud-usage.cloud-status",
-      defaultValue: "Cloud Status",
-      comment: "Header title for the cloud usage section in preferences"
-    )
-    static let none = string(
-      "cloud-usage.none",
-      defaultValue: "None",
-      comment: "Value shown when no cloud lifecycle rule exists"
-    )
+    static var loadingStats: String {
+      string(
+        "cloud-usage.loading-stats",
+        defaultValue: "Loading stats...",
+        comment: "Placeholder shown while cloud usage statistics are loading"
+      )
+    }
+    static var storage: String {
+      string(
+        "cloud-usage.storage",
+        defaultValue: "Storage",
+        comment: "Cloud usage stat label"
+      )
+    }
+    static var objects: String {
+      string(
+        "cloud-usage.objects",
+        defaultValue: "Objects",
+        comment: "Cloud usage stat label"
+      )
+    }
+    static var lifecycle: String {
+      string(
+        "cloud-usage.lifecycle",
+        defaultValue: "Lifecycle",
+        comment: "Cloud usage stat label"
+      )
+    }
+    static var estimatedCostPerMonth: String {
+      string(
+        "cloud-usage.estimated-cost-per-month",
+        defaultValue: "Est. Cost/mo",
+        comment: "Cloud usage stat label"
+      )
+    }
+    static var updatedPrefix: String {
+      string(
+        "cloud-usage.updated-prefix",
+        defaultValue: "Updated",
+        comment: "Prefix shown before a relative cloud usage timestamp"
+      )
+    }
+    static var agoSuffix: String {
+      string(
+        "cloud-usage.ago-suffix",
+        defaultValue: "ago",
+        comment: "Suffix shown after a relative cloud usage timestamp"
+      )
+    }
+    static var cloudStatus: String {
+      string(
+        "cloud-usage.cloud-status",
+        defaultValue: "Cloud Status",
+        comment: "Header title for the cloud usage section in preferences"
+      )
+    }
+    static var none: String {
+      string(
+        "cloud-usage.none",
+        defaultValue: "None",
+        comment: "Value shown when no cloud lifecycle rule exists"
+      )
+    }
     static func daysExpire(_ days: Int) -> String {
       format(
         "cloud-usage.days-expire",
@@ -5890,36 +7969,48 @@ nonisolated enum L10n {
       )
     }
 
-    static let freeTier = string(
-      "cloud-usage.free-tier",
-      defaultValue: "Free tier",
-      comment: "Cloud usage pricing label when estimated storage cost is covered by the free tier"
-    )
-    static let notConfigured = string(
-      "cloud-usage.not-configured",
-      defaultValue: "Cloud not configured",
-      comment: "Error shown when cloud usage stats cannot be loaded because cloud is not configured"
-    )
-    static let couldntRefreshShowingCached = string(
-      "cloud-usage.couldnt-refresh-showing-cached",
-      defaultValue: "Couldn't refresh cloud stats. Showing cached data.",
-      comment: "Error shown when refreshing cloud usage stats fails but cached data is still available"
-    )
-    static let missingBucketListPermission = string(
-      "cloud-usage.missing-bucket-list-permission",
-      defaultValue: "Cloud status check failed: missing bucket list permission (e.g. s3:ListBucket).",
-      comment: "Error shown when cloud usage fetch lacks permission to list bucket objects"
-    )
-    static let unauthorizedR2 = string(
-      "cloud-usage.unauthorized-r2",
-      defaultValue: "Cloud status check failed: unauthorized. Verify R2 endpoint and API credentials.",
-      comment: "Error shown when R2 cloud usage fetch is unauthorized"
-    )
-    static let unauthorizedGeneric = string(
-      "cloud-usage.unauthorized-generic",
-      defaultValue: "Cloud status check failed: unauthorized. Verify endpoint, region, and credentials.",
-      comment: "Error shown when S3-compatible cloud usage fetch is unauthorized"
-    )
+    static var freeTier: String {
+      string(
+        "cloud-usage.free-tier",
+        defaultValue: "Free tier",
+        comment: "Cloud usage pricing label when estimated storage cost is covered by the free tier"
+      )
+    }
+    static var notConfigured: String {
+      string(
+        "cloud-usage.not-configured",
+        defaultValue: "Cloud not configured",
+        comment: "Error shown when cloud usage stats cannot be loaded because cloud is not configured"
+      )
+    }
+    static var couldntRefreshShowingCached: String {
+      string(
+        "cloud-usage.couldnt-refresh-showing-cached",
+        defaultValue: "Couldn't refresh cloud stats. Showing cached data.",
+        comment: "Error shown when refreshing cloud usage stats fails but cached data is still available"
+      )
+    }
+    static var missingBucketListPermission: String {
+      string(
+        "cloud-usage.missing-bucket-list-permission",
+        defaultValue: "Cloud status check failed: missing bucket list permission (e.g. s3:ListBucket).",
+        comment: "Error shown when cloud usage fetch lacks permission to list bucket objects"
+      )
+    }
+    static var unauthorizedR2: String {
+      string(
+        "cloud-usage.unauthorized-r2",
+        defaultValue: "Cloud status check failed: unauthorized. Verify R2 endpoint and API credentials.",
+        comment: "Error shown when R2 cloud usage fetch is unauthorized"
+      )
+    }
+    static var unauthorizedGeneric: String {
+      string(
+        "cloud-usage.unauthorized-generic",
+        defaultValue: "Cloud status check failed: unauthorized. Verify endpoint, region, and credentials.",
+        comment: "Error shown when S3-compatible cloud usage fetch is unauthorized"
+      )
+    }
     static func listObjectsFailed(_ body: String) -> String {
       format(
         "cloud-usage.list-objects-failed",
@@ -5931,46 +8022,62 @@ nonisolated enum L10n {
   }
 
   enum CloudSettings {
-    static let heroSubtitle = string(
-      "cloud-settings.hero-subtitle",
-      defaultValue: "Upload captures to your own storage and share them with a link.",
-      comment: "Cloud settings page subtitle"
-    )
-    static let connected = string(
-      "cloud-settings.connected",
-      defaultValue: "Connected",
-      comment: "Status shown next to the configured cloud provider"
-    )
-    static let resetConfigurationTitle = string(
-      "cloud-settings.reset-configuration-title",
-      defaultValue: "Reset Cloud Configuration?",
-      comment: "Alert title for resetting cloud configuration"
-    )
-    static let resetConfigurationMessage = string(
-      "cloud-settings.reset-configuration-message",
-      defaultValue: "This will remove all cloud credentials, protection password, and settings. This action cannot be undone.",
-      comment: "Alert message for resetting cloud configuration"
-    )
-    static let importCredentialsTitle = string(
-      "cloud-settings.import-credentials-title",
-      defaultValue: "Import Cloud Credentials?",
-      comment: "Alert title for importing cloud credentials over an existing configuration"
-    )
-    static let importCredentialsMessage = string(
-      "cloud-settings.import-credentials-message",
-      defaultValue: "Rockshot will load the imported values into the editor. Your current saved configuration stays unchanged until you click Save & Test.",
-      comment: "Alert message for importing cloud credentials over an existing configuration"
-    )
-    static let transferAlertTitle = string(
-      "cloud-settings.transfer-alert-title",
-      defaultValue: "Cloud Transfer",
-      comment: "Alert title for cloud import/export operations"
-    )
-    static let providerSection = string(
-      "cloud-settings.provider-section",
-      defaultValue: "Cloud Provider",
-      comment: "Section title in cloud preferences"
-    )
+    static var heroSubtitle: String {
+      string(
+        "cloud-settings.hero-subtitle",
+        defaultValue: "Upload captures to your own storage and share them with a link.",
+        comment: "Cloud settings page subtitle"
+      )
+    }
+    static var connected: String {
+      string(
+        "cloud-settings.connected",
+        defaultValue: "Connected",
+        comment: "Status shown next to the configured cloud provider"
+      )
+    }
+    static var resetConfigurationTitle: String {
+      string(
+        "cloud-settings.reset-configuration-title",
+        defaultValue: "Reset Cloud Configuration?",
+        comment: "Alert title for resetting cloud configuration"
+      )
+    }
+    static var resetConfigurationMessage: String {
+      string(
+        "cloud-settings.reset-configuration-message",
+        defaultValue: "This will remove all cloud credentials, protection password, and settings. This action cannot be undone.",
+        comment: "Alert message for resetting cloud configuration"
+      )
+    }
+    static var importCredentialsTitle: String {
+      string(
+        "cloud-settings.import-credentials-title",
+        defaultValue: "Import Cloud Credentials?",
+        comment: "Alert title for importing cloud credentials over an existing configuration"
+      )
+    }
+    static var importCredentialsMessage: String {
+      string(
+        "cloud-settings.import-credentials-message",
+        defaultValue: "Rockshot will load the imported values into the editor. Your current saved configuration stays unchanged until you click Save & Test.",
+        comment: "Alert message for importing cloud credentials over an existing configuration"
+      )
+    }
+    static var transferAlertTitle: String {
+      string(
+        "cloud-settings.transfer-alert-title",
+        defaultValue: "Cloud Transfer",
+        comment: "Alert title for cloud import/export operations"
+      )
+    }
+    static var providerSection: String {
+      string(
+        "cloud-settings.provider-section",
+        defaultValue: "Cloud Provider",
+        comment: "Section title in cloud preferences"
+      )
+    }
     static func bucketDescription(_ bucket: String) -> String {
       format(
         "cloud-settings.bucket-description",
@@ -5980,106 +8087,146 @@ nonisolated enum L10n {
       )
     }
 
-    static let accessKey = string(
-      "cloud-settings.access-key",
-      defaultValue: "Access Key",
-      comment: "Cloud settings label for access key"
-    )
-    static let region = string(
-      "cloud-settings.region",
-      defaultValue: "Region",
-      comment: "Cloud settings label for region"
-    )
-    static let endpoint = string(
-      "cloud-settings.endpoint",
-      defaultValue: "Endpoint",
-      comment: "Cloud settings label for endpoint"
-    )
-    static let expireTime = string(
-      "cloud-settings.expire-time",
-      defaultValue: "Expire Time",
-      comment: "Cloud settings label for expiration time"
-    )
-    static let customDomain = string(
-      "cloud-settings.custom-domain",
-      defaultValue: "Custom Domain",
-      comment: "Cloud settings label for custom domain"
-    )
-    static let googleCredentialsSection = string(
-      "cloud-settings.google-credentials-section",
-      defaultValue: "Google Drive Credentials",
-      comment: "Section title for Google Drive client credentials"
-    )
-    static let googleClientId = string(
-      "cloud-settings.google-client-id",
-      defaultValue: "Client ID",
-      comment: "Google Drive Client ID field label"
-    )
-    static let googleClientSecret = string(
-      "cloud-settings.google-client-secret",
-      defaultValue: "Client Secret",
-      comment: "Google Drive Client Secret field label"
-    )
-    static let googleSetupGuide = string(
-      "cloud-settings.google-setup-guide",
-      defaultValue: "Bring your own credentials to protect privacy. Create a Desktop App OAuth Client ID in your Google Cloud Console.",
-      comment: "Google Drive client setup guide text"
-    )
-    static let imgbbCredentialsSection = string(
-      "cloud-settings.imgbb-credentials-section",
-      defaultValue: "imgbb API Key",
-      comment: "Section title for the imgbb API key"
-    )
-    static let imgbbAPIKey = string(
-      "cloud-settings.imgbb-api-key",
-      defaultValue: "API Key",
-      comment: "Label for the imgbb API key field"
-    )
-    static let imgbbAPIKeyTooltip = string(
-      "cloud-settings.imgbb-api-key-tooltip",
-      defaultValue: "Your imgbb API key. Rockshot stores it only in the macOS Keychain.",
-      comment: "Tooltip for the imgbb API key field"
-    )
-    static let imgbbGetAPIKey = string(
-      "cloud-settings.imgbb-get-api-key",
-      defaultValue: "Get an API key",
-      comment: "Link that opens the imgbb API key page"
-    )
-    static let imgbbPublicWarning = string(
-      "cloud-settings.imgbb-public-warning",
-      defaultValue: "imgbb links are public. Anyone with the link can view the image, so don't upload anything private.",
-      comment: "Warning that images uploaded to imgbb are publicly accessible"
-    )
-    static let imgbbExpirationInfo = string(
-      "cloud-settings.imgbb-expiration-info",
-      defaultValue: "imgbb deletes each image after the selected period. Permanent keeps images until you delete them.",
-      comment: "Note about how imgbb expiration works"
-    )
-    static let imgbbDeleteInfo = string(
-      "cloud-settings.imgbb-delete-info",
-      defaultValue: "imgbb has no delete API. Deleting an upload in Rockshot opens its imgbb delete page in your browser. imgbb accepts images up to 32 MB, not videos.",
-      comment: "Note about deleting imgbb uploads and imgbb limits"
-    )
-    static let googleAuthSection = string(
-      "cloud-settings.google-auth-section",
-      defaultValue: "Google Authorization",
-      comment: "Section title for Google Drive OAuth authorization"
-    )
-    static let googleAuthorize = string(
-      "cloud-settings.google-authorize",
-      defaultValue: "Authorize with Google",
-      comment: "Button text to authorize Google Drive"
-    )
-    static let googleAuthorizing = string(
-      "cloud-settings.google-authorizing",
-      defaultValue: "Authorizing…",
-      comment: "Button text when Google Drive authorization is in progress"
-    )
-    static let googleAuthorized = string(
-      "cloud-settings.google-authorized",
-      defaultValue: "Authorized",
-      comment: "Status text when Google Drive authorization is successful"
-    )
+    static var accessKey: String {
+      string(
+        "cloud-settings.access-key",
+        defaultValue: "Access Key",
+        comment: "Cloud settings label for access key"
+      )
+    }
+    static var region: String {
+      string(
+        "cloud-settings.region",
+        defaultValue: "Region",
+        comment: "Cloud settings label for region"
+      )
+    }
+    static var endpoint: String {
+      string(
+        "cloud-settings.endpoint",
+        defaultValue: "Endpoint",
+        comment: "Cloud settings label for endpoint"
+      )
+    }
+    static var expireTime: String {
+      string(
+        "cloud-settings.expire-time",
+        defaultValue: "Expire Time",
+        comment: "Cloud settings label for expiration time"
+      )
+    }
+    static var customDomain: String {
+      string(
+        "cloud-settings.custom-domain",
+        defaultValue: "Custom Domain",
+        comment: "Cloud settings label for custom domain"
+      )
+    }
+    static var googleCredentialsSection: String {
+      string(
+        "cloud-settings.google-credentials-section",
+        defaultValue: "Google Drive Credentials",
+        comment: "Section title for Google Drive client credentials"
+      )
+    }
+    static var googleClientId: String {
+      string(
+        "cloud-settings.google-client-id",
+        defaultValue: "Client ID",
+        comment: "Google Drive Client ID field label"
+      )
+    }
+    static var googleClientSecret: String {
+      string(
+        "cloud-settings.google-client-secret",
+        defaultValue: "Client Secret",
+        comment: "Google Drive Client Secret field label"
+      )
+    }
+    static var googleSetupGuide: String {
+      string(
+        "cloud-settings.google-setup-guide",
+        defaultValue: "Bring your own credentials to protect privacy. Create a Desktop App OAuth Client ID in your Google Cloud Console.",
+        comment: "Google Drive client setup guide text"
+      )
+    }
+    static var imgbbCredentialsSection: String {
+      string(
+        "cloud-settings.imgbb-credentials-section",
+        defaultValue: "imgbb API Key",
+        comment: "Section title for the imgbb API key"
+      )
+    }
+    static var imgbbAPIKey: String {
+      string(
+        "cloud-settings.imgbb-api-key",
+        defaultValue: "API Key",
+        comment: "Label for the imgbb API key field"
+      )
+    }
+    static var imgbbAPIKeyTooltip: String {
+      string(
+        "cloud-settings.imgbb-api-key-tooltip",
+        defaultValue: "Your imgbb API key. Rockshot stores it only in the macOS Keychain.",
+        comment: "Tooltip for the imgbb API key field"
+      )
+    }
+    static var imgbbGetAPIKey: String {
+      string(
+        "cloud-settings.imgbb-get-api-key",
+        defaultValue: "Get an API key",
+        comment: "Link that opens the imgbb API key page"
+      )
+    }
+    static var imgbbPublicWarning: String {
+      string(
+        "cloud-settings.imgbb-public-warning",
+        defaultValue: "imgbb links are public. Anyone with the link can view the image, so don't upload anything private.",
+        comment: "Warning that images uploaded to imgbb are publicly accessible"
+      )
+    }
+    static var imgbbExpirationInfo: String {
+      string(
+        "cloud-settings.imgbb-expiration-info",
+        defaultValue: "imgbb deletes each image after the selected period. Permanent keeps images until you delete them.",
+        comment: "Note about how imgbb expiration works"
+      )
+    }
+    static var imgbbDeleteInfo: String {
+      string(
+        "cloud-settings.imgbb-delete-info",
+        defaultValue: "imgbb has no delete API. Deleting an upload in Rockshot opens its imgbb delete page in your browser. imgbb accepts images up to 32 MB, not videos.",
+        comment: "Note about deleting imgbb uploads and imgbb limits"
+      )
+    }
+    static var googleAuthSection: String {
+      string(
+        "cloud-settings.google-auth-section",
+        defaultValue: "Google Authorization",
+        comment: "Section title for Google Drive OAuth authorization"
+      )
+    }
+    static var googleAuthorize: String {
+      string(
+        "cloud-settings.google-authorize",
+        defaultValue: "Authorize with Google",
+        comment: "Button text to authorize Google Drive"
+      )
+    }
+    static var googleAuthorizing: String {
+      string(
+        "cloud-settings.google-authorizing",
+        defaultValue: "Authorizing…",
+        comment: "Button text when Google Drive authorization is in progress"
+      )
+    }
+    static var googleAuthorized: String {
+      string(
+        "cloud-settings.google-authorized",
+        defaultValue: "Authorized",
+        comment: "Status text when Google Drive authorization is successful"
+      )
+    }
     static func googleConnectedAs(_ email: String) -> String {
       format(
         "cloud-settings.google-connected-as",
@@ -6089,131 +8236,181 @@ nonisolated enum L10n {
       )
     }
 
-    static let googleFolderSection = string(
-      "cloud-settings.google-folder-section",
-      defaultValue: "Google Drive Folder",
-      comment: "Section title for Google Drive folder settings"
-    )
-    static let googleFolderName = string(
-      "cloud-settings.google-folder-name",
-      defaultValue: "Folder Name",
-      comment: "Google Drive Folder Name field label"
-    )
-    static let googleFolderDescription = string(
-      "cloud-settings.google-folder-description",
-      defaultValue: "Screenshots and videos will be saved under this folder in your Google Drive (default: Rockshot).",
-      comment: "Google Drive Folder Name description"
-    )
-    static let shareLinksSection = string(
-      "cloud-settings.share-links-section",
-      defaultValue: "Share Links",
-      comment: "Section title for Cloud share link settings"
-    )
-    static let shareLinkStyleTitle = string(
-      "cloud-settings.share-link-style-title",
-      defaultValue: "Link Style",
-      comment: "Cloud settings title for choosing how new share links look"
-    )
-    static let shareLinkStyleDescription = string(
-      "cloud-settings.share-link-style-description",
-      defaultValue: "Short hides the file name and capture time from the link. Existing links don't change.",
-      comment: "Cloud settings description for choosing how new share links look"
-    )
-    static let shareLinkStyleDescriptive = string(
-      "cloud-settings.share-link-style-descriptive",
-      defaultValue: "Descriptive",
-      comment: "Share link style option: the link shows the capture time and file name"
-    )
-    static let shareLinkStyleShort = string(
-      "cloud-settings.share-link-style-short",
-      defaultValue: "Short",
-      comment: "Share link style option: the link is short and random"
-    )
-    static let uploadsWindowSection = string(
-      "cloud-settings.uploads-window-section",
-      defaultValue: "Uploads Window",
-      comment: "Section title for Cloud Uploads window settings"
-    )
-    static let uploadsWindowPositionTitle = string(
-      "cloud-settings.uploads-window-position-title",
-      defaultValue: "Floating Position",
-      comment: "Cloud settings title for choosing the Cloud Uploads floating window position"
-    )
-    static let uploadsWindowPositionDescription = string(
-      "cloud-settings.uploads-window-position-description",
-      defaultValue: "Choose where Cloud Uploads opens on screen",
-      comment: "Cloud settings description for choosing the Cloud Uploads floating window position"
-    )
-    static let uploadsWindowPositionTop = string(
-      "cloud-settings.uploads-window-position-top",
-      defaultValue: "Top",
-      comment: "Cloud Uploads floating window position option"
-    )
-    static let uploadsWindowPositionCenter = string(
-      "cloud-settings.uploads-window-position-center",
-      defaultValue: "Center",
-      comment: "Cloud Uploads floating window position option"
-    )
-    static let uploadsWindowPositionBottom = string(
-      "cloud-settings.uploads-window-position-bottom",
-      defaultValue: "Bottom",
-      comment: "Cloud Uploads floating window position option"
-    )
-    static let storedSecurelyInKeychain = string(
-      "cloud-settings.stored-securely-in-keychain",
-      defaultValue: "Stored securely in Keychain",
-      comment: "Status text shown when cloud credentials are stored securely in the Keychain"
-    )
-    static let edit = string(
-      "cloud-settings.edit",
-      defaultValue: "Edit",
-      comment: "Button title for editing cloud settings"
-    )
-    static let skip = string(
-      "cloud-settings.skip",
-      defaultValue: "Skip",
-      comment: "Button title for skipping a cloud password-related step"
-    )
-    static let reset = string(
-      "cloud-settings.reset",
-      defaultValue: "Reset",
-      comment: "Button title for resetting cloud settings"
-    )
-    static let editCredentialsPasswordPrompt = string(
-      "cloud-settings.edit-credentials-password-prompt",
-      defaultValue: "Enter your protection password to edit cloud credentials.",
-      comment: "Password prompt shown before editing protected cloud credentials"
-    )
-    static let importCredentialsPasswordPrompt = string(
-      "cloud-settings.import-credentials-password-prompt",
-      defaultValue: "Enter your protection password to import credentials over the current cloud setup.",
-      comment: "Password prompt shown before importing protected cloud credentials"
-    )
-    static let exportCredentialsPasswordPrompt = string(
-      "cloud-settings.export-credentials-password-prompt",
-      defaultValue: "Enter your protection password to export the current cloud credentials.",
-      comment: "Password prompt shown before exporting protected cloud credentials"
-    )
-    static let passwordRequiredTitle = string(
-      "cloud-settings.password-required-title",
-      defaultValue: "Password Required",
-      comment: "Title for the cloud password gate sheet"
-    )
-    static let protectionPassword = string(
-      "cloud-settings.protection-password",
-      defaultValue: "Protection Password",
-      comment: "Cloud settings password field title or placeholder"
-    )
-    static let verify = string(
-      "cloud-settings.verify",
-      defaultValue: "Verify",
-      comment: "Button title for verifying the cloud protection password"
-    )
-    static let forgotPasswordResetConfiguration = string(
-      "cloud-settings.forgot-password-reset-configuration",
-      defaultValue: "Forgot Password? Reset Configuration",
-      comment: "Button title for resetting cloud configuration when the password is forgotten"
-    )
+    static var googleFolderSection: String {
+      string(
+        "cloud-settings.google-folder-section",
+        defaultValue: "Google Drive Folder",
+        comment: "Section title for Google Drive folder settings"
+      )
+    }
+    static var googleFolderName: String {
+      string(
+        "cloud-settings.google-folder-name",
+        defaultValue: "Folder Name",
+        comment: "Google Drive Folder Name field label"
+      )
+    }
+    static var googleFolderDescription: String {
+      string(
+        "cloud-settings.google-folder-description",
+        defaultValue: "Screenshots and videos will be saved under this folder in your Google Drive (default: Rockshot).",
+        comment: "Google Drive Folder Name description"
+      )
+    }
+    static var shareLinksSection: String {
+      string(
+        "cloud-settings.share-links-section",
+        defaultValue: "Share Links",
+        comment: "Section title for Cloud share link settings"
+      )
+    }
+    static var shareLinkStyleTitle: String {
+      string(
+        "cloud-settings.share-link-style-title",
+        defaultValue: "Link Style",
+        comment: "Cloud settings title for choosing how new share links look"
+      )
+    }
+    static var shareLinkStyleDescription: String {
+      string(
+        "cloud-settings.share-link-style-description",
+        defaultValue: "Short hides the file name and capture time from the link. Existing links don't change.",
+        comment: "Cloud settings description for choosing how new share links look"
+      )
+    }
+    static var shareLinkStyleDescriptive: String {
+      string(
+        "cloud-settings.share-link-style-descriptive",
+        defaultValue: "Descriptive",
+        comment: "Share link style option: the link shows the capture time and file name"
+      )
+    }
+    static var shareLinkStyleShort: String {
+      string(
+        "cloud-settings.share-link-style-short",
+        defaultValue: "Short",
+        comment: "Share link style option: the link is short and random"
+      )
+    }
+    static var uploadsWindowSection: String {
+      string(
+        "cloud-settings.uploads-window-section",
+        defaultValue: "Uploads Window",
+        comment: "Section title for Cloud Uploads window settings"
+      )
+    }
+    static var uploadsWindowPositionTitle: String {
+      string(
+        "cloud-settings.uploads-window-position-title",
+        defaultValue: "Floating Position",
+        comment: "Cloud settings title for choosing the Cloud Uploads floating window position"
+      )
+    }
+    static var uploadsWindowPositionDescription: String {
+      string(
+        "cloud-settings.uploads-window-position-description",
+        defaultValue: "Choose where Cloud Uploads opens on screen",
+        comment: "Cloud settings description for choosing the Cloud Uploads floating window position"
+      )
+    }
+    static var uploadsWindowPositionTop: String {
+      string(
+        "cloud-settings.uploads-window-position-top",
+        defaultValue: "Top",
+        comment: "Cloud Uploads floating window position option"
+      )
+    }
+    static var uploadsWindowPositionCenter: String {
+      string(
+        "cloud-settings.uploads-window-position-center",
+        defaultValue: "Center",
+        comment: "Cloud Uploads floating window position option"
+      )
+    }
+    static var uploadsWindowPositionBottom: String {
+      string(
+        "cloud-settings.uploads-window-position-bottom",
+        defaultValue: "Bottom",
+        comment: "Cloud Uploads floating window position option"
+      )
+    }
+    static var storedSecurelyInKeychain: String {
+      string(
+        "cloud-settings.stored-securely-in-keychain",
+        defaultValue: "Stored securely in Keychain",
+        comment: "Status text shown when cloud credentials are stored securely in the Keychain"
+      )
+    }
+    static var edit: String {
+      string(
+        "cloud-settings.edit",
+        defaultValue: "Edit",
+        comment: "Button title for editing cloud settings"
+      )
+    }
+    static var skip: String {
+      string(
+        "cloud-settings.skip",
+        defaultValue: "Skip",
+        comment: "Button title for skipping a cloud password-related step"
+      )
+    }
+    static var reset: String {
+      string(
+        "cloud-settings.reset",
+        defaultValue: "Reset",
+        comment: "Button title for resetting cloud settings"
+      )
+    }
+    static var editCredentialsPasswordPrompt: String {
+      string(
+        "cloud-settings.edit-credentials-password-prompt",
+        defaultValue: "Enter your protection password to edit cloud credentials.",
+        comment: "Password prompt shown before editing protected cloud credentials"
+      )
+    }
+    static var importCredentialsPasswordPrompt: String {
+      string(
+        "cloud-settings.import-credentials-password-prompt",
+        defaultValue: "Enter your protection password to import credentials over the current cloud setup.",
+        comment: "Password prompt shown before importing protected cloud credentials"
+      )
+    }
+    static var exportCredentialsPasswordPrompt: String {
+      string(
+        "cloud-settings.export-credentials-password-prompt",
+        defaultValue: "Enter your protection password to export the current cloud credentials.",
+        comment: "Password prompt shown before exporting protected cloud credentials"
+      )
+    }
+    static var passwordRequiredTitle: String {
+      string(
+        "cloud-settings.password-required-title",
+        defaultValue: "Password Required",
+        comment: "Title for the cloud password gate sheet"
+      )
+    }
+    static var protectionPassword: String {
+      string(
+        "cloud-settings.protection-password",
+        defaultValue: "Protection Password",
+        comment: "Cloud settings password field title or placeholder"
+      )
+    }
+    static var verify: String {
+      string(
+        "cloud-settings.verify",
+        defaultValue: "Verify",
+        comment: "Button title for verifying the cloud protection password"
+      )
+    }
+    static var forgotPasswordResetConfiguration: String {
+      string(
+        "cloud-settings.forgot-password-reset-configuration",
+        defaultValue: "Forgot Password? Reset Configuration",
+        comment: "Button title for resetting cloud configuration when the password is forgotten"
+      )
+    }
     static func incorrectPasswordAttempts(_ attempts: Int) -> String {
       format(
         "cloud-settings.incorrect-password-attempts",
@@ -6223,51 +8420,69 @@ nonisolated enum L10n {
       )
     }
 
-    static let protectCredentialsTitle = string(
-      "cloud-settings.protect-credentials-title",
-      defaultValue: "Protect Your Cloud Credentials",
-      comment: "Title for the initial cloud password setup view"
-    )
-    static let protectCredentialsDescription = string(
-      "cloud-settings.protect-credentials-description",
-      defaultValue: "Set a password to prevent unauthorized access to your cloud configuration. This password will be required to view or edit your credentials.",
-      comment: "Description for the initial cloud password setup view"
-    )
-    static let confirmPassword = string(
-      "cloud-settings.confirm-password",
-      defaultValue: "Confirm Password",
-      comment: "Cloud settings label for confirming a password"
-    )
-    static let setPassword = string(
-      "cloud-settings.set-password",
-      defaultValue: "Set Password",
-      comment: "Button title for saving a cloud protection password"
-    )
-    static let skipForNow = string(
-      "cloud-settings.skip-for-now",
-      defaultValue: "Skip for Now",
-      comment: "Button title for skipping cloud password setup"
-    )
-    static let forgotPasswordInfo = string(
-      "cloud-settings.forgot-password-info",
-      defaultValue: "If you forget this password, you will need to reset your cloud configuration and re-enter all credentials.",
-      comment: "Informational note about forgetting the cloud protection password"
-    )
-    static let skipPasswordProtectionTitle = string(
-      "cloud-settings.skip-password-protection-title",
-      defaultValue: "Skip Password Protection?",
-      comment: "Alert title for skipping cloud password protection"
-    )
-    static let skipPasswordProtectionMessage = string(
-      "cloud-settings.skip-password-protection-message",
-      defaultValue: "Without a password, anyone with access to your Mac can view and modify your cloud credentials. We strongly recommend setting a password.",
-      comment: "Alert message for skipping cloud password protection"
-    )
-    static let passwordsDoNotMatch = string(
-      "cloud-settings.passwords-do-not-match",
-      defaultValue: "Passwords do not match.",
-      comment: "Validation error when cloud password confirmation does not match"
-    )
+    static var protectCredentialsTitle: String {
+      string(
+        "cloud-settings.protect-credentials-title",
+        defaultValue: "Protect Your Cloud Credentials",
+        comment: "Title for the initial cloud password setup view"
+      )
+    }
+    static var protectCredentialsDescription: String {
+      string(
+        "cloud-settings.protect-credentials-description",
+        defaultValue: "Set a password to prevent unauthorized access to your cloud configuration. This password will be required to view or edit your credentials.",
+        comment: "Description for the initial cloud password setup view"
+      )
+    }
+    static var confirmPassword: String {
+      string(
+        "cloud-settings.confirm-password",
+        defaultValue: "Confirm Password",
+        comment: "Cloud settings label for confirming a password"
+      )
+    }
+    static var setPassword: String {
+      string(
+        "cloud-settings.set-password",
+        defaultValue: "Set Password",
+        comment: "Button title for saving a cloud protection password"
+      )
+    }
+    static var skipForNow: String {
+      string(
+        "cloud-settings.skip-for-now",
+        defaultValue: "Skip for Now",
+        comment: "Button title for skipping cloud password setup"
+      )
+    }
+    static var forgotPasswordInfo: String {
+      string(
+        "cloud-settings.forgot-password-info",
+        defaultValue: "If you forget this password, you will need to reset your cloud configuration and re-enter all credentials.",
+        comment: "Informational note about forgetting the cloud protection password"
+      )
+    }
+    static var skipPasswordProtectionTitle: String {
+      string(
+        "cloud-settings.skip-password-protection-title",
+        defaultValue: "Skip Password Protection?",
+        comment: "Alert title for skipping cloud password protection"
+      )
+    }
+    static var skipPasswordProtectionMessage: String {
+      string(
+        "cloud-settings.skip-password-protection-message",
+        defaultValue: "Without a password, anyone with access to your Mac can view and modify your cloud credentials. We strongly recommend setting a password.",
+        comment: "Alert message for skipping cloud password protection"
+      )
+    }
+    static var passwordsDoNotMatch: String {
+      string(
+        "cloud-settings.passwords-do-not-match",
+        defaultValue: "Passwords do not match.",
+        comment: "Validation error when cloud password confirmation does not match"
+      )
+    }
     static func passwordMinimumLength(_ minimumLength: Int) -> String {
       format(
         "cloud-settings.password-minimum-length",
@@ -6286,171 +8501,237 @@ nonisolated enum L10n {
       )
     }
 
-    static let transferSection = string(
-      "cloud-settings.transfer-section",
-      defaultValue: "Transfer",
-      comment: "Section title for cloud credential transfer actions"
-    )
-    static let importEncryptedArchive = string(
-      "cloud-settings.import-encrypted-archive",
-      defaultValue: "Import Encrypted Archive",
-      comment: "Button title for importing an encrypted cloud credential archive"
-    )
-    static let importEncryptedArchiveDescription = string(
-      "cloud-settings.import-encrypted-archive-description",
-      defaultValue: "Load a previously exported Rockshot cloud archive to prefill this form.",
-      comment: "Description for importing an encrypted cloud credential archive"
-    )
-    static let provider = string(
-      "cloud-settings.provider",
-      defaultValue: "Provider",
-      comment: "Cloud settings label for provider selection"
-    )
-    static let providerTooltip = string(
-      "cloud-settings.provider-tooltip",
-      defaultValue: "Select your cloud storage provider",
-      comment: "Tooltip for the cloud provider picker"
-    )
-    static let credentialsSection = string(
-      "cloud-settings.credentials-section",
-      defaultValue: "Credentials",
-      comment: "Section title for cloud credentials"
-    )
-    static let accessKeyID = string(
-      "cloud-settings.access-key-id",
-      defaultValue: "Access Key ID",
-      comment: "Cloud settings label for access key ID"
-    )
-    static let accessKeyTooltip = string(
-      "cloud-settings.access-key-tooltip",
-      defaultValue: "Your cloud provider access key",
-      comment: "Tooltip for the access key field"
-    )
-    static let secretAccessKey = string(
-      "cloud-settings.secret-access-key",
-      defaultValue: "Secret Access Key",
-      comment: "Cloud settings label for secret access key"
-    )
-    static let secretKeyTooltip = string(
-      "cloud-settings.secret-key-tooltip",
-      defaultValue: "Your cloud provider secret key",
-      comment: "Tooltip for the secret key field"
-    )
-    static let storageSection = string(
-      "cloud-settings.storage-section",
-      defaultValue: "Storage",
-      comment: "Section title for cloud storage configuration"
-    )
-    static let bucketName = string(
-      "cloud-settings.bucket-name",
-      defaultValue: "Bucket Name",
-      comment: "Cloud settings label for bucket name"
-    )
-    static let bucketTooltip = string(
-      "cloud-settings.bucket-tooltip",
-      defaultValue: "S3 or R2 bucket name",
-      comment: "Tooltip for the bucket name field"
-    )
-    static let regionTooltip = string(
-      "cloud-settings.region-tooltip",
-      defaultValue: "AWS region (e.g. us-east-1)",
-      comment: "Tooltip for the cloud region field"
-    )
-    static let endpointTooltipS3 = string(
-      "cloud-settings.endpoint-tooltip-s3",
-      defaultValue: "Optional custom S3 endpoint for LocalStack or other S3-compatible storage",
-      comment: "Tooltip for the optional S3 endpoint field"
-    )
-    static let endpointTooltipR2 = string(
-      "cloud-settings.endpoint-tooltip-r2",
-      defaultValue: "R2 account endpoint URL",
-      comment: "Tooltip for the R2 endpoint field"
-    )
-    static let customDomainTooltip = string(
-      "cloud-settings.custom-domain-tooltip",
-      defaultValue: "Public access domain (optional)",
-      comment: "Tooltip for the custom domain field"
-    )
-    static let fileExpirationSection = string(
-      "cloud-settings.file-expiration-section",
-      defaultValue: "File Expiration",
-      comment: "Section title for cloud file expiration settings"
-    )
-    static let noLifecycleRuleWarning = string(
-      "cloud-settings.no-lifecycle-rule-warning",
-      defaultValue: "No lifecycle rule will be set. Files will remain permanently unless manually deleted.",
-      comment: "Warning shown when cloud file expiration is set to permanent"
-    )
-    static let lifecycleRuleInfo = string(
-      "cloud-settings.lifecycle-rule-info",
-      defaultValue: "A lifecycle rule will be configured on your bucket to auto-delete files after the selected period. Deletion may take up to 24 hours after expiration.",
-      comment: "Informational note shown when cloud file expiration is set to an auto-delete period"
-    )
-    static let protectionPasswordSection = string(
-      "cloud-settings.protection-password-section",
-      defaultValue: "Protection Password",
-      comment: "Section title for the cloud protection password settings"
-    )
-    static let password = string(
-      "cloud-settings.password",
-      defaultValue: "Password",
-      comment: "Cloud settings label for password"
-    )
-    static let passwordTooltip = string(
-      "cloud-settings.password-tooltip",
-      defaultValue: "Optional password to protect credentials from unauthorized access",
-      comment: "Tooltip for the cloud protection password field"
-    )
-    static let optional = string(
-      "cloud-settings.optional",
-      defaultValue: "Optional",
-      comment: "Placeholder shown for an optional field"
-    )
-    static let confirmPasswordTooltip = string(
-      "cloud-settings.confirm-password-tooltip",
-      defaultValue: "Re-enter the protection password",
-      comment: "Tooltip for confirming the cloud protection password"
-    )
-    static let protectionRecommendation = string(
-      "cloud-settings.protection-recommendation",
-      defaultValue: "We recommend setting a password to protect your cloud credentials from unauthorized access. This password will be required to view or edit your configuration.",
-      comment: "Informational note recommending a cloud protection password"
-    )
-    static let connectionVerifiedSuccessfully = string(
-      "cloud-settings.connection-verified-successfully",
-      defaultValue: "Connection verified successfully!",
-      comment: "Success message shown after validating cloud credentials"
-    )
-    static let limitedPermissionsWarning = string(
-      "cloud-settings.limited-permissions-warning",
-      defaultValue: "Connected with limited permissions. Auto-cleanup (lifecycle rules) is unavailable — files will remain until manually deleted.",
-      comment: "Warning shown when cloud credentials lack lifecycle management permissions"
-    )
-    static let testing = string(
-      "cloud-settings.testing",
-      defaultValue: "Testing...",
-      comment: "Button label shown while cloud credentials are being validated"
-    )
-    static let saveAndTest = string(
-      "cloud-settings.save-and-test",
-      defaultValue: "Save & Test",
-      comment: "Button title for saving and validating cloud credentials"
-    )
-    static let proceedWithoutPasswordTitle = string(
-      "cloud-settings.proceed-without-password-title",
-      defaultValue: "Proceed Without Password?",
-      comment: "Alert title for proceeding without a cloud protection password"
-    )
-    static let proceedWithoutPasswordMessage = string(
-      "cloud-settings.proceed-without-password-message",
-      defaultValue: "Without a password, anyone with access to your Mac can view and modify your cloud credentials. We strongly recommend setting a password to protect your configuration.",
-      comment: "Alert message for proceeding without a cloud protection password"
-    )
-    static let protectionPasswordsDoNotMatch = string(
-      "cloud-settings.protection-passwords-do-not-match",
-      defaultValue: "Protection passwords do not match.",
-      comment: "Validation error when cloud protection passwords do not match"
-    )
+    static var transferSection: String {
+      string(
+        "cloud-settings.transfer-section",
+        defaultValue: "Transfer",
+        comment: "Section title for cloud credential transfer actions"
+      )
+    }
+    static var importEncryptedArchive: String {
+      string(
+        "cloud-settings.import-encrypted-archive",
+        defaultValue: "Import Encrypted Archive",
+        comment: "Button title for importing an encrypted cloud credential archive"
+      )
+    }
+    static var importEncryptedArchiveDescription: String {
+      string(
+        "cloud-settings.import-encrypted-archive-description",
+        defaultValue: "Load a previously exported Rockshot cloud archive to prefill this form.",
+        comment: "Description for importing an encrypted cloud credential archive"
+      )
+    }
+    static var provider: String {
+      string(
+        "cloud-settings.provider",
+        defaultValue: "Provider",
+        comment: "Cloud settings label for provider selection"
+      )
+    }
+    static var providerTooltip: String {
+      string(
+        "cloud-settings.provider-tooltip",
+        defaultValue: "Select your cloud storage provider",
+        comment: "Tooltip for the cloud provider picker"
+      )
+    }
+    static var credentialsSection: String {
+      string(
+        "cloud-settings.credentials-section",
+        defaultValue: "Credentials",
+        comment: "Section title for cloud credentials"
+      )
+    }
+    static var accessKeyID: String {
+      string(
+        "cloud-settings.access-key-id",
+        defaultValue: "Access Key ID",
+        comment: "Cloud settings label for access key ID"
+      )
+    }
+    static var accessKeyTooltip: String {
+      string(
+        "cloud-settings.access-key-tooltip",
+        defaultValue: "Your cloud provider access key",
+        comment: "Tooltip for the access key field"
+      )
+    }
+    static var secretAccessKey: String {
+      string(
+        "cloud-settings.secret-access-key",
+        defaultValue: "Secret Access Key",
+        comment: "Cloud settings label for secret access key"
+      )
+    }
+    static var secretKeyTooltip: String {
+      string(
+        "cloud-settings.secret-key-tooltip",
+        defaultValue: "Your cloud provider secret key",
+        comment: "Tooltip for the secret key field"
+      )
+    }
+    static var storageSection: String {
+      string(
+        "cloud-settings.storage-section",
+        defaultValue: "Storage",
+        comment: "Section title for cloud storage configuration"
+      )
+    }
+    static var bucketName: String {
+      string(
+        "cloud-settings.bucket-name",
+        defaultValue: "Bucket Name",
+        comment: "Cloud settings label for bucket name"
+      )
+    }
+    static var bucketTooltip: String {
+      string(
+        "cloud-settings.bucket-tooltip",
+        defaultValue: "S3 or R2 bucket name",
+        comment: "Tooltip for the bucket name field"
+      )
+    }
+    static var regionTooltip: String {
+      string(
+        "cloud-settings.region-tooltip",
+        defaultValue: "AWS region (e.g. us-east-1)",
+        comment: "Tooltip for the cloud region field"
+      )
+    }
+    static var endpointTooltipS3: String {
+      string(
+        "cloud-settings.endpoint-tooltip-s3",
+        defaultValue: "Optional custom S3 endpoint for LocalStack or other S3-compatible storage",
+        comment: "Tooltip for the optional S3 endpoint field"
+      )
+    }
+    static var endpointTooltipR2: String {
+      string(
+        "cloud-settings.endpoint-tooltip-r2",
+        defaultValue: "R2 account endpoint URL",
+        comment: "Tooltip for the R2 endpoint field"
+      )
+    }
+    static var customDomainTooltip: String {
+      string(
+        "cloud-settings.custom-domain-tooltip",
+        defaultValue: "Public access domain (optional)",
+        comment: "Tooltip for the custom domain field"
+      )
+    }
+    static var fileExpirationSection: String {
+      string(
+        "cloud-settings.file-expiration-section",
+        defaultValue: "File Expiration",
+        comment: "Section title for cloud file expiration settings"
+      )
+    }
+    static var noLifecycleRuleWarning: String {
+      string(
+        "cloud-settings.no-lifecycle-rule-warning",
+        defaultValue: "No lifecycle rule will be set. Files will remain permanently unless manually deleted.",
+        comment: "Warning shown when cloud file expiration is set to permanent"
+      )
+    }
+    static var lifecycleRuleInfo: String {
+      string(
+        "cloud-settings.lifecycle-rule-info",
+        defaultValue: "A lifecycle rule will be configured on your bucket to auto-delete files after the selected period. Deletion may take up to 24 hours after expiration.",
+        comment: "Informational note shown when cloud file expiration is set to an auto-delete period"
+      )
+    }
+    static var protectionPasswordSection: String {
+      string(
+        "cloud-settings.protection-password-section",
+        defaultValue: "Protection Password",
+        comment: "Section title for the cloud protection password settings"
+      )
+    }
+    static var password: String {
+      string(
+        "cloud-settings.password",
+        defaultValue: "Password",
+        comment: "Cloud settings label for password"
+      )
+    }
+    static var passwordTooltip: String {
+      string(
+        "cloud-settings.password-tooltip",
+        defaultValue: "Optional password to protect credentials from unauthorized access",
+        comment: "Tooltip for the cloud protection password field"
+      )
+    }
+    static var optional: String {
+      string(
+        "cloud-settings.optional",
+        defaultValue: "Optional",
+        comment: "Placeholder shown for an optional field"
+      )
+    }
+    static var confirmPasswordTooltip: String {
+      string(
+        "cloud-settings.confirm-password-tooltip",
+        defaultValue: "Re-enter the protection password",
+        comment: "Tooltip for confirming the cloud protection password"
+      )
+    }
+    static var protectionRecommendation: String {
+      string(
+        "cloud-settings.protection-recommendation",
+        defaultValue: "We recommend setting a password to protect your cloud credentials from unauthorized access. This password will be required to view or edit your configuration.",
+        comment: "Informational note recommending a cloud protection password"
+      )
+    }
+    static var connectionVerifiedSuccessfully: String {
+      string(
+        "cloud-settings.connection-verified-successfully",
+        defaultValue: "Connection verified successfully!",
+        comment: "Success message shown after validating cloud credentials"
+      )
+    }
+    static var limitedPermissionsWarning: String {
+      string(
+        "cloud-settings.limited-permissions-warning",
+        defaultValue: "Connected with limited permissions. Auto-cleanup (lifecycle rules) is unavailable — files will remain until manually deleted.",
+        comment: "Warning shown when cloud credentials lack lifecycle management permissions"
+      )
+    }
+    static var testing: String {
+      string(
+        "cloud-settings.testing",
+        defaultValue: "Testing...",
+        comment: "Button label shown while cloud credentials are being validated"
+      )
+    }
+    static var saveAndTest: String {
+      string(
+        "cloud-settings.save-and-test",
+        defaultValue: "Save & Test",
+        comment: "Button title for saving and validating cloud credentials"
+      )
+    }
+    static var proceedWithoutPasswordTitle: String {
+      string(
+        "cloud-settings.proceed-without-password-title",
+        defaultValue: "Proceed Without Password?",
+        comment: "Alert title for proceeding without a cloud protection password"
+      )
+    }
+    static var proceedWithoutPasswordMessage: String {
+      string(
+        "cloud-settings.proceed-without-password-message",
+        defaultValue: "Without a password, anyone with access to your Mac can view and modify your cloud credentials. We strongly recommend setting a password to protect your configuration.",
+        comment: "Alert message for proceeding without a cloud protection password"
+      )
+    }
+    static var protectionPasswordsDoNotMatch: String {
+      string(
+        "cloud-settings.protection-passwords-do-not-match",
+        defaultValue: "Protection passwords do not match.",
+        comment: "Validation error when cloud protection passwords do not match"
+      )
+    }
     static func protectionPasswordMinimumLength(_ minimumLength: Int) -> String {
       format(
         "cloud-settings.protection-password-minimum-length",
@@ -6471,31 +8752,41 @@ nonisolated enum L10n {
   }
 
   enum AnnotateUI {
-    static let cloudNotConfiguredTitle = string(
-      "annotate.cloud-not-configured-title",
-      defaultValue: "Cloud Not Configured",
-      comment: "Alert title shown when annotate cloud upload is unavailable because cloud is not configured"
-    )
-    static let cloudNotConfiguredMessage = string(
-      "annotate.cloud-not-configured-message",
-      defaultValue: "Please set up your cloud credentials in Preferences -> Cloud before uploading.",
-      comment: "Alert message shown when annotate cloud upload is unavailable because cloud is not configured"
-    )
-    static let moveSelection = string(
-      "annotate.move-selection",
-      defaultValue: "Move selected area (Space + mouse drag)",
-      comment: "Tooltip for dragging the inline area annotate selected region"
-    )
-    static let overwriteCloudFileTitle = string(
-      "annotate.overwrite-cloud-file-title",
-      defaultValue: "Overwrite Cloud File?",
-      comment: "Alert title shown before replacing an existing cloud file from annotate"
-    )
-    static let overwriteCloudFileMessage = string(
-      "annotate.overwrite-cloud-file-message",
-      defaultValue: "This image was previously uploaded to cloud. Re-uploading will replace the existing file with your changes.",
-      comment: "Alert message shown before replacing an existing cloud file from annotate"
-    )
+    static var cloudNotConfiguredTitle: String {
+      string(
+        "annotate.cloud-not-configured-title",
+        defaultValue: "Cloud Not Configured",
+        comment: "Alert title shown when annotate cloud upload is unavailable because cloud is not configured"
+      )
+    }
+    static var cloudNotConfiguredMessage: String {
+      string(
+        "annotate.cloud-not-configured-message",
+        defaultValue: "Please set up your cloud credentials in Preferences -> Cloud before uploading.",
+        comment: "Alert message shown when annotate cloud upload is unavailable because cloud is not configured"
+      )
+    }
+    static var moveSelection: String {
+      string(
+        "annotate.move-selection",
+        defaultValue: "Move selected area (Space + mouse drag)",
+        comment: "Tooltip for dragging the inline area annotate selected region"
+      )
+    }
+    static var overwriteCloudFileTitle: String {
+      string(
+        "annotate.overwrite-cloud-file-title",
+        defaultValue: "Overwrite Cloud File?",
+        comment: "Alert title shown before replacing an existing cloud file from annotate"
+      )
+    }
+    static var overwriteCloudFileMessage: String {
+      string(
+        "annotate.overwrite-cloud-file-message",
+        defaultValue: "This image was previously uploaded to cloud. Re-uploading will replace the existing file with your changes.",
+        comment: "Alert message shown before replacing an existing cloud file from annotate"
+      )
+    }
     static func fitWithShortcut(_ shortcut: String) -> String {
       format(
         "annotate.fit-with-shortcut",
@@ -6505,126 +8796,174 @@ nonisolated enum L10n {
       )
     }
 
-    static let modeAnnotate = string(
-      "annotate.mode-annotate",
-      defaultValue: "Annotate",
-      comment: "Annotate editor mode label"
-    )
-    static let modeMockup = string(
-      "annotate.mode-mockup",
-      defaultValue: "3D",
-      comment: "Annotate editor mode label"
-    )
-    static let modePreview = string(
-      "annotate.mode-preview",
-      defaultValue: "Preview",
-      comment: "Annotate editor mode label"
-    )
-    static let dragToApp = string(
-      "annotate.drag-to-app",
-      defaultValue: "Drag to app",
-      comment: "Annotate drag handle label"
-    )
-    static let dragToAppHelp = string(
-      "annotate.drag-to-app-help",
-      defaultValue: "Drag this to another app to share the annotated image",
-      comment: "Tooltip shown for the annotate drag handle"
-    )
-    static let extractText = string(
-      "annotate.extract-text",
-      defaultValue: "Extract Text",
-      comment: "Context-menu action that extracts text from the underlying annotate image"
-    )
-    static let arrange = string(
-      "annotate.arrange",
-      defaultValue: "Arrange",
-      comment: "Context-menu submenu for changing layer stacking order"
-    )
-    static let bringToFront = string(
-      "annotate.arrange.bring-to-front",
-      defaultValue: "Bring to Front",
-      comment: "Move the selected layer above all others"
-    )
-    static let bringForward = string(
-      "annotate.arrange.bring-forward",
-      defaultValue: "Bring Forward",
-      comment: "Move the selected layer one step up"
-    )
-    static let sendBackward = string(
-      "annotate.arrange.send-backward",
-      defaultValue: "Send Backward",
-      comment: "Move the selected layer one step down"
-    )
-    static let sendToBack = string(
-      "annotate.arrange.send-to-back",
-      defaultValue: "Send to Back",
-      comment: "Move the selected layer below all others"
-    )
-    static let newWindow = string(
-      "annotate.new-window",
-      defaultValue: "New Annotate Window",
-      comment: "Tooltip shown for opening another independent annotate window"
-    )
-    static let clipboardImagePromptTitle = string(
-      "annotate.clipboard-image-prompt-title",
-      defaultValue: "Load Clipboard Image?",
-      comment: "Alert title shown when opening Annotate with an image in the clipboard"
-    )
-    static let clipboardImagePromptMessage = string(
-      "annotate.clipboard-image-prompt-message",
-      defaultValue: "Annotate found an image in your clipboard. Load it onto the canvas?",
-      comment: "Alert message shown when opening Annotate with an image in the clipboard"
-    )
-    static let loadImageButton = string(
-      "annotate.load-image-button",
-      defaultValue: "Load Image",
-      comment: "Button title for loading a clipboard image into Annotate"
-    )
-    static let notNowButton = string(
-      "annotate.not-now-button",
-      defaultValue: "Not Now",
-      comment: "Button title for skipping clipboard image loading"
-    )
-    static let dontAskAgain = string(
-      "annotate.dont-ask-again",
-      defaultValue: "Don't ask again",
-      comment: "Checkbox label for remembering the clipboard image prompt choice"
-    )
-    static let uploadedToCloud = string(
-      "annotate.uploaded-to-cloud",
-      defaultValue: "Uploaded to Cloud",
-      comment: "Tooltip shown when the annotate asset has already been uploaded to cloud"
-    )
-    static let reuploadToCloud = string(
-      "annotate.reupload-to-cloud",
-      defaultValue: "Re-upload to Cloud",
-      comment: "Tooltip shown when the annotate asset can be re-uploaded to cloud"
-    )
-    static let uploadToCloud = string(
-      "annotate.upload-to-cloud",
-      defaultValue: "Upload to Cloud",
-      comment: "Tooltip shown when the annotate asset can be uploaded to cloud"
-    )
-    static let pinWindow = string(
-      "annotate.pin-window",
-      defaultValue: "Pin window",
-      comment: "Tooltip shown for pinning the annotate window"
-    )
-    static let unpinWindow = string(
-      "annotate.unpin-window",
-      defaultValue: "Unpin window",
-      comment: "Tooltip shown for unpinning the annotate window"
-    )
-    static let copyToClipboard = string(
-      "annotate.copy-to-clipboard",
-      defaultValue: "Copy to clipboard",
-      comment: "Tooltip shown for copying the annotated image to the clipboard"
-    )
-    static let deleteScreenshotTitle = string(
-      "annotate.delete-screenshot-title",
-      defaultValue: "Delete Screenshot",
-      comment: "Alert title shown before deleting the source screenshot from annotate"
-    )
+    static var modeAnnotate: String {
+      string(
+        "annotate.mode-annotate",
+        defaultValue: "Annotate",
+        comment: "Annotate editor mode label"
+      )
+    }
+    static var modeMockup: String {
+      string(
+        "annotate.mode-mockup",
+        defaultValue: "3D",
+        comment: "Annotate editor mode label"
+      )
+    }
+    static var modePreview: String {
+      string(
+        "annotate.mode-preview",
+        defaultValue: "Preview",
+        comment: "Annotate editor mode label"
+      )
+    }
+    static var dragToApp: String {
+      string(
+        "annotate.drag-to-app",
+        defaultValue: "Drag to app",
+        comment: "Annotate drag handle label"
+      )
+    }
+    static var dragToAppHelp: String {
+      string(
+        "annotate.drag-to-app-help",
+        defaultValue: "Drag this to another app to share the annotated image",
+        comment: "Tooltip shown for the annotate drag handle"
+      )
+    }
+    static var extractText: String {
+      string(
+        "annotate.extract-text",
+        defaultValue: "Extract Text",
+        comment: "Context-menu action that extracts text from the underlying annotate image"
+      )
+    }
+    static var arrange: String {
+      string(
+        "annotate.arrange",
+        defaultValue: "Arrange",
+        comment: "Context-menu submenu for changing layer stacking order"
+      )
+    }
+    static var bringToFront: String {
+      string(
+        "annotate.arrange.bring-to-front",
+        defaultValue: "Bring to Front",
+        comment: "Move the selected layer above all others"
+      )
+    }
+    static var bringForward: String {
+      string(
+        "annotate.arrange.bring-forward",
+        defaultValue: "Bring Forward",
+        comment: "Move the selected layer one step up"
+      )
+    }
+    static var sendBackward: String {
+      string(
+        "annotate.arrange.send-backward",
+        defaultValue: "Send Backward",
+        comment: "Move the selected layer one step down"
+      )
+    }
+    static var sendToBack: String {
+      string(
+        "annotate.arrange.send-to-back",
+        defaultValue: "Send to Back",
+        comment: "Move the selected layer below all others"
+      )
+    }
+    static var newWindow: String {
+      string(
+        "annotate.new-window",
+        defaultValue: "New Annotate Window",
+        comment: "Tooltip shown for opening another independent annotate window"
+      )
+    }
+    static var clipboardImagePromptTitle: String {
+      string(
+        "annotate.clipboard-image-prompt-title",
+        defaultValue: "Load Clipboard Image?",
+        comment: "Alert title shown when opening Annotate with an image in the clipboard"
+      )
+    }
+    static var clipboardImagePromptMessage: String {
+      string(
+        "annotate.clipboard-image-prompt-message",
+        defaultValue: "Annotate found an image in your clipboard. Load it onto the canvas?",
+        comment: "Alert message shown when opening Annotate with an image in the clipboard"
+      )
+    }
+    static var loadImageButton: String {
+      string(
+        "annotate.load-image-button",
+        defaultValue: "Load Image",
+        comment: "Button title for loading a clipboard image into Annotate"
+      )
+    }
+    static var notNowButton: String {
+      string(
+        "annotate.not-now-button",
+        defaultValue: "Not Now",
+        comment: "Button title for skipping clipboard image loading"
+      )
+    }
+    static var dontAskAgain: String {
+      string(
+        "annotate.dont-ask-again",
+        defaultValue: "Don't ask again",
+        comment: "Checkbox label for remembering the clipboard image prompt choice"
+      )
+    }
+    static var uploadedToCloud: String {
+      string(
+        "annotate.uploaded-to-cloud",
+        defaultValue: "Uploaded to Cloud",
+        comment: "Tooltip shown when the annotate asset has already been uploaded to cloud"
+      )
+    }
+    static var reuploadToCloud: String {
+      string(
+        "annotate.reupload-to-cloud",
+        defaultValue: "Re-upload to Cloud",
+        comment: "Tooltip shown when the annotate asset can be re-uploaded to cloud"
+      )
+    }
+    static var uploadToCloud: String {
+      string(
+        "annotate.upload-to-cloud",
+        defaultValue: "Upload to Cloud",
+        comment: "Tooltip shown when the annotate asset can be uploaded to cloud"
+      )
+    }
+    static var pinWindow: String {
+      string(
+        "annotate.pin-window",
+        defaultValue: "Pin window",
+        comment: "Tooltip shown for pinning the annotate window"
+      )
+    }
+    static var unpinWindow: String {
+      string(
+        "annotate.unpin-window",
+        defaultValue: "Unpin window",
+        comment: "Tooltip shown for unpinning the annotate window"
+      )
+    }
+    static var copyToClipboard: String {
+      string(
+        "annotate.copy-to-clipboard",
+        defaultValue: "Copy to clipboard",
+        comment: "Tooltip shown for copying the annotated image to the clipboard"
+      )
+    }
+    static var deleteScreenshotTitle: String {
+      string(
+        "annotate.delete-screenshot-title",
+        defaultValue: "Delete Screenshot",
+        comment: "Alert title shown before deleting the source screenshot from annotate"
+      )
+    }
     static func deleteScreenshotMessage(_ filename: String) -> String {
       format(
         "annotate.delete-screenshot-message",
@@ -6634,146 +8973,202 @@ nonisolated enum L10n {
       )
     }
 
-    static let backgroundCutoutTitle = string(
-      "annotate.background-cutout-title",
-      defaultValue: "Background Cutout",
-      comment: "Alert title for annotate background cutout errors"
-    )
-    static let unableToRemoveBackground = string(
-      "annotate.unable-to-remove-background",
-      defaultValue: "Unable to remove background.",
-      comment: "Fallback error shown when background removal fails without a specific localized message"
-    )
-    static let crop = string(
-      "annotate.crop",
-      defaultValue: "Crop",
-      comment: "Tooltip for entering crop mode in annotate"
-    )
-    static let cutOut = string(
-      "annotate.cut-out",
-      defaultValue: "Cut Out",
-      comment: "Tooltip for entering the cut out mode in annotate"
-    )
-    static let cutOutHint = string(
-      "annotate.cut-out-hint",
-      defaultValue: "Drag on the image to select a strip",
-      comment: "Hint shown in cut out mode before a strip is drawn"
-    )
-    static let cutOutHorizontal = string(
-      "annotate.cut-out-horizontal",
-      defaultValue: "Horizontal strip",
-      comment: "Cut out orientation toggle: horizontal band, image shrinks vertically"
-    )
-    static let cutOutVertical = string(
-      "annotate.cut-out-vertical",
-      defaultValue: "Vertical strip",
-      comment: "Cut out orientation toggle: vertical band, image shrinks horizontally"
-    )
-    static let cutOutRemove = string(
-      "annotate.cut-out-remove",
-      defaultValue: "Remove and join",
-      comment: "Cut out mode: remove the strip and join the halves"
-    )
-    static let cutOutInsert = string(
-      "annotate.cut-out-insert",
-      defaultValue: "Add empty space",
-      comment: "Cut out mode: push content apart and add an empty strip"
-    )
-    static let cutOutRemoveBadge = string(
-      "annotate.cut-out-remove-badge",
-      defaultValue: "−%@",
-      comment: "Strip size badge in remove mode. %@ is the pixel dimension"
-    )
-    static let cutOutInsertBadge = string(
-      "annotate.cut-out-insert-badge",
-      defaultValue: "+%@",
-      comment: "Strip size badge in insert mode. %@ is the pixel dimension"
-    )
-    static let rotateLeft = string(
-      "annotate.rotate-left",
-      defaultValue: "Rotate left 90°",
-      comment: "Tooltip for rotating the source image 90° counter-clockwise"
-    )
-    static let rotateRight = string(
-      "annotate.rotate-right",
-      defaultValue: "Rotate right 90°",
-      comment: "Tooltip for rotating the source image 90° clockwise"
-    )
-    static let flipHorizontal = string(
-      "annotate.flip-horizontal",
-      defaultValue: "Flip horizontal",
-      comment: "Menu item for mirroring the source image left to right"
-    )
-    static let flipVertical = string(
-      "annotate.flip-vertical",
-      defaultValue: "Flip vertical",
-      comment: "Menu item for mirroring the source image top to bottom"
-    )
-    static let rotateNinetyHelp = string(
-      "annotate.rotate-ninety-help",
-      defaultValue: "Rotate 90° clockwise",
-      comment: "Tooltip for the inspector button that rotates the selected annotations by 90°"
-    )
-    static let rotateCustomAngleHelp = string(
-      "annotate.rotate-custom-angle-help",
-      defaultValue: "Click to enter a custom angle",
-      comment: "Tooltip for the rotation angle readout; clicking turns it into a text field"
-    )
-    static let rotateAndFlip = string(
-      "annotate.rotate-and-flip",
-      defaultValue: "Rotate & flip",
-      comment: "Tooltip for the toolbar menu that rotates or flips the source image"
-    )
-    static let imageMenu = string(
-      "annotate.image-menu",
-      defaultValue: "Image",
-      comment: "Tooltip for the toolbar menu with whole-image actions: add image, cut out, rotate, flip, remove background"
-    )
-    static let toolFamilySwitchHint = string(
-      "annotate.tool-family-switch-hint",
-      defaultValue: "Click again to switch",
-      comment: "Tooltip suffix on a toolbar tool that groups variants (e.g. rectangle / oval): clicking the active tool again opens the variants"
-    )
-    static let toggleSidebar = string(
-      "annotate.toggle-sidebar",
-      defaultValue: "Toggle sidebar",
-      comment: "Tooltip for toggling the annotate sidebar"
-    )
-    static let autoRedactSensitiveData = string(
-      "annotate.auto-redact-sensitive-data",
-      defaultValue: "Auto Redact Sensitive Data",
-      comment: "Tooltip for triggering automatic sensitive-data redaction in annotate"
-    )
-    static let autoRedact = string(
-      "annotate.auto-redact",
-      defaultValue: "Auto Redact",
-      comment: "Label for auto redaction button"
-    )
-    static let autoRedactionScanning = string(
-      "annotate.auto-redaction-scanning",
-      defaultValue: "Scanning for sensitive data...",
-      comment: "Toast and tooltip shown while annotate scans locally for sensitive data"
-    )
-    static let autoRedactionNoMatches = string(
-      "annotate.auto-redaction-no-matches",
-      defaultValue: "No sensitive data found.",
-      comment: "Toast shown when automatic sensitive-data redaction finds no matches"
-    )
-    static let autoRedactionImageUnavailable = string(
-      "annotate.auto-redaction-image-unavailable",
-      defaultValue: "No image available to scan.",
-      comment: "Toast shown when automatic sensitive-data redaction cannot run because no image is loaded"
-    )
-    static let autoRedactFaces = string(
-      "annotate.auto-redact-faces",
-      defaultValue: "Auto Redact Faces",
-      comment: "Tooltip for blurring every face Vision detects in the image"
-    )
-    static let autoRedactPeople = string(
-      "annotate.auto-redact-people",
-      defaultValue: "Auto Redact People",
-      comment: "Tooltip for blurring every person Vision detects in the image"
-    )
+    static var backgroundCutoutTitle: String {
+      string(
+        "annotate.background-cutout-title",
+        defaultValue: "Background Cutout",
+        comment: "Alert title for annotate background cutout errors"
+      )
+    }
+    static var unableToRemoveBackground: String {
+      string(
+        "annotate.unable-to-remove-background",
+        defaultValue: "Unable to remove background.",
+        comment: "Fallback error shown when background removal fails without a specific localized message"
+      )
+    }
+    static var crop: String {
+      string(
+        "annotate.crop",
+        defaultValue: "Crop",
+        comment: "Tooltip for entering crop mode in annotate"
+      )
+    }
+    static var cutOut: String {
+      string(
+        "annotate.cut-out",
+        defaultValue: "Cut Out",
+        comment: "Tooltip for entering the cut out mode in annotate"
+      )
+    }
+    static var cutOutHint: String {
+      string(
+        "annotate.cut-out-hint",
+        defaultValue: "Drag on the image to select a strip",
+        comment: "Hint shown in cut out mode before a strip is drawn"
+      )
+    }
+    static var cutOutHorizontal: String {
+      string(
+        "annotate.cut-out-horizontal",
+        defaultValue: "Horizontal strip",
+        comment: "Cut out orientation toggle: horizontal band, image shrinks vertically"
+      )
+    }
+    static var cutOutVertical: String {
+      string(
+        "annotate.cut-out-vertical",
+        defaultValue: "Vertical strip",
+        comment: "Cut out orientation toggle: vertical band, image shrinks horizontally"
+      )
+    }
+    static var cutOutRemove: String {
+      string(
+        "annotate.cut-out-remove",
+        defaultValue: "Remove and join",
+        comment: "Cut out mode: remove the strip and join the halves"
+      )
+    }
+    static var cutOutInsert: String {
+      string(
+        "annotate.cut-out-insert",
+        defaultValue: "Add empty space",
+        comment: "Cut out mode: push content apart and add an empty strip"
+      )
+    }
+    static var cutOutRemoveBadge: String {
+      string(
+        "annotate.cut-out-remove-badge",
+        defaultValue: "−%@",
+        comment: "Strip size badge in remove mode. %@ is the pixel dimension"
+      )
+    }
+    static var cutOutInsertBadge: String {
+      string(
+        "annotate.cut-out-insert-badge",
+        defaultValue: "+%@",
+        comment: "Strip size badge in insert mode. %@ is the pixel dimension"
+      )
+    }
+    static var rotateLeft: String {
+      string(
+        "annotate.rotate-left",
+        defaultValue: "Rotate left 90°",
+        comment: "Tooltip for rotating the source image 90° counter-clockwise"
+      )
+    }
+    static var rotateRight: String {
+      string(
+        "annotate.rotate-right",
+        defaultValue: "Rotate right 90°",
+        comment: "Tooltip for rotating the source image 90° clockwise"
+      )
+    }
+    static var flipHorizontal: String {
+      string(
+        "annotate.flip-horizontal",
+        defaultValue: "Flip horizontal",
+        comment: "Menu item for mirroring the source image left to right"
+      )
+    }
+    static var flipVertical: String {
+      string(
+        "annotate.flip-vertical",
+        defaultValue: "Flip vertical",
+        comment: "Menu item for mirroring the source image top to bottom"
+      )
+    }
+    static var rotateNinetyHelp: String {
+      string(
+        "annotate.rotate-ninety-help",
+        defaultValue: "Rotate 90° clockwise",
+        comment: "Tooltip for the inspector button that rotates the selected annotations by 90°"
+      )
+    }
+    static var rotateCustomAngleHelp: String {
+      string(
+        "annotate.rotate-custom-angle-help",
+        defaultValue: "Click to enter a custom angle",
+        comment: "Tooltip for the rotation angle readout; clicking turns it into a text field"
+      )
+    }
+    static var rotateAndFlip: String {
+      string(
+        "annotate.rotate-and-flip",
+        defaultValue: "Rotate & flip",
+        comment: "Tooltip for the toolbar menu that rotates or flips the source image"
+      )
+    }
+    static var imageMenu: String {
+      string(
+        "annotate.image-menu",
+        defaultValue: "Image",
+        comment: "Tooltip for the toolbar menu with whole-image actions: add image, cut out, rotate, flip, remove background"
+      )
+    }
+    static var toolFamilySwitchHint: String {
+      string(
+        "annotate.tool-family-switch-hint",
+        defaultValue: "Click again to switch",
+        comment: "Tooltip suffix on a toolbar tool that groups variants (e.g. rectangle / oval): clicking the active tool again opens the variants"
+      )
+    }
+    static var toggleSidebar: String {
+      string(
+        "annotate.toggle-sidebar",
+        defaultValue: "Toggle sidebar",
+        comment: "Tooltip for toggling the annotate sidebar"
+      )
+    }
+    static var autoRedactSensitiveData: String {
+      string(
+        "annotate.auto-redact-sensitive-data",
+        defaultValue: "Auto Redact Sensitive Data",
+        comment: "Tooltip for triggering automatic sensitive-data redaction in annotate"
+      )
+    }
+    static var autoRedact: String {
+      string(
+        "annotate.auto-redact",
+        defaultValue: "Auto Redact",
+        comment: "Label for auto redaction button"
+      )
+    }
+    static var autoRedactionScanning: String {
+      string(
+        "annotate.auto-redaction-scanning",
+        defaultValue: "Scanning for sensitive data...",
+        comment: "Toast and tooltip shown while annotate scans locally for sensitive data"
+      )
+    }
+    static var autoRedactionNoMatches: String {
+      string(
+        "annotate.auto-redaction-no-matches",
+        defaultValue: "No sensitive data found.",
+        comment: "Toast shown when automatic sensitive-data redaction finds no matches"
+      )
+    }
+    static var autoRedactionImageUnavailable: String {
+      string(
+        "annotate.auto-redaction-image-unavailable",
+        defaultValue: "No image available to scan.",
+        comment: "Toast shown when automatic sensitive-data redaction cannot run because no image is loaded"
+      )
+    }
+    static var autoRedactFaces: String {
+      string(
+        "annotate.auto-redact-faces",
+        defaultValue: "Auto Redact Faces",
+        comment: "Tooltip for blurring every face Vision detects in the image"
+      )
+    }
+    static var autoRedactPeople: String {
+      string(
+        "annotate.auto-redact-people",
+        defaultValue: "Auto Redact People",
+        comment: "Tooltip for blurring every person Vision detects in the image"
+      )
+    }
     static func autoRedact(_ target: AnnotateVisualRedactionTarget) -> String {
       switch target {
       case .faces: return autoRedactFaces
@@ -6821,306 +9216,426 @@ nonisolated enum L10n {
       )
     }
 
-    static let backgroundRemovedClickToRestore = string(
-      "annotate.background-removed-click-to-restore",
-      defaultValue: "Background Removed (Click to restore)",
-      comment: "Tooltip shown when background cutout is active and can be restored"
-    )
-    static let removeBackgroundAutoCropsWhenSafe = string(
-      "annotate.remove-background-auto-crops-when-safe",
-      defaultValue: "Remove Background (Auto-crops when safe)",
-      comment: "Tooltip shown when background cutout will auto-crop after removing the background"
-    )
-    static let removeBackgroundAutoCropDisabledInSettings = string(
-      "annotate.remove-background-auto-crop-disabled",
-      defaultValue: "Remove Background (Auto-crop disabled in Settings)",
-      comment: "Tooltip shown when background cutout is available but auto-crop is disabled in settings"
-    )
-    static let requiresMacOS14OrLater = string(
-      "annotate.requires-macos-14",
-      defaultValue: "Requires macOS 14+",
-      comment: "Tooltip shown when background cutout is unavailable on older macOS versions"
-    )
-    static let dropImageHere = string(
-      "annotate.drop-image-here",
-      defaultValue: "Drop an image here",
-      comment: "Empty state title for annotate when no image is loaded"
-    )
-    static let captureScreenshotToAnnotate = string(
-      "annotate.capture-screenshot-to-annotate",
-      defaultValue: "or capture a screenshot to annotate",
-      comment: "Empty state subtitle for annotate when no image is loaded"
-    )
-    static let backgroundRatio = string(
-      "annotate.background-ratio",
-      defaultValue: "Background Ratio",
-      comment: "Section label for choosing the annotation background canvas aspect ratio"
-    )
-    static let toggleRuleOfThirdsGrid = string(
-      "annotate.toggle-rule-of-thirds-grid",
-      defaultValue: "Toggle rule of thirds grid",
-      comment: "Tooltip for showing or hiding the crop grid"
-    )
-    static let toggleCropOrientation = string(
-      "annotate.toggle-crop-orientation",
-      defaultValue: "Switch crop orientation",
-      comment: "Tooltip for switching crop aspect ratio between landscape and portrait"
-    )
-    static let cropSnapToEdges = string(
-      "annotate.crop-snap-to-edges",
-      defaultValue: "Snap to Edges",
-      comment: "Tooltip and settings title for snapping crop edges to content borders while dragging"
-    )
-    static let cropSnapToEdgesHint = string(
-      "annotate.crop-snap-to-edges-hint",
-      defaultValue: "Hold ⌘ to temporarily disable snapping",
-      comment: "Hint appended to the snap-to-edges tooltip"
-    )
-    static let cropSnapToEdgesDescription = string(
-      "annotate.crop-snap-to-edges-description",
-      defaultValue: "Snap crop edges to content borders while dragging. Hold ⌘ to temporarily disable.",
-      comment: "Settings description for snapping crop edges to content borders"
-    )
-    static let autoExpandCanvas = string(
-      "annotate.auto-expand-canvas",
-      defaultValue: "Expand Canvas Automatically",
-      comment: "Settings title for growing the Annotate canvas when an annotation goes past the image edge"
-    )
-    static let autoExpandCanvasDescription = string(
-      "annotate.auto-expand-canvas-description",
-      defaultValue: "Grow the canvas when you draw, move or resize an annotation past the image edge. The new area is transparent and is included when you save or copy.",
-      comment: "Settings description for growing the Annotate canvas when an annotation goes past the image edge"
-    )
-    static let highlighterTextSnapping = string(
-      "annotate.highlighter-text-snapping",
-      defaultValue: "Snap Highlight to Text",
-      comment: "Settings title for snapping the highlighter to detected text lines"
-    )
-    static let measureGestureHint = string(
-      "annotate.measure-gesture-hint",
-      defaultValue: "Click to measure · Drag for a box · ⌘ keeps the box",
-      comment: "Hint for the Measure tool: a click pins the span under the pointer; a drag measures a box that snaps to content; holding Command keeps the dragged box"
-    )
-    static let measureAxis = string(
-      "annotate.measure-axis",
-      defaultValue: "Axis",
-      comment: "Quick properties group title: which directions the Measure tool measures"
-    )
-    static let measureAxisBoth = string(
-      "annotate.measure-axis.both",
-      defaultValue: "Width and height",
-      comment: "Measure axis option: measure both directions"
-    )
-    static let measureAxisHorizontal = string(
-      "annotate.measure-axis.horizontal",
-      defaultValue: "Width only",
-      comment: "Measure axis option: measure horizontally only"
-    )
-    static let measureAxisVertical = string(
-      "annotate.measure-axis.vertical",
-      defaultValue: "Height only",
-      comment: "Measure axis option: measure vertically only"
-    )
-    static let measureUnit = string(
-      "annotate.measure-unit",
-      defaultValue: "Unit",
-      comment: "Quick properties group title: unit of Measure labels"
-    )
-    static let measureUnitPoints = string(
-      "annotate.measure-unit.points",
-      defaultValue: "Points",
-      comment: "Measure unit option: logical points"
-    )
-    static let measureUnitPixels = string(
-      "annotate.measure-unit.pixels",
-      defaultValue: "Pixels",
-      comment: "Measure unit option: image pixels"
-    )
-    static let magnifierGestureHint = string(
-      "annotate.magnifier-gesture-hint",
-      defaultValue: "Click to magnify in place · Drag around an area to call it out · Scroll or +/− to zoom",
-      comment: "Hint for the Magnifier tool: a click puts the lens over the spot; dragging a box around an area places a zoomed lens beside it; scroll wheel or + / - over a selected lens changes its zoom"
-    )
-    static let magnifierZoom = string(
-      "annotate.magnifier-zoom",
-      defaultValue: "Zoom",
-      comment: "Quick properties group title: how much the Magnifier lens enlarges"
-    )
-    static let magnifierShape = string(
-      "annotate.magnifier-shape",
-      defaultValue: "Shape",
-      comment: "Quick properties group title: shape of the Magnifier lens"
-    )
-    static let magnifierShapeCircle = string(
-      "annotate.magnifier-shape.circle",
-      defaultValue: "Circle",
-      comment: "Magnifier lens shape option"
-    )
-    static let magnifierShapeRoundedRect = string(
-      "annotate.magnifier-shape.rounded-rect",
-      defaultValue: "Rounded Rectangle",
-      comment: "Magnifier lens shape option"
-    )
-    static let magnifierShadow = string(
-      "annotate.magnifier-shadow",
-      defaultValue: "Shadow",
-      comment: "Magnifier toggle: draw a drop shadow under the lens"
-    )
-    static let magnifierConnector = string(
-      "annotate.magnifier-connector",
-      defaultValue: "Connector",
-      comment: "Magnifier toggle: outline the magnified area and connect it to the lens with a line"
-    )
-    static let counterGestureHint = string(
-      "annotate.counter-gesture-hint",
-      defaultValue: "Click to place · Drag to point",
-      comment: "Hint for the Counter tool: click places a numbered badge; dragging adds an attached arrow"
-    )
-    static let textSnap = string(
-      "annotate.text-snap",
-      defaultValue: "Snap",
-      comment: "Compact quick-properties label for the highlighter text-snapping toggle"
-    )
-    static let highlighterTextSnappingDescription = string(
-      "annotate.highlighter-text-snapping-description",
-      defaultValue: "Align highlighter strokes to nearby text lines while dragging. Hold ⌘ to temporarily disable.",
-      comment: "Settings description for snapping the highlighter to detected text lines"
-    )
-    static let autoCropToContent = string(
-      "annotate.auto-crop-to-content",
-      defaultValue: "Auto-Crop to Content",
-      comment: "Tooltip for the auto-crop button that tightens the crop rect to detected content"
-    )
-    static let autoCropNoContent = string(
-      "annotate.auto-crop-no-content",
-      defaultValue: "No content detected to crop to",
-      comment: "Toast shown when auto-crop finds no content borders or subject inside the crop selection"
-    )
-    static let toggleAspectRatioOrientation = string(
-      "annotate.toggle-aspect-ratio-orientation",
-      defaultValue: "Switch aspect ratio orientation",
-      comment: "Tooltip for switching annotate background aspect ratio between horizontal and vertical"
-    )
-    static let unsavedChangesTitle = string(
-      "annotate.unsaved-changes-title",
-      defaultValue: "Unsaved Changes",
-      comment: "Alert title shown when closing annotate with unsaved changes"
-    )
-    static let unsavedChangesMessage = string(
-      "annotate.unsaved-changes-message",
-      defaultValue: "You have unsaved changes. Do you want to save before closing?",
-      comment: "Alert message shown when closing annotate with unsaved changes"
-    )
-    static let dontSave = string(
-      "annotate.dont-save",
-      defaultValue: "Don't Save",
-      comment: "Button title for discarding annotate changes"
-    )
-    static let saveFailedTitle = string(
-      "annotate.save-failed-title",
-      defaultValue: "Save Failed",
-      comment: "Alert title shown when annotate save fails"
-    )
-    static let saveFailedMessage = string(
-      "annotate.save-failed-message",
-      defaultValue: "Rockshot couldn't write to the selected location. Please choose another folder.",
-      comment: "Alert message shown when annotate save fails"
-    )
-    static let overwriteCloudFileOnSaveMessage = string(
-      "annotate.overwrite-cloud-file-on-save-message",
-      defaultValue: "This image was previously uploaded to cloud. Saving will replace the cloud file with your changes.",
-      comment: "Alert message shown before overwriting a cloud file while saving annotate changes"
-    )
-    static let defaultAnnotatedFileName = string(
-      "annotate.default-annotated-file-name",
-      defaultValue: "annotated_image",
-      comment: "Default file name for a new annotated image without a source URL"
-    )
-    static let jpegRemovesTransparencyTitle = string(
-      "annotate.jpeg-removes-transparency-title",
-      defaultValue: "JPEG Removes Transparency",
-      comment: "Alert title shown before saving a transparent cutout image as JPEG"
-    )
-    static let jpegRemovesTransparencyMessage = string(
-      "annotate.jpeg-removes-transparency-message",
-      defaultValue: "This image uses a transparent background cutout. Saving as JPEG will flatten transparency to an opaque background. Use PNG or WebP to keep transparency.",
-      comment: "Alert message shown before saving a transparent cutout image as JPEG"
-    )
-    static let saveAsJPEG = string(
-      "annotate.save-as-jpeg",
-      defaultValue: "Save as JPEG",
-      comment: "Button title for confirming JPEG export without transparency"
-    )
-    static let presets = string(
-      "annotate.presets",
-      defaultValue: "Presets",
-      comment: "Section title for annotate canvas presets"
-    )
-    static let selectPreset = string(
-      "annotate.select-preset",
-      defaultValue: "Select preset",
-      comment: "Placeholder label for choosing an annotate canvas preset"
-    )
-    static let resetCanvasEffectsHelp = string(
-      "annotate.reset-canvas-effects-help",
-      defaultValue: "Reset background, padding, shadow, and corners",
-      comment: "Tooltip for resetting annotate canvas effects"
-    )
-    static let applySavedStylePreset = string(
-      "annotate.apply-saved-style-preset",
-      defaultValue: "Apply a saved style preset",
-      comment: "Tooltip for opening the annotate saved preset picker"
-    )
-    static let addNewPreset = string(
-      "annotate.add-new-preset",
-      defaultValue: "Add new preset",
-      comment: "Button title for creating a new annotate preset"
-    )
-    static let noPresetsYet = string(
-      "annotate.no-presets-yet",
-      defaultValue: "No presets yet",
-      comment: "Empty state label when no annotate presets have been saved"
-    )
-    static let deletePresetHelp = string(
-      "annotate.delete-preset-help",
-      defaultValue: "Delete preset",
-      comment: "Tooltip for deleting an annotate preset"
-    )
-    static let setDefaultPresetHelp = string(
-      "annotate.set-default-preset-help",
-      defaultValue: "Use as default preset",
-      comment: "Tooltip for setting an annotate preset as the default"
-    )
-    static let clearDefaultPresetHelp = string(
-      "annotate.clear-default-preset-help",
-      defaultValue: "Clear default preset",
-      comment: "Tooltip for clearing the default annotate preset"
-    )
-    static let updatePreset = string(
-      "annotate.update-preset",
-      defaultValue: "Update preset",
-      comment: "Button title for updating the selected annotate preset"
-    )
-    static let updateSelectedPresetHelp = string(
-      "annotate.update-selected-preset-help",
-      defaultValue: "Update selected preset with current values",
-      comment: "Tooltip for updating the selected annotate preset"
-    )
-    static let savePresetTitle = string(
-      "annotate.save-preset-title",
-      defaultValue: "Save Preset",
-      comment: "Alert title for saving a new annotate preset"
-    )
-    static let savePresetMessage = string(
-      "annotate.save-preset-message",
-      defaultValue: "Enter a name for this canvas preset.",
-      comment: "Alert message for saving a new annotate preset"
-    )
-    static let updatePresetTitle = string(
-      "annotate.update-preset-title",
-      defaultValue: "Update Preset",
-      comment: "Alert title for updating an annotate preset"
-    )
+    static var backgroundRemovedClickToRestore: String {
+      string(
+        "annotate.background-removed-click-to-restore",
+        defaultValue: "Background Removed (Click to restore)",
+        comment: "Tooltip shown when background cutout is active and can be restored"
+      )
+    }
+    static var removeBackgroundAutoCropsWhenSafe: String {
+      string(
+        "annotate.remove-background-auto-crops-when-safe",
+        defaultValue: "Remove Background (Auto-crops when safe)",
+        comment: "Tooltip shown when background cutout will auto-crop after removing the background"
+      )
+    }
+    static var removeBackgroundAutoCropDisabledInSettings: String {
+      string(
+        "annotate.remove-background-auto-crop-disabled",
+        defaultValue: "Remove Background (Auto-crop disabled in Settings)",
+        comment: "Tooltip shown when background cutout is available but auto-crop is disabled in settings"
+      )
+    }
+    static var requiresMacOS14OrLater: String {
+      string(
+        "annotate.requires-macos-14",
+        defaultValue: "Requires macOS 14+",
+        comment: "Tooltip shown when background cutout is unavailable on older macOS versions"
+      )
+    }
+    static var dropImageHere: String {
+      string(
+        "annotate.drop-image-here",
+        defaultValue: "Drop an image here",
+        comment: "Empty state title for annotate when no image is loaded"
+      )
+    }
+    static var captureScreenshotToAnnotate: String {
+      string(
+        "annotate.capture-screenshot-to-annotate",
+        defaultValue: "or capture a screenshot to annotate",
+        comment: "Empty state subtitle for annotate when no image is loaded"
+      )
+    }
+    static var backgroundRatio: String {
+      string(
+        "annotate.background-ratio",
+        defaultValue: "Background Ratio",
+        comment: "Section label for choosing the annotation background canvas aspect ratio"
+      )
+    }
+    static var toggleRuleOfThirdsGrid: String {
+      string(
+        "annotate.toggle-rule-of-thirds-grid",
+        defaultValue: "Toggle rule of thirds grid",
+        comment: "Tooltip for showing or hiding the crop grid"
+      )
+    }
+    static var toggleCropOrientation: String {
+      string(
+        "annotate.toggle-crop-orientation",
+        defaultValue: "Switch crop orientation",
+        comment: "Tooltip for switching crop aspect ratio between landscape and portrait"
+      )
+    }
+    static var cropSnapToEdges: String {
+      string(
+        "annotate.crop-snap-to-edges",
+        defaultValue: "Snap to Edges",
+        comment: "Tooltip and settings title for snapping crop edges to content borders while dragging"
+      )
+    }
+    static var cropSnapToEdgesHint: String {
+      string(
+        "annotate.crop-snap-to-edges-hint",
+        defaultValue: "Hold ⌘ to temporarily disable snapping",
+        comment: "Hint appended to the snap-to-edges tooltip"
+      )
+    }
+    static var cropSnapToEdgesDescription: String {
+      string(
+        "annotate.crop-snap-to-edges-description",
+        defaultValue: "Snap crop edges to content borders while dragging. Hold ⌘ to temporarily disable.",
+        comment: "Settings description for snapping crop edges to content borders"
+      )
+    }
+    static var autoExpandCanvas: String {
+      string(
+        "annotate.auto-expand-canvas",
+        defaultValue: "Expand Canvas Automatically",
+        comment: "Settings title for growing the Annotate canvas when an annotation goes past the image edge"
+      )
+    }
+    static var autoExpandCanvasDescription: String {
+      string(
+        "annotate.auto-expand-canvas-description",
+        defaultValue: "Grow the canvas when you draw, move or resize an annotation past the image edge. The new area is transparent and is included when you save or copy.",
+        comment: "Settings description for growing the Annotate canvas when an annotation goes past the image edge"
+      )
+    }
+    static var highlighterTextSnapping: String {
+      string(
+        "annotate.highlighter-text-snapping",
+        defaultValue: "Snap Highlight to Text",
+        comment: "Settings title for snapping the highlighter to detected text lines"
+      )
+    }
+    static var measureGestureHint: String {
+      string(
+        "annotate.measure-gesture-hint",
+        defaultValue: "Click to measure · Drag for a box · ⌘ keeps the box",
+        comment: "Hint for the Measure tool: a click pins the span under the pointer; a drag measures a box that snaps to content; holding Command keeps the dragged box"
+      )
+    }
+    static var measureAxis: String {
+      string(
+        "annotate.measure-axis",
+        defaultValue: "Axis",
+        comment: "Quick properties group title: which directions the Measure tool measures"
+      )
+    }
+    static var measureAxisBoth: String {
+      string(
+        "annotate.measure-axis.both",
+        defaultValue: "Width and height",
+        comment: "Measure axis option: measure both directions"
+      )
+    }
+    static var measureAxisHorizontal: String {
+      string(
+        "annotate.measure-axis.horizontal",
+        defaultValue: "Width only",
+        comment: "Measure axis option: measure horizontally only"
+      )
+    }
+    static var measureAxisVertical: String {
+      string(
+        "annotate.measure-axis.vertical",
+        defaultValue: "Height only",
+        comment: "Measure axis option: measure vertically only"
+      )
+    }
+    static var measureUnit: String {
+      string(
+        "annotate.measure-unit",
+        defaultValue: "Unit",
+        comment: "Quick properties group title: unit of Measure labels"
+      )
+    }
+    static var measureUnitPoints: String {
+      string(
+        "annotate.measure-unit.points",
+        defaultValue: "Points",
+        comment: "Measure unit option: logical points"
+      )
+    }
+    static var measureUnitPixels: String {
+      string(
+        "annotate.measure-unit.pixels",
+        defaultValue: "Pixels",
+        comment: "Measure unit option: image pixels"
+      )
+    }
+    static var magnifierGestureHint: String {
+      string(
+        "annotate.magnifier-gesture-hint",
+        defaultValue: "Click to magnify in place · Drag around an area to call it out · Scroll or +/− to zoom",
+        comment: "Hint for the Magnifier tool: a click puts the lens over the spot; dragging a box around an area places a zoomed lens beside it; scroll wheel or + / - over a selected lens changes its zoom"
+      )
+    }
+    static var magnifierZoom: String {
+      string(
+        "annotate.magnifier-zoom",
+        defaultValue: "Zoom",
+        comment: "Quick properties group title: how much the Magnifier lens enlarges"
+      )
+    }
+    static var magnifierShape: String {
+      string(
+        "annotate.magnifier-shape",
+        defaultValue: "Shape",
+        comment: "Quick properties group title: shape of the Magnifier lens"
+      )
+    }
+    static var magnifierShapeCircle: String {
+      string(
+        "annotate.magnifier-shape.circle",
+        defaultValue: "Circle",
+        comment: "Magnifier lens shape option"
+      )
+    }
+    static var magnifierShapeRoundedRect: String {
+      string(
+        "annotate.magnifier-shape.rounded-rect",
+        defaultValue: "Rounded Rectangle",
+        comment: "Magnifier lens shape option"
+      )
+    }
+    static var magnifierShadow: String {
+      string(
+        "annotate.magnifier-shadow",
+        defaultValue: "Shadow",
+        comment: "Magnifier toggle: draw a drop shadow under the lens"
+      )
+    }
+    static var magnifierConnector: String {
+      string(
+        "annotate.magnifier-connector",
+        defaultValue: "Connector",
+        comment: "Magnifier toggle: outline the magnified area and connect it to the lens with a line"
+      )
+    }
+    static var counterGestureHint: String {
+      string(
+        "annotate.counter-gesture-hint",
+        defaultValue: "Click to place · Drag to point",
+        comment: "Hint for the Counter tool: click places a numbered badge; dragging adds an attached arrow"
+      )
+    }
+    static var textSnap: String {
+      string(
+        "annotate.text-snap",
+        defaultValue: "Snap",
+        comment: "Compact quick-properties label for the highlighter text-snapping toggle"
+      )
+    }
+    static var highlighterTextSnappingDescription: String {
+      string(
+        "annotate.highlighter-text-snapping-description",
+        defaultValue: "Align highlighter strokes to nearby text lines while dragging. Hold ⌘ to temporarily disable.",
+        comment: "Settings description for snapping the highlighter to detected text lines"
+      )
+    }
+    static var autoCropToContent: String {
+      string(
+        "annotate.auto-crop-to-content",
+        defaultValue: "Auto-Crop to Content",
+        comment: "Tooltip for the auto-crop button that tightens the crop rect to detected content"
+      )
+    }
+    static var autoCropNoContent: String {
+      string(
+        "annotate.auto-crop-no-content",
+        defaultValue: "No content detected to crop to",
+        comment: "Toast shown when auto-crop finds no content borders or subject inside the crop selection"
+      )
+    }
+    static var toggleAspectRatioOrientation: String {
+      string(
+        "annotate.toggle-aspect-ratio-orientation",
+        defaultValue: "Switch aspect ratio orientation",
+        comment: "Tooltip for switching annotate background aspect ratio between horizontal and vertical"
+      )
+    }
+    static var unsavedChangesTitle: String {
+      string(
+        "annotate.unsaved-changes-title",
+        defaultValue: "Unsaved Changes",
+        comment: "Alert title shown when closing annotate with unsaved changes"
+      )
+    }
+    static var unsavedChangesMessage: String {
+      string(
+        "annotate.unsaved-changes-message",
+        defaultValue: "You have unsaved changes. Do you want to save before closing?",
+        comment: "Alert message shown when closing annotate with unsaved changes"
+      )
+    }
+    static var dontSave: String {
+      string(
+        "annotate.dont-save",
+        defaultValue: "Don't Save",
+        comment: "Button title for discarding annotate changes"
+      )
+    }
+    static var saveFailedTitle: String {
+      string(
+        "annotate.save-failed-title",
+        defaultValue: "Save Failed",
+        comment: "Alert title shown when annotate save fails"
+      )
+    }
+    static var saveFailedMessage: String {
+      string(
+        "annotate.save-failed-message",
+        defaultValue: "Rockshot couldn't write to the selected location. Please choose another folder.",
+        comment: "Alert message shown when annotate save fails"
+      )
+    }
+    static var overwriteCloudFileOnSaveMessage: String {
+      string(
+        "annotate.overwrite-cloud-file-on-save-message",
+        defaultValue: "This image was previously uploaded to cloud. Saving will replace the cloud file with your changes.",
+        comment: "Alert message shown before overwriting a cloud file while saving annotate changes"
+      )
+    }
+    static var defaultAnnotatedFileName: String {
+      string(
+        "annotate.default-annotated-file-name",
+        defaultValue: "annotated_image",
+        comment: "Default file name for a new annotated image without a source URL"
+      )
+    }
+    static var jpegRemovesTransparencyTitle: String {
+      string(
+        "annotate.jpeg-removes-transparency-title",
+        defaultValue: "JPEG Removes Transparency",
+        comment: "Alert title shown before saving a transparent cutout image as JPEG"
+      )
+    }
+    static var jpegRemovesTransparencyMessage: String {
+      string(
+        "annotate.jpeg-removes-transparency-message",
+        defaultValue: "This image uses a transparent background cutout. Saving as JPEG will flatten transparency to an opaque background. Use PNG or WebP to keep transparency.",
+        comment: "Alert message shown before saving a transparent cutout image as JPEG"
+      )
+    }
+    static var saveAsJPEG: String {
+      string(
+        "annotate.save-as-jpeg",
+        defaultValue: "Save as JPEG",
+        comment: "Button title for confirming JPEG export without transparency"
+      )
+    }
+    static var presets: String {
+      string(
+        "annotate.presets",
+        defaultValue: "Presets",
+        comment: "Section title for annotate canvas presets"
+      )
+    }
+    static var selectPreset: String {
+      string(
+        "annotate.select-preset",
+        defaultValue: "Select preset",
+        comment: "Placeholder label for choosing an annotate canvas preset"
+      )
+    }
+    static var resetCanvasEffectsHelp: String {
+      string(
+        "annotate.reset-canvas-effects-help",
+        defaultValue: "Reset background, padding, shadow, and corners",
+        comment: "Tooltip for resetting annotate canvas effects"
+      )
+    }
+    static var applySavedStylePreset: String {
+      string(
+        "annotate.apply-saved-style-preset",
+        defaultValue: "Apply a saved style preset",
+        comment: "Tooltip for opening the annotate saved preset picker"
+      )
+    }
+    static var addNewPreset: String {
+      string(
+        "annotate.add-new-preset",
+        defaultValue: "Add new preset",
+        comment: "Button title for creating a new annotate preset"
+      )
+    }
+    static var noPresetsYet: String {
+      string(
+        "annotate.no-presets-yet",
+        defaultValue: "No presets yet",
+        comment: "Empty state label when no annotate presets have been saved"
+      )
+    }
+    static var deletePresetHelp: String {
+      string(
+        "annotate.delete-preset-help",
+        defaultValue: "Delete preset",
+        comment: "Tooltip for deleting an annotate preset"
+      )
+    }
+    static var setDefaultPresetHelp: String {
+      string(
+        "annotate.set-default-preset-help",
+        defaultValue: "Use as default preset",
+        comment: "Tooltip for setting an annotate preset as the default"
+      )
+    }
+    static var clearDefaultPresetHelp: String {
+      string(
+        "annotate.clear-default-preset-help",
+        defaultValue: "Clear default preset",
+        comment: "Tooltip for clearing the default annotate preset"
+      )
+    }
+    static var updatePreset: String {
+      string(
+        "annotate.update-preset",
+        defaultValue: "Update preset",
+        comment: "Button title for updating the selected annotate preset"
+      )
+    }
+    static var updateSelectedPresetHelp: String {
+      string(
+        "annotate.update-selected-preset-help",
+        defaultValue: "Update selected preset with current values",
+        comment: "Tooltip for updating the selected annotate preset"
+      )
+    }
+    static var savePresetTitle: String {
+      string(
+        "annotate.save-preset-title",
+        defaultValue: "Save Preset",
+        comment: "Alert title for saving a new annotate preset"
+      )
+    }
+    static var savePresetMessage: String {
+      string(
+        "annotate.save-preset-message",
+        defaultValue: "Enter a name for this canvas preset.",
+        comment: "Alert message for saving a new annotate preset"
+      )
+    }
+    static var updatePresetTitle: String {
+      string(
+        "annotate.update-preset-title",
+        defaultValue: "Update Preset",
+        comment: "Alert title for updating an annotate preset"
+      )
+    }
     static func updatePresetMessage(_ presetName: String) -> String {
       format(
         "annotate.update-preset-message",
@@ -7130,11 +9645,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let deletePresetTitle = string(
-      "annotate.delete-preset-title",
-      defaultValue: "Delete Preset",
-      comment: "Alert title for deleting an annotate preset"
-    )
+    static var deletePresetTitle: String {
+      string(
+        "annotate.delete-preset-title",
+        defaultValue: "Delete Preset",
+        comment: "Alert title for deleting an annotate preset"
+      )
+    }
     static func deletePresetMessage(_ presetName: String) -> String {
       format(
         "annotate.delete-preset-message",
@@ -7144,61 +9661,83 @@ nonisolated enum L10n {
       )
     }
 
-    static let presetNamePlaceholder = string(
-      "annotate.preset-name-placeholder",
-      defaultValue: "Preset name",
-      comment: "Placeholder text for the annotate preset name field"
-    )
-    static let presetLimitReachedTitle = string(
-      "annotate.preset-limit-reached-title",
-      defaultValue: "Preset Limit Reached",
-      comment: "Alert title shown when the annotate preset limit is reached"
-    )
-    static let presetLimitReachedMessage = string(
-      "annotate.preset-limit-reached-message",
-      defaultValue: "You can save up to 20 presets. Delete one to add a new preset.",
-      comment: "Alert message shown when the annotate preset limit is reached"
-    )
-    static let unableToSavePresetTitle = string(
-      "annotate.unable-to-save-preset-title",
-      defaultValue: "Unable to Save Preset",
-      comment: "Alert title shown when the current annotate canvas style cannot be saved as a preset"
-    )
-    static let unableToSavePresetMessage = string(
-      "annotate.unable-to-save-preset-message",
-      defaultValue: "Current canvas style cannot be stored as a preset right now.",
-      comment: "Alert message shown when the current annotate canvas style cannot be saved as a preset"
-    )
-    static let styleSection = string(
-      "annotate.style-section",
-      defaultValue: "Style",
-      comment: "Sidebar section header for flat backdrop style strip"
-    )
-    static let originalCanvas = string(
-      "annotate.original-canvas",
-      defaultValue: "Original",
-      comment: "Short label under the Original (no-backdrop) style card"
-    )
-    static let recentStyle = string(
-      "annotate.recent-style",
-      defaultValue: "Recent",
-      comment: "Short label under the most recently used backdrop style card"
-    )
-    static let addPresetShort = string(
-      "annotate.add-preset-short",
-      defaultValue: "Add",
-      comment: "Short label under the add-new-preset dashed card"
-    )
-    static let saveAsNewPreset = string(
-      "annotate.save-as-new-preset",
-      defaultValue: "Save as Preset",
-      comment: "Popover header and tooltip for saving current canvas style as a new preset"
-    )
-    static let renamePreset = string(
-      "annotate.rename-preset",
-      defaultValue: "Rename Preset",
-      comment: "Context menu item and popover title for renaming a saved canvas preset"
-    )
+    static var presetNamePlaceholder: String {
+      string(
+        "annotate.preset-name-placeholder",
+        defaultValue: "Preset name",
+        comment: "Placeholder text for the annotate preset name field"
+      )
+    }
+    static var presetLimitReachedTitle: String {
+      string(
+        "annotate.preset-limit-reached-title",
+        defaultValue: "Preset Limit Reached",
+        comment: "Alert title shown when the annotate preset limit is reached"
+      )
+    }
+    static var presetLimitReachedMessage: String {
+      string(
+        "annotate.preset-limit-reached-message",
+        defaultValue: "You can save up to 20 presets. Delete one to add a new preset.",
+        comment: "Alert message shown when the annotate preset limit is reached"
+      )
+    }
+    static var unableToSavePresetTitle: String {
+      string(
+        "annotate.unable-to-save-preset-title",
+        defaultValue: "Unable to Save Preset",
+        comment: "Alert title shown when the current annotate canvas style cannot be saved as a preset"
+      )
+    }
+    static var unableToSavePresetMessage: String {
+      string(
+        "annotate.unable-to-save-preset-message",
+        defaultValue: "Current canvas style cannot be stored as a preset right now.",
+        comment: "Alert message shown when the current annotate canvas style cannot be saved as a preset"
+      )
+    }
+    static var styleSection: String {
+      string(
+        "annotate.style-section",
+        defaultValue: "Style",
+        comment: "Sidebar section header for flat backdrop style strip"
+      )
+    }
+    static var originalCanvas: String {
+      string(
+        "annotate.original-canvas",
+        defaultValue: "Original",
+        comment: "Short label under the Original (no-backdrop) style card"
+      )
+    }
+    static var recentStyle: String {
+      string(
+        "annotate.recent-style",
+        defaultValue: "Recent",
+        comment: "Short label under the most recently used backdrop style card"
+      )
+    }
+    static var addPresetShort: String {
+      string(
+        "annotate.add-preset-short",
+        defaultValue: "Add",
+        comment: "Short label under the add-new-preset dashed card"
+      )
+    }
+    static var saveAsNewPreset: String {
+      string(
+        "annotate.save-as-new-preset",
+        defaultValue: "Save as Preset",
+        comment: "Popover header and tooltip for saving current canvas style as a new preset"
+      )
+    }
+    static var renamePreset: String {
+      string(
+        "annotate.rename-preset",
+        defaultValue: "Rename Preset",
+        comment: "Context menu item and popover title for renaming a saved canvas preset"
+      )
+    }
     static func updateNamedPreset(_ presetName: String) -> String {
       format(
         "annotate.update-named-preset",
@@ -7207,592 +9746,824 @@ nonisolated enum L10n {
         presetName
       )
     }
-    static let moveInspectorToBottom = string(
-      "annotate.move-inspector-bottom",
-      defaultValue: "Move bar to bottom",
-      comment: "Tooltip for moving the floating properties bar to the bottom of the canvas"
-    )
-    static let moveInspectorToTop = string(
-      "annotate.move-inspector-top",
-      defaultValue: "Move bar to top",
-      comment: "Tooltip for moving the floating properties bar to the top of the canvas"
-    )
-    static let loadingWallpapers = string(
-      "annotate.loading-wallpapers",
-      defaultValue: "Loading wallpapers...",
-      comment: "Loading label shown while annotate wallpapers are being loaded"
-    )
-    static let removeCustomWallpaper = string(
-      "annotate.remove-custom-wallpaper",
-      defaultValue: "Remove custom wallpaper",
-      comment: "Tooltip for removing a custom annotate wallpaper"
-    )
-    static let textStyle = string(
-      "annotate.text-style",
-      defaultValue: "Text Style",
-      comment: "Section title for annotate text styling controls"
-    )
-    static let textFont = string(
-      "annotate.text-font",
-      defaultValue: "Font",
-      comment: "Title of the annotate text font picker"
-    )
-    static let textFontMore = string(
-      "annotate.text-font-more",
-      defaultValue: "More Fonts",
-      comment: "Font picker submenu that lists every font family installed on this Mac"
-    )
-    static let textFontSystem = string(
-      "annotate.text-font-system",
-      defaultValue: "System",
-      comment: "Font picker item that uses the macOS system font"
-    )
-    static let textColor = string(
-      "annotate.text-color",
-      defaultValue: "Text Color",
-      comment: "Label for annotate text color controls"
-    )
-    static let annotation = string(
-      "annotate.annotation",
-      defaultValue: "Annotation",
-      comment: "Section title for annotate item properties"
-    )
-    static let alignment = string(
-      "annotate.alignment",
-      defaultValue: "Alignment",
-      comment: "Section title for annotate image alignment controls"
-    )
-    static let blurType = string(
-      "annotate.blur-type",
-      defaultValue: "Blur Type",
-      comment: "Section title for annotate blur type controls"
-    )
-    static let pixelated = string(
-      "annotate.pixelated",
-      defaultValue: "Pixelated",
-      comment: "Label for pixelated blur style"
-    )
-    static let gaussian = string(
-      "annotate.gaussian",
-      defaultValue: "Gaussian",
-      comment: "Label for gaussian blur style"
-    )
-    static let pixelatedBlurDescription = string(
-      "annotate.pixelated-blur-description",
-      defaultValue: "Pixelated blur for redacting sensitive content",
-      comment: "Description shown for the pixelated blur style"
-    )
-    static let gaussianBlurDescription = string(
-      "annotate.gaussian-blur-description",
-      defaultValue: "Smooth Gaussian blur similar to CSS filter",
-      comment: "Description shown for the gaussian blur style"
-    )
-    static let hexagonal = string(
-      "annotate.hexagonal",
-      defaultValue: "Hexagonal",
-      comment: "Label for hexagonal blur style"
-    )
-    static let crystallized = string(
-      "annotate.crystallized",
-      defaultValue: "Starry",
-      comment: "Label for starry tape cover style"
-    )
-    static let pointillism = string(
-      "annotate.pointillism",
-      defaultValue: "Grid",
-      comment: "Label for grid tape cover style"
-    )
-    static let halftone = string(
-      "annotate.halftone",
-      defaultValue: "Gingham",
-      comment: "Label for gingham tape cover style"
-    )
-    static let tape = string(
-      "annotate.tape",
-      defaultValue: "Tape",
-      comment: "Label for tape cover style"
-    )
-    static let washi = string(
-      "annotate.washi",
-      defaultValue: "Washi",
-      comment: "Label for washi cover style"
-    )
-    static let hexagonalBlurDescription = string(
-      "annotate.hexagonal-blur-description",
-      defaultValue: "Artistic hexagonal pixelation effect",
-      comment: "Description shown for the hexagonal blur style"
-    )
-    static let crystallizedBlurDescription = string(
-      "annotate.crystallized-blur-description",
-      defaultValue: "Lavender paper tape with a starry pattern",
-      comment: "Description shown for the starry tape style"
-    )
-    static let pointillismBlurDescription = string(
-      "annotate.pointillism-blur-description",
-      defaultValue: "Peach paper tape with a grid line pattern",
-      comment: "Description shown for the grid tape style"
-    )
-    static let halftoneBlurDescription = string(
-      "annotate.halftone-blur-description",
-      defaultValue: "Cream paper tape with a gingham check pattern",
-      comment: "Description shown for the gingham tape style"
-    )
-    static let tapeBlurDescription = string(
-      "annotate.tape-blur-description",
-      defaultValue: "Off-white paper tape with diagonal patterns",
-      comment: "Description shown for the tape cover style"
-    )
-    static let washiBlurDescription = string(
-      "annotate.washi-blur-description",
-      defaultValue: "Pastel teal paper tape with grid dot patterns",
-      comment: "Description shown for the washi cover style"
-    )
-    static let blurredBackground = string(
-      "annotate.blurred-background",
-      defaultValue: "Blurred",
-      comment: "Section title for annotate blurred background controls"
-    )
-    static let blurredBackgroundSoft = string(
-      "annotate.blurred-background-soft",
-      defaultValue: "Soft",
-      comment: "Label for the soft blurred background preset"
-    )
-    static let blurredBackgroundFrosted = string(
-      "annotate.blurred-background-frosted",
-      defaultValue: "Frosted",
-      comment: "Label for the frosted blurred background preset"
-    )
-    static let blurredBackgroundVivid = string(
-      "annotate.blurred-background-vivid",
-      defaultValue: "Vivid",
-      comment: "Label for the vivid blurred background preset"
-    )
-    static let blurredBackgroundDim = string(
-      "annotate.blurred-background-dim",
-      defaultValue: "Dim",
-      comment: "Label for the dim blurred background preset"
-    )
-    static let watermarkSingle = string(
-      "annotate.watermark-single",
-      defaultValue: "Single",
-      comment: "Label for a single watermark style"
-    )
-    static let watermarkDiagonal = string(
-      "annotate.watermark-diagonal",
-      defaultValue: "Diagonal",
-      comment: "Label for a centered diagonal watermark style"
-    )
-    static let watermarkTiled = string(
-      "annotate.watermark-tiled",
-      defaultValue: "Tiled",
-      comment: "Label for a repeated tiled watermark style"
-    )
-    static let watermarkOpacity = string(
-      "annotate.watermark-opacity",
-      defaultValue: "Opacity",
-      comment: "Label for watermark opacity controls"
-    )
-    static let spotlightOpacity = string(
-      "annotate.spotlight-opacity",
-      defaultValue: "Darkness",
-      comment: "Label for spotlight darkness controls"
-    )
-    static let straight = string(
-      "annotate.straight",
-      defaultValue: "Straight",
-      comment: "Label for the straight arrow style"
-    )
-    static let curvedRight = string(
-      "annotate.curvedRight",
-      defaultValue: "Curved Right",
-      comment: "Label for the curved right arrow style"
-    )
-    static let curvedLeft = string(
-      "annotate.curvedLeft",
-      defaultValue: "Curved Left",
-      comment: "Label for the curved left arrow style"
-    )
-    static let straightArrowHelp = string(
-      "annotate.straight-arrow-help",
-      defaultValue: "Direct line from start to end",
-      comment: "Helper text for the straight arrow style"
-    )
-    static let curvedRightArrowHelp = string(
-      "annotate.curved-right-arrow-help",
-      defaultValue: "Arrow curving to the right",
-      comment: "Helper text for the curved right arrow style"
-    )
-    static let curvedLeftArrowHelp = string(
-      "annotate.curved-left-arrow-help",
-      defaultValue: "Arrow curving to the left",
-      comment: "Helper text for the curved left arrow style"
-    )
-    static let arrowBend = string(
-      "annotate.arrow-bend",
-      defaultValue: "Bend",
-      comment: "Label for arrow bend direction controls"
-    )
-    static let arrowBendNormal = string(
-      "annotate.arrow-bend-normal",
-      defaultValue: "Normal",
-      comment: "Label for the default arrow bend direction"
-    )
-    static let arrowBendReversed = string(
-      "annotate.arrow-bend-reversed",
-      defaultValue: "Reversed",
-      comment: "Label for the reversed arrow bend direction"
-    )
-    static let flipArrowBend = string(
-      "annotate.flip-arrow-bend",
-      defaultValue: "Flip bend",
-      comment: "Tooltip and accessibility label for flipping arrow bend direction"
-    )
-    static let arrowTypeClassic = string(
-      "annotate.arrow-type-classic",
-      defaultValue: "Classic",
-      comment: "Label for the classic line-based arrow type"
-    )
-    static let arrowTypeTapered = string(
-      "annotate.arrow-type-tapered",
-      defaultValue: "Tapered",
-      comment: "Label for the tapered arrow type"
-    )
-    static let arrowTypeOutlined = string(
-      "annotate.arrow-type-outlined",
-      defaultValue: "Outlined",
-      comment: "Label for the outlined tapered arrow type"
-    )
-    static let arrowStartHead = string(
-      "annotate.arrow-start-head",
-      defaultValue: "Start",
-      comment: "Label for the arrow start endpoint style picker"
-    )
-    static let arrowEndHead = string(
-      "annotate.arrow-end-head",
-      defaultValue: "End",
-      comment: "Label for the arrow end endpoint style picker"
-    )
-    static let arrowPath = string(
-      "annotate.arrow-path",
-      defaultValue: "Path",
-      comment: "Inspector group label for arrow path shape (straight, curved left, curved right)"
-    )
-    static let arrowEndpoints = string(
-      "annotate.arrow-endpoints",
-      defaultValue: "Ends",
-      comment: "Inspector group label for arrow start and end point decorations"
-    )
-    static let arrowHeadNone = string(
-      "annotate.arrow-head-none",
-      defaultValue: "None",
-      comment: "Arrow endpoint style with no decoration"
-    )
-    static let arrowHeadArrow = string(
-      "annotate.arrow-head-arrow",
-      defaultValue: "Arrow",
-      comment: "Arrow endpoint style drawn as an arrowhead"
-    )
-    static let arrowHeadCircle = string(
-      "annotate.arrow-head-circle",
-      defaultValue: "Circle",
-      comment: "Arrow endpoint style drawn as a filled circle"
-    )
-    static let lineStyle = string(
-      "annotate.line-style",
-      defaultValue: "Line Style",
-      comment: "Title for the line dash style picker"
-    )
-    static let lineStyleSolid = string(
-      "annotate.line-style-solid",
-      defaultValue: "Solid",
-      comment: "Line style drawn as a continuous stroke"
-    )
-    static let lineStyleDashed = string(
-      "annotate.line-style-dashed",
-      defaultValue: "Dashed",
-      comment: "Line style drawn as dashes"
-    )
-    static let lineStyleDotted = string(
-      "annotate.line-style-dotted",
-      defaultValue: "Dotted",
-      comment: "Line style drawn as dots"
-    )
-    static let xAxis = string(
-      "annotate.x-axis",
-      defaultValue: "X Axis",
-      comment: "Label for the X axis rotation slider in mockup controls"
-    )
-    static let yAxis = string(
-      "annotate.y-axis",
-      defaultValue: "Y Axis",
-      comment: "Label for the Y axis rotation slider in mockup controls"
-    )
-    static let zAxis = string(
-      "annotate.z-axis",
-      defaultValue: "Z Axis",
-      comment: "Label for the Z axis rotation slider in mockup controls"
-    )
-    static let depth = string(
-      "annotate.depth",
-      defaultValue: "Depth",
-      comment: "Label for the perspective depth slider in mockup controls"
-    )
-    static let resetMockup = string(
-      "annotate.reset-mockup",
-      defaultValue: "Reset 3D",
-      comment: "Button title for resetting mockup controls"
-    )
-    static let autoBalance = string(
-      "annotate.auto-balance",
-      defaultValue: "Auto-balance",
-      comment: "Toggle label for automatically balancing canvas effects in annotate"
-    )
-    static let resetToDefaults = string(
-      "annotate.reset-to-defaults",
-      defaultValue: "Reset to Defaults",
-      comment: "Tooltip for resetting mockup values to defaults"
-    )
+    static var moveInspectorToBottom: String {
+      string(
+        "annotate.move-inspector-bottom",
+        defaultValue: "Move bar to bottom",
+        comment: "Tooltip for moving the floating properties bar to the bottom of the canvas"
+      )
+    }
+    static var moveInspectorToTop: String {
+      string(
+        "annotate.move-inspector-top",
+        defaultValue: "Move bar to top",
+        comment: "Tooltip for moving the floating properties bar to the top of the canvas"
+      )
+    }
+    static var loadingWallpapers: String {
+      string(
+        "annotate.loading-wallpapers",
+        defaultValue: "Loading wallpapers...",
+        comment: "Loading label shown while annotate wallpapers are being loaded"
+      )
+    }
+    static var removeCustomWallpaper: String {
+      string(
+        "annotate.remove-custom-wallpaper",
+        defaultValue: "Remove custom wallpaper",
+        comment: "Tooltip for removing a custom annotate wallpaper"
+      )
+    }
+    static var textStyle: String {
+      string(
+        "annotate.text-style",
+        defaultValue: "Text Style",
+        comment: "Section title for annotate text styling controls"
+      )
+    }
+    static var textFont: String {
+      string(
+        "annotate.text-font",
+        defaultValue: "Font",
+        comment: "Title of the annotate text font picker"
+      )
+    }
+    static var textFontMore: String {
+      string(
+        "annotate.text-font-more",
+        defaultValue: "More Fonts",
+        comment: "Font picker submenu that lists every font family installed on this Mac"
+      )
+    }
+    static var textFontSystem: String {
+      string(
+        "annotate.text-font-system",
+        defaultValue: "System",
+        comment: "Font picker item that uses the macOS system font"
+      )
+    }
+    static var textColor: String {
+      string(
+        "annotate.text-color",
+        defaultValue: "Text Color",
+        comment: "Label for annotate text color controls"
+      )
+    }
+    static var annotation: String {
+      string(
+        "annotate.annotation",
+        defaultValue: "Annotation",
+        comment: "Section title for annotate item properties"
+      )
+    }
+    static var alignment: String {
+      string(
+        "annotate.alignment",
+        defaultValue: "Alignment",
+        comment: "Section title for annotate image alignment controls"
+      )
+    }
+    static var blurType: String {
+      string(
+        "annotate.blur-type",
+        defaultValue: "Blur Type",
+        comment: "Section title for annotate blur type controls"
+      )
+    }
+    static var pixelated: String {
+      string(
+        "annotate.pixelated",
+        defaultValue: "Pixelated",
+        comment: "Label for pixelated blur style"
+      )
+    }
+    static var gaussian: String {
+      string(
+        "annotate.gaussian",
+        defaultValue: "Gaussian",
+        comment: "Label for gaussian blur style"
+      )
+    }
+    static var pixelatedBlurDescription: String {
+      string(
+        "annotate.pixelated-blur-description",
+        defaultValue: "Pixelated blur for redacting sensitive content",
+        comment: "Description shown for the pixelated blur style"
+      )
+    }
+    static var gaussianBlurDescription: String {
+      string(
+        "annotate.gaussian-blur-description",
+        defaultValue: "Smooth Gaussian blur similar to CSS filter",
+        comment: "Description shown for the gaussian blur style"
+      )
+    }
+    static var hexagonal: String {
+      string(
+        "annotate.hexagonal",
+        defaultValue: "Hexagonal",
+        comment: "Label for hexagonal blur style"
+      )
+    }
+    static var crystallized: String {
+      string(
+        "annotate.crystallized",
+        defaultValue: "Starry",
+        comment: "Label for starry tape cover style"
+      )
+    }
+    static var pointillism: String {
+      string(
+        "annotate.pointillism",
+        defaultValue: "Grid",
+        comment: "Label for grid tape cover style"
+      )
+    }
+    static var halftone: String {
+      string(
+        "annotate.halftone",
+        defaultValue: "Gingham",
+        comment: "Label for gingham tape cover style"
+      )
+    }
+    static var tape: String {
+      string(
+        "annotate.tape",
+        defaultValue: "Tape",
+        comment: "Label for tape cover style"
+      )
+    }
+    static var washi: String {
+      string(
+        "annotate.washi",
+        defaultValue: "Washi",
+        comment: "Label for washi cover style"
+      )
+    }
+    static var hexagonalBlurDescription: String {
+      string(
+        "annotate.hexagonal-blur-description",
+        defaultValue: "Artistic hexagonal pixelation effect",
+        comment: "Description shown for the hexagonal blur style"
+      )
+    }
+    static var crystallizedBlurDescription: String {
+      string(
+        "annotate.crystallized-blur-description",
+        defaultValue: "Lavender paper tape with a starry pattern",
+        comment: "Description shown for the starry tape style"
+      )
+    }
+    static var pointillismBlurDescription: String {
+      string(
+        "annotate.pointillism-blur-description",
+        defaultValue: "Peach paper tape with a grid line pattern",
+        comment: "Description shown for the grid tape style"
+      )
+    }
+    static var halftoneBlurDescription: String {
+      string(
+        "annotate.halftone-blur-description",
+        defaultValue: "Cream paper tape with a gingham check pattern",
+        comment: "Description shown for the gingham tape style"
+      )
+    }
+    static var tapeBlurDescription: String {
+      string(
+        "annotate.tape-blur-description",
+        defaultValue: "Off-white paper tape with diagonal patterns",
+        comment: "Description shown for the tape cover style"
+      )
+    }
+    static var washiBlurDescription: String {
+      string(
+        "annotate.washi-blur-description",
+        defaultValue: "Pastel teal paper tape with grid dot patterns",
+        comment: "Description shown for the washi cover style"
+      )
+    }
+    static var blurredBackground: String {
+      string(
+        "annotate.blurred-background",
+        defaultValue: "Blurred",
+        comment: "Section title for annotate blurred background controls"
+      )
+    }
+    static var blurredBackgroundSoft: String {
+      string(
+        "annotate.blurred-background-soft",
+        defaultValue: "Soft",
+        comment: "Label for the soft blurred background preset"
+      )
+    }
+    static var blurredBackgroundFrosted: String {
+      string(
+        "annotate.blurred-background-frosted",
+        defaultValue: "Frosted",
+        comment: "Label for the frosted blurred background preset"
+      )
+    }
+    static var blurredBackgroundVivid: String {
+      string(
+        "annotate.blurred-background-vivid",
+        defaultValue: "Vivid",
+        comment: "Label for the vivid blurred background preset"
+      )
+    }
+    static var blurredBackgroundDim: String {
+      string(
+        "annotate.blurred-background-dim",
+        defaultValue: "Dim",
+        comment: "Label for the dim blurred background preset"
+      )
+    }
+    static var watermarkSingle: String {
+      string(
+        "annotate.watermark-single",
+        defaultValue: "Single",
+        comment: "Label for a single watermark style"
+      )
+    }
+    static var watermarkDiagonal: String {
+      string(
+        "annotate.watermark-diagonal",
+        defaultValue: "Diagonal",
+        comment: "Label for a centered diagonal watermark style"
+      )
+    }
+    static var watermarkTiled: String {
+      string(
+        "annotate.watermark-tiled",
+        defaultValue: "Tiled",
+        comment: "Label for a repeated tiled watermark style"
+      )
+    }
+    static var watermarkOpacity: String {
+      string(
+        "annotate.watermark-opacity",
+        defaultValue: "Opacity",
+        comment: "Label for watermark opacity controls"
+      )
+    }
+    static var spotlightOpacity: String {
+      string(
+        "annotate.spotlight-opacity",
+        defaultValue: "Darkness",
+        comment: "Label for spotlight darkness controls"
+      )
+    }
+    static var straight: String {
+      string(
+        "annotate.straight",
+        defaultValue: "Straight",
+        comment: "Label for the straight arrow style"
+      )
+    }
+    static var curvedRight: String {
+      string(
+        "annotate.curvedRight",
+        defaultValue: "Curved Right",
+        comment: "Label for the curved right arrow style"
+      )
+    }
+    static var curvedLeft: String {
+      string(
+        "annotate.curvedLeft",
+        defaultValue: "Curved Left",
+        comment: "Label for the curved left arrow style"
+      )
+    }
+    static var straightArrowHelp: String {
+      string(
+        "annotate.straight-arrow-help",
+        defaultValue: "Direct line from start to end",
+        comment: "Helper text for the straight arrow style"
+      )
+    }
+    static var curvedRightArrowHelp: String {
+      string(
+        "annotate.curved-right-arrow-help",
+        defaultValue: "Arrow curving to the right",
+        comment: "Helper text for the curved right arrow style"
+      )
+    }
+    static var curvedLeftArrowHelp: String {
+      string(
+        "annotate.curved-left-arrow-help",
+        defaultValue: "Arrow curving to the left",
+        comment: "Helper text for the curved left arrow style"
+      )
+    }
+    static var arrowBend: String {
+      string(
+        "annotate.arrow-bend",
+        defaultValue: "Bend",
+        comment: "Label for arrow bend direction controls"
+      )
+    }
+    static var arrowBendNormal: String {
+      string(
+        "annotate.arrow-bend-normal",
+        defaultValue: "Normal",
+        comment: "Label for the default arrow bend direction"
+      )
+    }
+    static var arrowBendReversed: String {
+      string(
+        "annotate.arrow-bend-reversed",
+        defaultValue: "Reversed",
+        comment: "Label for the reversed arrow bend direction"
+      )
+    }
+    static var flipArrowBend: String {
+      string(
+        "annotate.flip-arrow-bend",
+        defaultValue: "Flip bend",
+        comment: "Tooltip and accessibility label for flipping arrow bend direction"
+      )
+    }
+    static var arrowTypeClassic: String {
+      string(
+        "annotate.arrow-type-classic",
+        defaultValue: "Classic",
+        comment: "Label for the classic line-based arrow type"
+      )
+    }
+    static var arrowTypeTapered: String {
+      string(
+        "annotate.arrow-type-tapered",
+        defaultValue: "Tapered",
+        comment: "Label for the tapered arrow type"
+      )
+    }
+    static var arrowTypeOutlined: String {
+      string(
+        "annotate.arrow-type-outlined",
+        defaultValue: "Outlined",
+        comment: "Label for the outlined tapered arrow type"
+      )
+    }
+    static var arrowStartHead: String {
+      string(
+        "annotate.arrow-start-head",
+        defaultValue: "Start",
+        comment: "Label for the arrow start endpoint style picker"
+      )
+    }
+    static var arrowEndHead: String {
+      string(
+        "annotate.arrow-end-head",
+        defaultValue: "End",
+        comment: "Label for the arrow end endpoint style picker"
+      )
+    }
+    static var arrowPath: String {
+      string(
+        "annotate.arrow-path",
+        defaultValue: "Path",
+        comment: "Inspector group label for arrow path shape (straight, curved left, curved right)"
+      )
+    }
+    static var arrowEndpoints: String {
+      string(
+        "annotate.arrow-endpoints",
+        defaultValue: "Ends",
+        comment: "Inspector group label for arrow start and end point decorations"
+      )
+    }
+    static var arrowHeadNone: String {
+      string(
+        "annotate.arrow-head-none",
+        defaultValue: "None",
+        comment: "Arrow endpoint style with no decoration"
+      )
+    }
+    static var arrowHeadArrow: String {
+      string(
+        "annotate.arrow-head-arrow",
+        defaultValue: "Arrow",
+        comment: "Arrow endpoint style drawn as an arrowhead"
+      )
+    }
+    static var arrowHeadCircle: String {
+      string(
+        "annotate.arrow-head-circle",
+        defaultValue: "Circle",
+        comment: "Arrow endpoint style drawn as a filled circle"
+      )
+    }
+    static var lineStyle: String {
+      string(
+        "annotate.line-style",
+        defaultValue: "Line Style",
+        comment: "Title for the line dash style picker"
+      )
+    }
+    static var lineStyleSolid: String {
+      string(
+        "annotate.line-style-solid",
+        defaultValue: "Solid",
+        comment: "Line style drawn as a continuous stroke"
+      )
+    }
+    static var lineStyleDashed: String {
+      string(
+        "annotate.line-style-dashed",
+        defaultValue: "Dashed",
+        comment: "Line style drawn as dashes"
+      )
+    }
+    static var lineStyleDotted: String {
+      string(
+        "annotate.line-style-dotted",
+        defaultValue: "Dotted",
+        comment: "Line style drawn as dots"
+      )
+    }
+    static var xAxis: String {
+      string(
+        "annotate.x-axis",
+        defaultValue: "X Axis",
+        comment: "Label for the X axis rotation slider in mockup controls"
+      )
+    }
+    static var yAxis: String {
+      string(
+        "annotate.y-axis",
+        defaultValue: "Y Axis",
+        comment: "Label for the Y axis rotation slider in mockup controls"
+      )
+    }
+    static var zAxis: String {
+      string(
+        "annotate.z-axis",
+        defaultValue: "Z Axis",
+        comment: "Label for the Z axis rotation slider in mockup controls"
+      )
+    }
+    static var depth: String {
+      string(
+        "annotate.depth",
+        defaultValue: "Depth",
+        comment: "Label for the perspective depth slider in mockup controls"
+      )
+    }
+    static var resetMockup: String {
+      string(
+        "annotate.reset-mockup",
+        defaultValue: "Reset 3D",
+        comment: "Button title for resetting mockup controls"
+      )
+    }
+    static var autoBalance: String {
+      string(
+        "annotate.auto-balance",
+        defaultValue: "Auto-balance",
+        comment: "Toggle label for automatically balancing canvas effects in annotate"
+      )
+    }
+    static var resetToDefaults: String {
+      string(
+        "annotate.reset-to-defaults",
+        defaultValue: "Reset to Defaults",
+        comment: "Tooltip for resetting mockup values to defaults"
+      )
+    }
   }
 
   enum AnnotateBackdrop {
-    static let outerCorners = string(
-      "annotate.backdrop.outer-corners",
-      defaultValue: "Backdrop Corners",
-      comment: "Slider in the background panel: corner radius of the whole backdrop frame"
-    )
-    static let outerCornersAuto = string(
-      "annotate.backdrop.outer-corners-auto",
-      defaultValue: "Match screenshot",
-      comment: "Checkbox under Backdrop Corners: radius follows the screenshot corners and padding"
-    )
-    static let outerCornersHelp = string(
-      "annotate.backdrop.outer-corners-help",
-      defaultValue: "Keeps the backdrop concentric with the screenshot. JPEG fills the cut corners with white.",
-      comment: "Tooltip of the Match screenshot checkbox for backdrop corners"
-    )
-    static let moreOptions = string(
-      "annotate.backdrop.more-options",
-      defaultValue: "More options",
-      comment: "Disclosure in the background panel that reveals inset, frame, alignment and ratio"
-    )
-    static let sourceGradient = string(
-      "annotate.backdrop.source-gradient",
-      defaultValue: "Gradient",
-      comment: "Background source segment: generated gradients"
-    )
-    static let sourceWallpaper = string(
-      "annotate.backdrop.source-wallpaper",
-      defaultValue: "Wallpaper",
-      comment: "Background source segment: wallpaper images"
-    )
-    static let sourceSolid = string(
-      "annotate.backdrop.source-solid",
-      defaultValue: "Solid",
-      comment: "Background source segment: a single solid color"
-    )
-    static let auto = string(
-      "annotate.backdrop.auto",
-      defaultValue: "Auto",
-      comment: "Backdrop preset that derives colors from the screenshot"
-    )
-    static let aurora = string(
-      "annotate.backdrop.aurora",
-      defaultValue: "Aurora",
-      comment: "Backdrop preset name"
-    )
-    static let nebula = string(
-      "annotate.backdrop.nebula",
-      defaultValue: "Nebula",
-      comment: "Backdrop preset name"
-    )
-    static let dusk = string(
-      "annotate.backdrop.dusk",
-      defaultValue: "Dusk",
-      comment: "Backdrop preset name"
-    )
-    static let ember = string(
-      "annotate.backdrop.ember",
-      defaultValue: "Ember",
-      comment: "Backdrop preset name"
-    )
-    static let ocean = string(
-      "annotate.backdrop.ocean",
-      defaultValue: "Ocean",
-      comment: "Backdrop preset name"
-    )
-    static let lagoon = string(
-      "annotate.backdrop.lagoon",
-      defaultValue: "Lagoon",
-      comment: "Backdrop preset name"
-    )
-    static let bloom = string(
-      "annotate.backdrop.bloom",
-      defaultValue: "Bloom",
-      comment: "Backdrop preset name"
-    )
-    static let glacier = string(
-      "annotate.backdrop.glacier",
-      defaultValue: "Glacier",
-      comment: "Backdrop preset name"
-    )
-    static let citrus = string(
-      "annotate.backdrop.citrus",
-      defaultValue: "Citrus",
-      comment: "Backdrop preset name"
-    )
-    static let meadow = string(
-      "annotate.backdrop.meadow",
-      defaultValue: "Meadow",
-      comment: "Backdrop preset name"
-    )
-    static let rosewater = string(
-      "annotate.backdrop.rosewater",
-      defaultValue: "Rosewater",
-      comment: "Backdrop preset name"
-    )
-    static let pinkOrange = string(
-      "annotate.backdrop.pink-orange",
-      defaultValue: "Coral",
-      comment: "Backdrop preset name"
-    )
-    static let bluePurple = string(
-      "annotate.backdrop.blue-purple",
-      defaultValue: "Indigo",
-      comment: "Backdrop preset name"
-    )
-    static let greenBlue = string(
-      "annotate.backdrop.green-blue",
-      defaultValue: "Seafoam",
-      comment: "Backdrop preset name"
-    )
-    static let orangeRed = string(
-      "annotate.backdrop.orange-red",
-      defaultValue: "Flame",
-      comment: "Backdrop preset name"
-    )
-    static let purplePink = string(
-      "annotate.backdrop.purple-pink",
-      defaultValue: "Orchid",
-      comment: "Backdrop preset name"
-    )
-    static let blueGreen = string(
-      "annotate.backdrop.blue-green",
-      defaultValue: "Tide",
-      comment: "Backdrop preset name"
-    )
-    static let yellowOrange = string(
-      "annotate.backdrop.yellow-orange",
-      defaultValue: "Sunrise",
-      comment: "Backdrop preset name"
-    )
-    static let cyanBlue = string(
-      "annotate.backdrop.cyan-blue",
-      defaultValue: "Sky",
-      comment: "Backdrop preset name"
-    )
-    static let graphite = string(
-      "annotate.backdrop.graphite",
-      defaultValue: "Graphite",
-      comment: "Backdrop preset name"
-    )
-    static let midnight = string(
-      "annotate.backdrop.midnight",
-      defaultValue: "Midnight",
-      comment: "Backdrop preset name"
-    )
-    static let paper = string(
-      "annotate.backdrop.paper",
-      defaultValue: "Paper",
-      comment: "Backdrop preset name"
-    )
-    static let mist = string(
-      "annotate.backdrop.mist",
-      defaultValue: "Mist",
-      comment: "Backdrop preset name"
-    )
-    static let sand = string(
-      "annotate.backdrop.sand",
-      defaultValue: "Sand",
-      comment: "Backdrop preset name"
-    )
-    static let frameHairline = string(
-      "annotate.backdrop.frame-hairline",
-      defaultValue: "Hairline",
-      comment: "Frame style: thin dark outline around the screenshot"
-    )
-    static let frameGlass = string(
-      "annotate.backdrop.frame-glass",
-      defaultValue: "Glass",
-      comment: "Frame style: translucent light rim around the screenshot"
-    )
-    static let frame = string(
-      "annotate.backdrop.frame",
-      defaultValue: "Frame",
-      comment: "Sidebar label for the screenshot frame picker"
-    )
-    static let showMore = string(
-      "annotate.backdrop.show-more",
-      defaultValue: "Show more",
-      comment: "Button that expands the backdrop grid"
-    )
-    static let showLess = string(
-      "annotate.backdrop.show-less",
-      defaultValue: "Show less",
-      comment: "Button that collapses the backdrop grid"
-    )
-    static let autoHelp = string(
-      "annotate.backdrop.auto-help",
-      defaultValue: "Colors picked from your screenshot",
-      comment: "Tooltip for the Auto backdrop"
-    )
-    static let autoBalanceHelp = string(
-      "annotate.backdrop.auto-balance-help",
-      defaultValue: "Evens out the margins around the content and extends the screenshot’s own edge color",
-      comment: "Tooltip for the Auto-balance toggle"
-    )
-    static let backgroundTool = string(
-      "annotate.backdrop.background-tool",
-      defaultValue: "Beautify: Background, Frame & Shadow",
-      comment: "Toolbar tooltip for the beautify panel: backdrop, frame, padding, shadow and corners"
-    )
-    static let backgrounds = string(
-      "annotate.backdrop.backgrounds",
-      defaultValue: "Backgrounds",
-      comment: "Sidebar header for the backdrop grid"
-    )
+    static var outerCorners: String {
+      string(
+        "annotate.backdrop.outer-corners",
+        defaultValue: "Backdrop Corners",
+        comment: "Slider in the background panel: corner radius of the whole backdrop frame"
+      )
+    }
+    static var outerCornersAuto: String {
+      string(
+        "annotate.backdrop.outer-corners-auto",
+        defaultValue: "Match screenshot",
+        comment: "Checkbox under Backdrop Corners: radius follows the screenshot corners and padding"
+      )
+    }
+    static var outerCornersHelp: String {
+      string(
+        "annotate.backdrop.outer-corners-help",
+        defaultValue: "Keeps the backdrop concentric with the screenshot. JPEG fills the cut corners with white.",
+        comment: "Tooltip of the Match screenshot checkbox for backdrop corners"
+      )
+    }
+    static var moreOptions: String {
+      string(
+        "annotate.backdrop.more-options",
+        defaultValue: "More options",
+        comment: "Disclosure in the background panel that reveals inset, frame, alignment and ratio"
+      )
+    }
+    static var sourceGradient: String {
+      string(
+        "annotate.backdrop.source-gradient",
+        defaultValue: "Gradient",
+        comment: "Background source segment: generated gradients"
+      )
+    }
+    static var sourceWallpaper: String {
+      string(
+        "annotate.backdrop.source-wallpaper",
+        defaultValue: "Wallpaper",
+        comment: "Background source segment: wallpaper images"
+      )
+    }
+    static var sourceSolid: String {
+      string(
+        "annotate.backdrop.source-solid",
+        defaultValue: "Solid",
+        comment: "Background source segment: a single solid color"
+      )
+    }
+    static var auto: String {
+      string(
+        "annotate.backdrop.auto",
+        defaultValue: "Auto",
+        comment: "Backdrop preset that derives colors from the screenshot"
+      )
+    }
+    static var aurora: String {
+      string(
+        "annotate.backdrop.aurora",
+        defaultValue: "Aurora",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var nebula: String {
+      string(
+        "annotate.backdrop.nebula",
+        defaultValue: "Nebula",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var dusk: String {
+      string(
+        "annotate.backdrop.dusk",
+        defaultValue: "Dusk",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var ember: String {
+      string(
+        "annotate.backdrop.ember",
+        defaultValue: "Ember",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var ocean: String {
+      string(
+        "annotate.backdrop.ocean",
+        defaultValue: "Ocean",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var lagoon: String {
+      string(
+        "annotate.backdrop.lagoon",
+        defaultValue: "Lagoon",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var bloom: String {
+      string(
+        "annotate.backdrop.bloom",
+        defaultValue: "Bloom",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var glacier: String {
+      string(
+        "annotate.backdrop.glacier",
+        defaultValue: "Glacier",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var citrus: String {
+      string(
+        "annotate.backdrop.citrus",
+        defaultValue: "Citrus",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var meadow: String {
+      string(
+        "annotate.backdrop.meadow",
+        defaultValue: "Meadow",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var rosewater: String {
+      string(
+        "annotate.backdrop.rosewater",
+        defaultValue: "Rosewater",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var pinkOrange: String {
+      string(
+        "annotate.backdrop.pink-orange",
+        defaultValue: "Coral",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var bluePurple: String {
+      string(
+        "annotate.backdrop.blue-purple",
+        defaultValue: "Indigo",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var greenBlue: String {
+      string(
+        "annotate.backdrop.green-blue",
+        defaultValue: "Seafoam",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var orangeRed: String {
+      string(
+        "annotate.backdrop.orange-red",
+        defaultValue: "Flame",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var purplePink: String {
+      string(
+        "annotate.backdrop.purple-pink",
+        defaultValue: "Orchid",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var blueGreen: String {
+      string(
+        "annotate.backdrop.blue-green",
+        defaultValue: "Tide",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var yellowOrange: String {
+      string(
+        "annotate.backdrop.yellow-orange",
+        defaultValue: "Sunrise",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var cyanBlue: String {
+      string(
+        "annotate.backdrop.cyan-blue",
+        defaultValue: "Sky",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var graphite: String {
+      string(
+        "annotate.backdrop.graphite",
+        defaultValue: "Graphite",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var midnight: String {
+      string(
+        "annotate.backdrop.midnight",
+        defaultValue: "Midnight",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var paper: String {
+      string(
+        "annotate.backdrop.paper",
+        defaultValue: "Paper",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var mist: String {
+      string(
+        "annotate.backdrop.mist",
+        defaultValue: "Mist",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var sand: String {
+      string(
+        "annotate.backdrop.sand",
+        defaultValue: "Sand",
+        comment: "Backdrop preset name"
+      )
+    }
+    static var frameHairline: String {
+      string(
+        "annotate.backdrop.frame-hairline",
+        defaultValue: "Hairline",
+        comment: "Frame style: thin dark outline around the screenshot"
+      )
+    }
+    static var frameGlass: String {
+      string(
+        "annotate.backdrop.frame-glass",
+        defaultValue: "Glass",
+        comment: "Frame style: translucent light rim around the screenshot"
+      )
+    }
+    static var frame: String {
+      string(
+        "annotate.backdrop.frame",
+        defaultValue: "Frame",
+        comment: "Sidebar label for the screenshot frame picker"
+      )
+    }
+    static var showMore: String {
+      string(
+        "annotate.backdrop.show-more",
+        defaultValue: "Show more",
+        comment: "Button that expands the backdrop grid"
+      )
+    }
+    static var showLess: String {
+      string(
+        "annotate.backdrop.show-less",
+        defaultValue: "Show less",
+        comment: "Button that collapses the backdrop grid"
+      )
+    }
+    static var autoHelp: String {
+      string(
+        "annotate.backdrop.auto-help",
+        defaultValue: "Colors picked from your screenshot",
+        comment: "Tooltip for the Auto backdrop"
+      )
+    }
+    static var autoBalanceHelp: String {
+      string(
+        "annotate.backdrop.auto-balance-help",
+        defaultValue: "Evens out the margins around the content and extends the screenshot’s own edge color",
+        comment: "Tooltip for the Auto-balance toggle"
+      )
+    }
+    static var backgroundTool: String {
+      string(
+        "annotate.backdrop.background-tool",
+        defaultValue: "Beautify: Background, Frame & Shadow",
+        comment: "Toolbar tooltip for the beautify panel: backdrop, frame, padding, shadow and corners"
+      )
+    }
+    static var backgrounds: String {
+      string(
+        "annotate.backdrop.backgrounds",
+        defaultValue: "Backgrounds",
+        comment: "Sidebar header for the backdrop grid"
+      )
+    }
   }
 
   enum VideoEditor {
-    static let uploadToCloudMessage = string(
-      "video-editor.upload-to-cloud-message",
-      defaultValue: "Would you like to upload the exported video to cloud?",
-      comment: "Informative message in alert asking whether to upload exported video to cloud"
-    )
-    static let invalidFileTitle = string(
-      "video-editor.invalid-file-title",
-      defaultValue: "Invalid File",
-      comment: "Alert title shown when an invalid file is dropped or selected in the video editor"
-    )
-    static let dropVideoHereToEdit = string(
-      "video-editor.drop-video-here-to-edit",
-      defaultValue: "Drop a video here to edit",
-      comment: "Empty state title for the video editor"
-    )
-    static let supportsVideoFormats = string(
-      "video-editor.supports-video-formats",
-      defaultValue: "Supports MOV, MP4, GIF, and other video formats",
-      comment: "Empty state subtitle for the video editor"
-    )
-    static let browseFiles = string(
-      "video-editor.browse-files",
-      defaultValue: "Browse Files...",
-      comment: "Button title for browsing for a video file"
-    )
-    static let unsupportedFileType = string(
-      "video-editor.unsupported-file-type",
-      defaultValue: "Unsupported file type",
-      comment: "Error shown when the dropped file type is not supported by the video editor"
-    )
+    static var uploadToCloudMessage: String {
+      string(
+        "video-editor.upload-to-cloud-message",
+        defaultValue: "Would you like to upload the exported video to cloud?",
+        comment: "Informative message in alert asking whether to upload exported video to cloud"
+      )
+    }
+    static var invalidFileTitle: String {
+      string(
+        "video-editor.invalid-file-title",
+        defaultValue: "Invalid File",
+        comment: "Alert title shown when an invalid file is dropped or selected in the video editor"
+      )
+    }
+    static var dropVideoHereToEdit: String {
+      string(
+        "video-editor.drop-video-here-to-edit",
+        defaultValue: "Drop a video here to edit",
+        comment: "Empty state title for the video editor"
+      )
+    }
+    static var supportsVideoFormats: String {
+      string(
+        "video-editor.supports-video-formats",
+        defaultValue: "Supports MOV, MP4, GIF, and other video formats",
+        comment: "Empty state subtitle for the video editor"
+      )
+    }
+    static var browseFiles: String {
+      string(
+        "video-editor.browse-files",
+        defaultValue: "Browse Files...",
+        comment: "Button title for browsing for a video file"
+      )
+    }
+    static var unsupportedFileType: String {
+      string(
+        "video-editor.unsupported-file-type",
+        defaultValue: "Unsupported file type",
+        comment: "Error shown when the dropped file type is not supported by the video editor"
+      )
+    }
     static func failedToLoadFile(_ message: String) -> String {
       format(
         "video-editor.failed-to-load-file",
@@ -7802,11 +10573,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let couldNotReadFile = string(
-      "video-editor.could-not-read-file",
-      defaultValue: "Could not read file",
-      comment: "Error shown when the video editor cannot read a dropped file"
-    )
+    static var couldNotReadFile: String {
+      string(
+        "video-editor.could-not-read-file",
+        defaultValue: "Could not read file",
+        comment: "Error shown when the video editor cannot read a dropped file"
+      )
+    }
     static func failedToPrepareFile(_ message: String) -> String {
       format(
         "video-editor.failed-to-prepare-file",
@@ -7816,176 +10589,244 @@ nonisolated enum L10n {
       )
     }
 
-    static let fileNotFound = string(
-      "video-editor.file-not-found",
-      defaultValue: "File not found",
-      comment: "Error shown when the selected video file no longer exists"
-    )
-    static let selectValidVideoOrGIFFile = string(
-      "video-editor.select-valid-video-or-gif-file",
-      defaultValue: "Please select a valid video or GIF file",
-      comment: "Error shown when the selected file is not a supported video or GIF"
-    )
-    static let exportingVideo = string(
-      "video-editor.exporting-video",
-      defaultValue: "Exporting Video",
-      comment: "Title shown in the video editor export progress overlay"
-    )
-    static let savingVideo = string(
-      "video-editor.saving-video",
-      defaultValue: "Saving Video",
-      comment: "Title shown while the Video Editor replaces the current video with saved edits"
-    )
-    static let cursorSection = string(
-      "video-editor.cursor-section",
-      defaultValue: "Cursor",
-      comment: "Video editor cursor panel title"
-    )
-    static let cursorBakedNotice = string(
-      "video-editor.cursor-baked-notice",
-      defaultValue: "The cursor is part of this video's pixels. Turn on Studio Recording before you record to edit the cursor here.",
-      comment: "Video editor cursor panel notice for recordings without editable cursor"
-    )
-    static let cursorShow = string(
-      "video-editor.cursor-show",
-      defaultValue: "Show Cursor",
-      comment: "Video editor cursor panel toggle"
-    )
-    static let cursorSize = string(
-      "video-editor.cursor-size",
-      defaultValue: "Size",
-      comment: "Video editor cursor panel size slider"
-    )
-    static let cursorSmoothing = string(
-      "video-editor.cursor-smoothing",
-      defaultValue: "Smoothing",
-      comment: "Video editor cursor panel smoothing slider"
-    )
-    static let cursorHideWhenIdle = string(
-      "video-editor.cursor-hide-when-idle",
-      defaultValue: "Hide When Idle",
-      comment: "Video editor cursor panel toggle"
-    )
-    static let cursorIdleDelay = string(
-      "video-editor.cursor-idle-delay",
-      defaultValue: "Hide After",
-      comment: "Video editor cursor panel idle delay slider"
-    )
-    static let cursorAlwaysArrow = string(
-      "video-editor.cursor-always-arrow",
-      defaultValue: "Always Use Arrow",
-      comment: "Video editor cursor panel toggle"
-    )
-    static let cursorClickEffect = string(
-      "video-editor.cursor-click-effect",
-      defaultValue: "Click Effect",
-      comment: "Video editor cursor panel click effect picker"
-    )
-    static let cursorClickRipple = string(
-      "video-editor.cursor-click-ripple",
-      defaultValue: "Ripple",
-      comment: "Video editor click effect option"
-    )
-    static let cursorClickRing = string(
-      "video-editor.cursor-click-ring",
-      defaultValue: "Ring",
-      comment: "Video editor click effect option"
-    )
-    static let cursorClickColor = string(
-      "video-editor.cursor-click-color",
-      defaultValue: "Effect Color",
-      comment: "Video editor click effect color picker"
-    )
-    static let cursorClickSound = string(
-      "video-editor.cursor-click-sound",
-      defaultValue: "Click Sound",
-      comment: "Video editor cursor panel click sound toggle"
-    )
-    static let cursorClickSoundVolume = string(
-      "video-editor.cursor-click-sound-volume",
-      defaultValue: "Click Volume",
-      comment: "Video editor cursor panel click sound volume slider"
-    )
-    static let cameraSection = string(
-      "video-editor.camera-section",
-      defaultValue: "Camera",
-      comment: "Video editor camera panel title"
-    )
-    static let cameraUnavailableNotice = string(
-      "video-editor.camera-unavailable-notice",
-      defaultValue: "This video has no separate camera track. Record with the camera and Studio Recording on to edit the camera here.",
-      comment: "Video editor camera panel notice for recordings without a camera sidecar"
-    )
-    static let cameraShow = string(
-      "video-editor.camera-show",
-      defaultValue: "Show Camera",
-      comment: "Video editor camera panel toggle"
-    )
-    static let cameraPosition = string(
-      "video-editor.camera-position",
-      defaultValue: "Position",
-      comment: "Video editor camera panel position grid"
-    )
-    static let cameraMirror = string(
-      "video-editor.camera-mirror",
-      defaultValue: "Mirror",
-      comment: "Video editor camera panel mirror toggle"
-    )
-    static let cameraResetToRecorded = string(
-      "video-editor.camera-reset-to-recorded",
-      defaultValue: "Reset to Recording Layout",
-      comment: "Video editor camera panel reset button"
-    )
-    static let cameraHidden = string(
-      "video-editor.camera-hidden",
-      defaultValue: "Hidden",
-      comment: "Video editor camera track block for a stretch where the camera is hidden"
-    )
-    static let cameraShowHere = string(
-      "video-editor.camera-show-here",
-      defaultValue: "Show Camera Here",
-      comment: "Video editor camera track context menu item removing a hidden stretch"
-    )
-    static let cameraHideAtPlayhead = string(
-      "video-editor.camera-hide-at-playhead",
-      defaultValue: "Hide Camera at Playhead",
-      comment: "Video editor camera panel button hiding the camera for two seconds from the playhead"
-    )
-    static let cameraTrackHint = string(
-      "video-editor.camera-track-hint",
-      defaultValue: "Double-click the Camera track to hide the camera there; drag a block to change when. Drag the camera in the preview to move it.",
-      comment: "Video editor hint for the camera timeline track"
-    )
-    static let captionsSection = string(
-      "video-editor.captions-section",
-      defaultValue: "Captions",
-      comment: "Video editor captions panel and timeline track title"
-    )
-    static let captionsHint = string(
-      "video-editor.captions-hint",
-      defaultValue: "Create captions from the speech in this video. Speech is recognized on this Mac.",
-      comment: "Video editor captions panel explanation before captions exist"
-    )
-    static let captionsUnavailableNotice = string(
-      "video-editor.captions-unavailable-notice",
-      defaultValue: "Captions need a video with sound.",
-      comment: "Video editor captions panel notice when the video has no audio or is a GIF"
-    )
-    static let captionsGenerate = string(
-      "video-editor.captions-generate",
-      defaultValue: "Generate Captions",
-      comment: "Video editor button that creates captions from speech"
-    )
-    static let captionsRegenerate = string(
-      "video-editor.captions-regenerate",
-      defaultValue: "Regenerate",
-      comment: "Video editor button that replaces captions with newly generated ones"
-    )
-    static let captionsLanguage = string(
-      "video-editor.captions-language",
-      defaultValue: "Language",
-      comment: "Video editor captions speech language picker label"
-    )
+    static var fileNotFound: String {
+      string(
+        "video-editor.file-not-found",
+        defaultValue: "File not found",
+        comment: "Error shown when the selected video file no longer exists"
+      )
+    }
+    static var selectValidVideoOrGIFFile: String {
+      string(
+        "video-editor.select-valid-video-or-gif-file",
+        defaultValue: "Please select a valid video or GIF file",
+        comment: "Error shown when the selected file is not a supported video or GIF"
+      )
+    }
+    static var exportingVideo: String {
+      string(
+        "video-editor.exporting-video",
+        defaultValue: "Exporting Video",
+        comment: "Title shown in the video editor export progress overlay"
+      )
+    }
+    static var savingVideo: String {
+      string(
+        "video-editor.saving-video",
+        defaultValue: "Saving Video",
+        comment: "Title shown while the Video Editor replaces the current video with saved edits"
+      )
+    }
+    static var cursorSection: String {
+      string(
+        "video-editor.cursor-section",
+        defaultValue: "Cursor",
+        comment: "Video editor cursor panel title"
+      )
+    }
+    static var cursorBakedNotice: String {
+      string(
+        "video-editor.cursor-baked-notice",
+        defaultValue: "The cursor is part of this video's pixels. Turn on Studio Recording before you record to edit the cursor here.",
+        comment: "Video editor cursor panel notice for recordings without editable cursor"
+      )
+    }
+    static var cursorShow: String {
+      string(
+        "video-editor.cursor-show",
+        defaultValue: "Show Cursor",
+        comment: "Video editor cursor panel toggle"
+      )
+    }
+    static var cursorSize: String {
+      string(
+        "video-editor.cursor-size",
+        defaultValue: "Size",
+        comment: "Video editor cursor panel size slider"
+      )
+    }
+    static var cursorSmoothing: String {
+      string(
+        "video-editor.cursor-smoothing",
+        defaultValue: "Smoothing",
+        comment: "Video editor cursor panel smoothing slider"
+      )
+    }
+    static var cursorHideWhenIdle: String {
+      string(
+        "video-editor.cursor-hide-when-idle",
+        defaultValue: "Hide When Idle",
+        comment: "Video editor cursor panel toggle"
+      )
+    }
+    static var cursorIdleDelay: String {
+      string(
+        "video-editor.cursor-idle-delay",
+        defaultValue: "Hide After",
+        comment: "Video editor cursor panel idle delay slider"
+      )
+    }
+    static var cursorAlwaysArrow: String {
+      string(
+        "video-editor.cursor-always-arrow",
+        defaultValue: "Always Use Arrow",
+        comment: "Video editor cursor panel toggle"
+      )
+    }
+    static var cursorClickEffect: String {
+      string(
+        "video-editor.cursor-click-effect",
+        defaultValue: "Click Effect",
+        comment: "Video editor cursor panel click effect picker"
+      )
+    }
+    static var cursorClickRipple: String {
+      string(
+        "video-editor.cursor-click-ripple",
+        defaultValue: "Ripple",
+        comment: "Video editor click effect option"
+      )
+    }
+    static var cursorClickRing: String {
+      string(
+        "video-editor.cursor-click-ring",
+        defaultValue: "Ring",
+        comment: "Video editor click effect option"
+      )
+    }
+    static var cursorClickColor: String {
+      string(
+        "video-editor.cursor-click-color",
+        defaultValue: "Effect Color",
+        comment: "Video editor click effect color picker"
+      )
+    }
+    static var cursorClickSound: String {
+      string(
+        "video-editor.cursor-click-sound",
+        defaultValue: "Click Sound",
+        comment: "Video editor cursor panel click sound toggle"
+      )
+    }
+    static var cursorClickSoundVolume: String {
+      string(
+        "video-editor.cursor-click-sound-volume",
+        defaultValue: "Click Volume",
+        comment: "Video editor cursor panel click sound volume slider"
+      )
+    }
+    static var cameraSection: String {
+      string(
+        "video-editor.camera-section",
+        defaultValue: "Camera",
+        comment: "Video editor camera panel title"
+      )
+    }
+    static var cameraUnavailableNotice: String {
+      string(
+        "video-editor.camera-unavailable-notice",
+        defaultValue: "This video has no separate camera track. Record with the camera and Studio Recording on to edit the camera here.",
+        comment: "Video editor camera panel notice for recordings without a camera sidecar"
+      )
+    }
+    static var cameraShow: String {
+      string(
+        "video-editor.camera-show",
+        defaultValue: "Show Camera",
+        comment: "Video editor camera panel toggle"
+      )
+    }
+    static var cameraPosition: String {
+      string(
+        "video-editor.camera-position",
+        defaultValue: "Position",
+        comment: "Video editor camera panel position grid"
+      )
+    }
+    static var cameraMirror: String {
+      string(
+        "video-editor.camera-mirror",
+        defaultValue: "Mirror",
+        comment: "Video editor camera panel mirror toggle"
+      )
+    }
+    static var cameraResetToRecorded: String {
+      string(
+        "video-editor.camera-reset-to-recorded",
+        defaultValue: "Reset to Recording Layout",
+        comment: "Video editor camera panel reset button"
+      )
+    }
+    static var cameraHidden: String {
+      string(
+        "video-editor.camera-hidden",
+        defaultValue: "Hidden",
+        comment: "Video editor camera track block for a stretch where the camera is hidden"
+      )
+    }
+    static var cameraShowHere: String {
+      string(
+        "video-editor.camera-show-here",
+        defaultValue: "Show Camera Here",
+        comment: "Video editor camera track context menu item removing a hidden stretch"
+      )
+    }
+    static var cameraHideAtPlayhead: String {
+      string(
+        "video-editor.camera-hide-at-playhead",
+        defaultValue: "Hide Camera at Playhead",
+        comment: "Video editor camera panel button hiding the camera for two seconds from the playhead"
+      )
+    }
+    static var cameraTrackHint: String {
+      string(
+        "video-editor.camera-track-hint",
+        defaultValue: "Double-click the Camera track to hide the camera there; drag a block to change when. Drag the camera in the preview to move it.",
+        comment: "Video editor hint for the camera timeline track"
+      )
+    }
+    static var captionsSection: String {
+      string(
+        "video-editor.captions-section",
+        defaultValue: "Captions",
+        comment: "Video editor captions panel and timeline track title"
+      )
+    }
+    static var captionsHint: String {
+      string(
+        "video-editor.captions-hint",
+        defaultValue: "Create captions from the speech in this video. Speech is recognized on this Mac.",
+        comment: "Video editor captions panel explanation before captions exist"
+      )
+    }
+    static var captionsUnavailableNotice: String {
+      string(
+        "video-editor.captions-unavailable-notice",
+        defaultValue: "Captions need a video with sound.",
+        comment: "Video editor captions panel notice when the video has no audio or is a GIF"
+      )
+    }
+    static var captionsGenerate: String {
+      string(
+        "video-editor.captions-generate",
+        defaultValue: "Generate Captions",
+        comment: "Video editor button that creates captions from speech"
+      )
+    }
+    static var captionsRegenerate: String {
+      string(
+        "video-editor.captions-regenerate",
+        defaultValue: "Regenerate",
+        comment: "Video editor button that replaces captions with newly generated ones"
+      )
+    }
+    static var captionsLanguage: String {
+      string(
+        "video-editor.captions-language",
+        defaultValue: "Language",
+        comment: "Video editor captions speech language picker label"
+      )
+    }
     static func captionsLanguageAutomatic(_ name: String) -> String {
       format(
         "video-editor.captions-language-automatic",
@@ -7994,81 +10835,111 @@ nonisolated enum L10n {
         name
       )
     }
-    static let captionsShow = string(
-      "video-editor.captions-show",
-      defaultValue: "Show on Video",
-      comment: "Video editor toggle that shows captions on the video and burns them into the export"
-    )
-    static let captionsPosition = string(
-      "video-editor.captions-position",
-      defaultValue: "Position",
-      comment: "Video editor captions position picker label"
-    )
-    static let captionsPositionBottom = string(
-      "video-editor.captions-position-bottom",
-      defaultValue: "Bottom",
-      comment: "Video editor captions position option"
-    )
-    static let captionsPositionTop = string(
-      "video-editor.captions-position-top",
-      defaultValue: "Top",
-      comment: "Video editor captions position option"
-    )
-    static let captionsTextSize = string(
-      "video-editor.captions-text-size",
-      defaultValue: "Text Size",
-      comment: "Video editor captions text size slider"
-    )
-    static let captionsBackground = string(
-      "video-editor.captions-background",
-      defaultValue: "Background",
-      comment: "Video editor captions background opacity slider"
-    )
-    static let captionsBold = string(
-      "video-editor.captions-bold",
-      defaultValue: "Bold Text",
-      comment: "Video editor captions bold text toggle"
-    )
-    static let captionsTextColor = string(
-      "video-editor.captions-text-color",
-      defaultValue: "Text Color",
-      comment: "Video editor captions text color picker"
-    )
-    static let captionsHideFastSpeed = string(
-      "video-editor.captions-hide-fast-speed",
-      defaultValue: "Hide When Faster Than 2×",
-      comment: "Video editor toggle hiding captions where the video plays faster than 2x"
-    )
-    static let captionsExportSRT = string(
-      "video-editor.captions-export-srt",
-      defaultValue: "Export SRT…",
-      comment: "Video editor button that saves captions as an SRT file"
-    )
-    static let captionsExportVTT = string(
-      "video-editor.captions-export-vtt",
-      defaultValue: "Export WebVTT…",
-      comment: "Video editor button that saves captions as a WebVTT file"
-    )
-    static let captionsExportFailed = string(
-      "video-editor.captions-export-failed",
-      defaultValue: "The caption file could not be saved.",
-      comment: "Video editor captions panel message when a subtitle file cannot be written"
-    )
-    static let captionsClear = string(
-      "video-editor.captions-clear",
-      defaultValue: "Remove All Captions",
-      comment: "Video editor button removing all captions"
-    )
-    static let captionsDelete = string(
-      "video-editor.captions-delete",
-      defaultValue: "Delete Caption",
-      comment: "Video editor help text for the button deleting one caption"
-    )
-    static let captionsNoSpeech = string(
-      "video-editor.captions-no-speech",
-      defaultValue: "No speech was found in this video.",
-      comment: "Video editor captions message when transcription found no words"
-    )
+    static var captionsShow: String {
+      string(
+        "video-editor.captions-show",
+        defaultValue: "Show on Video",
+        comment: "Video editor toggle that shows captions on the video and burns them into the export"
+      )
+    }
+    static var captionsPosition: String {
+      string(
+        "video-editor.captions-position",
+        defaultValue: "Position",
+        comment: "Video editor captions position picker label"
+      )
+    }
+    static var captionsPositionBottom: String {
+      string(
+        "video-editor.captions-position-bottom",
+        defaultValue: "Bottom",
+        comment: "Video editor captions position option"
+      )
+    }
+    static var captionsPositionTop: String {
+      string(
+        "video-editor.captions-position-top",
+        defaultValue: "Top",
+        comment: "Video editor captions position option"
+      )
+    }
+    static var captionsTextSize: String {
+      string(
+        "video-editor.captions-text-size",
+        defaultValue: "Text Size",
+        comment: "Video editor captions text size slider"
+      )
+    }
+    static var captionsBackground: String {
+      string(
+        "video-editor.captions-background",
+        defaultValue: "Background",
+        comment: "Video editor captions background opacity slider"
+      )
+    }
+    static var captionsBold: String {
+      string(
+        "video-editor.captions-bold",
+        defaultValue: "Bold Text",
+        comment: "Video editor captions bold text toggle"
+      )
+    }
+    static var captionsTextColor: String {
+      string(
+        "video-editor.captions-text-color",
+        defaultValue: "Text Color",
+        comment: "Video editor captions text color picker"
+      )
+    }
+    static var captionsHideFastSpeed: String {
+      string(
+        "video-editor.captions-hide-fast-speed",
+        defaultValue: "Hide When Faster Than 2×",
+        comment: "Video editor toggle hiding captions where the video plays faster than 2x"
+      )
+    }
+    static var captionsExportSRT: String {
+      string(
+        "video-editor.captions-export-srt",
+        defaultValue: "Export SRT…",
+        comment: "Video editor button that saves captions as an SRT file"
+      )
+    }
+    static var captionsExportVTT: String {
+      string(
+        "video-editor.captions-export-vtt",
+        defaultValue: "Export WebVTT…",
+        comment: "Video editor button that saves captions as a WebVTT file"
+      )
+    }
+    static var captionsExportFailed: String {
+      string(
+        "video-editor.captions-export-failed",
+        defaultValue: "The caption file could not be saved.",
+        comment: "Video editor captions panel message when a subtitle file cannot be written"
+      )
+    }
+    static var captionsClear: String {
+      string(
+        "video-editor.captions-clear",
+        defaultValue: "Remove All Captions",
+        comment: "Video editor button removing all captions"
+      )
+    }
+    static var captionsDelete: String {
+      string(
+        "video-editor.captions-delete",
+        defaultValue: "Delete Caption",
+        comment: "Video editor help text for the button deleting one caption"
+      )
+    }
+    static var captionsNoSpeech: String {
+      string(
+        "video-editor.captions-no-speech",
+        defaultValue: "No speech was found in this video.",
+        comment: "Video editor captions message when transcription found no words"
+      )
+    }
     static func captionsPartial(_ count: Int) -> String {
       format(
         "video-editor.captions-partial",
@@ -8077,16 +10948,20 @@ nonisolated enum L10n {
         count
       )
     }
-    static let captionsErrorNoAudio = string(
-      "video-editor.captions-error-no-audio",
-      defaultValue: "This video has no audio to transcribe.",
-      comment: "Video editor captions error when the video has no audio track"
-    )
-    static let captionsErrorDenied = string(
-      "video-editor.captions-error-denied",
-      defaultValue: "Speech Recognition is off for Rockshot. Allow it in System Settings › Privacy & Security › Speech Recognition, then try again.",
-      comment: "Video editor captions error when Speech Recognition permission is off"
-    )
+    static var captionsErrorNoAudio: String {
+      string(
+        "video-editor.captions-error-no-audio",
+        defaultValue: "This video has no audio to transcribe.",
+        comment: "Video editor captions error when the video has no audio track"
+      )
+    }
+    static var captionsErrorDenied: String {
+      string(
+        "video-editor.captions-error-denied",
+        defaultValue: "Speech Recognition is off for Rockshot. Allow it in System Settings › Privacy & Security › Speech Recognition, then try again.",
+        comment: "Video editor captions error when Speech Recognition permission is off"
+      )
+    }
     static func captionsErrorUnsupported(_ name: String) -> String {
       format(
         "video-editor.captions-error-unsupported",
@@ -8095,376 +10970,524 @@ nonisolated enum L10n {
         name
       )
     }
-    static let captionsErrorFailed = string(
-      "video-editor.captions-error-failed",
-      defaultValue: "Captions could not be generated. Try again.",
-      comment: "Video editor captions error for an unexpected transcription failure"
-    )
-    static let generatingCaptions = string(
-      "video-editor.generating-captions",
-      defaultValue: "Generating Captions",
-      comment: "Video editor progress overlay title while captions are generated"
-    )
-    static let transcribingSpeech = string(
-      "video-editor.transcribing-speech",
-      defaultValue: "Recognizing speech…",
-      comment: "Video editor progress overlay status while speech is transcribed"
-    )
-    static let downloadingSpeechModel = string(
-      "video-editor.downloading-speech-model",
-      defaultValue: "Downloading Speech Model",
-      comment: "Video editor progress overlay title while the speech model downloads"
-    )
-    static let downloadingSpeechModelDetail = string(
-      "video-editor.downloading-speech-model-detail",
-      defaultValue: "Needed once per language.",
-      comment: "Video editor progress overlay status while the on-device speech model downloads"
-    )
-    static let zoomSettings = string(
-      "video-editor.zoom-settings",
-      defaultValue: "Zoom Settings",
-      comment: "Title shown in the zoom settings popover"
-    )
-    static let zoomLevel = string(
-      "video-editor.zoom-level",
-      defaultValue: "Zoom Level",
-      comment: "Label for zoom level controls in the video editor"
-    )
-    static let zoomCenter = string(
-      "video-editor.zoom-center",
-      defaultValue: "Zoom Center",
-      comment: "Label for zoom center controls in the video editor"
-    )
-    static let topLeft = string(
-      "video-editor.top-left",
-      defaultValue: "Top Left",
-      comment: "Label for the top-left zoom center preset"
-    )
-    static let topRight = string(
-      "video-editor.top-right",
-      defaultValue: "Top Right",
-      comment: "Label for the top-right zoom center preset"
-    )
-    static let center = string(
-      "video-editor.center",
-      defaultValue: "Center",
-      comment: "Label for the center zoom preset"
-    )
-    static let bottomLeft = string(
-      "video-editor.bottom-left",
-      defaultValue: "Bottom Left",
-      comment: "Label for the bottom-left zoom center preset"
-    )
-    static let bottomRight = string(
-      "video-editor.bottom-right",
-      defaultValue: "Bottom Right",
-      comment: "Label for the bottom-right zoom center preset"
-    )
-    static let zooms = string(
-      "video-editor.zooms",
-      defaultValue: "Zooms",
-      comment: "Label for the zoom track in the video editor timeline"
-    )
-    static let addZoomHere = string(
-      "video-editor.add-zoom-here",
-      defaultValue: "Add Zoom Here",
-      comment: "Context menu label for adding a zoom segment at the hovered location"
-    )
-    static let addZoomAtPlayhead = string(
-      "video-editor.add-zoom-at-playhead",
-      defaultValue: "Add Zoom at Playhead",
-      comment: "Context menu label for adding a zoom segment at the playhead"
-    )
-    static let disableZoom = string(
-      "video-editor.disable-zoom",
-      defaultValue: "Disable Zoom",
-      comment: "Context menu label for disabling a zoom segment"
-    )
-    static let enableZoom = string(
-      "video-editor.enable-zoom",
-      defaultValue: "Enable Zoom",
-      comment: "Context menu label for enabling a zoom segment"
-    )
-    static let deleteZoom = string(
-      "video-editor.delete-zoom",
-      defaultValue: "Delete Zoom",
-      comment: "Context menu label for deleting a zoom segment"
-    )
-    static let removeAllZooms = string(
-      "video-editor.remove-all-zooms",
-      defaultValue: "Remove All Zooms",
-      comment: "Context menu label for removing every zoom segment"
-    )
-    static let clickToAdd = string(
-      "video-editor.click-to-add",
-      defaultValue: "Click to add",
-      comment: "Placeholder label shown on the zoom track"
-    )
-    static let speeds = string(
-      "video-editor.speeds",
-      defaultValue: "Speed",
-      comment: "Label for the speed (timelapse) track in the video editor timeline"
-    )
-    static let addSpeedHere = string(
-      "video-editor.add-speed-here",
-      defaultValue: "Add Speed Here",
-      comment: "Context menu label for adding a speed segment at the hovered location"
-    )
-    static let addSpeedAtPlayhead = string(
-      "video-editor.add-speed-at-playhead",
-      defaultValue: "Add Speed at Playhead",
-      comment: "Context menu label for adding a speed segment at the playhead"
-    )
-    static let disableSpeed = string(
-      "video-editor.disable-speed",
-      defaultValue: "Disable Speed",
-      comment: "Context menu label for disabling a speed segment"
-    )
-    static let enableSpeed = string(
-      "video-editor.enable-speed",
-      defaultValue: "Enable Speed",
-      comment: "Context menu label for enabling a speed segment"
-    )
-    static let deleteSpeed = string(
-      "video-editor.delete-speed",
-      defaultValue: "Delete Speed",
-      comment: "Context menu label for deleting a speed segment"
-    )
-    static let removeAllSpeeds = string(
-      "video-editor.remove-all-speeds",
-      defaultValue: "Remove All Speeds",
-      comment: "Context menu label for removing every speed segment"
-    )
-    static let speedClickToAdd = string(
-      "video-editor.speed-click-to-add",
-      defaultValue: "Drag to set speed",
-      comment: "Placeholder label shown on the speed track"
-    )
-    static let speedTrackTooltip = string(
-      "video-editor.speed-track-tooltip",
-      defaultValue: "Speed up or slow down a region (timelapse)",
-      comment: "Tooltip describing the speed track"
-    )
-    static let speedZoomOverlapHint = string(
-      "video-editor.speed-zoom-overlap-hint",
-      defaultValue: "This region overlaps a zoom — the zoom plays at the adjusted speed.",
-      comment: "Informational hint when a speed segment overlaps a zoom segment"
-    )
-    static let zoomItem = string(
-      "video-editor.zoom-item",
-      defaultValue: "Zoom Item",
-      comment: "Header title for the selected zoom item in the video editor sidebar"
-    )
-    static let smartAutoZoomTitle = string(
-      "video-editor.smart-auto-zoom-title",
-      defaultValue: "Smart Auto-Zoom",
-      comment: "Section header for action- and outcome-aware smart auto-zoom in the video editor zoom sidebar"
-    )
-    static let smartAutoZoomSubtle = string(
-      "video-editor.smart-auto-zoom-subtle",
-      defaultValue: "Subtle",
-      comment: "Subtle intensity preset for Smart Auto-Zoom"
-    )
-    static let smartAutoZoomBalanced = string(
-      "video-editor.smart-auto-zoom-balanced",
-      defaultValue: "Balanced",
-      comment: "Balanced intensity preset for Smart Auto-Zoom"
-    )
-    static let smartAutoZoomDynamic = string(
-      "video-editor.smart-auto-zoom-dynamic",
-      defaultValue: "Dynamic",
-      comment: "Dynamic intensity preset for Smart Auto-Zoom"
-    )
-    static let smartAutoZoomGenerate = string(
-      "video-editor.smart-auto-zoom-generate",
-      defaultValue: "Auto-Generate Zooms",
-      comment: "Button label to generate Smart Auto-Zoom segments"
-    )
-    static let smartAutoZoomRegenerate = string(
-      "video-editor.smart-auto-zoom-regenerate",
-      defaultValue: "Regenerate Smart Zooms",
-      comment: "Button label to regenerate Smart Auto-Zoom segments"
-    )
-    static let smartAutoZoomAnalyzing = string(
-      "video-editor.smart-auto-zoom-analyzing",
-      defaultValue: "Analyzing Actions…",
-      comment: "Status label shown while Smart Auto-Zoom analyzes actions and visual outcomes"
-    )
-    static let smartAutoZoomDescription = string(
-      "video-editor.smart-auto-zoom-description",
-      defaultValue: "Zooms into clicks, drags, and typing, reframes for UI results, and zooms out cleanly on transitions.",
-      comment: "Description of Smart Auto-Zoom behavior in the video editor sidebar"
-    )
-    static let smartAutoZoomNoActionsDetected = string(
-      "video-editor.smart-auto-zoom-no-actions",
-      defaultValue: "No actions detected. Existing zooms were left unchanged.",
-      comment: "Notice shown when Smart Auto-Zoom finds no actions to zoom into"
-    )
-    static let smartAutoZoomConfirmTitle = string(
-      "video-editor.smart-auto-zoom-confirm-title",
-      defaultValue: "Existing Zooms Found",
-      comment: "Alert title when Smart Auto-Zoom is triggered on a timeline with user zooms"
-    )
-    static let smartAutoZoomConfirmMessage = string(
-      "video-editor.smart-auto-zoom-confirm-message",
-      defaultValue: "You already have custom zooms on this timeline. Keep them and fill the open gaps, or replace all zooms?",
-      comment: "Alert message explaining options when user zooms already exist"
-    )
-    static let smartAutoZoomKeepAndFillGaps = string(
-      "video-editor.smart-auto-zoom-keep-fill-gaps",
-      defaultValue: "Keep My Zooms & Fill Gaps",
-      comment: "Default action button that preserves user zooms and adds generated zooms only in non-overlapping gaps"
-    )
-    static let smartAutoZoomReplaceAll = string(
-      "video-editor.smart-auto-zoom-replace-all",
-      defaultValue: "Replace All",
-      comment: "Destructive action button that replaces all zooms on the timeline with generated Smart Auto-Zooms"
-    )
-    static let motionBlurTitle = string(
-      "video-editor.motion-blur-title",
-      defaultValue: "Motion Blur",
-      comment: "Section header for camera and cursor motion blur in the video editor sidebar"
-    )
-    static let motionBlurStrength = string(
-      "video-editor.motion-blur-strength",
-      defaultValue: "Shutter Strength",
-      comment: "Slider label for motion blur shutter strength"
-    )
-    static let motionBlurCursor = string(
-      "video-editor.motion-blur-cursor",
-      defaultValue: "Cursor Motion Blur",
-      comment: "Toggle label for directional cursor motion blur"
-    )
-    static let motionBlurDescription = string(
-      "video-editor.motion-blur-description",
-      defaultValue: "Adds GPU shutter-angle blur during fast zoom transitions, pans, and cursor flicks.",
-      comment: "Description of motion blur in the video editor sidebar"
-    )
-    static let followMouse = string(
-      "video-editor.follow-mouse",
-      defaultValue: "Follow Mouse",
-      comment: "Label for the automatic zoom mode that follows the cursor"
-    )
-    static let manual = string(
-      "video-editor.manual",
-      defaultValue: "Manual",
-      comment: "Label for the manual zoom mode"
-    )
-    static let auto = string(
-      "video-editor.auto",
-      defaultValue: "Auto",
-      comment: "Label for the automatic zoom mode"
-    )
-    static let mouseTrackingDataUnavailable = string(
-      "video-editor.mouse-tracking-data-unavailable",
-      defaultValue: "Mouse tracking data unavailable",
-      comment: "Warning title shown when mouse tracking data is not available for follow-mouse zooms"
-    )
-    static let followMouseOnlyWorksWithRockshot = string(
-      "video-editor.follow-mouse-only-works-with-rockshot",
-      defaultValue: "Follow Mouse only works with videos recorded by Rockshot after mouse tracking was added.",
-      comment: "Warning message shown when follow-mouse zoom mode is unavailable"
-    )
-    static let followMouseActiveDescription = string(
-      "video-editor.follow-mouse-active-description",
-      defaultValue: "Camera position follows the recorded mouse path only while this zoom item is active.",
-      comment: "Description shown when follow-mouse zoom mode is active"
-    )
-    static let manualModeDescription = string(
-      "video-editor.manual-mode-description",
-      defaultValue: "Manual mode keeps camera framing fixed. Switch to Auto when this zoom item should follow the mouse.",
-      comment: "Description shown when manual zoom mode is active and mouse tracking data is available"
-    )
-    static let noZoomSelected = string(
-      "video-editor.no-zoom-selected",
-      defaultValue: "No Zoom Selected",
-      comment: "Empty state title shown when no zoom segment is selected"
-    )
-    static let pressZToAddZoom = string(
-      "video-editor.press-z-to-add-zoom",
-      defaultValue: "Press Z to add a zoom at the playhead, or click a zoom item in the timeline.",
-      comment: "Empty state description shown when no zoom segment is selected"
-    )
-    static let followSpeed = string(
-      "video-editor.follow-speed",
-      defaultValue: "Follow Speed",
-      comment: "Label for the follow speed control"
-    )
-    static let followSpeedDescription = string(
-      "video-editor.follow-speed-description",
-      defaultValue: "Lower values feel calmer. Higher values react faster when the cursor changes direction.",
-      comment: "Description shown for the follow speed control"
-    )
-    static let fast = string(
-      "video-editor.fast",
-      defaultValue: "Fast",
-      comment: "Preset label for a fast zoom transition"
-    )
-    static let balanced = string(
-      "video-editor.balanced",
-      defaultValue: "Balanced",
-      comment: "Preset label for a balanced zoom transition"
-    )
-    static let smooth = string(
-      "video-editor.smooth",
-      defaultValue: "Smooth",
-      comment: "Preset label for a smooth zoom transition"
-    )
-    static let transitionSmoothness = string(
-      "video-editor.transition-smoothness",
-      defaultValue: "Transition Smoothness",
-      comment: "Label for the zoom transition smoothness control"
-    )
-    static let transitionAppliesDescription = string(
-      "video-editor.transition-applies-description",
-      defaultValue: "Applies to all zoom items in this editor. Higher values feel calmer when entering or leaving zoom.",
-      comment: "Description shown for the zoom transition smoothness control"
-    )
-    static let focusMargin = string(
-      "video-editor.focus-margin",
-      defaultValue: "Focus Margin",
-      comment: "Label for the focus margin control"
-    )
-    static let focusMarginDescription = string(
-      "video-editor.focus-margin-description",
-      defaultValue: "Adds a stability zone so tiny cursor motion does not keep nudging the camera.",
-      comment: "Description shown for the focus margin control"
-    )
-    static let manualCameraControlOnlyInManualMode = string(
-      "video-editor.manual-camera-control-only-in-manual-mode",
-      defaultValue: "Manual camera control is available only in Manual mode.",
-      comment: "Description shown below zoom center controls"
-    )
-    static let save = string(
-      "video-editor.save",
-      defaultValue: "Save",
-      comment: "Primary action title for saving a temp-capture video editor session"
-    )
-    static let convert = string(
-      "video-editor.convert",
-      defaultValue: "Convert",
-      comment: "Primary action title for converting an existing video editor session"
-    )
-    static let unsavedChangesTitle = string(
-      "video-editor.unsaved-changes-title",
-      defaultValue: "Unsaved Changes",
-      comment: "Alert title shown when closing the video editor with unsaved changes"
-    )
-    static let unsavedChangesMessage = string(
-      "video-editor.unsaved-changes-message",
-      defaultValue: "You have unsaved video edits. Do you want to save before closing?",
-      comment: "Alert message shown when closing the video editor with unsaved changes"
-    )
-    static let dontSave = string(
-      "video-editor.dont-save",
-      defaultValue: "Don't Save",
-      comment: "Button title for discarding video editor changes"
-    )
-    static let saveEditedVideoTitle = string(
-      "video-editor.save-edited-video-title",
-      defaultValue: "Save Edited Video",
-      comment: "Alert title for choosing how to save an edited video"
-    )
+    static var captionsErrorFailed: String {
+      string(
+        "video-editor.captions-error-failed",
+        defaultValue: "Captions could not be generated. Try again.",
+        comment: "Video editor captions error for an unexpected transcription failure"
+      )
+    }
+    static var generatingCaptions: String {
+      string(
+        "video-editor.generating-captions",
+        defaultValue: "Generating Captions",
+        comment: "Video editor progress overlay title while captions are generated"
+      )
+    }
+    static var transcribingSpeech: String {
+      string(
+        "video-editor.transcribing-speech",
+        defaultValue: "Recognizing speech…",
+        comment: "Video editor progress overlay status while speech is transcribed"
+      )
+    }
+    static var downloadingSpeechModel: String {
+      string(
+        "video-editor.downloading-speech-model",
+        defaultValue: "Downloading Speech Model",
+        comment: "Video editor progress overlay title while the speech model downloads"
+      )
+    }
+    static var downloadingSpeechModelDetail: String {
+      string(
+        "video-editor.downloading-speech-model-detail",
+        defaultValue: "Needed once per language.",
+        comment: "Video editor progress overlay status while the on-device speech model downloads"
+      )
+    }
+    static var zoomSettings: String {
+      string(
+        "video-editor.zoom-settings",
+        defaultValue: "Zoom Settings",
+        comment: "Title shown in the zoom settings popover"
+      )
+    }
+    static var zoomLevel: String {
+      string(
+        "video-editor.zoom-level",
+        defaultValue: "Zoom Level",
+        comment: "Label for zoom level controls in the video editor"
+      )
+    }
+    static var zoomCenter: String {
+      string(
+        "video-editor.zoom-center",
+        defaultValue: "Zoom Center",
+        comment: "Label for zoom center controls in the video editor"
+      )
+    }
+    static var topLeft: String {
+      string(
+        "video-editor.top-left",
+        defaultValue: "Top Left",
+        comment: "Label for the top-left zoom center preset"
+      )
+    }
+    static var topRight: String {
+      string(
+        "video-editor.top-right",
+        defaultValue: "Top Right",
+        comment: "Label for the top-right zoom center preset"
+      )
+    }
+    static var center: String {
+      string(
+        "video-editor.center",
+        defaultValue: "Center",
+        comment: "Label for the center zoom preset"
+      )
+    }
+    static var bottomLeft: String {
+      string(
+        "video-editor.bottom-left",
+        defaultValue: "Bottom Left",
+        comment: "Label for the bottom-left zoom center preset"
+      )
+    }
+    static var bottomRight: String {
+      string(
+        "video-editor.bottom-right",
+        defaultValue: "Bottom Right",
+        comment: "Label for the bottom-right zoom center preset"
+      )
+    }
+    static var zooms: String {
+      string(
+        "video-editor.zooms",
+        defaultValue: "Zooms",
+        comment: "Label for the zoom track in the video editor timeline"
+      )
+    }
+    static var addZoomHere: String {
+      string(
+        "video-editor.add-zoom-here",
+        defaultValue: "Add Zoom Here",
+        comment: "Context menu label for adding a zoom segment at the hovered location"
+      )
+    }
+    static var addZoomAtPlayhead: String {
+      string(
+        "video-editor.add-zoom-at-playhead",
+        defaultValue: "Add Zoom at Playhead",
+        comment: "Context menu label for adding a zoom segment at the playhead"
+      )
+    }
+    static var disableZoom: String {
+      string(
+        "video-editor.disable-zoom",
+        defaultValue: "Disable Zoom",
+        comment: "Context menu label for disabling a zoom segment"
+      )
+    }
+    static var enableZoom: String {
+      string(
+        "video-editor.enable-zoom",
+        defaultValue: "Enable Zoom",
+        comment: "Context menu label for enabling a zoom segment"
+      )
+    }
+    static var deleteZoom: String {
+      string(
+        "video-editor.delete-zoom",
+        defaultValue: "Delete Zoom",
+        comment: "Context menu label for deleting a zoom segment"
+      )
+    }
+    static var removeAllZooms: String {
+      string(
+        "video-editor.remove-all-zooms",
+        defaultValue: "Remove All Zooms",
+        comment: "Context menu label for removing every zoom segment"
+      )
+    }
+    static var clickToAdd: String {
+      string(
+        "video-editor.click-to-add",
+        defaultValue: "Click to add",
+        comment: "Placeholder label shown on the zoom track"
+      )
+    }
+    static var speeds: String {
+      string(
+        "video-editor.speeds",
+        defaultValue: "Speed",
+        comment: "Label for the speed (timelapse) track in the video editor timeline"
+      )
+    }
+    static var addSpeedHere: String {
+      string(
+        "video-editor.add-speed-here",
+        defaultValue: "Add Speed Here",
+        comment: "Context menu label for adding a speed segment at the hovered location"
+      )
+    }
+    static var addSpeedAtPlayhead: String {
+      string(
+        "video-editor.add-speed-at-playhead",
+        defaultValue: "Add Speed at Playhead",
+        comment: "Context menu label for adding a speed segment at the playhead"
+      )
+    }
+    static var disableSpeed: String {
+      string(
+        "video-editor.disable-speed",
+        defaultValue: "Disable Speed",
+        comment: "Context menu label for disabling a speed segment"
+      )
+    }
+    static var enableSpeed: String {
+      string(
+        "video-editor.enable-speed",
+        defaultValue: "Enable Speed",
+        comment: "Context menu label for enabling a speed segment"
+      )
+    }
+    static var deleteSpeed: String {
+      string(
+        "video-editor.delete-speed",
+        defaultValue: "Delete Speed",
+        comment: "Context menu label for deleting a speed segment"
+      )
+    }
+    static var removeAllSpeeds: String {
+      string(
+        "video-editor.remove-all-speeds",
+        defaultValue: "Remove All Speeds",
+        comment: "Context menu label for removing every speed segment"
+      )
+    }
+    static var speedClickToAdd: String {
+      string(
+        "video-editor.speed-click-to-add",
+        defaultValue: "Drag to set speed",
+        comment: "Placeholder label shown on the speed track"
+      )
+    }
+    static var speedTrackTooltip: String {
+      string(
+        "video-editor.speed-track-tooltip",
+        defaultValue: "Speed up or slow down a region (timelapse)",
+        comment: "Tooltip describing the speed track"
+      )
+    }
+    static var speedZoomOverlapHint: String {
+      string(
+        "video-editor.speed-zoom-overlap-hint",
+        defaultValue: "This region overlaps a zoom — the zoom plays at the adjusted speed.",
+        comment: "Informational hint when a speed segment overlaps a zoom segment"
+      )
+    }
+    static var zoomItem: String {
+      string(
+        "video-editor.zoom-item",
+        defaultValue: "Zoom Item",
+        comment: "Header title for the selected zoom item in the video editor sidebar"
+      )
+    }
+    static var smartAutoZoomTitle: String {
+      string(
+        "video-editor.smart-auto-zoom-title",
+        defaultValue: "Smart Auto-Zoom",
+        comment: "Section header for action- and outcome-aware smart auto-zoom in the video editor zoom sidebar"
+      )
+    }
+    static var smartAutoZoomSubtle: String {
+      string(
+        "video-editor.smart-auto-zoom-subtle",
+        defaultValue: "Subtle",
+        comment: "Subtle intensity preset for Smart Auto-Zoom"
+      )
+    }
+    static var smartAutoZoomBalanced: String {
+      string(
+        "video-editor.smart-auto-zoom-balanced",
+        defaultValue: "Balanced",
+        comment: "Balanced intensity preset for Smart Auto-Zoom"
+      )
+    }
+    static var smartAutoZoomDynamic: String {
+      string(
+        "video-editor.smart-auto-zoom-dynamic",
+        defaultValue: "Dynamic",
+        comment: "Dynamic intensity preset for Smart Auto-Zoom"
+      )
+    }
+    static var smartAutoZoomGenerate: String {
+      string(
+        "video-editor.smart-auto-zoom-generate",
+        defaultValue: "Auto-Generate Zooms",
+        comment: "Button label to generate Smart Auto-Zoom segments"
+      )
+    }
+    static var smartAutoZoomRegenerate: String {
+      string(
+        "video-editor.smart-auto-zoom-regenerate",
+        defaultValue: "Regenerate Smart Zooms",
+        comment: "Button label to regenerate Smart Auto-Zoom segments"
+      )
+    }
+    static var smartAutoZoomAnalyzing: String {
+      string(
+        "video-editor.smart-auto-zoom-analyzing",
+        defaultValue: "Analyzing Actions…",
+        comment: "Status label shown while Smart Auto-Zoom analyzes actions and visual outcomes"
+      )
+    }
+    static var smartAutoZoomDescription: String {
+      string(
+        "video-editor.smart-auto-zoom-description",
+        defaultValue: "Zooms into clicks, drags, and typing, reframes for UI results, and zooms out cleanly on transitions.",
+        comment: "Description of Smart Auto-Zoom behavior in the video editor sidebar"
+      )
+    }
+    static var smartAutoZoomNoActionsDetected: String {
+      string(
+        "video-editor.smart-auto-zoom-no-actions",
+        defaultValue: "No actions detected. Existing zooms were left unchanged.",
+        comment: "Notice shown when Smart Auto-Zoom finds no actions to zoom into"
+      )
+    }
+    static var smartAutoZoomConfirmTitle: String {
+      string(
+        "video-editor.smart-auto-zoom-confirm-title",
+        defaultValue: "Existing Zooms Found",
+        comment: "Alert title when Smart Auto-Zoom is triggered on a timeline with user zooms"
+      )
+    }
+    static var smartAutoZoomConfirmMessage: String {
+      string(
+        "video-editor.smart-auto-zoom-confirm-message",
+        defaultValue: "You already have custom zooms on this timeline. Keep them and fill the open gaps, or replace all zooms?",
+        comment: "Alert message explaining options when user zooms already exist"
+      )
+    }
+    static var smartAutoZoomKeepAndFillGaps: String {
+      string(
+        "video-editor.smart-auto-zoom-keep-fill-gaps",
+        defaultValue: "Keep My Zooms & Fill Gaps",
+        comment: "Default action button that preserves user zooms and adds generated zooms only in non-overlapping gaps"
+      )
+    }
+    static var smartAutoZoomReplaceAll: String {
+      string(
+        "video-editor.smart-auto-zoom-replace-all",
+        defaultValue: "Replace All",
+        comment: "Destructive action button that replaces all zooms on the timeline with generated Smart Auto-Zooms"
+      )
+    }
+    static var motionBlurTitle: String {
+      string(
+        "video-editor.motion-blur-title",
+        defaultValue: "Motion Blur",
+        comment: "Section header for camera and cursor motion blur in the video editor sidebar"
+      )
+    }
+    static var motionBlurStrength: String {
+      string(
+        "video-editor.motion-blur-strength",
+        defaultValue: "Shutter Strength",
+        comment: "Slider label for motion blur shutter strength"
+      )
+    }
+    static var motionBlurCursor: String {
+      string(
+        "video-editor.motion-blur-cursor",
+        defaultValue: "Cursor Motion Blur",
+        comment: "Toggle label for directional cursor motion blur"
+      )
+    }
+    static var motionBlurDescription: String {
+      string(
+        "video-editor.motion-blur-description",
+        defaultValue: "Adds GPU shutter-angle blur during fast zoom transitions, pans, and cursor flicks.",
+        comment: "Description of motion blur in the video editor sidebar"
+      )
+    }
+    static var followMouse: String {
+      string(
+        "video-editor.follow-mouse",
+        defaultValue: "Follow Mouse",
+        comment: "Label for the automatic zoom mode that follows the cursor"
+      )
+    }
+    static var manual: String {
+      string(
+        "video-editor.manual",
+        defaultValue: "Manual",
+        comment: "Label for the manual zoom mode"
+      )
+    }
+    static var auto: String {
+      string(
+        "video-editor.auto",
+        defaultValue: "Auto",
+        comment: "Label for the automatic zoom mode"
+      )
+    }
+    static var mouseTrackingDataUnavailable: String {
+      string(
+        "video-editor.mouse-tracking-data-unavailable",
+        defaultValue: "Mouse tracking data unavailable",
+        comment: "Warning title shown when mouse tracking data is not available for follow-mouse zooms"
+      )
+    }
+    static var followMouseOnlyWorksWithRockshot: String {
+      string(
+        "video-editor.follow-mouse-only-works-with-rockshot",
+        defaultValue: "Follow Mouse only works with videos recorded by Rockshot after mouse tracking was added.",
+        comment: "Warning message shown when follow-mouse zoom mode is unavailable"
+      )
+    }
+    static var followMouseActiveDescription: String {
+      string(
+        "video-editor.follow-mouse-active-description",
+        defaultValue: "Camera position follows the recorded mouse path only while this zoom item is active.",
+        comment: "Description shown when follow-mouse zoom mode is active"
+      )
+    }
+    static var manualModeDescription: String {
+      string(
+        "video-editor.manual-mode-description",
+        defaultValue: "Manual mode keeps camera framing fixed. Switch to Auto when this zoom item should follow the mouse.",
+        comment: "Description shown when manual zoom mode is active and mouse tracking data is available"
+      )
+    }
+    static var noZoomSelected: String {
+      string(
+        "video-editor.no-zoom-selected",
+        defaultValue: "No Zoom Selected",
+        comment: "Empty state title shown when no zoom segment is selected"
+      )
+    }
+    static var pressZToAddZoom: String {
+      string(
+        "video-editor.press-z-to-add-zoom",
+        defaultValue: "Press Z to add a zoom at the playhead, or click a zoom item in the timeline.",
+        comment: "Empty state description shown when no zoom segment is selected"
+      )
+    }
+    static var followSpeed: String {
+      string(
+        "video-editor.follow-speed",
+        defaultValue: "Follow Speed",
+        comment: "Label for the follow speed control"
+      )
+    }
+    static var followSpeedDescription: String {
+      string(
+        "video-editor.follow-speed-description",
+        defaultValue: "Lower values feel calmer. Higher values react faster when the cursor changes direction.",
+        comment: "Description shown for the follow speed control"
+      )
+    }
+    static var fast: String {
+      string(
+        "video-editor.fast",
+        defaultValue: "Fast",
+        comment: "Preset label for a fast zoom transition"
+      )
+    }
+    static var balanced: String {
+      string(
+        "video-editor.balanced",
+        defaultValue: "Balanced",
+        comment: "Preset label for a balanced zoom transition"
+      )
+    }
+    static var smooth: String {
+      string(
+        "video-editor.smooth",
+        defaultValue: "Smooth",
+        comment: "Preset label for a smooth zoom transition"
+      )
+    }
+    static var transitionSmoothness: String {
+      string(
+        "video-editor.transition-smoothness",
+        defaultValue: "Transition Smoothness",
+        comment: "Label for the zoom transition smoothness control"
+      )
+    }
+    static var transitionAppliesDescription: String {
+      string(
+        "video-editor.transition-applies-description",
+        defaultValue: "Applies to all zoom items in this editor. Higher values feel calmer when entering or leaving zoom.",
+        comment: "Description shown for the zoom transition smoothness control"
+      )
+    }
+    static var focusMargin: String {
+      string(
+        "video-editor.focus-margin",
+        defaultValue: "Focus Margin",
+        comment: "Label for the focus margin control"
+      )
+    }
+    static var focusMarginDescription: String {
+      string(
+        "video-editor.focus-margin-description",
+        defaultValue: "Adds a stability zone so tiny cursor motion does not keep nudging the camera.",
+        comment: "Description shown for the focus margin control"
+      )
+    }
+    static var manualCameraControlOnlyInManualMode: String {
+      string(
+        "video-editor.manual-camera-control-only-in-manual-mode",
+        defaultValue: "Manual camera control is available only in Manual mode.",
+        comment: "Description shown below zoom center controls"
+      )
+    }
+    static var save: String {
+      string(
+        "video-editor.save",
+        defaultValue: "Save",
+        comment: "Primary action title for saving a temp-capture video editor session"
+      )
+    }
+    static var convert: String {
+      string(
+        "video-editor.convert",
+        defaultValue: "Convert",
+        comment: "Primary action title for converting an existing video editor session"
+      )
+    }
+    static var unsavedChangesTitle: String {
+      string(
+        "video-editor.unsaved-changes-title",
+        defaultValue: "Unsaved Changes",
+        comment: "Alert title shown when closing the video editor with unsaved changes"
+      )
+    }
+    static var unsavedChangesMessage: String {
+      string(
+        "video-editor.unsaved-changes-message",
+        defaultValue: "You have unsaved video edits. Do you want to save before closing?",
+        comment: "Alert message shown when closing the video editor with unsaved changes"
+      )
+    }
+    static var dontSave: String {
+      string(
+        "video-editor.dont-save",
+        defaultValue: "Don't Save",
+        comment: "Button title for discarding video editor changes"
+      )
+    }
+    static var saveEditedVideoTitle: String {
+      string(
+        "video-editor.save-edited-video-title",
+        defaultValue: "Save Edited Video",
+        comment: "Alert title for choosing how to save an edited video"
+      )
+    }
     static func saveEditedVideoMessage(_ filename: String) -> String {
       format(
         "video-editor.save-edited-video-message",
@@ -8474,76 +11497,104 @@ nonisolated enum L10n {
       )
     }
 
-    static let replaceOriginal = string(
-      "video-editor.replace-original",
-      defaultValue: "Replace Original",
-      comment: "Button title for replacing the original edited video file"
-    )
-    static let saveAsCopy = string(
-      "video-editor.save-as-copy",
-      defaultValue: "Save as Copy",
-      comment: "Button title for saving an edited video as a copy"
-    )
-    static let saveGIFTitle = string(
-      "video-editor.save-gif-title",
-      defaultValue: "Save GIF",
-      comment: "Save panel title for GIF export"
-    )
-    static let chooseWhereToSaveFile = string(
-      "video-editor.choose-where-to-save-file",
-      defaultValue: "Choose where to save the file",
-      comment: "Save panel message for video editor export"
-    )
-    static let chooseWhereToSaveEditedVideo = string(
-      "video-editor.choose-where-to-save-edited-video",
-      defaultValue: "Choose where to save the edited video",
-      comment: "Save panel message for saving an edited video copy"
-    )
-    static let fileNameLabel = string(
-      "video-editor.file-name-label",
-      defaultValue: "File Name:",
-      comment: "Save panel name field label for video editor export"
-    )
-    static let preparingSave = string(
-      "video-editor.preparing-save",
-      defaultValue: "Preparing save...",
-      comment: "Progress message shown while preparing to save an edited file"
-    )
-    static let preparingExport = string(
-      "video-editor.preparing-export",
-      defaultValue: "Preparing export...",
-      comment: "Progress message shown while preparing to export a video"
-    )
-    static let exporting = string(
-      "video-editor.exporting",
-      defaultValue: "Exporting...",
-      comment: "Generic progress message shown while exporting a video"
-    )
-    static let resizingFrames = string(
-      "video-editor.resizing-frames",
-      defaultValue: "Resizing frames...",
-      comment: "Progress message shown while resizing GIF frames"
-    )
-    static let finalizing = string(
-      "video-editor.finalizing",
-      defaultValue: "Finalizing...",
-      comment: "Progress message shown while finalizing an export"
-    )
-    static let noChangesTitle = string(
-      "video-editor.no-changes-title",
-      defaultValue: "No Changes",
-      comment: "Alert title shown when no video resize changes were made"
-    )
-    static let gifDimensionsNotChanged = string(
-      "video-editor.gif-dimensions-not-changed",
-      defaultValue: "The GIF dimensions haven't changed. Select a different size preset to resize.",
-      comment: "Alert message shown when no GIF resize changes were made"
-    )
-    static let saveResizedGIFTitle = string(
-      "video-editor.save-resized-gif-title",
-      defaultValue: "Save Resized GIF",
-      comment: "Alert and save panel title for resized GIF export"
-    )
+    static var replaceOriginal: String {
+      string(
+        "video-editor.replace-original",
+        defaultValue: "Replace Original",
+        comment: "Button title for replacing the original edited video file"
+      )
+    }
+    static var saveAsCopy: String {
+      string(
+        "video-editor.save-as-copy",
+        defaultValue: "Save as Copy",
+        comment: "Button title for saving an edited video as a copy"
+      )
+    }
+    static var saveGIFTitle: String {
+      string(
+        "video-editor.save-gif-title",
+        defaultValue: "Save GIF",
+        comment: "Save panel title for GIF export"
+      )
+    }
+    static var chooseWhereToSaveFile: String {
+      string(
+        "video-editor.choose-where-to-save-file",
+        defaultValue: "Choose where to save the file",
+        comment: "Save panel message for video editor export"
+      )
+    }
+    static var chooseWhereToSaveEditedVideo: String {
+      string(
+        "video-editor.choose-where-to-save-edited-video",
+        defaultValue: "Choose where to save the edited video",
+        comment: "Save panel message for saving an edited video copy"
+      )
+    }
+    static var fileNameLabel: String {
+      string(
+        "video-editor.file-name-label",
+        defaultValue: "File Name:",
+        comment: "Save panel name field label for video editor export"
+      )
+    }
+    static var preparingSave: String {
+      string(
+        "video-editor.preparing-save",
+        defaultValue: "Preparing save...",
+        comment: "Progress message shown while preparing to save an edited file"
+      )
+    }
+    static var preparingExport: String {
+      string(
+        "video-editor.preparing-export",
+        defaultValue: "Preparing export...",
+        comment: "Progress message shown while preparing to export a video"
+      )
+    }
+    static var exporting: String {
+      string(
+        "video-editor.exporting",
+        defaultValue: "Exporting...",
+        comment: "Generic progress message shown while exporting a video"
+      )
+    }
+    static var resizingFrames: String {
+      string(
+        "video-editor.resizing-frames",
+        defaultValue: "Resizing frames...",
+        comment: "Progress message shown while resizing GIF frames"
+      )
+    }
+    static var finalizing: String {
+      string(
+        "video-editor.finalizing",
+        defaultValue: "Finalizing...",
+        comment: "Progress message shown while finalizing an export"
+      )
+    }
+    static var noChangesTitle: String {
+      string(
+        "video-editor.no-changes-title",
+        defaultValue: "No Changes",
+        comment: "Alert title shown when no video resize changes were made"
+      )
+    }
+    static var gifDimensionsNotChanged: String {
+      string(
+        "video-editor.gif-dimensions-not-changed",
+        defaultValue: "The GIF dimensions haven't changed. Select a different size preset to resize.",
+        comment: "Alert message shown when no GIF resize changes were made"
+      )
+    }
+    static var saveResizedGIFTitle: String {
+      string(
+        "video-editor.save-resized-gif-title",
+        defaultValue: "Save Resized GIF",
+        comment: "Alert and save panel title for resized GIF export"
+      )
+    }
     static func resizeGifMessage(
       _ filename: String,
       _ sourceWidth: Int,
@@ -8563,46 +11614,62 @@ nonisolated enum L10n {
       )
     }
 
-    static let resizingGIF = string(
-      "video-editor.resizing-gif",
-      defaultValue: "Resizing GIF...",
-      comment: "Progress message shown while resizing a GIF"
-    )
-    static let saveVideoCopyTitle = string(
-      "video-editor.save-video-copy-title",
-      defaultValue: "Save Video Copy",
-      comment: "Save panel title for saving an edited video copy"
-    )
-    static let processingVideo = string(
-      "video-editor.processing-video",
-      defaultValue: "Processing video...",
-      comment: "Progress message shown while processing video frames"
-    )
-    static let applyingEffects = string(
-      "video-editor.applying-effects",
-      defaultValue: "Applying effects...",
-      comment: "Progress message shown while applying video effects"
-    )
-    static let encodingFrames = string(
-      "video-editor.encoding-frames",
-      defaultValue: "Encoding frames...",
-      comment: "Progress message shown while encoding frames"
-    )
-    static let completing = string(
-      "video-editor.completing",
-      defaultValue: "Completing...",
-      comment: "Progress message shown at the end of a video export"
-    )
-    static let exportFailedTitle = string(
-      "video-editor.export-failed-title",
-      defaultValue: "Export Failed",
-      comment: "Alert title shown when video export fails"
-    )
-    static let cannotReplaceOriginalTitle = string(
-      "video-editor.cannot-replace-original-title",
-      defaultValue: "Cannot Replace Original",
-      comment: "Alert title shown when replacing the original video file is not allowed"
-    )
+    static var resizingGIF: String {
+      string(
+        "video-editor.resizing-gif",
+        defaultValue: "Resizing GIF...",
+        comment: "Progress message shown while resizing a GIF"
+      )
+    }
+    static var saveVideoCopyTitle: String {
+      string(
+        "video-editor.save-video-copy-title",
+        defaultValue: "Save Video Copy",
+        comment: "Save panel title for saving an edited video copy"
+      )
+    }
+    static var processingVideo: String {
+      string(
+        "video-editor.processing-video",
+        defaultValue: "Processing video...",
+        comment: "Progress message shown while processing video frames"
+      )
+    }
+    static var applyingEffects: String {
+      string(
+        "video-editor.applying-effects",
+        defaultValue: "Applying effects...",
+        comment: "Progress message shown while applying video effects"
+      )
+    }
+    static var encodingFrames: String {
+      string(
+        "video-editor.encoding-frames",
+        defaultValue: "Encoding frames...",
+        comment: "Progress message shown while encoding frames"
+      )
+    }
+    static var completing: String {
+      string(
+        "video-editor.completing",
+        defaultValue: "Completing...",
+        comment: "Progress message shown at the end of a video export"
+      )
+    }
+    static var exportFailedTitle: String {
+      string(
+        "video-editor.export-failed-title",
+        defaultValue: "Export Failed",
+        comment: "Alert title shown when video export fails"
+      )
+    }
+    static var cannotReplaceOriginalTitle: String {
+      string(
+        "video-editor.cannot-replace-original-title",
+        defaultValue: "Cannot Replace Original",
+        comment: "Alert title shown when replacing the original video file is not allowed"
+      )
+    }
     static func cannotReplaceOriginalMessage(_ details: String) -> String {
       format(
         "video-editor.cannot-replace-original-message",
@@ -8612,11 +11679,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let gifInfo = string(
-      "video-editor.gif-info",
-      defaultValue: "GIF Info",
-      comment: "Section title for GIF metadata in the video editor"
-    )
+    static var gifInfo: String {
+      string(
+        "video-editor.gif-info",
+        defaultValue: "GIF Info",
+        comment: "Section title for GIF metadata in the video editor"
+      )
+    }
     static func framesCount(_ count: Int) -> String {
       format(
         "video-editor.frames-count",
@@ -8626,46 +11695,62 @@ nonisolated enum L10n {
       )
     }
 
-    static let keepOriginal = string(
-      "video-editor.keep-original",
-      defaultValue: "Keep Original",
-      comment: "Label for keeping the original audio while exporting video"
-    )
-    static let mute = string(
-      "video-editor.mute",
-      defaultValue: "Mute",
-      comment: "Label for muting audio while exporting video"
-    )
-    static let customVolume = string(
-      "video-editor.custom-volume",
-      defaultValue: "Custom Volume",
-      comment: "Label for using a custom audio volume while exporting video"
-    )
-    static let audioVolume = string(
-      "video-editor.audio-volume",
-      defaultValue: "Volume",
-      comment: "Label for a single mixed audio volume control in the video editor"
-    )
-    static let systemAudio = string(
-      "video-editor.system-audio",
-      defaultValue: "System Audio",
-      comment: "Label for the system audio volume control in the video editor"
-    )
-    static let systemAudioShort = string(
-      "video-editor.system-audio-short",
-      defaultValue: "Sys",
-      comment: "Short label for system audio in the video editor audio summary"
-    )
-    static let microphoneAudio = string(
-      "video-editor.microphone-audio",
-      defaultValue: "Microphone",
-      comment: "Label for the microphone volume control in the video editor"
-    )
-    static let microphoneAudioShort = string(
-      "video-editor.microphone-audio-short",
-      defaultValue: "Mic",
-      comment: "Short label for microphone audio in the video editor audio summary"
-    )
+    static var keepOriginal: String {
+      string(
+        "video-editor.keep-original",
+        defaultValue: "Keep Original",
+        comment: "Label for keeping the original audio while exporting video"
+      )
+    }
+    static var mute: String {
+      string(
+        "video-editor.mute",
+        defaultValue: "Mute",
+        comment: "Label for muting audio while exporting video"
+      )
+    }
+    static var customVolume: String {
+      string(
+        "video-editor.custom-volume",
+        defaultValue: "Custom Volume",
+        comment: "Label for using a custom audio volume while exporting video"
+      )
+    }
+    static var audioVolume: String {
+      string(
+        "video-editor.audio-volume",
+        defaultValue: "Volume",
+        comment: "Label for a single mixed audio volume control in the video editor"
+      )
+    }
+    static var systemAudio: String {
+      string(
+        "video-editor.system-audio",
+        defaultValue: "System Audio",
+        comment: "Label for the system audio volume control in the video editor"
+      )
+    }
+    static var systemAudioShort: String {
+      string(
+        "video-editor.system-audio-short",
+        defaultValue: "Sys",
+        comment: "Short label for system audio in the video editor audio summary"
+      )
+    }
+    static var microphoneAudio: String {
+      string(
+        "video-editor.microphone-audio",
+        defaultValue: "Microphone",
+        comment: "Label for the microphone volume control in the video editor"
+      )
+    }
+    static var microphoneAudioShort: String {
+      string(
+        "video-editor.microphone-audio-short",
+        defaultValue: "Mic",
+        comment: "Short label for microphone audio in the video editor audio summary"
+      )
+    }
     static func additionalAudioTrack(_ index: Int) -> String {
       format(
         "video-editor.additional-audio-track",
@@ -8684,46 +11769,62 @@ nonisolated enum L10n {
       )
     }
 
-    static let videoDetails = string(
-      "video-editor.video-details",
-      defaultValue: "Video Details",
-      comment: "Title for the video editor metadata sidebar"
-    )
-    static let zoomEffects = string(
-      "video-editor.zoom-effects",
-      defaultValue: "Zoom Effects",
-      comment: "Section title for zoom effect metadata in the video editor"
-    )
-    static let smartCamera = string(
-      "video-editor.smart-camera",
-      defaultValue: "Smart Camera",
-      comment: "Section title for smart camera metadata in the video editor"
-    )
-    static let segments = string(
-      "video-editor.segments",
-      defaultValue: "Segments",
-      comment: "Label for the number of zoom segments in the video editor"
-    )
-    static let mouseSamples = string(
-      "video-editor.mouse-samples",
-      defaultValue: "Mouse Samples",
-      comment: "Label for the number of mouse tracking samples in the video editor"
-    )
-    static let sampleRate = string(
-      "video-editor.sample-rate",
-      defaultValue: "Sample Rate",
-      comment: "Label for the mouse sample rate in the video editor"
-    )
-    static let coordSpace = string(
-      "video-editor.coord-space",
-      defaultValue: "Coord Space",
-      comment: "Label for the coordinate space in the video editor metadata sidebar"
-    )
-    static let autoSegments = string(
-      "video-editor.auto-segments",
-      defaultValue: "Auto Segments",
-      comment: "Label for the number of auto-generated zoom segments in the video editor"
-    )
+    static var videoDetails: String {
+      string(
+        "video-editor.video-details",
+        defaultValue: "Video Details",
+        comment: "Title for the video editor metadata sidebar"
+      )
+    }
+    static var zoomEffects: String {
+      string(
+        "video-editor.zoom-effects",
+        defaultValue: "Zoom Effects",
+        comment: "Section title for zoom effect metadata in the video editor"
+      )
+    }
+    static var smartCamera: String {
+      string(
+        "video-editor.smart-camera",
+        defaultValue: "Smart Camera",
+        comment: "Section title for smart camera metadata in the video editor"
+      )
+    }
+    static var segments: String {
+      string(
+        "video-editor.segments",
+        defaultValue: "Segments",
+        comment: "Label for the number of zoom segments in the video editor"
+      )
+    }
+    static var mouseSamples: String {
+      string(
+        "video-editor.mouse-samples",
+        defaultValue: "Mouse Samples",
+        comment: "Label for the number of mouse tracking samples in the video editor"
+      )
+    }
+    static var sampleRate: String {
+      string(
+        "video-editor.sample-rate",
+        defaultValue: "Sample Rate",
+        comment: "Label for the mouse sample rate in the video editor"
+      )
+    }
+    static var coordSpace: String {
+      string(
+        "video-editor.coord-space",
+        defaultValue: "Coord Space",
+        comment: "Label for the coordinate space in the video editor metadata sidebar"
+      )
+    }
+    static var autoSegments: String {
+      string(
+        "video-editor.auto-segments",
+        defaultValue: "Auto Segments",
+        comment: "Label for the number of auto-generated zoom segments in the video editor"
+      )
+    }
     static func originalDimensionsLabel(_ width: Int, _ height: Int) -> String {
       format(
         "video-editor.original-dimensions-label",
@@ -8734,136 +11835,188 @@ nonisolated enum L10n {
       )
     }
 
-    static let showVideoInfoHint = string(
-      "video-editor.show-video-info-hint",
-      defaultValue: "Show Video Info (I)",
-      comment: "Tooltip for showing the video info sidebar in the video editor"
-    )
-    static let hideVideoInfoHint = string(
-      "video-editor.hide-video-info-hint",
-      defaultValue: "Hide Video Info (I)",
-      comment: "Tooltip for hiding the video info sidebar in the video editor"
-    )
-    static let filenamePlaceholder = string(
-      "video-editor.filename-placeholder",
-      defaultValue: "Filename",
-      comment: "Placeholder for the rename field in the video editor toolbar"
-    )
-    static let showLeftSidebarHint = string(
-      "video-editor.show-left-sidebar-hint",
-      defaultValue: "Show Left Sidebar (⌘B)",
-      comment: "Tooltip for showing the left background sidebar in the video editor"
-    )
-    static let hideLeftSidebarHint = string(
-      "video-editor.hide-left-sidebar-hint",
-      defaultValue: "Hide Left Sidebar (⌘B)",
-      comment: "Tooltip for hiding the left background sidebar in the video editor"
-    )
-    static let undoShortcutHint = string(
-      "video-editor.undo-shortcut-hint",
-      defaultValue: "Undo (⌘Z)",
-      comment: "Tooltip for undo in the video editor toolbar"
-    )
-    static let redoShortcutHint = string(
-      "video-editor.redo-shortcut-hint",
-      defaultValue: "Redo (⌘⇧Z)",
-      comment: "Tooltip for redo in the video editor toolbar"
-    )
-    static let splitAtPlayheadHint = string(
-      "video-editor.split-at-playhead-hint",
-      defaultValue: "Split at Playhead (S)",
-      comment: "Tooltip for the split button in the video editor toolbar"
-    )
-    static let deleteClipHint = string(
-      "video-editor.delete-clip-hint",
-      defaultValue: "Delete Clip (⌫)",
-      comment: "Tooltip for the delete-clip button in the video editor toolbar"
-    )
-    static let addClipHint = string(
-      "video-editor.add-clip-hint",
-      defaultValue: "Insert Video at Playhead",
-      comment: "Tooltip for the insert-video button in the video editor toolbar"
-    )
-    static let addClipPickerMessage = string(
-      "video-editor.add-clip-picker-message",
-      defaultValue: "Choose videos to insert into the timeline",
-      comment: "Message shown in the open panel when picking videos to insert"
-    )
-    static let splitAtPlayhead = string(
-      "video-editor.split-at-playhead",
-      defaultValue: "Split Here",
-      comment: "Context menu label for splitting a clip at the playhead"
-    )
-    static let clipTrimStartHint = string(
-      "video-editor.clip-trim-start-hint",
-      defaultValue: "Drag to change where this clip starts",
-      comment: "Tooltip for a clip's leading trim handle on the video editor timeline"
-    )
-    static let clipTrimEndHint = string(
-      "video-editor.clip-trim-end-hint",
-      defaultValue: "Drag to change where this clip ends",
-      comment: "Tooltip for a clip's trailing trim handle on the video editor timeline"
-    )
-    static let clipPrimaryLabel = string(
-      "video-editor.clip-primary-label",
-      defaultValue: "Recording",
-      comment: "Tooltip label for a clip cut from the original recording"
-    )
-    static let moveClipLeft = string(
-      "video-editor.move-clip-left",
-      defaultValue: "Move Clip Left",
-      comment: "Context menu label for reordering a merged clip left"
-    )
-    static let moveClipRight = string(
-      "video-editor.move-clip-right",
-      defaultValue: "Move Clip Right",
-      comment: "Context menu label for reordering a merged clip right"
-    )
-    static let removeClip = string(
-      "video-editor.remove-clip",
-      defaultValue: "Remove Clip",
-      comment: "Context menu label for removing a merged clip"
-    )
-    static let aspectRatio = string(
-      "video-editor.aspect-ratio",
-      defaultValue: "Aspect Ratio",
-      comment: "Field label for aspect ratio in the video editor metadata sidebar"
-    )
-    static let outputFormat = string(
-      "video-editor.output-format",
-      defaultValue: "Format",
-      comment: "Label for export output format row in the video editor settings drawer"
-    )
-    static let formatOriginalVideo = string(
-      "video-editor.format-original-video",
-      defaultValue: "Video",
-      comment: "Option label for exporting in video format"
-    )
-    static let formatConvertToGIF = string(
-      "video-editor.format-convert-to-gif",
-      defaultValue: "GIF",
-      comment: "Option label for converting a video to GIF"
-    )
-    static let exportAsGIF = string(
-      "video-editor.export-as-gif",
-      defaultValue: "Export GIF",
-      comment: "Primary button title when converting a video to GIF in the editor"
-    )
-    static let gifCompression = string(
-      "video-editor.gif-compression",
-      defaultValue: "Compress",
-      comment: "Tab label for GIF compression presets in the video editor bottom bar"
-    )
-    static let gifCompressionLossless = string(
-      "video-editor.gif-compression-lossless",
-      defaultValue: "Lossless",
-      comment: "Option label for keeping original GIF quality with lossless optimization"
-    )
-    static let gifCompressionLosslessSummary = string(
-      "video-editor.gif-compression-lossless-summary",
-      defaultValue: "Keep original frames with lossless -O3 optimization",
-      comment: "Description for lossless GIF export option"
-    )
+    static var showVideoInfoHint: String {
+      string(
+        "video-editor.show-video-info-hint",
+        defaultValue: "Show Video Info (I)",
+        comment: "Tooltip for showing the video info sidebar in the video editor"
+      )
+    }
+    static var hideVideoInfoHint: String {
+      string(
+        "video-editor.hide-video-info-hint",
+        defaultValue: "Hide Video Info (I)",
+        comment: "Tooltip for hiding the video info sidebar in the video editor"
+      )
+    }
+    static var filenamePlaceholder: String {
+      string(
+        "video-editor.filename-placeholder",
+        defaultValue: "Filename",
+        comment: "Placeholder for the rename field in the video editor toolbar"
+      )
+    }
+    static var showLeftSidebarHint: String {
+      string(
+        "video-editor.show-left-sidebar-hint",
+        defaultValue: "Show Left Sidebar (⌘B)",
+        comment: "Tooltip for showing the left background sidebar in the video editor"
+      )
+    }
+    static var hideLeftSidebarHint: String {
+      string(
+        "video-editor.hide-left-sidebar-hint",
+        defaultValue: "Hide Left Sidebar (⌘B)",
+        comment: "Tooltip for hiding the left background sidebar in the video editor"
+      )
+    }
+    static var undoShortcutHint: String {
+      string(
+        "video-editor.undo-shortcut-hint",
+        defaultValue: "Undo (⌘Z)",
+        comment: "Tooltip for undo in the video editor toolbar"
+      )
+    }
+    static var redoShortcutHint: String {
+      string(
+        "video-editor.redo-shortcut-hint",
+        defaultValue: "Redo (⌘⇧Z)",
+        comment: "Tooltip for redo in the video editor toolbar"
+      )
+    }
+    static var splitAtPlayheadHint: String {
+      string(
+        "video-editor.split-at-playhead-hint",
+        defaultValue: "Split at Playhead (S)",
+        comment: "Tooltip for the split button in the video editor toolbar"
+      )
+    }
+    static var deleteClipHint: String {
+      string(
+        "video-editor.delete-clip-hint",
+        defaultValue: "Delete Clip (⌫)",
+        comment: "Tooltip for the delete-clip button in the video editor toolbar"
+      )
+    }
+    static var addClipHint: String {
+      string(
+        "video-editor.add-clip-hint",
+        defaultValue: "Insert Video at Playhead",
+        comment: "Tooltip for the insert-video button in the video editor toolbar"
+      )
+    }
+    static var addClipPickerMessage: String {
+      string(
+        "video-editor.add-clip-picker-message",
+        defaultValue: "Choose videos to insert into the timeline",
+        comment: "Message shown in the open panel when picking videos to insert"
+      )
+    }
+    static var splitAtPlayhead: String {
+      string(
+        "video-editor.split-at-playhead",
+        defaultValue: "Split Here",
+        comment: "Context menu label for splitting a clip at the playhead"
+      )
+    }
+    static var clipTrimStartHint: String {
+      string(
+        "video-editor.clip-trim-start-hint",
+        defaultValue: "Drag to change where this clip starts",
+        comment: "Tooltip for a clip's leading trim handle on the video editor timeline"
+      )
+    }
+    static var clipTrimEndHint: String {
+      string(
+        "video-editor.clip-trim-end-hint",
+        defaultValue: "Drag to change where this clip ends",
+        comment: "Tooltip for a clip's trailing trim handle on the video editor timeline"
+      )
+    }
+    static var clipPrimaryLabel: String {
+      string(
+        "video-editor.clip-primary-label",
+        defaultValue: "Recording",
+        comment: "Tooltip label for a clip cut from the original recording"
+      )
+    }
+    static var moveClipLeft: String {
+      string(
+        "video-editor.move-clip-left",
+        defaultValue: "Move Clip Left",
+        comment: "Context menu label for reordering a merged clip left"
+      )
+    }
+    static var moveClipRight: String {
+      string(
+        "video-editor.move-clip-right",
+        defaultValue: "Move Clip Right",
+        comment: "Context menu label for reordering a merged clip right"
+      )
+    }
+    static var removeClip: String {
+      string(
+        "video-editor.remove-clip",
+        defaultValue: "Remove Clip",
+        comment: "Context menu label for removing a merged clip"
+      )
+    }
+    static var aspectRatio: String {
+      string(
+        "video-editor.aspect-ratio",
+        defaultValue: "Aspect Ratio",
+        comment: "Field label for aspect ratio in the video editor metadata sidebar"
+      )
+    }
+    static var outputFormat: String {
+      string(
+        "video-editor.output-format",
+        defaultValue: "Format",
+        comment: "Label for export output format row in the video editor settings drawer"
+      )
+    }
+    static var formatOriginalVideo: String {
+      string(
+        "video-editor.format-original-video",
+        defaultValue: "Video",
+        comment: "Option label for exporting in video format"
+      )
+    }
+    static var formatConvertToGIF: String {
+      string(
+        "video-editor.format-convert-to-gif",
+        defaultValue: "GIF",
+        comment: "Option label for converting a video to GIF"
+      )
+    }
+    static var exportAsGIF: String {
+      string(
+        "video-editor.export-as-gif",
+        defaultValue: "Export GIF",
+        comment: "Primary button title when converting a video to GIF in the editor"
+      )
+    }
+    static var gifCompression: String {
+      string(
+        "video-editor.gif-compression",
+        defaultValue: "Compress",
+        comment: "Tab label for GIF compression presets in the video editor bottom bar"
+      )
+    }
+    static var gifCompressionLossless: String {
+      string(
+        "video-editor.gif-compression-lossless",
+        defaultValue: "Lossless",
+        comment: "Option label for keeping original GIF quality with lossless optimization"
+      )
+    }
+    static var gifCompressionLosslessSummary: String {
+      string(
+        "video-editor.gif-compression-lossless-summary",
+        defaultValue: "Keep original frames with lossless -O3 optimization",
+        comment: "Description for lossless GIF export option"
+      )
+    }
     static func fileSizeBadgeTooltip(current: String, estimated: String, hasChanges: Bool) -> String {
       if hasChanges {
         return format(
@@ -8881,11 +12034,13 @@ nonisolated enum L10n {
         current
       )
     }
-    static let saveEditedGIFTitle = string(
-      "video-editor.save-edited-gif-title",
-      defaultValue: "Save Edited GIF",
-      comment: "Alert title when saving an edited or compressed GIF"
-    )
+    static var saveEditedGIFTitle: String {
+      string(
+        "video-editor.save-edited-gif-title",
+        defaultValue: "Save Edited GIF",
+        comment: "Alert title when saving an edited or compressed GIF"
+      )
+    }
     static func saveEditedGIFMessage(_ filename: String, _ current: String, _ estimated: String) -> String {
       format(
         "video-editor.save-edited-gif-message",
@@ -8896,339 +12051,471 @@ nonisolated enum L10n {
         estimated
       )
     }
-    static let noGIFChangesToSave = string(
-      "video-editor.no-gif-changes-to-save",
-      defaultValue: "No timeline edits, dimension changes, or compression changes to save.",
-      comment: "Alert message shown when saving an unmodified GIF"
-    )
+    static var noGIFChangesToSave: String {
+      string(
+        "video-editor.no-gif-changes-to-save",
+        defaultValue: "No timeline edits, dimension changes, or compression changes to save.",
+        comment: "Alert message shown when saving an unmodified GIF"
+      )
+    }
   }
 
   enum ScrollingCapture {
-    static let autoScroll = string(
-      "scrolling-capture.auto-scroll",
-      defaultValue: "Auto Scroll",
-      comment: "Scrolling capture HUD button title for starting automatic scrolling"
-    )
-    static let runtimeReady = string(
-      "scrolling-capture.runtime-ready",
-      defaultValue: "Ready",
-      comment: "Runtime state label for scrolling capture before starting"
-    )
-    static let runtimeCapturing = string(
-      "scrolling-capture.runtime-capturing",
-      defaultValue: "Capturing",
-      comment: "Runtime state label for active scrolling capture"
-    )
-    static let runtimeLive = string(
-      "scrolling-capture.runtime-live",
-      defaultValue: "Live",
-      comment: "Runtime state label for live scrolling capture preview"
-    )
-    static let runtimeProcessing = string(
-      "scrolling-capture.runtime-processing",
-      defaultValue: "Processing",
-      comment: "Runtime state label for processing scrolling capture frames"
-    )
-    static let runtimePaused = string(
-      "scrolling-capture.runtime-paused",
-      defaultValue: "Paused",
-      comment: "Runtime state label for paused scrolling capture recovery"
-    )
-    static let runtimeFinishing = string(
-      "scrolling-capture.runtime-finishing",
-      defaultValue: "Finishing",
-      comment: "Runtime state label for finalizing scrolling capture"
-    )
-    static let runtimeSaving = string(
-      "scrolling-capture.runtime-saving",
-      defaultValue: "Saving",
-      comment: "Runtime state label for saving scrolling capture output"
-    )
-    static let badgeCaptured = string(
-      "scrolling-capture.badge-captured",
-      defaultValue: "Captured",
-      comment: "Badge label for committed scrolling capture preview"
-    )
-    static let badgeLive = string(
-      "scrolling-capture.badge-live",
-      defaultValue: "Live",
-      comment: "Badge label for live scrolling capture preview"
-    )
-    static let badgeSyncing = string(
-      "scrolling-capture.badge-syncing",
-      defaultValue: "Syncing",
-      comment: "Badge label for scrolling capture preview while syncing"
-    )
-    static let badgePaused = string(
-      "scrolling-capture.badge-paused",
-      defaultValue: "Paused",
-      comment: "Badge label for paused scrolling capture preview"
-    )
-    static let badgeFinishing = string(
-      "scrolling-capture.badge-finishing",
-      defaultValue: "Finishing",
-      comment: "Badge label for finalizing scrolling capture preview"
-    )
-    static let badgeSaving = string(
-      "scrolling-capture.badge-saving",
-      defaultValue: "Saving",
-      comment: "Badge label for saving scrolling capture preview"
-    )
-    static let previewPressStartToBegin = string(
-      "scrolling-capture.preview-press-start-to-begin",
-      defaultValue: "Press Start Capture to begin.",
-      comment: "Preview description shown before scrolling capture starts"
-    )
-    static let previewShowingLatestStitchedCapture = string(
-      "scrolling-capture.preview-showing-latest-stitched-capture",
-      defaultValue: "Showing the latest stitched capture.",
-      comment: "Preview description shown when the committed stitched capture is displayed"
-    )
-    static let previewMatchesStitchedCapture = string(
-      "scrolling-capture.preview-matches-stitched-capture",
-      defaultValue: "Preview matches the stitched capture.",
-      comment: "Preview description shown when the live preview matches the stitched output"
-    )
-    static let previewShowingLatestWhileLockingNewerContent = string(
-      "scrolling-capture.preview-showing-latest-while-locking-newer-content",
-      defaultValue: "Showing the latest stitched result while Rockshot locks newer content.",
-      comment: "Preview description shown while scrolling capture syncs newer content"
-    )
-    static let previewPausedScrollSlowly = string(
-      "scrolling-capture.preview-paused-scroll-slowly",
-      defaultValue: "Preview paused - scroll slowly so Rockshot can re-align.",
-      comment: "Preview description shown when scrolling capture needs recovery"
-    )
-    static let previewFinishingSavingCapture = string(
-      "scrolling-capture.preview-finishing-saving-capture",
-      defaultValue: "Finishing up - saving your capture.",
-      comment: "Preview description shown when scrolling capture is finalizing"
-    )
-    static let previewSavingCapture = string(
-      "scrolling-capture.preview-saving-capture",
-      defaultValue: "Saving your capture...",
-      comment: "Preview description shown while scrolling capture is saving"
-    )
-    static let guidanceReleaseToLockArea = string(
-      "scrolling-capture.guidance-release-to-lock-area",
-      defaultValue: "Release to lock area",
-      comment: "Selection guidance title shown after moving or resizing the scrolling capture region"
-    )
-    static let guidanceKeepOnlyScrollingContent = string(
-      "scrolling-capture.guidance-keep-only-scrolling-content",
-      defaultValue: "Keep only the scrolling content",
-      comment: "Selection guidance detail reminding users to frame only scrolling content"
-    )
-    static let guidanceAreaUpdated = string(
-      "scrolling-capture.guidance-area-updated",
-      defaultValue: "Area updated",
-      comment: "Selection guidance title shown after the scrolling capture region is updated"
-    )
-    static let guidancePlaceMouseInsideSelection = string(
-      "scrolling-capture.guidance-place-mouse-inside-selection",
-      defaultValue: "Place mouse inside the capture area",
-      comment: "Selection guidance title shown when auto-scroll pauses because the pointer left the capture region"
-    )
-    static let guidanceReturnMouseInsideSelection = string(
-      "scrolling-capture.guidance-return-mouse-inside-selection",
-      defaultValue: "Move the pointer back into the selection to continue auto-scrolling",
-      comment: "Selection guidance detail shown when auto-scroll pauses because the pointer left the capture region"
-    )
-    static let guidanceAutoScrolling = string(
-      "scrolling-capture.guidance-auto-scrolling",
-      defaultValue: "Auto-scrolling",
-      comment: "Selection guidance title shown while Auto Scroll is running"
-    )
-    static let guidanceAutoScrollingDetail = string(
-      "scrolling-capture.guidance-auto-scrolling-detail",
-      defaultValue: "Keep pointer inside to continue; move out to pause",
-      comment: "Selection guidance detail shown while Auto Scroll is running"
-    )
-    static let guidanceFrameOnlyScrollingContent = string(
-      "scrolling-capture.guidance-frame-only-scrolling-content",
-      defaultValue: "Frame only the scrolling content",
-      comment: "Selection guidance title shown before starting scrolling capture"
-    )
-    static let guidanceThenPressStartCapture = string(
-      "scrolling-capture.guidance-then-press-start-capture",
-      defaultValue: "Then press Start Capture",
-      comment: "Selection guidance detail shown before starting scrolling capture"
-    )
-    static let guidanceKeepOneDirection = string(
-      "scrolling-capture.guidance-keep-one-direction",
-      defaultValue: "Keep one direction",
-      comment: "Selection guidance title shown when scrolling direction changes"
-    )
-    static let guidanceReverseScrollingCanBreakStitch = string(
-      "scrolling-capture.guidance-reverse-scrolling-can-break-stitch",
-      defaultValue: "Reverse scrolling can break the stitch",
-      comment: "Selection guidance detail shown when scrolling direction changes"
-    )
-    static let guidanceKeepCapturing = string(
-      "scrolling-capture.guidance-keep-capturing",
-      defaultValue: "Keep capturing",
-      comment: "Selection guidance title shown when scrolling capture has no savable result yet"
-    )
-    static let guidanceThenTryDoneAgain = string(
-      "scrolling-capture.guidance-then-try-done-again",
-      defaultValue: "Then try Done again",
-      comment: "Selection guidance detail shown when scrolling capture has no savable result yet"
-    )
-    static let guidanceTryDoneAgain = string(
-      "scrolling-capture.guidance-try-done-again",
-      defaultValue: "Try Done again",
-      comment: "Selection guidance title shown when scrolling capture save failed but current result remains available"
-    )
-    static let guidanceCurrentResultStillReady = string(
-      "scrolling-capture.guidance-current-result-still-ready",
-      defaultValue: "Current result is still ready",
-      comment: "Selection guidance detail shown when scrolling capture save failed but current result remains available"
-    )
-    static let guidanceHeightLimitReached = string(
-      "scrolling-capture.guidance-height-limit-reached",
-      defaultValue: "Height limit reached",
-      comment: "Selection guidance title shown when scrolling capture reaches the output height limit"
-    )
-    static let guidancePressDoneToSave = string(
-      "scrolling-capture.guidance-press-done-to-save",
-      defaultValue: "Press Done to save",
-      comment: "Selection guidance detail shown when the current scrolling capture result can be saved"
-    )
-    static let guidanceNoNewContentDetected = string(
-      "scrolling-capture.guidance-no-new-content-detected",
-      defaultValue: "No new content was detected",
-      comment: "Selection guidance detail shown when scrolling capture reaches the end of content"
-    )
-    static let guidanceCurrentStitchedResultReady = string(
-      "scrolling-capture.guidance-current-stitched-result-ready",
-      defaultValue: "Current stitched result is ready",
-      comment: "Selection guidance detail shown when scrolling capture can be saved"
-    )
-    static let guidanceContinueManually = string(
-      "scrolling-capture.guidance-continue-manually",
-      defaultValue: "Continue manually",
-      comment: "Selection guidance title shown when users should keep scrolling manually"
-    )
-    static let guidancePressDoneWhenReady = string(
-      "scrolling-capture.guidance-press-done-when-ready",
-      defaultValue: "Press Done when you're ready",
-      comment: "Selection guidance detail shown when users should continue scrolling manually"
-    )
-    static let guidanceHoldSteady = string(
-      "scrolling-capture.guidance-hold-steady",
-      defaultValue: "Hold steady",
-      comment: "Selection guidance title shown while the first scrolling capture frame is locking"
-    )
-    static let guidanceRockshotLockingFirstFrame = string(
-      "scrolling-capture.guidance-rockshot-locking-first-frame",
-      defaultValue: "Rockshot is locking the first frame",
-      comment: "Selection guidance detail shown while the first scrolling capture frame is locking"
-    )
-    static let guidanceSlowDown = string(
-      "scrolling-capture.guidance-slow-down",
-      defaultValue: "Slow down",
-      comment: "Selection guidance title shown when scrolling capture needs slower scrolling"
-    )
-    static let guidanceKeepOneDirectionSoRockshotCanRealign = string(
-      "scrolling-capture.guidance-keep-one-direction-so-rockshot-can-realign",
-      defaultValue: "Keep one direction so Rockshot can re-align",
-      comment: "Selection guidance detail shown when scrolling capture needs recovery"
-    )
-    static let guidanceKeepSteadierPace = string(
-      "scrolling-capture.guidance-keep-steadier-pace",
-      defaultValue: "Keep a steadier pace",
-      comment: "Selection guidance title shown when scrolling capture cannot align a frame"
-    )
-    static let guidanceStayOnOneDirection = string(
-      "scrolling-capture.guidance-stay-on-one-direction",
-      defaultValue: "Stay on one direction",
-      comment: "Selection guidance detail shown when scrolling capture cannot align a frame"
-    )
-    static let guidancePreviewNeedsRecovery = string(
-      "scrolling-capture.guidance-preview-needs-recovery",
-      defaultValue: "Preview needs recovery",
-      comment: "Selection guidance title shown when scrolling capture preview refresh fails"
-    )
-    static let guidanceKeepOneDirectionOrRestart = string(
-      "scrolling-capture.guidance-keep-one-direction-or-restart",
-      defaultValue: "Keep one direction or restart",
-      comment: "Selection guidance detail shown when scrolling capture preview refresh fails"
-    )
-    static let guidanceKeepScrollingDown = string(
-      "scrolling-capture.guidance-keep-scrolling-down",
-      defaultValue: "Keep scrolling down",
-      comment: "Selection guidance title shown while scrolling capture waits for new content"
-    )
-    static let guidanceOneDirectionSteadyPace = string(
-      "scrolling-capture.guidance-one-direction-steady-pace",
-      defaultValue: "One direction, steady pace",
-      comment: "Selection guidance detail shown while scrolling capture waits for new content"
-    )
-    static let guidanceScrollDownSteadily = string(
-      "scrolling-capture.guidance-scroll-down-steadily",
-      defaultValue: "Scroll down steadily",
-      comment: "Selection guidance title shown during active scrolling capture"
-    )
-    static let guidanceKeepOneDirectionForCleanStitch = string(
-      "scrolling-capture.guidance-keep-one-direction-for-clean-stitch",
-      defaultValue: "Keep one direction for a clean stitch",
-      comment: "Selection guidance detail shown during active scrolling capture"
-    )
-    static let guidanceSavingCurrentResult = string(
-      "scrolling-capture.guidance-saving-current-result",
-      defaultValue: "Saving current result",
-      comment: "Selection guidance title shown while scrolling capture saves after reaching a limit"
-    )
-    static let guidanceLockingCurrentCapture = string(
-      "scrolling-capture.guidance-locking-current-capture",
-      defaultValue: "Locking current capture",
-      comment: "Selection guidance title shown while scrolling capture finalizes"
-    )
-    static let guidanceRockshotSealingStitchedResult = string(
-      "scrolling-capture.guidance-rockshot-sealing-stitched-result",
-      defaultValue: "Rockshot is sealing the stitched result",
-      comment: "Selection guidance detail shown while scrolling capture finalizes"
-    )
-    static let guidanceSavingLongScreenshot = string(
-      "scrolling-capture.guidance-saving-long-screenshot",
-      defaultValue: "Saving long screenshot",
-      comment: "Selection guidance title shown while scrolling capture saves the final image"
-    )
-    static let guidancePleaseWait = string(
-      "scrolling-capture.guidance-please-wait",
-      defaultValue: "Please wait",
-      comment: "Selection guidance detail shown while scrolling capture saves the final image"
-    )
-    static let startCapture = string(
-      "scrolling-capture.start-capture",
-      defaultValue: "Start Capture",
-      comment: "Primary button title for starting scrolling capture"
-    )
-    static let stopAutoScroll = string(
-      "scrolling-capture.stop-auto-scroll",
-      defaultValue: "Stop",
-      comment: "Scrolling capture HUD button title for stopping automatic scrolling"
-    )
-    static let captionStartCaptureToLockFirstFrame = string(
-      "scrolling-capture.caption-start-capture-to-lock-first-frame",
-      defaultValue: "Start Capture to lock the first frame",
-      comment: "Preview caption shown before scrolling capture starts"
-    )
-    static let captionNoSavableResultReady = string(
-      "scrolling-capture.caption-no-savable-result-ready",
-      defaultValue: "No savable stitched result is ready yet",
-      comment: "Preview caption shown when scrolling capture has no savable result yet"
-    )
-    static let captionSavingStitchedResult = string(
-      "scrolling-capture.caption-saving-stitched-result",
-      defaultValue: "Saving stitched result...",
-      comment: "Preview caption shown while scrolling capture saves the stitched output"
-    )
-    static let captionSaveFailedResultStillReady = string(
-      "scrolling-capture.caption-save-failed-result-still-ready",
-      defaultValue: "Save failed • stitched result is still ready",
-      comment: "Preview caption shown when scrolling capture save fails but the result remains ready"
-    )
+    static var autoScroll: String {
+      string(
+        "scrolling-capture.auto-scroll",
+        defaultValue: "Auto Scroll",
+        comment: "Scrolling capture HUD button title for starting automatic scrolling"
+      )
+    }
+    static var runtimeReady: String {
+      string(
+        "scrolling-capture.runtime-ready",
+        defaultValue: "Ready",
+        comment: "Runtime state label for scrolling capture before starting"
+      )
+    }
+    static var runtimeCapturing: String {
+      string(
+        "scrolling-capture.runtime-capturing",
+        defaultValue: "Capturing",
+        comment: "Runtime state label for active scrolling capture"
+      )
+    }
+    static var runtimeLive: String {
+      string(
+        "scrolling-capture.runtime-live",
+        defaultValue: "Live",
+        comment: "Runtime state label for live scrolling capture preview"
+      )
+    }
+    static var runtimeProcessing: String {
+      string(
+        "scrolling-capture.runtime-processing",
+        defaultValue: "Processing",
+        comment: "Runtime state label for processing scrolling capture frames"
+      )
+    }
+    static var runtimePaused: String {
+      string(
+        "scrolling-capture.runtime-paused",
+        defaultValue: "Paused",
+        comment: "Runtime state label for paused scrolling capture recovery"
+      )
+    }
+    static var runtimeFinishing: String {
+      string(
+        "scrolling-capture.runtime-finishing",
+        defaultValue: "Finishing",
+        comment: "Runtime state label for finalizing scrolling capture"
+      )
+    }
+    static var runtimeSaving: String {
+      string(
+        "scrolling-capture.runtime-saving",
+        defaultValue: "Saving",
+        comment: "Runtime state label for saving scrolling capture output"
+      )
+    }
+    static var badgeCaptured: String {
+      string(
+        "scrolling-capture.badge-captured",
+        defaultValue: "Captured",
+        comment: "Badge label for committed scrolling capture preview"
+      )
+    }
+    static var badgeLive: String {
+      string(
+        "scrolling-capture.badge-live",
+        defaultValue: "Live",
+        comment: "Badge label for live scrolling capture preview"
+      )
+    }
+    static var badgeSyncing: String {
+      string(
+        "scrolling-capture.badge-syncing",
+        defaultValue: "Syncing",
+        comment: "Badge label for scrolling capture preview while syncing"
+      )
+    }
+    static var badgePaused: String {
+      string(
+        "scrolling-capture.badge-paused",
+        defaultValue: "Paused",
+        comment: "Badge label for paused scrolling capture preview"
+      )
+    }
+    static var badgeFinishing: String {
+      string(
+        "scrolling-capture.badge-finishing",
+        defaultValue: "Finishing",
+        comment: "Badge label for finalizing scrolling capture preview"
+      )
+    }
+    static var badgeSaving: String {
+      string(
+        "scrolling-capture.badge-saving",
+        defaultValue: "Saving",
+        comment: "Badge label for saving scrolling capture preview"
+      )
+    }
+    static var previewPressStartToBegin: String {
+      string(
+        "scrolling-capture.preview-press-start-to-begin",
+        defaultValue: "Press Start Capture to begin.",
+        comment: "Preview description shown before scrolling capture starts"
+      )
+    }
+    static var previewShowingLatestStitchedCapture: String {
+      string(
+        "scrolling-capture.preview-showing-latest-stitched-capture",
+        defaultValue: "Showing the latest stitched capture.",
+        comment: "Preview description shown when the committed stitched capture is displayed"
+      )
+    }
+    static var previewMatchesStitchedCapture: String {
+      string(
+        "scrolling-capture.preview-matches-stitched-capture",
+        defaultValue: "Preview matches the stitched capture.",
+        comment: "Preview description shown when the live preview matches the stitched output"
+      )
+    }
+    static var previewShowingLatestWhileLockingNewerContent: String {
+      string(
+        "scrolling-capture.preview-showing-latest-while-locking-newer-content",
+        defaultValue: "Showing the latest stitched result while Rockshot locks newer content.",
+        comment: "Preview description shown while scrolling capture syncs newer content"
+      )
+    }
+    static var previewPausedScrollSlowly: String {
+      string(
+        "scrolling-capture.preview-paused-scroll-slowly",
+        defaultValue: "Preview paused - scroll slowly so Rockshot can re-align.",
+        comment: "Preview description shown when scrolling capture needs recovery"
+      )
+    }
+    static var previewFinishingSavingCapture: String {
+      string(
+        "scrolling-capture.preview-finishing-saving-capture",
+        defaultValue: "Finishing up - saving your capture.",
+        comment: "Preview description shown when scrolling capture is finalizing"
+      )
+    }
+    static var previewSavingCapture: String {
+      string(
+        "scrolling-capture.preview-saving-capture",
+        defaultValue: "Saving your capture...",
+        comment: "Preview description shown while scrolling capture is saving"
+      )
+    }
+    static var guidanceReleaseToLockArea: String {
+      string(
+        "scrolling-capture.guidance-release-to-lock-area",
+        defaultValue: "Release to lock area",
+        comment: "Selection guidance title shown after moving or resizing the scrolling capture region"
+      )
+    }
+    static var guidanceKeepOnlyScrollingContent: String {
+      string(
+        "scrolling-capture.guidance-keep-only-scrolling-content",
+        defaultValue: "Keep only the scrolling content",
+        comment: "Selection guidance detail reminding users to frame only scrolling content"
+      )
+    }
+    static var guidanceAreaUpdated: String {
+      string(
+        "scrolling-capture.guidance-area-updated",
+        defaultValue: "Area updated",
+        comment: "Selection guidance title shown after the scrolling capture region is updated"
+      )
+    }
+    static var guidancePlaceMouseInsideSelection: String {
+      string(
+        "scrolling-capture.guidance-place-mouse-inside-selection",
+        defaultValue: "Place mouse inside the capture area",
+        comment: "Selection guidance title shown when auto-scroll pauses because the pointer left the capture region"
+      )
+    }
+    static var guidanceReturnMouseInsideSelection: String {
+      string(
+        "scrolling-capture.guidance-return-mouse-inside-selection",
+        defaultValue: "Move the pointer back into the selection to continue auto-scrolling",
+        comment: "Selection guidance detail shown when auto-scroll pauses because the pointer left the capture region"
+      )
+    }
+    static var guidanceAutoScrolling: String {
+      string(
+        "scrolling-capture.guidance-auto-scrolling",
+        defaultValue: "Auto-scrolling",
+        comment: "Selection guidance title shown while Auto Scroll is running"
+      )
+    }
+    static var guidanceAutoScrollingDetail: String {
+      string(
+        "scrolling-capture.guidance-auto-scrolling-detail",
+        defaultValue: "Keep pointer inside to continue; move out to pause",
+        comment: "Selection guidance detail shown while Auto Scroll is running"
+      )
+    }
+    static var guidanceFrameOnlyScrollingContent: String {
+      string(
+        "scrolling-capture.guidance-frame-only-scrolling-content",
+        defaultValue: "Frame only the scrolling content",
+        comment: "Selection guidance title shown before starting scrolling capture"
+      )
+    }
+    static var guidanceThenPressStartCapture: String {
+      string(
+        "scrolling-capture.guidance-then-press-start-capture",
+        defaultValue: "Then press Start Capture",
+        comment: "Selection guidance detail shown before starting scrolling capture"
+      )
+    }
+    static var guidanceKeepOneDirection: String {
+      string(
+        "scrolling-capture.guidance-keep-one-direction",
+        defaultValue: "Keep one direction",
+        comment: "Selection guidance title shown when scrolling direction changes"
+      )
+    }
+    static var guidanceReverseScrollingCanBreakStitch: String {
+      string(
+        "scrolling-capture.guidance-reverse-scrolling-can-break-stitch",
+        defaultValue: "Reverse scrolling can break the stitch",
+        comment: "Selection guidance detail shown when scrolling direction changes"
+      )
+    }
+    static var guidanceKeepCapturing: String {
+      string(
+        "scrolling-capture.guidance-keep-capturing",
+        defaultValue: "Keep capturing",
+        comment: "Selection guidance title shown when scrolling capture has no savable result yet"
+      )
+    }
+    static var guidanceThenTryDoneAgain: String {
+      string(
+        "scrolling-capture.guidance-then-try-done-again",
+        defaultValue: "Then try Done again",
+        comment: "Selection guidance detail shown when scrolling capture has no savable result yet"
+      )
+    }
+    static var guidanceTryDoneAgain: String {
+      string(
+        "scrolling-capture.guidance-try-done-again",
+        defaultValue: "Try Done again",
+        comment: "Selection guidance title shown when scrolling capture save failed but current result remains available"
+      )
+    }
+    static var guidanceCurrentResultStillReady: String {
+      string(
+        "scrolling-capture.guidance-current-result-still-ready",
+        defaultValue: "Current result is still ready",
+        comment: "Selection guidance detail shown when scrolling capture save failed but current result remains available"
+      )
+    }
+    static var guidanceHeightLimitReached: String {
+      string(
+        "scrolling-capture.guidance-height-limit-reached",
+        defaultValue: "Height limit reached",
+        comment: "Selection guidance title shown when scrolling capture reaches the output height limit"
+      )
+    }
+    static var guidancePressDoneToSave: String {
+      string(
+        "scrolling-capture.guidance-press-done-to-save",
+        defaultValue: "Press Done to save",
+        comment: "Selection guidance detail shown when the current scrolling capture result can be saved"
+      )
+    }
+    static var guidanceNoNewContentDetected: String {
+      string(
+        "scrolling-capture.guidance-no-new-content-detected",
+        defaultValue: "No new content was detected",
+        comment: "Selection guidance detail shown when scrolling capture reaches the end of content"
+      )
+    }
+    static var guidanceCurrentStitchedResultReady: String {
+      string(
+        "scrolling-capture.guidance-current-stitched-result-ready",
+        defaultValue: "Current stitched result is ready",
+        comment: "Selection guidance detail shown when scrolling capture can be saved"
+      )
+    }
+    static var guidanceContinueManually: String {
+      string(
+        "scrolling-capture.guidance-continue-manually",
+        defaultValue: "Continue manually",
+        comment: "Selection guidance title shown when users should keep scrolling manually"
+      )
+    }
+    static var guidancePressDoneWhenReady: String {
+      string(
+        "scrolling-capture.guidance-press-done-when-ready",
+        defaultValue: "Press Done when you're ready",
+        comment: "Selection guidance detail shown when users should continue scrolling manually"
+      )
+    }
+    static var guidanceHoldSteady: String {
+      string(
+        "scrolling-capture.guidance-hold-steady",
+        defaultValue: "Hold steady",
+        comment: "Selection guidance title shown while the first scrolling capture frame is locking"
+      )
+    }
+    static var guidanceRockshotLockingFirstFrame: String {
+      string(
+        "scrolling-capture.guidance-rockshot-locking-first-frame",
+        defaultValue: "Rockshot is locking the first frame",
+        comment: "Selection guidance detail shown while the first scrolling capture frame is locking"
+      )
+    }
+    static var guidanceSlowDown: String {
+      string(
+        "scrolling-capture.guidance-slow-down",
+        defaultValue: "Slow down",
+        comment: "Selection guidance title shown when scrolling capture needs slower scrolling"
+      )
+    }
+    static var guidanceKeepOneDirectionSoRockshotCanRealign: String {
+      string(
+        "scrolling-capture.guidance-keep-one-direction-so-rockshot-can-realign",
+        defaultValue: "Keep one direction so Rockshot can re-align",
+        comment: "Selection guidance detail shown when scrolling capture needs recovery"
+      )
+    }
+    static var guidanceKeepSteadierPace: String {
+      string(
+        "scrolling-capture.guidance-keep-steadier-pace",
+        defaultValue: "Keep a steadier pace",
+        comment: "Selection guidance title shown when scrolling capture cannot align a frame"
+      )
+    }
+    static var guidanceStayOnOneDirection: String {
+      string(
+        "scrolling-capture.guidance-stay-on-one-direction",
+        defaultValue: "Stay on one direction",
+        comment: "Selection guidance detail shown when scrolling capture cannot align a frame"
+      )
+    }
+    static var guidancePreviewNeedsRecovery: String {
+      string(
+        "scrolling-capture.guidance-preview-needs-recovery",
+        defaultValue: "Preview needs recovery",
+        comment: "Selection guidance title shown when scrolling capture preview refresh fails"
+      )
+    }
+    static var guidanceKeepOneDirectionOrRestart: String {
+      string(
+        "scrolling-capture.guidance-keep-one-direction-or-restart",
+        defaultValue: "Keep one direction or restart",
+        comment: "Selection guidance detail shown when scrolling capture preview refresh fails"
+      )
+    }
+    static var guidanceKeepScrollingDown: String {
+      string(
+        "scrolling-capture.guidance-keep-scrolling-down",
+        defaultValue: "Keep scrolling down",
+        comment: "Selection guidance title shown while scrolling capture waits for new content"
+      )
+    }
+    static var guidanceOneDirectionSteadyPace: String {
+      string(
+        "scrolling-capture.guidance-one-direction-steady-pace",
+        defaultValue: "One direction, steady pace",
+        comment: "Selection guidance detail shown while scrolling capture waits for new content"
+      )
+    }
+    static var guidanceScrollDownSteadily: String {
+      string(
+        "scrolling-capture.guidance-scroll-down-steadily",
+        defaultValue: "Scroll down steadily",
+        comment: "Selection guidance title shown during active scrolling capture"
+      )
+    }
+    static var guidanceKeepOneDirectionForCleanStitch: String {
+      string(
+        "scrolling-capture.guidance-keep-one-direction-for-clean-stitch",
+        defaultValue: "Keep one direction for a clean stitch",
+        comment: "Selection guidance detail shown during active scrolling capture"
+      )
+    }
+    static var guidanceSavingCurrentResult: String {
+      string(
+        "scrolling-capture.guidance-saving-current-result",
+        defaultValue: "Saving current result",
+        comment: "Selection guidance title shown while scrolling capture saves after reaching a limit"
+      )
+    }
+    static var guidanceLockingCurrentCapture: String {
+      string(
+        "scrolling-capture.guidance-locking-current-capture",
+        defaultValue: "Locking current capture",
+        comment: "Selection guidance title shown while scrolling capture finalizes"
+      )
+    }
+    static var guidanceRockshotSealingStitchedResult: String {
+      string(
+        "scrolling-capture.guidance-rockshot-sealing-stitched-result",
+        defaultValue: "Rockshot is sealing the stitched result",
+        comment: "Selection guidance detail shown while scrolling capture finalizes"
+      )
+    }
+    static var guidanceSavingLongScreenshot: String {
+      string(
+        "scrolling-capture.guidance-saving-long-screenshot",
+        defaultValue: "Saving long screenshot",
+        comment: "Selection guidance title shown while scrolling capture saves the final image"
+      )
+    }
+    static var guidancePleaseWait: String {
+      string(
+        "scrolling-capture.guidance-please-wait",
+        defaultValue: "Please wait",
+        comment: "Selection guidance detail shown while scrolling capture saves the final image"
+      )
+    }
+    static var startCapture: String {
+      string(
+        "scrolling-capture.start-capture",
+        defaultValue: "Start Capture",
+        comment: "Primary button title for starting scrolling capture"
+      )
+    }
+    static var stopAutoScroll: String {
+      string(
+        "scrolling-capture.stop-auto-scroll",
+        defaultValue: "Stop",
+        comment: "Scrolling capture HUD button title for stopping automatic scrolling"
+      )
+    }
+    static var captionStartCaptureToLockFirstFrame: String {
+      string(
+        "scrolling-capture.caption-start-capture-to-lock-first-frame",
+        defaultValue: "Start Capture to lock the first frame",
+        comment: "Preview caption shown before scrolling capture starts"
+      )
+    }
+    static var captionNoSavableResultReady: String {
+      string(
+        "scrolling-capture.caption-no-savable-result-ready",
+        defaultValue: "No savable stitched result is ready yet",
+        comment: "Preview caption shown when scrolling capture has no savable result yet"
+      )
+    }
+    static var captionSavingStitchedResult: String {
+      string(
+        "scrolling-capture.caption-saving-stitched-result",
+        defaultValue: "Saving stitched result...",
+        comment: "Preview caption shown while scrolling capture saves the stitched output"
+      )
+    }
+    static var captionSaveFailedResultStillReady: String {
+      string(
+        "scrolling-capture.caption-save-failed-result-still-ready",
+        defaultValue: "Save failed • stitched result is still ready",
+        comment: "Preview caption shown when scrolling capture save fails but the result remains ready"
+      )
+    }
     static func framesStitchedNoNewContent(_ count: Int) -> String {
       format(
         "scrolling-capture.caption-frames-stitched-no-new-content",
@@ -9247,21 +12534,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let captionLivePreviewRunning = string(
-      "scrolling-capture.caption-live-preview-running",
-      defaultValue: "Live preview running while Rockshot locks the stitched frame.",
-      comment: "Preview caption shown while the scrolling capture live preview stream is active"
-    )
-    static let captionFinalizingStitchedResult = string(
-      "scrolling-capture.caption-finalizing-stitched-result",
-      defaultValue: "Finalizing stitched result...",
-      comment: "Preview caption shown while scrolling capture finalizes"
-    )
-    static let captionFirstFrameLocked = string(
-      "scrolling-capture.caption-first-frame-locked",
-      defaultValue: "First frame locked",
-      comment: "Preview caption shown after the first scrolling capture frame is locked"
-    )
+    static var captionLivePreviewRunning: String {
+      string(
+        "scrolling-capture.caption-live-preview-running",
+        defaultValue: "Live preview running while Rockshot locks the stitched frame.",
+        comment: "Preview caption shown while the scrolling capture live preview stream is active"
+      )
+    }
+    static var captionFinalizingStitchedResult: String {
+      string(
+        "scrolling-capture.caption-finalizing-stitched-result",
+        defaultValue: "Finalizing stitched result...",
+        comment: "Preview caption shown while scrolling capture finalizes"
+      )
+    }
+    static var captionFirstFrameLocked: String {
+      string(
+        "scrolling-capture.caption-first-frame-locked",
+        defaultValue: "First frame locked",
+        comment: "Preview caption shown after the first scrolling capture frame is locked"
+      )
+    }
     static func framesStitchedDelta(_ count: Int, _ delta: Int) -> String {
       format(
         "scrolling-capture.caption-frames-stitched-delta",
@@ -9291,129 +12584,177 @@ nonisolated enum L10n {
       )
     }
 
-    static let captionFinalizingCurrentResultNoNewContent = string(
-      "scrolling-capture.caption-finalizing-current-result-no-new-content",
-      defaultValue: "Finalizing current result • no new content",
-      comment: "Preview caption shown when finalizing scrolling capture with no new content"
-    )
-    static let captionFinalizingCurrentResultLastFrameSkipped = string(
-      "scrolling-capture.caption-finalizing-current-result-last-frame-skipped",
-      defaultValue: "Finalizing current stitched result • last frame skipped",
-      comment: "Preview caption shown when the last scrolling capture frame could not be aligned cleanly"
-    )
-    static let toastNoStitchedFrameReady = string(
-      "scrolling-capture.toast-no-stitched-frame-ready",
-      defaultValue: "No stitched frame is ready yet.",
-      comment: "Toast shown when scrolling capture cannot save because no stitched frame is ready"
-    )
-    static let toastSavedStitchedImage = string(
-      "scrolling-capture.toast-saved-stitched-image",
-      defaultValue: "Scrolling Capture saved the stitched image.",
-      comment: "Toast shown after scrolling capture saves successfully"
-    )
-    static let toastSessionAlreadyActive = string(
-      "scrolling-capture.toast-session-already-active",
-      defaultValue: "A scrolling capture session is already active.",
-      comment: "Toast shown when the user tries to start a second scrolling capture session while one is already active"
-    )
+    static var captionFinalizingCurrentResultNoNewContent: String {
+      string(
+        "scrolling-capture.caption-finalizing-current-result-no-new-content",
+        defaultValue: "Finalizing current result • no new content",
+        comment: "Preview caption shown when finalizing scrolling capture with no new content"
+      )
+    }
+    static var captionFinalizingCurrentResultLastFrameSkipped: String {
+      string(
+        "scrolling-capture.caption-finalizing-current-result-last-frame-skipped",
+        defaultValue: "Finalizing current stitched result • last frame skipped",
+        comment: "Preview caption shown when the last scrolling capture frame could not be aligned cleanly"
+      )
+    }
+    static var toastNoStitchedFrameReady: String {
+      string(
+        "scrolling-capture.toast-no-stitched-frame-ready",
+        defaultValue: "No stitched frame is ready yet.",
+        comment: "Toast shown when scrolling capture cannot save because no stitched frame is ready"
+      )
+    }
+    static var toastSavedStitchedImage: String {
+      string(
+        "scrolling-capture.toast-saved-stitched-image",
+        defaultValue: "Scrolling Capture saved the stitched image.",
+        comment: "Toast shown after scrolling capture saves successfully"
+      )
+    }
+    static var toastSessionAlreadyActive: String {
+      string(
+        "scrolling-capture.toast-session-already-active",
+        defaultValue: "A scrolling capture session is already active.",
+        comment: "Toast shown when the user tries to start a second scrolling capture session while one is already active"
+      )
+    }
   }
 
   enum RecordingToolbar {
-    static let options = string(
-      "recording-toolbar.options",
-      defaultValue: "Options",
-      comment: "Button title for recording toolbar options"
-    )
-    static let recordingOptionsAccessibility = string(
-      "recording-toolbar.options-accessibility",
-      defaultValue: "Recording options",
-      comment: "Accessibility label for recording toolbar options button"
-    )
-    static let recordingOptionsHint = string(
-      "recording-toolbar.options-hint",
-      defaultValue: "Opens settings for format, quality, and overlays",
-      comment: "Accessibility hint for recording toolbar options button"
-    )
-    static let settingsTitle = string(
-      "recording-toolbar.settings-title",
-      defaultValue: "Recording Settings",
-      comment: "Popover title for recording toolbar settings"
-    )
-    static let formatSection = string(
-      "recording-toolbar.format-section",
-      defaultValue: "Format",
-      comment: "Recording toolbar settings section title"
-    )
-    static let qualitySection = string(
-      "recording-toolbar.quality-section",
-      defaultValue: "Quality",
-      comment: "Recording toolbar settings section title"
-    )
-    static let audioSection = string(
-      "recording-toolbar.audio-section",
-      defaultValue: "Audio",
-      comment: "Recording toolbar settings section title"
-    )
-    static let overlaysSection = string(
-      "recording-toolbar.overlays-section",
-      defaultValue: "Overlays",
-      comment: "Recording toolbar settings section title"
-    )
-    static let systemAudio = string(
-      "recording-toolbar.system-audio",
-      defaultValue: "System Audio",
-      comment: "Recording toolbar setting label"
-    )
-    static let microphoneInput = string(
-      "recording-toolbar.microphone-input",
-      defaultValue: "Microphone",
-      comment: "Recording toolbar microphone input picker label"
-    )
-    static let highlightClicks = string(
-      "recording-toolbar.highlight-clicks",
-      defaultValue: "Highlight Clicks",
-      comment: "Recording toolbar setting label"
-    )
-    static let showKeystrokes = string(
-      "recording-toolbar.show-keystrokes",
-      defaultValue: "Show Keystrokes",
-      comment: "Recording toolbar setting label"
-    )
-    static let studioRecording = string(
-      "recording-toolbar.studio-recording",
-      defaultValue: "Studio Recording",
-      comment: "Recording toolbar setting label"
-    )
-    static let studioRecordingHelp = string(
-      "recording-toolbar.studio-recording-help",
-      defaultValue: "Edit the cursor after recording. Takes a few extra seconds to process after you stop.",
-      comment: "Recording toolbar Studio recording toggle tooltip"
-    )
-    static let showCursor = string(
-      "recording-toolbar.show-cursor",
-      defaultValue: "Show Cursor",
-      comment: "Recording toolbar setting label"
-    )
-    static let dimNonSelectedArea = string(
-      "recording-toolbar.dim-non-selected-area",
-      defaultValue: "Dim Non-Selected Area",
-      comment: "Recording toolbar setting label"
-    )
-    static let outputModeAccessibilityPrefix = string(
-      "recording-toolbar.output-mode-accessibility-prefix",
-      defaultValue: "Output mode",
-      comment: "Accessibility label prefix for current output mode"
-    )
-    static let outputModeHint = string(
-      "recording-toolbar.output-mode-hint",
-      defaultValue: "Opens output format selection",
-      comment: "Accessibility hint for output mode selector"
-    )
-    static let record = string(
-      "recording-toolbar.record",
-      defaultValue: "Record",
-      comment: "Recording toolbar primary action button title"
-    )
+    static var options: String {
+      string(
+        "recording-toolbar.options",
+        defaultValue: "Options",
+        comment: "Button title for recording toolbar options"
+      )
+    }
+    static var recordingOptionsAccessibility: String {
+      string(
+        "recording-toolbar.options-accessibility",
+        defaultValue: "Recording options",
+        comment: "Accessibility label for recording toolbar options button"
+      )
+    }
+    static var recordingOptionsHint: String {
+      string(
+        "recording-toolbar.options-hint",
+        defaultValue: "Opens settings for format, quality, and overlays",
+        comment: "Accessibility hint for recording toolbar options button"
+      )
+    }
+    static var settingsTitle: String {
+      string(
+        "recording-toolbar.settings-title",
+        defaultValue: "Recording Settings",
+        comment: "Popover title for recording toolbar settings"
+      )
+    }
+    static var formatSection: String {
+      string(
+        "recording-toolbar.format-section",
+        defaultValue: "Format",
+        comment: "Recording toolbar settings section title"
+      )
+    }
+    static var qualitySection: String {
+      string(
+        "recording-toolbar.quality-section",
+        defaultValue: "Quality",
+        comment: "Recording toolbar settings section title"
+      )
+    }
+    static var audioSection: String {
+      string(
+        "recording-toolbar.audio-section",
+        defaultValue: "Audio",
+        comment: "Recording toolbar settings section title"
+      )
+    }
+    static var overlaysSection: String {
+      string(
+        "recording-toolbar.overlays-section",
+        defaultValue: "Overlays",
+        comment: "Recording toolbar settings section title"
+      )
+    }
+    static var systemAudio: String {
+      string(
+        "recording-toolbar.system-audio",
+        defaultValue: "System Audio",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var microphoneInput: String {
+      string(
+        "recording-toolbar.microphone-input",
+        defaultValue: "Microphone",
+        comment: "Recording toolbar microphone input picker label"
+      )
+    }
+    static var highlightClicks: String {
+      string(
+        "recording-toolbar.highlight-clicks",
+        defaultValue: "Highlight Clicks",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var showKeystrokes: String {
+      string(
+        "recording-toolbar.show-keystrokes",
+        defaultValue: "Show Keystrokes",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var studioRecording: String {
+      string(
+        "recording-toolbar.studio-recording",
+        defaultValue: "Studio Recording",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var studioRecordingHelp: String {
+      string(
+        "recording-toolbar.studio-recording-help",
+        defaultValue: "Edit the cursor after recording. Takes a few extra seconds to process after you stop.",
+        comment: "Recording toolbar Studio recording toggle tooltip"
+      )
+    }
+    static var showCursor: String {
+      string(
+        "recording-toolbar.show-cursor",
+        defaultValue: "Show Cursor",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var dimNonSelectedArea: String {
+      string(
+        "recording-toolbar.dim-non-selected-area",
+        defaultValue: "Dim Non-Selected Area",
+        comment: "Recording toolbar setting label"
+      )
+    }
+    static var outputModeAccessibilityPrefix: String {
+      string(
+        "recording-toolbar.output-mode-accessibility-prefix",
+        defaultValue: "Output mode",
+        comment: "Accessibility label prefix for current output mode"
+      )
+    }
+    static var outputModeHint: String {
+      string(
+        "recording-toolbar.output-mode-hint",
+        defaultValue: "Opens output format selection",
+        comment: "Accessibility hint for output mode selector"
+      )
+    }
+    static var record: String {
+      string(
+        "recording-toolbar.record",
+        defaultValue: "Record",
+        comment: "Recording toolbar primary action button title"
+      )
+    }
     static func startRecordingAs(_ mode: String) -> String {
       format(
         "recording-toolbar.start-recording-as",
@@ -9423,16 +12764,20 @@ nonisolated enum L10n {
       )
     }
 
-    static let startRecordingHint = string(
-      "recording-toolbar.start-recording-hint",
-      defaultValue: "Begins screen recording with current settings",
-      comment: "Accessibility hint for recording button"
-    )
-    static let stop = string(
-      "recording-toolbar.stop",
-      defaultValue: "Stop",
-      comment: "Recording status bar stop button title"
-    )
+    static var startRecordingHint: String {
+      string(
+        "recording-toolbar.start-recording-hint",
+        defaultValue: "Begins screen recording with current settings",
+        comment: "Accessibility hint for recording button"
+      )
+    }
+    static var stop: String {
+      string(
+        "recording-toolbar.stop",
+        defaultValue: "Stop",
+        comment: "Recording status bar stop button title"
+      )
+    }
     static func stopRecordingAccessibility(_ duration: String) -> String {
       format(
         "recording-toolbar.stop-recording-accessibility",
@@ -9442,11 +12787,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let stopRecordingHint = string(
-      "recording-toolbar.stop-recording-hint",
-      defaultValue: "Stops and saves the recording",
-      comment: "Accessibility hint for stop recording button"
-    )
+    static var stopRecordingHint: String {
+      string(
+        "recording-toolbar.stop-recording-hint",
+        defaultValue: "Stops and saves the recording",
+        comment: "Accessibility hint for stop recording button"
+      )
+    }
     static func clickToStop(_ duration: String) -> String {
       format(
         "recording-toolbar.click-to-stop",
@@ -9456,282 +12803,390 @@ nonisolated enum L10n {
       )
     }
 
-    static let statusBarAccessibility = string(
-      "recording-toolbar.status-bar-accessibility",
-      defaultValue: "Recording status bar",
-      comment: "Accessibility label for recording status bar container"
-    )
-    static let recordingInProgress = string(
-      "recording-toolbar.recording-in-progress",
-      defaultValue: "Recording in progress",
-      comment: "Accessibility label for recording status indicator while active"
-    )
-    static let recordingPaused = string(
-      "recording-toolbar.recording-paused",
-      defaultValue: "Recording paused",
-      comment: "Accessibility label for recording status indicator while paused"
-    )
-    static let resumeRecording = string(
-      "recording-toolbar.resume-recording",
-      defaultValue: "Resume recording",
-      comment: "Accessibility label for resume recording button"
-    )
-    static let pauseRecording = string(
-      "recording-toolbar.pause-recording",
-      defaultValue: "Pause recording",
-      comment: "Accessibility label for pause recording button"
-    )
-    static let enableAnnotations = string(
-      "recording-toolbar.enable-annotations",
-      defaultValue: "Enable annotations",
-      comment: "Accessibility label for enabling live annotations during recording"
-    )
-    static let disableAnnotations = string(
-      "recording-toolbar.disable-annotations",
-      defaultValue: "Disable annotations",
-      comment: "Accessibility label for disabling live annotations during recording"
-    )
-    static let restartRecording = string(
-      "recording-toolbar.restart-recording",
-      defaultValue: "Restart recording",
-      comment: "Accessibility label for restarting a recording"
-    )
-    static let deleteRecording = string(
-      "recording-toolbar.delete-recording",
-      defaultValue: "Delete recording",
-      comment: "Accessibility label for deleting a recording"
-    )
-    static let outputVideo = string(
-      "recording-toolbar.output-video",
-      defaultValue: "Video",
-      comment: "Recording output mode label"
-    )
-    static let outputGIF = string(
-      "recording-toolbar.output-gif",
-      defaultValue: "GIF",
-      comment: "Recording output mode label"
-    )
-    static let qualityHigh = string(
-      "recording-toolbar.quality-high",
-      defaultValue: "High",
-      comment: "Recording quality preset label"
-    )
-    static let qualityMedium = string(
-      "recording-toolbar.quality-medium",
-      defaultValue: "Medium",
-      comment: "Recording quality preset label"
-    )
-    static let qualityLow = string(
-      "recording-toolbar.quality-low",
-      defaultValue: "Low",
-      comment: "Recording quality preset label"
-    )
-    static let gifQualitySection = string(
-      "recording-toolbar.gif-quality-section",
-      defaultValue: "GIF Quality",
-      comment: "Recording toolbar GIF quality preset section title"
-    )
-    static let gifQualityWeChat = string(
-      "recording-toolbar.gif-quality-wechat",
-      defaultValue: "WeChat",
-      comment: "GIF quality preset label tailored for WeChat Official Accounts"
-    )
-    static let gifQualityCompact = string(
-      "recording-toolbar.gif-quality-compact",
-      defaultValue: "Compact",
-      comment: "GIF quality preset label for maximum compression"
-    )
-    static let gifQualityBalanced = string(
-      "recording-toolbar.gif-quality-balanced",
-      defaultValue: "Balanced",
-      comment: "GIF quality preset label balancing clarity and size"
-    )
-    static let gifQualityHigh = string(
-      "recording-toolbar.gif-quality-high",
-      defaultValue: "High",
-      comment: "GIF quality preset label prioritizing detail and smooth motion"
-    )
-    static let gifQualityWeChatSummary = string(
-      "recording-toolbar.gif-quality-wechat-summary",
-      defaultValue: "≤6 MB · ≤300 frames · 640px · 15 FPS · merges static frames",
-      comment: "GIF quality preset summary for WeChat Official Accounts"
-    )
-    static let gifQualityCompactSummary = string(
-      "recording-toolbar.gif-quality-compact-summary",
-      defaultValue: "≤3 MB · ≤240 frames · 560px · 12 FPS · max compression",
-      comment: "GIF quality preset summary for Compact mode"
-    )
-    static let gifQualityBalancedSummary = string(
-      "recording-toolbar.gif-quality-balanced-summary",
-      defaultValue: "≤10 MB · ≤450 frames · 960px · 15 FPS · clear UI & small size",
-      comment: "GIF quality preset summary for Balanced mode"
-    )
-    static let gifQualityHighSummary = string(
-      "recording-toolbar.gif-quality-high-summary",
-      defaultValue: "1280px · 20 FPS · lossless static merge · crisp detail",
-      comment: "GIF quality preset summary for High mode"
-    )
-    static let gifNoAudioHint = string(
-      "recording-toolbar.gif-no-audio-hint",
-      defaultValue: "Audio is not recorded in GIF mode",
-      comment: "Tooltip shown on mic and system audio toggles when GIF output is selected"
-    )
-    static let maxResolutionSection = string(
-      "recording-toolbar.max-resolution-section",
-      defaultValue: "Max Resolution",
-      comment: "Recording toolbar options section title"
-    )
-    static let maxResolutionAuto = string(
-      "recording-toolbar.max-resolution-auto",
-      defaultValue: "Auto",
-      comment: "Recording max resolution preset label"
-    )
-    static let maxResolutionNative = string(
-      "recording-toolbar.max-resolution-native",
-      defaultValue: "Native",
-      comment: "Recording max resolution preset label"
-    )
-    static let fullscreenCapture = string(
-      "recording-toolbar.fullscreen-capture",
-      defaultValue: "Fullscreen capture",
-      comment: "Tooltip and accessibility label for fullscreen capture mode"
-    )
-    static let areaSelection = string(
-      "recording-toolbar.area-selection",
-      defaultValue: "Area selection",
-      comment: "Tooltip for area selection capture mode"
-    )
-    static let areaSelectionCapture = string(
-      "recording-toolbar.area-selection-capture",
-      defaultValue: "Area selection capture",
-      comment: "Accessibility label for area selection capture mode"
-    )
-    static let cancelRecording = string(
-      "recording-toolbar.cancel-recording",
-      defaultValue: "Cancel recording",
-      comment: "Accessibility label for cancelling recording before it starts"
-    )
-    static let captureScreenshot = string(
-      "recording-toolbar.capture-screenshot",
-      defaultValue: "Capture screenshot",
-      comment: "Accessibility label for capturing a screenshot from the recording toolbar"
-    )
-    static let toolbarAccessibility = string(
-      "recording-toolbar.toolbar-accessibility",
-      defaultValue: "Recording toolbar",
-      comment: "Accessibility label for the recording toolbar container"
-    )
+    static var statusBarAccessibility: String {
+      string(
+        "recording-toolbar.status-bar-accessibility",
+        defaultValue: "Recording status bar",
+        comment: "Accessibility label for recording status bar container"
+      )
+    }
+    static var recordingInProgress: String {
+      string(
+        "recording-toolbar.recording-in-progress",
+        defaultValue: "Recording in progress",
+        comment: "Accessibility label for recording status indicator while active"
+      )
+    }
+    static var recordingPaused: String {
+      string(
+        "recording-toolbar.recording-paused",
+        defaultValue: "Recording paused",
+        comment: "Accessibility label for recording status indicator while paused"
+      )
+    }
+    static var resumeRecording: String {
+      string(
+        "recording-toolbar.resume-recording",
+        defaultValue: "Resume recording",
+        comment: "Accessibility label for resume recording button"
+      )
+    }
+    static var pauseRecording: String {
+      string(
+        "recording-toolbar.pause-recording",
+        defaultValue: "Pause recording",
+        comment: "Accessibility label for pause recording button"
+      )
+    }
+    static var enableAnnotations: String {
+      string(
+        "recording-toolbar.enable-annotations",
+        defaultValue: "Enable annotations",
+        comment: "Accessibility label for enabling live annotations during recording"
+      )
+    }
+    static var disableAnnotations: String {
+      string(
+        "recording-toolbar.disable-annotations",
+        defaultValue: "Disable annotations",
+        comment: "Accessibility label for disabling live annotations during recording"
+      )
+    }
+    static var restartRecording: String {
+      string(
+        "recording-toolbar.restart-recording",
+        defaultValue: "Restart recording",
+        comment: "Accessibility label for restarting a recording"
+      )
+    }
+    static var deleteRecording: String {
+      string(
+        "recording-toolbar.delete-recording",
+        defaultValue: "Delete recording",
+        comment: "Accessibility label for deleting a recording"
+      )
+    }
+    static var outputVideo: String {
+      string(
+        "recording-toolbar.output-video",
+        defaultValue: "Video",
+        comment: "Recording output mode label"
+      )
+    }
+    static var outputGIF: String {
+      string(
+        "recording-toolbar.output-gif",
+        defaultValue: "GIF",
+        comment: "Recording output mode label"
+      )
+    }
+    static var qualityHigh: String {
+      string(
+        "recording-toolbar.quality-high",
+        defaultValue: "High",
+        comment: "Recording quality preset label"
+      )
+    }
+    static var qualityMedium: String {
+      string(
+        "recording-toolbar.quality-medium",
+        defaultValue: "Medium",
+        comment: "Recording quality preset label"
+      )
+    }
+    static var qualityLow: String {
+      string(
+        "recording-toolbar.quality-low",
+        defaultValue: "Low",
+        comment: "Recording quality preset label"
+      )
+    }
+    static var gifQualitySection: String {
+      string(
+        "recording-toolbar.gif-quality-section",
+        defaultValue: "GIF Quality",
+        comment: "Recording toolbar GIF quality preset section title"
+      )
+    }
+    static var gifQualityWeChat: String {
+      string(
+        "recording-toolbar.gif-quality-wechat",
+        defaultValue: "WeChat",
+        comment: "GIF quality preset label tailored for WeChat Official Accounts"
+      )
+    }
+    static var gifQualityCompact: String {
+      string(
+        "recording-toolbar.gif-quality-compact",
+        defaultValue: "Compact",
+        comment: "GIF quality preset label for maximum compression"
+      )
+    }
+    static var gifQualityBalanced: String {
+      string(
+        "recording-toolbar.gif-quality-balanced",
+        defaultValue: "Balanced",
+        comment: "GIF quality preset label balancing clarity and size"
+      )
+    }
+    static var gifQualityHigh: String {
+      string(
+        "recording-toolbar.gif-quality-high",
+        defaultValue: "High",
+        comment: "GIF quality preset label prioritizing detail and smooth motion"
+      )
+    }
+    static var gifQualityWeChatSummary: String {
+      string(
+        "recording-toolbar.gif-quality-wechat-summary",
+        defaultValue: "≤6 MB · ≤300 frames · 640px · 15 FPS · merges static frames",
+        comment: "GIF quality preset summary for WeChat Official Accounts"
+      )
+    }
+    static var gifQualityCompactSummary: String {
+      string(
+        "recording-toolbar.gif-quality-compact-summary",
+        defaultValue: "≤3 MB · ≤240 frames · 560px · 12 FPS · max compression",
+        comment: "GIF quality preset summary for Compact mode"
+      )
+    }
+    static var gifQualityBalancedSummary: String {
+      string(
+        "recording-toolbar.gif-quality-balanced-summary",
+        defaultValue: "≤10 MB · ≤450 frames · 960px · 15 FPS · clear UI & small size",
+        comment: "GIF quality preset summary for Balanced mode"
+      )
+    }
+    static var gifQualityHighSummary: String {
+      string(
+        "recording-toolbar.gif-quality-high-summary",
+        defaultValue: "1280px · 20 FPS · lossless static merge · crisp detail",
+        comment: "GIF quality preset summary for High mode"
+      )
+    }
+    static var gifNoAudioHint: String {
+      string(
+        "recording-toolbar.gif-no-audio-hint",
+        defaultValue: "Audio is not recorded in GIF mode",
+        comment: "Tooltip shown on mic and system audio toggles when GIF output is selected"
+      )
+    }
+    static var maxResolutionSection: String {
+      string(
+        "recording-toolbar.max-resolution-section",
+        defaultValue: "Max Resolution",
+        comment: "Recording toolbar options section title"
+      )
+    }
+    static var maxResolutionAuto: String {
+      string(
+        "recording-toolbar.max-resolution-auto",
+        defaultValue: "Auto",
+        comment: "Recording max resolution preset label"
+      )
+    }
+    static var maxResolutionNative: String {
+      string(
+        "recording-toolbar.max-resolution-native",
+        defaultValue: "Native",
+        comment: "Recording max resolution preset label"
+      )
+    }
+    static var fullscreenCapture: String {
+      string(
+        "recording-toolbar.fullscreen-capture",
+        defaultValue: "Fullscreen capture",
+        comment: "Tooltip and accessibility label for fullscreen capture mode"
+      )
+    }
+    static var areaSelection: String {
+      string(
+        "recording-toolbar.area-selection",
+        defaultValue: "Area selection",
+        comment: "Tooltip for area selection capture mode"
+      )
+    }
+    static var areaSelectionCapture: String {
+      string(
+        "recording-toolbar.area-selection-capture",
+        defaultValue: "Area selection capture",
+        comment: "Accessibility label for area selection capture mode"
+      )
+    }
+    static var cancelRecording: String {
+      string(
+        "recording-toolbar.cancel-recording",
+        defaultValue: "Cancel recording",
+        comment: "Accessibility label for cancelling recording before it starts"
+      )
+    }
+    static var captureScreenshot: String {
+      string(
+        "recording-toolbar.capture-screenshot",
+        defaultValue: "Capture screenshot",
+        comment: "Accessibility label for capturing a screenshot from the recording toolbar"
+      )
+    }
+    static var toolbarAccessibility: String {
+      string(
+        "recording-toolbar.toolbar-accessibility",
+        defaultValue: "Recording toolbar",
+        comment: "Accessibility label for the recording toolbar container"
+      )
+    }
   }
 
   enum KeystrokePosition {
-    static let bottomCenter = string(
-      "keystroke-position.bottom-center",
-      defaultValue: "Bottom Center",
-      comment: "Keystroke overlay position label"
-    )
-    static let bottomLeft = string(
-      "keystroke-position.bottom-left",
-      defaultValue: "Bottom Left",
-      comment: "Keystroke overlay position label"
-    )
-    static let bottomRight = string(
-      "keystroke-position.bottom-right",
-      defaultValue: "Bottom Right",
-      comment: "Keystroke overlay position label"
-    )
-    static let topCenter = string(
-      "keystroke-position.top-center",
-      defaultValue: "Top Center",
-      comment: "Keystroke overlay position label"
-    )
-    static let topLeft = string(
-      "keystroke-position.top-left",
-      defaultValue: "Top Left",
-      comment: "Keystroke overlay position label"
-    )
-    static let topRight = string(
-      "keystroke-position.top-right",
-      defaultValue: "Top Right",
-      comment: "Keystroke overlay position label"
-    )
+    static var bottomCenter: String {
+      string(
+        "keystroke-position.bottom-center",
+        defaultValue: "Bottom Center",
+        comment: "Keystroke overlay position label"
+      )
+    }
+    static var bottomLeft: String {
+      string(
+        "keystroke-position.bottom-left",
+        defaultValue: "Bottom Left",
+        comment: "Keystroke overlay position label"
+      )
+    }
+    static var bottomRight: String {
+      string(
+        "keystroke-position.bottom-right",
+        defaultValue: "Bottom Right",
+        comment: "Keystroke overlay position label"
+      )
+    }
+    static var topCenter: String {
+      string(
+        "keystroke-position.top-center",
+        defaultValue: "Top Center",
+        comment: "Keystroke overlay position label"
+      )
+    }
+    static var topLeft: String {
+      string(
+        "keystroke-position.top-left",
+        defaultValue: "Top Left",
+        comment: "Keystroke overlay position label"
+      )
+    }
+    static var topRight: String {
+      string(
+        "keystroke-position.top-right",
+        defaultValue: "Top Right",
+        comment: "Keystroke overlay position label"
+      )
+    }
   }
 
   enum Recording {
-    static let failedTitle = string(
-      "recording.failed-title",
-      defaultValue: "Recording Failed",
-      comment: "Alert title shown when starting or running a recording fails"
-    )
-    static let screenshotFailedTitle = string(
-      "recording.screenshot-failed-title",
-      defaultValue: "Screenshot Failed",
-      comment: "Alert title shown when taking a screenshot during recording fails"
-    )
-    static let restartConfirmTitle = string(
-      "recording.restart-confirm-title",
-      defaultValue: "Restart Recording?",
-      comment: "Confirmation alert title shown before discarding the current recording and starting over"
-    )
-    static let restartConfirmMessage = string(
-      "recording.restart-confirm-message",
-      defaultValue: "The current recording will be discarded and a new one will start. This can't be undone.",
-      comment: "Confirmation alert message shown before discarding the current recording and starting over"
-    )
-    static let restartConfirmButton = string(
-      "recording.restart-confirm-button",
-      defaultValue: "Discard and Restart",
-      comment: "Destructive button title that discards the current recording and starts over"
-    )
-    static let deleteConfirmTitle = string(
-      "recording.delete-confirm-title",
-      defaultValue: "Delete Recording?",
-      comment: "Confirmation alert title shown before deleting the current recording"
-    )
-    static let deleteConfirmMessage = string(
-      "recording.delete-confirm-message",
-      defaultValue: "The current recording will be discarded and won't be saved. This can't be undone.",
-      comment: "Confirmation alert message shown before deleting the current recording"
-    )
-    static let deleteConfirmButton = string(
-      "recording.delete-confirm-button",
-      defaultValue: "Delete Recording",
-      comment: "Destructive button title that deletes the current recording"
-    )
-    static let keepRecordingButton = string(
-      "recording.keep-recording-button",
-      defaultValue: "Keep Recording",
-      comment: "Button title that dismisses the discard confirmation and keeps recording"
-    )
-    static let saveLocationAccessRequiredTitle = string(
-      "recording.save-location-access-required-title",
-      defaultValue: "Save Location Access Required",
-      comment: "Alert title shown when save location access is missing"
-    )
-    static let saveLocationAccessRequiredMessage = string(
-      "recording.save-location-access-required-message",
-      defaultValue: "Rockshot needs a save folder permission to continue. Please choose a folder in onboarding or grant it now.",
-      comment: "Alert message shown when save location access is missing"
-    )
-    static let chooseSaveLocationMessage = string(
-      "recording.choose-save-location-message",
-      defaultValue: "Choose where Rockshot should save screenshots and recordings",
-      comment: "Prompt shown when asking for an export directory during recording flows"
-    )
-    static let screenPermissionDenied = string(
-      "recording.error.screen-permission-denied",
-      defaultValue: "Screen recording permission denied",
-      comment: "Error description when screen recording permission is denied"
-    )
-    static let microphonePermissionDenied = string(
-      "recording.error.microphone-permission-denied",
-      defaultValue: "Microphone permission denied",
-      comment: "Error description when microphone permission is denied"
-    )
-    static let noDisplayFound = string(
-      "recording.error.no-display-found",
-      defaultValue: "No display found",
-      comment: "Error description when no display matches the selected recording area"
-    )
+    static var failedTitle: String {
+      string(
+        "recording.failed-title",
+        defaultValue: "Recording Failed",
+        comment: "Alert title shown when starting or running a recording fails"
+      )
+    }
+    static var screenshotFailedTitle: String {
+      string(
+        "recording.screenshot-failed-title",
+        defaultValue: "Screenshot Failed",
+        comment: "Alert title shown when taking a screenshot during recording fails"
+      )
+    }
+    static var restartConfirmTitle: String {
+      string(
+        "recording.restart-confirm-title",
+        defaultValue: "Restart Recording?",
+        comment: "Confirmation alert title shown before discarding the current recording and starting over"
+      )
+    }
+    static var restartConfirmMessage: String {
+      string(
+        "recording.restart-confirm-message",
+        defaultValue: "The current recording will be discarded and a new one will start. This can't be undone.",
+        comment: "Confirmation alert message shown before discarding the current recording and starting over"
+      )
+    }
+    static var restartConfirmButton: String {
+      string(
+        "recording.restart-confirm-button",
+        defaultValue: "Discard and Restart",
+        comment: "Destructive button title that discards the current recording and starts over"
+      )
+    }
+    static var deleteConfirmTitle: String {
+      string(
+        "recording.delete-confirm-title",
+        defaultValue: "Delete Recording?",
+        comment: "Confirmation alert title shown before deleting the current recording"
+      )
+    }
+    static var deleteConfirmMessage: String {
+      string(
+        "recording.delete-confirm-message",
+        defaultValue: "The current recording will be discarded and won't be saved. This can't be undone.",
+        comment: "Confirmation alert message shown before deleting the current recording"
+      )
+    }
+    static var deleteConfirmButton: String {
+      string(
+        "recording.delete-confirm-button",
+        defaultValue: "Delete Recording",
+        comment: "Destructive button title that deletes the current recording"
+      )
+    }
+    static var keepRecordingButton: String {
+      string(
+        "recording.keep-recording-button",
+        defaultValue: "Keep Recording",
+        comment: "Button title that dismisses the discard confirmation and keeps recording"
+      )
+    }
+    static var saveLocationAccessRequiredTitle: String {
+      string(
+        "recording.save-location-access-required-title",
+        defaultValue: "Save Location Access Required",
+        comment: "Alert title shown when save location access is missing"
+      )
+    }
+    static var saveLocationAccessRequiredMessage: String {
+      string(
+        "recording.save-location-access-required-message",
+        defaultValue: "Rockshot needs a save folder permission to continue. Please choose a folder in onboarding or grant it now.",
+        comment: "Alert message shown when save location access is missing"
+      )
+    }
+    static var chooseSaveLocationMessage: String {
+      string(
+        "recording.choose-save-location-message",
+        defaultValue: "Choose where Rockshot should save screenshots and recordings",
+        comment: "Prompt shown when asking for an export directory during recording flows"
+      )
+    }
+    static var screenPermissionDenied: String {
+      string(
+        "recording.error.screen-permission-denied",
+        defaultValue: "Screen recording permission denied",
+        comment: "Error description when screen recording permission is denied"
+      )
+    }
+    static var microphonePermissionDenied: String {
+      string(
+        "recording.error.microphone-permission-denied",
+        defaultValue: "Microphone permission denied",
+        comment: "Error description when microphone permission is denied"
+      )
+    }
+    static var noDisplayFound: String {
+      string(
+        "recording.error.no-display-found",
+        defaultValue: "No display found",
+        comment: "Error description when no display matches the selected recording area"
+      )
+    }
     static func shareableContentLoadFailed(_ message: String) -> String {
       format(
         "recording.error.shareable-content-load-failed",
@@ -9750,36 +13205,48 @@ nonisolated enum L10n {
       )
     }
 
-    static let failedToStartWriting = string(
-      "recording.error.failed-to-start-writing",
-      defaultValue: "Failed to start writing",
-      comment: "Error description when the asset writer fails to start"
-    )
-    static let noOutputURL = string(
-      "recording.error.no-output-url",
-      defaultValue: "No output URL",
-      comment: "Error description when the recording output URL is missing"
-    )
-    static let cannotAddVideoWriterInput = string(
-      "recording.error.cannot-add-video-writer-input",
-      defaultValue: "Cannot add video writer input",
-      comment: "Error description when the video writer input cannot be added"
-    )
-    static let cannotAddSystemAudioWriterInput = string(
-      "recording.error.cannot-add-system-audio-writer-input",
-      defaultValue: "Cannot add system audio writer input",
-      comment: "Error description when the system audio writer input cannot be added"
-    )
-    static let cannotAddMicrophoneWriterInput = string(
-      "recording.error.cannot-add-microphone-writer-input",
-      defaultValue: "Cannot add microphone writer input",
-      comment: "Error description when the microphone writer input cannot be added"
-    )
-    static let selectionOutsideDisplayBounds = string(
-      "recording.error.selection-outside-display-bounds",
-      defaultValue: "Selection area is outside display bounds",
-      comment: "Error description when the selected recording area is outside the display bounds"
-    )
+    static var failedToStartWriting: String {
+      string(
+        "recording.error.failed-to-start-writing",
+        defaultValue: "Failed to start writing",
+        comment: "Error description when the asset writer fails to start"
+      )
+    }
+    static var noOutputURL: String {
+      string(
+        "recording.error.no-output-url",
+        defaultValue: "No output URL",
+        comment: "Error description when the recording output URL is missing"
+      )
+    }
+    static var cannotAddVideoWriterInput: String {
+      string(
+        "recording.error.cannot-add-video-writer-input",
+        defaultValue: "Cannot add video writer input",
+        comment: "Error description when the video writer input cannot be added"
+      )
+    }
+    static var cannotAddSystemAudioWriterInput: String {
+      string(
+        "recording.error.cannot-add-system-audio-writer-input",
+        defaultValue: "Cannot add system audio writer input",
+        comment: "Error description when the system audio writer input cannot be added"
+      )
+    }
+    static var cannotAddMicrophoneWriterInput: String {
+      string(
+        "recording.error.cannot-add-microphone-writer-input",
+        defaultValue: "Cannot add microphone writer input",
+        comment: "Error description when the microphone writer input cannot be added"
+      )
+    }
+    static var selectionOutsideDisplayBounds: String {
+      string(
+        "recording.error.selection-outside-display-bounds",
+        defaultValue: "Selection area is outside display bounds",
+        comment: "Error description when the selected recording area is outside the display bounds"
+      )
+    }
     static func writeFailed(_ message: String) -> String {
       format(
         "recording.error.write-failed",
@@ -9789,111 +13256,149 @@ nonisolated enum L10n {
       )
     }
 
-    static let cancelled = string(
-      "recording.error.cancelled",
-      defaultValue: "Recording cancelled",
-      comment: "Error description when recording is cancelled"
-    )
+    static var cancelled: String {
+      string(
+        "recording.error.cancelled",
+        defaultValue: "Recording cancelled",
+        comment: "Error description when recording is cancelled"
+      )
+    }
   }
 
   enum CrashReport {
-    static let alertTitle = string(
-      "crash-report.alert-title",
-      defaultValue: "Report a Problem",
-      comment: "Alert title shown when presenting a problem report dialog"
-    )
-    static let alertMessage = string(
-      "crash-report.alert-message",
-      defaultValue: "Rockshot bundled your diagnostic logs into one file. Drag the file below to the report page.",
-      comment: "Alert message shown when presenting a problem report dialog with a log bundle"
-    )
-    static let alertMessageNoLogBundle = string(
-      "crash-report.alert-message-no-log-bundle",
-      defaultValue: "Rockshot could not prepare a diagnostic log bundle. You can still open the report page and describe the problem.",
-      comment: "Alert message shown when presenting a problem report dialog without a log bundle"
-    )
-    static let submit = string(
-      "crash-report.submit",
-      defaultValue: "Open Report Page",
-      comment: "Primary button title for problem report alert"
-    )
-    static let dismiss = string(
-      "crash-report.dismiss",
-      defaultValue: "Close",
-      comment: "Secondary button title for problem report alert"
-    )
-    static let accessoryHint = string(
-      "crash-report.accessory-hint",
-      defaultValue: "Drag log bundle to the report page",
-      comment: "Hint shown below the draggable problem report log bundle"
-    )
+    static var alertTitle: String {
+      string(
+        "crash-report.alert-title",
+        defaultValue: "Report a Problem",
+        comment: "Alert title shown when presenting a problem report dialog"
+      )
+    }
+    static var alertMessage: String {
+      string(
+        "crash-report.alert-message",
+        defaultValue: "Rockshot bundled your diagnostic logs into one file. Drag the file below to the report page.",
+        comment: "Alert message shown when presenting a problem report dialog with a log bundle"
+      )
+    }
+    static var alertMessageNoLogBundle: String {
+      string(
+        "crash-report.alert-message-no-log-bundle",
+        defaultValue: "Rockshot could not prepare a diagnostic log bundle. You can still open the report page and describe the problem.",
+        comment: "Alert message shown when presenting a problem report dialog without a log bundle"
+      )
+    }
+    static var submit: String {
+      string(
+        "crash-report.submit",
+        defaultValue: "Open Report Page",
+        comment: "Primary button title for problem report alert"
+      )
+    }
+    static var dismiss: String {
+      string(
+        "crash-report.dismiss",
+        defaultValue: "Close",
+        comment: "Secondary button title for problem report alert"
+      )
+    }
+    static var accessoryHint: String {
+      string(
+        "crash-report.accessory-hint",
+        defaultValue: "Drag log bundle to the report page",
+        comment: "Hint shown below the draggable problem report log bundle"
+      )
+    }
   }
 
   enum FileAccess {
-    nonisolated static let chooseCapturesFolderMessage = string(
-      "file-access.choose-captures-folder-message",
-      defaultValue: "Choose where Rockshot should save screenshots and recordings",
-      comment: "Open panel message shown when Rockshot asks the user to grant access to a save folder"
-    )
-    nonisolated static let grantAccessPrompt = string(
-      "file-access.grant-access-prompt",
-      defaultValue: "Grant Access",
-      comment: "Open panel prompt shown when Rockshot asks the user to grant folder access"
-    )
-    nonisolated static let chooseFolderPrompt = string(
-      "file-access.choose-folder-prompt",
-      defaultValue: "Choose Folder",
-      comment: "Open panel prompt shown when Rockshot asks the user to choose a folder"
-    )
-    static let bookmarkSaveFailedTitle = string(
-      "file-access.bookmark-save-failed-title",
-      defaultValue: "Folder Access Not Granted",
-      comment: "Alert title when security-scoped bookmark persistence fails"
-    )
-    static let bookmarkSaveFailedMessage = string(
-      "file-access.bookmark-save-failed-message",
-      defaultValue: "Rockshot could not persist access to this folder. Please choose the folder again and confirm permission.",
-      comment: "Alert message when security-scoped bookmark persistence fails"
-    )
+    nonisolated static var chooseCapturesFolderMessage: String {
+      string(
+        "file-access.choose-captures-folder-message",
+        defaultValue: "Choose where Rockshot should save screenshots and recordings",
+        comment: "Open panel message shown when Rockshot asks the user to grant access to a save folder"
+      )
+    }
+    nonisolated static var grantAccessPrompt: String {
+      string(
+        "file-access.grant-access-prompt",
+        defaultValue: "Grant Access",
+        comment: "Open panel prompt shown when Rockshot asks the user to grant folder access"
+      )
+    }
+    nonisolated static var chooseFolderPrompt: String {
+      string(
+        "file-access.choose-folder-prompt",
+        defaultValue: "Choose Folder",
+        comment: "Open panel prompt shown when Rockshot asks the user to choose a folder"
+      )
+    }
+    static var bookmarkSaveFailedTitle: String {
+      string(
+        "file-access.bookmark-save-failed-title",
+        defaultValue: "Folder Access Not Granted",
+        comment: "Alert title when security-scoped bookmark persistence fails"
+      )
+    }
+    static var bookmarkSaveFailedMessage: String {
+      string(
+        "file-access.bookmark-save-failed-message",
+        defaultValue: "Rockshot could not persist access to this folder. Please choose the folder again and confirm permission.",
+        comment: "Alert message when security-scoped bookmark persistence fails"
+      )
+    }
   }
 
   enum AfterCapture {
-    static let copyFileAction = string(
-      "after-capture.copy-file-action",
-      defaultValue: "Copy to Clipboard",
-      comment: "After capture action title"
-    )
-    static let saveAction = string(
-      "after-capture.save-action",
-      defaultValue: "Save to Folder",
-      comment: "After capture action title"
-    )
-    static let openAnnotateAction = string(
-      "after-capture.open-annotate-action",
-      defaultValue: "Open Editor",
-      comment: "After capture action title"
-    )
+    static var copyFileAction: String {
+      string(
+        "after-capture.copy-file-action",
+        defaultValue: "Copy to Clipboard",
+        comment: "After capture action title"
+      )
+    }
+    static var saveAction: String {
+      string(
+        "after-capture.save-action",
+        defaultValue: "Save to Folder",
+        comment: "After capture action title"
+      )
+    }
+    static var openAnnotateAction: String {
+      string(
+        "after-capture.open-annotate-action",
+        defaultValue: "Open Editor",
+        comment: "After capture action title"
+      )
+    }
 
-    static let showQuickAccessDescription = string(
-      "after-capture.show-quick-access-description",
-      defaultValue: "Show a corner preview card for quick copy, edit, or drag",
-      comment: "After capture action description"
-    )
-    static let copyFileDescription = string(
-      "after-capture.copy-file-description",
-      defaultValue: "Copy screenshots as images and recordings as files for instant ⌘V",
-      comment: "After capture action description"
-    )
-    static let saveDescription = string(
-      "after-capture.save-description",
-      defaultValue: "Save directly to your export folder; turn off to keep temporary",
-      comment: "After capture action description"
-    )
-    static let openAnnotateDescription = string(
-      "after-capture.open-annotate-description",
-      defaultValue: "Open screenshots in Annotate and recordings/GIFs in Editor",
-      comment: "After capture action description"
-    )
+    static var showQuickAccessDescription: String {
+      string(
+        "after-capture.show-quick-access-description",
+        defaultValue: "Show a corner preview card for quick copy, edit, or drag",
+        comment: "After capture action description"
+      )
+    }
+    static var copyFileDescription: String {
+      string(
+        "after-capture.copy-file-description",
+        defaultValue: "Copy screenshots as images and recordings as files for instant ⌘V",
+        comment: "After capture action description"
+      )
+    }
+    static var saveDescription: String {
+      string(
+        "after-capture.save-description",
+        defaultValue: "Save directly to your export folder; turn off to keep temporary",
+        comment: "After capture action description"
+      )
+    }
+    static var openAnnotateDescription: String {
+      string(
+        "after-capture.open-annotate-description",
+        defaultValue: "Open screenshots in Annotate and recordings/GIFs in Editor",
+        comment: "After capture action description"
+      )
+    }
 
     static func accessibilityLabel(_ action: String, captureKind: String) -> String {
       format(
@@ -9907,169 +13412,233 @@ nonisolated enum L10n {
   }
 
   enum Annotate {
-    static let selectionTool = string(
-      "annotate.tool.selection",
-      defaultValue: "Selection",
-      comment: "Annotation tool display name"
-    )
-    static let cropTool = string(
-      "annotate.tool.crop",
-      defaultValue: "Crop",
-      comment: "Annotation tool display name"
-    )
-    static let cutOutTool = string(
-      "annotate.tool.cut-out",
-      defaultValue: "Cut Out",
-      comment: "Annotation tool display name"
-    )
-    static let rectangleTool = string(
-      "annotate.tool.rectangle",
-      defaultValue: "Rectangle",
-      comment: "Annotation tool display name"
-    )
-    static let filledRectangleTool = string(
-      "annotate.tool.filled-rectangle",
-      defaultValue: "Filled Rectangle",
-      comment: "Annotation tool display name"
-    )
-    static let ovalTool = string(
-      "annotate.tool.oval",
-      defaultValue: "Oval",
-      comment: "Annotation tool display name"
-    )
-    static let arrowTool = string(
-      "annotate.tool.arrow",
-      defaultValue: "Arrow",
-      comment: "Annotation tool display name"
-    )
-    static let lineTool = string(
-      "annotate.tool.line",
-      defaultValue: "Line",
-      comment: "Annotation tool display name"
-    )
-    static let textTool = string(
-      "annotate.tool.text",
-      defaultValue: "Text",
-      comment: "Annotation tool display name"
-    )
-    static let highlighterTool = string(
-      "annotate.tool.highlighter",
-      defaultValue: "Highlighter",
-      comment: "Annotation tool display name"
-    )
-    static let blurTool = string(
-      "annotate.tool.blur",
-      defaultValue: "Mosaic",
-      comment: "Annotation tool display name"
-    )
-    static let spotlightTool = string(
-      "annotate.tool.spotlight",
-      defaultValue: "Spotlight",
-      comment: "Annotation tool display name"
-    )
-    static let counterTool = string(
-      "annotate.tool.counter",
-      defaultValue: "Counter",
-      comment: "Annotation tool display name"
-    )
-    static let measureTool = string(
-      "annotate.tool.measure",
-      defaultValue: "Measure",
-      comment: "Annotation tool display name: measures distances and sizes in the image"
-    )
-    static let magnifierTool = string(
-      "annotate.tool.magnifier",
-      defaultValue: "Magnifier",
-      comment: "Annotation tool display name: a loupe that shows a zoomed-in copy of part of the image"
-    )
-    static let watermarkTool = string(
-      "annotate.tool.watermark",
-      defaultValue: "Watermark",
-      comment: "Annotation tool display name"
-    )
-    static let pencilTool = string(
-      "annotate.tool.pencil",
-      defaultValue: "Pencil",
-      comment: "Annotation tool display name"
-    )
-    static let mockupTool = string(
-      "annotate.tool.mockup",
-      defaultValue: "3D",
-      comment: "Annotation tool display name"
-    )
+    static var selectionTool: String {
+      string(
+        "annotate.tool.selection",
+        defaultValue: "Selection",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var cropTool: String {
+      string(
+        "annotate.tool.crop",
+        defaultValue: "Crop",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var cutOutTool: String {
+      string(
+        "annotate.tool.cut-out",
+        defaultValue: "Cut Out",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var rectangleTool: String {
+      string(
+        "annotate.tool.rectangle",
+        defaultValue: "Rectangle",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var filledRectangleTool: String {
+      string(
+        "annotate.tool.filled-rectangle",
+        defaultValue: "Filled Rectangle",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var ovalTool: String {
+      string(
+        "annotate.tool.oval",
+        defaultValue: "Oval",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var arrowTool: String {
+      string(
+        "annotate.tool.arrow",
+        defaultValue: "Arrow",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var lineTool: String {
+      string(
+        "annotate.tool.line",
+        defaultValue: "Line",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var textTool: String {
+      string(
+        "annotate.tool.text",
+        defaultValue: "Text",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var highlighterTool: String {
+      string(
+        "annotate.tool.highlighter",
+        defaultValue: "Highlighter",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var blurTool: String {
+      string(
+        "annotate.tool.blur",
+        defaultValue: "Mosaic",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var spotlightTool: String {
+      string(
+        "annotate.tool.spotlight",
+        defaultValue: "Spotlight",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var counterTool: String {
+      string(
+        "annotate.tool.counter",
+        defaultValue: "Counter",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var measureTool: String {
+      string(
+        "annotate.tool.measure",
+        defaultValue: "Measure",
+        comment: "Annotation tool display name: measures distances and sizes in the image"
+      )
+    }
+    static var magnifierTool: String {
+      string(
+        "annotate.tool.magnifier",
+        defaultValue: "Magnifier",
+        comment: "Annotation tool display name: a loupe that shows a zoomed-in copy of part of the image"
+      )
+    }
+    static var watermarkTool: String {
+      string(
+        "annotate.tool.watermark",
+        defaultValue: "Watermark",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var pencilTool: String {
+      string(
+        "annotate.tool.pencil",
+        defaultValue: "Pencil",
+        comment: "Annotation tool display name"
+      )
+    }
+    static var mockupTool: String {
+      string(
+        "annotate.tool.mockup",
+        defaultValue: "3D",
+        comment: "Annotation tool display name"
+      )
+    }
   }
 
   enum QuickAccess {
-    static let beautify = string(
-      "quick-access.beautify",
-      defaultValue: "Beautify",
-      comment: "Quick Access action that copies the screenshot with a backdrop, shadow and rounded corners"
-    )
-    static let beautifyHelp = string(
-      "quick-access.beautify-help",
-      defaultValue: "Beautify: Copy with Background, Shadow & Corners",
-      comment: "Tooltip of the Quick Access Beautify button: copies a decorated version, the original file is unchanged"
-    )
-    static let collapseToEdge = string(
-      "quick-access.collapse-to-edge",
-      defaultValue: "Collapse to Edge",
-      comment: "Quick Access card context menu item that tucks the card into the screen edge"
-    )
-    static let restoreCollapsedCard = string(
-      "quick-access.restore-collapsed-card",
-      defaultValue: "Click to restore",
-      comment: "Tooltip on a collapsed Quick Access card peeking out of the screen edge"
-    )
-    static let optimizeMenuTitle = string(
-      "quick-access.optimize.title",
-      defaultValue: "Optimize",
-      comment: "Title of the Quick Access list that shrinks a screenshot"
-    )
-    static let optimizeOriginal = string(
-      "quick-access.optimize.original",
-      defaultValue: "Original",
-      comment: "Optimize list entry that keeps or restores the original screenshot size"
-    )
-    static let optimizeEstimating = string(
-      "quick-access.optimize.estimating",
-      defaultValue: "Estimating…",
-      comment: "Shown while the file size of an Optimize level is being calculated"
-    )
-    static let optimizeFailed = string(
-      "quick-access.optimize.failed",
-      defaultValue: "Couldn't optimize this screenshot.",
-      comment: "Toast shown when shrinking a screenshot fails"
-    )
-    static let optimizeCustom = string(
-      "quick-access.optimize.custom",
-      defaultValue: "Custom…",
-      comment: "Optimize menu entry that opens the custom size/format/quality editor"
-    )
-    static let optimizeCustomHelp = string(
-      "quick-access.optimize.custom-help",
-      defaultValue: "Choose size, format, quality and a file-size limit",
-      comment: "Tooltip of the Custom… entry in the Optimize menu"
-    )
-    static let optimizeCustomTitle = string(
-      "quick-access.optimize.custom-title",
-      defaultValue: "Custom Optimize",
-      comment: "Title of the custom Optimize editor"
-    )
-    static let optimizeSizeLabel = string(
-      "quick-access.optimize.size-label",
-      defaultValue: "Size",
-      comment: "Label of the size slider in the custom Optimize editor"
-    )
-    static let optimizeFormatLabel = string(
-      "quick-access.optimize.format-label",
-      defaultValue: "Format",
-      comment: "Label of the format picker in the custom Optimize editor"
-    )
-    static let optimizeFormatOriginal = string(
-      "quick-access.optimize.format-original",
-      defaultValue: "Original",
-      comment: "Format option that keeps the screenshot file format"
-    )
+    static var beautify: String {
+      string(
+        "quick-access.beautify",
+        defaultValue: "Beautify",
+        comment: "Quick Access action that copies the screenshot with a backdrop, shadow and rounded corners"
+      )
+    }
+    static var beautifyHelp: String {
+      string(
+        "quick-access.beautify-help",
+        defaultValue: "Beautify: Copy with Background, Shadow & Corners",
+        comment: "Tooltip of the Quick Access Beautify button: copies a decorated version, the original file is unchanged"
+      )
+    }
+    static var collapseToEdge: String {
+      string(
+        "quick-access.collapse-to-edge",
+        defaultValue: "Collapse to Edge",
+        comment: "Quick Access card context menu item that tucks the card into the screen edge"
+      )
+    }
+    static var restoreCollapsedCard: String {
+      string(
+        "quick-access.restore-collapsed-card",
+        defaultValue: "Click to restore",
+        comment: "Tooltip on a collapsed Quick Access card peeking out of the screen edge"
+      )
+    }
+    static var optimizeMenuTitle: String {
+      string(
+        "quick-access.optimize.title",
+        defaultValue: "Optimize",
+        comment: "Title of the Quick Access list that shrinks a screenshot"
+      )
+    }
+    static var optimizeOriginal: String {
+      string(
+        "quick-access.optimize.original",
+        defaultValue: "Original",
+        comment: "Optimize list entry that keeps or restores the original screenshot size"
+      )
+    }
+    static var optimizeEstimating: String {
+      string(
+        "quick-access.optimize.estimating",
+        defaultValue: "Estimating…",
+        comment: "Shown while the file size of an Optimize level is being calculated"
+      )
+    }
+    static var optimizeFailed: String {
+      string(
+        "quick-access.optimize.failed",
+        defaultValue: "Couldn't optimize this screenshot.",
+        comment: "Toast shown when shrinking a screenshot fails"
+      )
+    }
+    static var optimizeCustom: String {
+      string(
+        "quick-access.optimize.custom",
+        defaultValue: "Custom…",
+        comment: "Optimize menu entry that opens the custom size/format/quality editor"
+      )
+    }
+    static var optimizeCustomHelp: String {
+      string(
+        "quick-access.optimize.custom-help",
+        defaultValue: "Choose size, format, quality and a file-size limit",
+        comment: "Tooltip of the Custom… entry in the Optimize menu"
+      )
+    }
+    static var optimizeCustomTitle: String {
+      string(
+        "quick-access.optimize.custom-title",
+        defaultValue: "Custom Optimize",
+        comment: "Title of the custom Optimize editor"
+      )
+    }
+    static var optimizeSizeLabel: String {
+      string(
+        "quick-access.optimize.size-label",
+        defaultValue: "Size",
+        comment: "Label of the size slider in the custom Optimize editor"
+      )
+    }
+    static var optimizeFormatLabel: String {
+      string(
+        "quick-access.optimize.format-label",
+        defaultValue: "Format",
+        comment: "Label of the format picker in the custom Optimize editor"
+      )
+    }
+    static var optimizeFormatOriginal: String {
+      string(
+        "quick-access.optimize.format-original",
+        defaultValue: "Original",
+        comment: "Format option that keeps the screenshot file format"
+      )
+    }
     static func optimizeFormatKeep(_ value: String) -> String {
       format(
         "quick-access.optimize.format-keep",
@@ -10078,21 +13647,27 @@ nonisolated enum L10n {
         value
       )
     }
-    static let optimizeQualityLabel = string(
-      "quick-access.optimize.quality-label",
-      defaultValue: "Quality",
-      comment: "Label of the quality slider in the custom Optimize editor"
-    )
-    static let optimizeQualityLossless = string(
-      "quick-access.optimize.quality-lossless",
-      defaultValue: "Lossless",
-      comment: "Shown instead of a quality value when the output format is lossless (PNG)"
-    )
-    static let optimizeMaxSizeLabel = string(
-      "quick-access.optimize.max-size-label",
-      defaultValue: "Max size",
-      comment: "Label of the file-size limit picker in the custom Optimize editor"
-    )
+    static var optimizeQualityLabel: String {
+      string(
+        "quick-access.optimize.quality-label",
+        defaultValue: "Quality",
+        comment: "Label of the quality slider in the custom Optimize editor"
+      )
+    }
+    static var optimizeQualityLossless: String {
+      string(
+        "quick-access.optimize.quality-lossless",
+        defaultValue: "Lossless",
+        comment: "Shown instead of a quality value when the output format is lossless (PNG)"
+      )
+    }
+    static var optimizeMaxSizeLabel: String {
+      string(
+        "quick-access.optimize.max-size-label",
+        defaultValue: "Max size",
+        comment: "Label of the file-size limit picker in the custom Optimize editor"
+      )
+    }
     static func optimizeLimitNotMet(_ value: String) -> String {
       format(
         "quick-access.optimize.limit-not-met",
@@ -10101,16 +13676,20 @@ nonisolated enum L10n {
         value
       )
     }
-    static let optimizeSaveAsPreset = string(
-      "quick-access.optimize.save-as-preset",
-      defaultValue: "Save as Preset…",
-      comment: "Button in the custom Optimize editor that saves the settings as a preset"
-    )
-    static let optimizePresetNamePlaceholder = string(
-      "quick-access.optimize.preset-name-placeholder",
-      defaultValue: "Preset name",
-      comment: "Placeholder of the preset name field"
-    )
+    static var optimizeSaveAsPreset: String {
+      string(
+        "quick-access.optimize.save-as-preset",
+        defaultValue: "Save as Preset…",
+        comment: "Button in the custom Optimize editor that saves the settings as a preset"
+      )
+    }
+    static var optimizePresetNamePlaceholder: String {
+      string(
+        "quick-access.optimize.preset-name-placeholder",
+        defaultValue: "Preset name",
+        comment: "Placeholder of the preset name field"
+      )
+    }
     static func optimizePresetSaved(_ value: String) -> String {
       format(
         "quick-access.optimize.preset-saved",
@@ -10119,46 +13698,62 @@ nonisolated enum L10n {
         value
       )
     }
-    static let optimizePresetUntitled = string(
-      "quick-access.optimize.preset-untitled",
-      defaultValue: "Untitled Preset",
-      comment: "Name given to an Optimize preset saved without a name"
-    )
-    static let optimizePresetStarterChat = string(
-      "quick-access.optimize.preset-starter-chat",
-      defaultValue: "Chat",
-      comment: "Name of the built-in Optimize preset for sharing in chat apps (WebP, half size)"
-    )
-    static let optimizePresetStarterUnderOneMB = string(
-      "quick-access.optimize.preset-starter-under-1mb",
-      defaultValue: "Under 1 MB",
-      comment: "Name of the built-in Optimize preset that keeps the file under 1 MB"
-    )
-    static let editVideo = string(
-      "quick-access.edit-video",
-      defaultValue: "Edit Video",
-      comment: "Quick Access tooltip for opening the video editor"
-    )
-    static let lockPinnedWindow = string(
-      "quick-access.pin-window.lock",
-      defaultValue: "Lock and hide on mouse over",
-      comment: "Pinned screenshot window tooltip for enabling click-through lock mode"
-    )
-    static let unlockPinnedWindow = string(
-      "quick-access.pin-window.unlock",
-      defaultValue: "Unlock pinned window",
-      comment: "Pinned screenshot window tooltip for disabling click-through lock mode"
-    )
-    static let zoomPinnedWindow = string(
-      "quick-access.pin-window.zoom",
-      defaultValue: "Zoom pinned window",
-      comment: "Pinned screenshot window tooltip for the zoom menu"
-    )
-    static let fitPinnedWindow = string(
-      "quick-access.pin-window.fit",
-      defaultValue: "Fit",
-      comment: "Pinned screenshot window zoom menu item that returns to fitted size"
-    )
+    static var optimizePresetUntitled: String {
+      string(
+        "quick-access.optimize.preset-untitled",
+        defaultValue: "Untitled Preset",
+        comment: "Name given to an Optimize preset saved without a name"
+      )
+    }
+    static var optimizePresetStarterChat: String {
+      string(
+        "quick-access.optimize.preset-starter-chat",
+        defaultValue: "Chat",
+        comment: "Name of the built-in Optimize preset for sharing in chat apps (WebP, half size)"
+      )
+    }
+    static var optimizePresetStarterUnderOneMB: String {
+      string(
+        "quick-access.optimize.preset-starter-under-1mb",
+        defaultValue: "Under 1 MB",
+        comment: "Name of the built-in Optimize preset that keeps the file under 1 MB"
+      )
+    }
+    static var editVideo: String {
+      string(
+        "quick-access.edit-video",
+        defaultValue: "Edit Video",
+        comment: "Quick Access tooltip for opening the video editor"
+      )
+    }
+    static var lockPinnedWindow: String {
+      string(
+        "quick-access.pin-window.lock",
+        defaultValue: "Lock and hide on mouse over",
+        comment: "Pinned screenshot window tooltip for enabling click-through lock mode"
+      )
+    }
+    static var unlockPinnedWindow: String {
+      string(
+        "quick-access.pin-window.unlock",
+        defaultValue: "Unlock pinned window",
+        comment: "Pinned screenshot window tooltip for disabling click-through lock mode"
+      )
+    }
+    static var zoomPinnedWindow: String {
+      string(
+        "quick-access.pin-window.zoom",
+        defaultValue: "Zoom pinned window",
+        comment: "Pinned screenshot window tooltip for the zoom menu"
+      )
+    }
+    static var fitPinnedWindow: String {
+      string(
+        "quick-access.pin-window.fit",
+        defaultValue: "Fit",
+        comment: "Pinned screenshot window zoom menu item that returns to fitted size"
+      )
+    }
   }
 
   enum AnnotateContext {
@@ -10180,21 +13775,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let wallpaperOcean = string(
-      "annotate-context.wallpaper-ocean",
-      defaultValue: "Ocean",
-      comment: "Wallpaper preset name in annotate and video editor"
-    )
-    static let wallpaperSunset = string(
-      "annotate-context.wallpaper-sunset",
-      defaultValue: "Sunset",
-      comment: "Wallpaper preset name in annotate and video editor"
-    )
-    static let wallpaperForest = string(
-      "annotate-context.wallpaper-forest",
-      defaultValue: "Forest",
-      comment: "Wallpaper preset name in annotate and video editor"
-    )
+    static var wallpaperOcean: String {
+      string(
+        "annotate-context.wallpaper-ocean",
+        defaultValue: "Ocean",
+        comment: "Wallpaper preset name in annotate and video editor"
+      )
+    }
+    static var wallpaperSunset: String {
+      string(
+        "annotate-context.wallpaper-sunset",
+        defaultValue: "Sunset",
+        comment: "Wallpaper preset name in annotate and video editor"
+      )
+    }
+    static var wallpaperForest: String {
+      string(
+        "annotate-context.wallpaper-forest",
+        defaultValue: "Forest",
+        comment: "Wallpaper preset name in annotate and video editor"
+      )
+    }
   }
 
   enum RecordingAnnotation {
@@ -10207,11 +13808,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let persist = string(
-      "recording-annotation.persist",
-      defaultValue: "Persist",
-      comment: "Annotation auto-clear option that keeps annotations until manually cleared"
-    )
+    static var persist: String {
+      string(
+        "recording-annotation.persist",
+        defaultValue: "Persist",
+        comment: "Annotation auto-clear option that keeps annotations until manually cleared"
+      )
+    }
     static func lastCount(_ count: Int) -> String {
       format(
         "recording-annotation.last-count",
@@ -10221,92 +13824,124 @@ nonisolated enum L10n {
       )
     }
 
-    static let modifierShift = string(
-      "recording-annotation.modifier-shift",
-      defaultValue: "Shift (⇧)",
-      comment: "Modifier key option for recording annotation shortcuts"
-    )
-    static let modifierControl = string(
-      "recording-annotation.modifier-control",
-      defaultValue: "Control (⌃)",
-      comment: "Modifier key option for recording annotation shortcuts"
-    )
-    static let modifierOption = string(
-      "recording-annotation.modifier-option",
-      defaultValue: "Option (⌥)",
-      comment: "Modifier key option for recording annotation shortcuts"
-    )
+    static var modifierShift: String {
+      string(
+        "recording-annotation.modifier-shift",
+        defaultValue: "Shift (⇧)",
+        comment: "Modifier key option for recording annotation shortcuts"
+      )
+    }
+    static var modifierControl: String {
+      string(
+        "recording-annotation.modifier-control",
+        defaultValue: "Control (⌃)",
+        comment: "Modifier key option for recording annotation shortcuts"
+      )
+    }
+    static var modifierOption: String {
+      string(
+        "recording-annotation.modifier-option",
+        defaultValue: "Option (⌥)",
+        comment: "Modifier key option for recording annotation shortcuts"
+      )
+    }
   }
 
   enum SystemShortcuts {
-    static let macOSCaptureArea = string(
-      "system-shortcuts.macos-capture-area",
-      defaultValue: "macOS Capture Area",
-      comment: "Human-readable label for the macOS system shortcut that captures a selected area"
-    )
-    static let macOSCopyArea = string(
-      "system-shortcuts.macos-copy-area",
-      defaultValue: "macOS Copy Area",
-      comment: "Human-readable label for the macOS system shortcut that copies a selected area to the clipboard"
-    )
-    static let macOSCaptureFullscreen = string(
-      "system-shortcuts.macos-capture-fullscreen",
-      defaultValue: "macOS Capture Fullscreen",
-      comment: "Human-readable label for the macOS system shortcut that captures the full screen"
-    )
-    static let macOSCopyFullscreen = string(
-      "system-shortcuts.macos-copy-fullscreen",
-      defaultValue: "macOS Copy Fullscreen",
-      comment: "Human-readable label for the macOS system shortcut that copies the full screen to the clipboard"
-    )
-    static let macOSScreenshotOptions = string(
-      "system-shortcuts.macos-screenshot-options",
-      defaultValue: "macOS Screenshot & Recording Options",
-      comment: "Human-readable label for the macOS system shortcut that opens the screenshot and recording options"
-    )
+    static var macOSCaptureArea: String {
+      string(
+        "system-shortcuts.macos-capture-area",
+        defaultValue: "macOS Capture Area",
+        comment: "Human-readable label for the macOS system shortcut that captures a selected area"
+      )
+    }
+    static var macOSCopyArea: String {
+      string(
+        "system-shortcuts.macos-copy-area",
+        defaultValue: "macOS Copy Area",
+        comment: "Human-readable label for the macOS system shortcut that copies a selected area to the clipboard"
+      )
+    }
+    static var macOSCaptureFullscreen: String {
+      string(
+        "system-shortcuts.macos-capture-fullscreen",
+        defaultValue: "macOS Capture Fullscreen",
+        comment: "Human-readable label for the macOS system shortcut that captures the full screen"
+      )
+    }
+    static var macOSCopyFullscreen: String {
+      string(
+        "system-shortcuts.macos-copy-fullscreen",
+        defaultValue: "macOS Copy Fullscreen",
+        comment: "Human-readable label for the macOS system shortcut that copies the full screen to the clipboard"
+      )
+    }
+    static var macOSScreenshotOptions: String {
+      string(
+        "system-shortcuts.macos-screenshot-options",
+        defaultValue: "macOS Screenshot & Recording Options",
+        comment: "Human-readable label for the macOS system shortcut that opens the screenshot and recording options"
+      )
+    }
   }
 
   enum ScreenCapture {
-    static let captureDelayCancelHint = string(
-      "screen-capture.capture-delay-cancel-hint",
-      defaultValue: "Esc to cancel",
-      comment: "Hint under the screenshot countdown"
-    )
-    static let captureDelayFullscreenHint = string(
-      "screen-capture.capture-delay-fullscreen-hint",
-      defaultValue: "Full screen",
-      comment: "Label under the delayed fullscreen countdown"
-    )
-    static let permissionDenied = string(
-      "screen-capture.permission-denied",
-      defaultValue: "Screen capture permission denied",
-      comment: "Error shown when screenshot capture is attempted without screen recording permission"
-    )
-    static let noDisplayFound = string(
-      "screen-capture.no-display-found",
-      defaultValue: "No display found to capture",
-      comment: "Error shown when no display matches the selected screenshot target"
-    )
-    static let repeatAreaNoPreviousSelection = string(
-      "screen-capture.repeat-area-no-previous-selection",
-      defaultValue: "No previous area — select an area with ⇧⌘4 first",
-      comment: "Toast shown when repeat area capture is triggered before any area selection exists"
-    )
-    nonisolated static let saveLocationPermissionRequired = string(
-      "screen-capture.save-location-permission-required",
-      defaultValue: "Save location permission is required.",
-      comment: "Error shown when Rockshot cannot save a screenshot because folder access has not been granted"
-    )
-    nonisolated static let unableToCaptureSelectedArea = string(
-      "screen-capture.unable-to-capture-selected-area",
-      defaultValue: "Unable to capture the selected area.",
-      comment: "Error shown when Rockshot cannot capture the selected screenshot area"
-    )
-    nonisolated static let failedToCropCapturedImage = string(
-      "screen-capture.failed-to-crop-captured-image",
-      defaultValue: "Failed to crop the captured image",
-      comment: "Error shown when Rockshot captures an image but fails to crop it to the selected area"
-    )
+    static var captureDelayCancelHint: String {
+      string(
+        "screen-capture.capture-delay-cancel-hint",
+        defaultValue: "Esc to cancel",
+        comment: "Hint under the screenshot countdown"
+      )
+    }
+    static var captureDelayFullscreenHint: String {
+      string(
+        "screen-capture.capture-delay-fullscreen-hint",
+        defaultValue: "Full screen",
+        comment: "Label under the delayed fullscreen countdown"
+      )
+    }
+    static var permissionDenied: String {
+      string(
+        "screen-capture.permission-denied",
+        defaultValue: "Screen capture permission denied",
+        comment: "Error shown when screenshot capture is attempted without screen recording permission"
+      )
+    }
+    static var noDisplayFound: String {
+      string(
+        "screen-capture.no-display-found",
+        defaultValue: "No display found to capture",
+        comment: "Error shown when no display matches the selected screenshot target"
+      )
+    }
+    static var repeatAreaNoPreviousSelection: String {
+      string(
+        "screen-capture.repeat-area-no-previous-selection",
+        defaultValue: "No previous area — select an area with ⇧⌘4 first",
+        comment: "Toast shown when repeat area capture is triggered before any area selection exists"
+      )
+    }
+    nonisolated static var saveLocationPermissionRequired: String {
+      string(
+        "screen-capture.save-location-permission-required",
+        defaultValue: "Save location permission is required.",
+        comment: "Error shown when Rockshot cannot save a screenshot because folder access has not been granted"
+      )
+    }
+    nonisolated static var unableToCaptureSelectedArea: String {
+      string(
+        "screen-capture.unable-to-capture-selected-area",
+        defaultValue: "Unable to capture the selected area.",
+        comment: "Error shown when Rockshot cannot capture the selected screenshot area"
+      )
+    }
+    nonisolated static var failedToCropCapturedImage: String {
+      string(
+        "screen-capture.failed-to-crop-captured-image",
+        defaultValue: "Failed to crop the captured image",
+        comment: "Error shown when Rockshot captures an image but fails to crop it to the selected area"
+      )
+    }
     nonisolated static func couldNotCreateDirectory(_ message: String) -> String {
       format(
         "screen-capture.could-not-create-directory",
@@ -10316,21 +13951,27 @@ nonisolated enum L10n {
       )
     }
 
-    nonisolated static let webpEncodingFailed = string(
-      "screen-capture.webp-encoding-failed",
-      defaultValue: "WebP encoding failed",
-      comment: "Error shown when Rockshot cannot encode a screenshot as WebP"
-    )
-    nonisolated static let couldNotCreateImageDestination = string(
-      "screen-capture.could-not-create-image-destination",
-      defaultValue: "Could not create the image destination",
-      comment: "Error shown when Rockshot cannot create an image writer for the screenshot"
-    )
-    nonisolated static let failedToWriteImageToDisk = string(
-      "screen-capture.failed-to-write-image-to-disk",
-      defaultValue: "Failed to write the image to disk",
-      comment: "Error shown when Rockshot fails while writing a screenshot to disk"
-    )
+    nonisolated static var webpEncodingFailed: String {
+      string(
+        "screen-capture.webp-encoding-failed",
+        defaultValue: "WebP encoding failed",
+        comment: "Error shown when Rockshot cannot encode a screenshot as WebP"
+      )
+    }
+    nonisolated static var couldNotCreateImageDestination: String {
+      string(
+        "screen-capture.could-not-create-image-destination",
+        defaultValue: "Could not create the image destination",
+        comment: "Error shown when Rockshot cannot create an image writer for the screenshot"
+      )
+    }
+    nonisolated static var failedToWriteImageToDisk: String {
+      string(
+        "screen-capture.failed-to-write-image-to-disk",
+        defaultValue: "Failed to write the image to disk",
+        comment: "Error shown when Rockshot fails while writing a screenshot to disk"
+      )
+    }
     nonisolated static func fileWriteVerificationFailed(_ fileName: String) -> String {
       format(
         "screen-capture.file-write-verification-failed",
@@ -10340,21 +13981,27 @@ nonisolated enum L10n {
       )
     }
 
-    nonisolated static let selectionOutsideDisplayBounds = string(
-      "screen-capture.selection-outside-display-bounds",
-      defaultValue: "The selected area is outside the display bounds",
-      comment: "Error shown when the screenshot selection falls outside the active display bounds"
-    )
-    nonisolated static let failedToCreateImageFromFrame = string(
-      "screen-capture.failed-to-create-image-from-frame",
-      defaultValue: "Failed to create an image from the captured frame",
-      comment: "Error shown when Rockshot cannot convert a captured stream frame into an image"
-    )
-    nonisolated static let captureTimedOut = string(
-      "screen-capture.capture-timed-out",
-      defaultValue: "Capture timed out. Please try again.",
-      comment: "Error shown when the capture stream does not deliver a frame within the time limit"
-    )
+    nonisolated static var selectionOutsideDisplayBounds: String {
+      string(
+        "screen-capture.selection-outside-display-bounds",
+        defaultValue: "The selected area is outside the display bounds",
+        comment: "Error shown when the screenshot selection falls outside the active display bounds"
+      )
+    }
+    nonisolated static var failedToCreateImageFromFrame: String {
+      string(
+        "screen-capture.failed-to-create-image-from-frame",
+        defaultValue: "Failed to create an image from the captured frame",
+        comment: "Error shown when Rockshot cannot convert a captured stream frame into an image"
+      )
+    }
+    nonisolated static var captureTimedOut: String {
+      string(
+        "screen-capture.capture-timed-out",
+        defaultValue: "Capture timed out. Please try again.",
+        comment: "Error shown when the capture stream does not deliver a frame within the time limit"
+      )
+    }
     static func applicationModeHint(_ shortcut: String) -> String {
       format(
         "screen-capture.application-mode-hint",
@@ -10373,17 +14020,21 @@ nonisolated enum L10n {
       )
     }
 
-    static let recordingClickFullScreenHint = string(
-      "screen-capture.recording-click-full-screen-hint",
-      defaultValue: "Click for full screen",
-      comment: "Recording area selection hint segment, manual mode: a plain click records the whole display. Joined to other segments with ' · '."
-    )
+    static var recordingClickFullScreenHint: String {
+      string(
+        "screen-capture.recording-click-full-screen-hint",
+        defaultValue: "Click for full screen",
+        comment: "Recording area selection hint segment, manual mode: a plain click records the whole display. Joined to other segments with ' · '."
+      )
+    }
 
-    static let recordingEnterDisplayHint = string(
-      "screen-capture.recording-enter-display-hint",
-      defaultValue: "Enter to pick a display",
-      comment: "Recording area selection hint segment: pressing Enter switches to whole-display mode, where a click picks the display to record. Joined to other segments with ' · '."
-    )
+    static var recordingEnterDisplayHint: String {
+      string(
+        "screen-capture.recording-enter-display-hint",
+        defaultValue: "Enter to pick a display",
+        comment: "Recording area selection hint segment: pressing Enter switches to whole-display mode, where a click picks the display to record. Joined to other segments with ' · '."
+      )
+    }
 
     static func recordingWindowHint(_ shortcut: String) -> String {
       format(
@@ -10394,72 +14045,103 @@ nonisolated enum L10n {
       )
     }
 
-    static let recordingClickDisplayHint = string(
-      "screen-capture.recording-click-display-hint",
-      defaultValue: "Click a display to record it",
-      comment: "Recording area selection hint segment, whole-display mode: a click selects the highlighted display. Joined to other segments with ' · '."
-    )
+    static var recordingClickDisplayHint: String {
+      string(
+        "screen-capture.recording-click-display-hint",
+        defaultValue: "Click a display to record it",
+        comment: "Recording area selection hint segment, whole-display mode: a click selects the highlighted display. Joined to other segments with ' · '."
+      )
+    }
 
-    static let recordingEnterAreaHint = string(
-      "screen-capture.recording-enter-area-hint",
-      defaultValue: "Enter for area selection",
-      comment: "Recording area selection hint segment, whole-display mode: pressing Enter returns to drawing an area. Joined to other segments with ' · '."
-    )
+    static var recordingEnterAreaHint: String {
+      string(
+        "screen-capture.recording-enter-area-hint",
+        defaultValue: "Enter for area selection",
+        comment: "Recording area selection hint segment, whole-display mode: pressing Enter returns to drawing an area. Joined to other segments with ' · '."
+      )
+    }
 
     /// Text shown before the "C" key cap in the screenshot magnifier's color panel, e.g. the
     /// "Press" in "Press [C] to Copy". Empty for languages where the natural phrasing puts
     /// nothing before the key (e.g. Japanese "[C] キーでコピー").
-    static let magnifierCopyColorHintPrefix = string(
-      "screen-capture.magnifier-copy-color-hint-prefix",
-      defaultValue: "Press",
-      comment: "Text shown before the \"C\" key cap in the screenshot magnifier's color panel, e.g. \"Press [C] to Copy\". Can be empty if the language's phrasing has nothing before the key."
-    )
+    static var magnifierCopyColorHintPrefix: String {
+      string(
+        "screen-capture.magnifier-copy-color-hint-prefix",
+        defaultValue: "Press",
+        comment: "Text shown before the \"C\" key cap in the screenshot magnifier's color panel, e.g. \"Press [C] to Copy\". Can be empty if the language's phrasing has nothing before the key."
+      )
+    }
     /// Text shown after the "C" key cap, e.g. the "to Copy" in "Press [C] to Copy".
-    static let magnifierCopyColorHintSuffix = string(
-      "screen-capture.magnifier-copy-color-hint-suffix",
-      defaultValue: "to Copy",
-      comment: "Text shown after the \"C\" key cap in the screenshot magnifier's color panel, e.g. \"Press [C] to Copy\""
-    )
-    static let magnifierColorCopiedFeedback = string(
-      "screen-capture.magnifier-color-copied-feedback",
-      defaultValue: "Copied",
-      comment: "Brief confirmation shown in the screenshot magnifier's color panel after the sampled color is copied to the clipboard"
-    )
-    static let colorPickerHint = string(
-      "screen-capture.color-picker-hint",
-      defaultValue: "Click to copy · Arrows move 1 px",
-      comment: "Hint under the Pick Color loupe: click copies the color, arrow keys move the loupe one pixel"
-    )
-    static let colorPickerUnavailable = string(
-      "screen-capture.color-picker-unavailable",
-      defaultValue: "Couldn't read the screen to pick a color",
-      comment: "Toast shown when Pick Color cannot snapshot the displays"
-    )
-    static let colorPickerRecent = string(
-      "screen-capture.color-picker-recent",
-      defaultValue: "Recent",
-      comment: "Pick Color result window: label above the recently picked colors"
-    )
-    static let colorPickerCopyOnPick = string(
-      "screen-capture.color-picker-copy-on-pick",
-      defaultValue: "Copy on pick",
-      comment: "Pick Color result window: menu choosing which notation (HEX, RGB, ...) a pick copies"
-    )
-    static let colorPickerPickAgain = string(
-      "screen-capture.color-picker-pick-again",
-      defaultValue: "Pick Again",
-      comment: "Button on the Pick Color result window that starts another pick"
-    )
-    static let screenRulerHint = string(
-      "screen-capture.screen-ruler-hint",
-      defaultValue: "Click to pin · Drag for a box · H/V lock axis · U units · C copy · Return save · Esc quit",
-      comment: "Hint bar on the Measure Screen overlay listing its mouse and keyboard controls"
-    )
-    static let screenRulerUnavailable = string(
-      "screen-capture.screen-ruler-unavailable",
-      defaultValue: "Couldn't read the screen to measure",
-      comment: "Toast shown when Measure Screen cannot snapshot the displays"
-    )
+    static var magnifierCopyColorHintSuffix: String {
+      string(
+        "screen-capture.magnifier-copy-color-hint-suffix",
+        defaultValue: "Copy · X RGB",
+        comment: "Text shown after the \"C\" key cap in the screenshot magnifier's color panel, e.g. \"Press [C] to Copy\""
+      )
+    }
+    static var magnifierColorCopiedFeedback: String {
+      string(
+        "screen-capture.magnifier-color-copied-feedback",
+        defaultValue: "Copied",
+        comment: "Brief confirmation shown in the screenshot magnifier's color panel after the sampled color is copied to the clipboard"
+      )
+    }
+    static var colorPickerHint: String {
+      string(
+        "screen-capture.color-picker-hint",
+        defaultValue: "C copy · X switch RGB/HEX · Click more",
+        comment: "Hint under the Pick Color loupe: click copies the color, arrow keys move the loupe one pixel"
+      )
+    }
+    static var clipboardPinEmpty: String {
+      string(
+        "screen-capture.clipboard-pin-empty",
+        defaultValue: "Clipboard has no image, color, or text to pin",
+        comment: "Toast message when user triggers Pin from Clipboard with an empty pasteboard"
+      )
+    }
+    static var colorPickerUnavailable: String {
+      string(
+        "screen-capture.color-picker-unavailable",
+        defaultValue: "Couldn't read the screen to pick a color",
+        comment: "Toast shown when Pick Color cannot snapshot the displays"
+      )
+    }
+    static var colorPickerRecent: String {
+      string(
+        "screen-capture.color-picker-recent",
+        defaultValue: "Recent",
+        comment: "Pick Color result window: label above the recently picked colors"
+      )
+    }
+    static var colorPickerCopyOnPick: String {
+      string(
+        "screen-capture.color-picker-copy-on-pick",
+        defaultValue: "Copy on pick",
+        comment: "Pick Color result window: menu choosing which notation (HEX, RGB, ...) a pick copies"
+      )
+    }
+    static var colorPickerPickAgain: String {
+      string(
+        "screen-capture.color-picker-pick-again",
+        defaultValue: "Pick Again",
+        comment: "Button on the Pick Color result window that starts another pick"
+      )
+    }
+    static var screenRulerHint: String {
+      string(
+        "screen-capture.screen-ruler-hint",
+        defaultValue: "Click to pin · Drag for a box · H/V lock axis · U units · C copy · Return save · Esc quit",
+        comment: "Hint bar on the Measure Screen overlay listing its mouse and keyboard controls"
+      )
+    }
+    static var screenRulerUnavailable: String {
+      string(
+        "screen-capture.screen-ruler-unavailable",
+        defaultValue: "Couldn't read the screen to measure",
+        comment: "Toast shown when Measure Screen cannot snapshot the displays"
+      )
+    }
 
     static func screenRulerCopied(_ value: String) -> String {
       format(
@@ -10497,11 +14179,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let cancelled = string(
-      "screen-capture.cancelled",
-      defaultValue: "Capture was cancelled",
-      comment: "Error shown when screenshot capture is cancelled"
-    )
+    static var cancelled: String {
+      string(
+        "screen-capture.cancelled",
+        defaultValue: "Capture was cancelled",
+        comment: "Error shown when screenshot capture is cancelled"
+      )
+    }
   }
 
   enum Translate {
@@ -10736,111 +14420,153 @@ nonisolated enum L10n {
   }
 
   enum OCR {
-    static let capturingContent = string(
-      "ocr.capturing-content",
-      defaultValue: "Capturing...",
-      comment: "Progress toast shown the moment an OCR capture starts, while the selected area is still being captured"
-    )
-    static let alreadyRunning = string(
-      "ocr.already-running",
-      defaultValue: "Hang tight, still reading text…",
-      comment: "Friendly bubble that follows the pointer when the user triggers OCR capture again while a previous OCR capture is still processing"
-    )
-    static let engineUnavailable = string(
-      "ocr.engine-unavailable",
-      defaultValue: "Text recognition couldn't load. Try again, or quit and reopen Rockshot if it keeps happening.",
-      comment: "Error shown when the system text recognition engine fails to run"
-    )
-    static let preparingModel = string(
-      "ocr.preparing-model",
-      defaultValue: "Still reading text. macOS may be preparing the recognition model, which can take over a minute.",
-      comment: "Progress toast shown when built-in text recognition is taking much longer than usual"
-    )
-    static let takingLonger = string(
-      "ocr.taking-longer",
-      defaultValue: "Still reading text. This is taking longer than usual.",
-      comment: "Progress toast shown when text recognition by a custom model is taking much longer than usual"
-    )
-    static let stillPreparing = string(
-      "ocr.still-preparing",
-      defaultValue: "Still preparing text recognition…",
-      comment: "Bubble at the pointer when OCR capture is triggered again while recognition is slow"
-    )
-    static let pendingTitle = string(
-      "ocr.pending-title",
-      defaultValue: "Text is ready",
-      comment: "Title of the prompt shown when slow text recognition finishes and the result is waiting for the user"
-    )
-    static let pendingCopyMessage = string(
-      "ocr.pending-copy-message",
-      defaultValue: "Your clipboard changed in the meantime, so it wasn't replaced.",
-      comment: "Explanation in the prompt shown when OCR did not overwrite a newer clipboard"
-    )
-    static let pendingCopyAction = string(
-      "ocr.pending-copy-action",
-      defaultValue: "Copy Text",
-      comment: "Button that copies recognized text to the clipboard"
-    )
-    static let pendingTranslateMessage = string(
-      "ocr.pending-translate-message",
-      defaultValue: "Reading took a while. Open the translation when you're ready.",
-      comment: "Explanation in the prompt shown when slow recognition finishes before translating"
-    )
-    static let pendingTranslateAction = string(
-      "ocr.pending-translate-action",
-      defaultValue: "Translate",
-      comment: "Button that opens the translation of recognized text"
-    )
-    static let extractingContent = string(
-      "ocr.extracting-content",
-      defaultValue: "Extracting content...",
-      comment: "Progress toast shown while OCR is extracting text or QR content from the selected area"
-    )
-    static let imageConversionFailed = string(
-      "ocr.image-conversion-failed",
-      defaultValue: "Failed to convert image for OCR processing",
-      comment: "Error shown when OCR cannot convert an image into a processable format"
-    )
-    static let noTextFound = string(
-      "ocr.no-text-found",
-      defaultValue: "No text found in the selected area",
-      comment: "Error shown when OCR cannot detect text in the selected area"
-    )
-    static let notificationCopiedTitle = string(
-      "ocr.notification-copied-title",
-      defaultValue: "Text has been copied",
-      comment: "System notification title shown when OCR copies recognized text to the clipboard"
-    )
-    static let notificationNoTextTitle = string(
-      "ocr.notification-no-text-title",
-      defaultValue: "No Text Detected",
-      comment: "System notification title shown when OCR finds no readable text"
-    )
-    static let notificationNoTextBody = string(
-      "ocr.notification-no-text-body",
-      defaultValue: "Rockshot could not find readable text in the selected area.",
-      comment: "System notification body shown when OCR finds no readable text"
-    )
-    static let notificationFailedTitle = string(
-      "ocr.notification-failed-title",
-      defaultValue: "OCR Failed",
-      comment: "System notification title shown when OCR recognition fails"
-    )
-    static let notificationFailedBody = string(
-      "ocr.notification-failed-body",
-      defaultValue: "Rockshot could not recognize text from the selected area.",
-      comment: "System notification body shown when OCR recognition fails"
-    )
-    static let qrCodesLabel = string(
-      "ocr.qr-codes-label",
-      defaultValue: "QR Codes",
-      comment: "Clipboard section title shown before multiple QR code payloads copied from OCR capture"
-    )
-    static let qrTextOnlyUnsupported = string(
-      "ocr.qr-text-only-unsupported",
-      defaultValue: "QR code detected, but Rockshot can only copy text-based QR content.",
-      comment: "Warning shown when OCR capture detects a QR code whose content cannot be represented as text"
-    )
+    static var capturingContent: String {
+      string(
+        "ocr.capturing-content",
+        defaultValue: "Capturing...",
+        comment: "Progress toast shown the moment an OCR capture starts, while the selected area is still being captured"
+      )
+    }
+    static var alreadyRunning: String {
+      string(
+        "ocr.already-running",
+        defaultValue: "Hang tight, still reading text…",
+        comment: "Friendly bubble that follows the pointer when the user triggers OCR capture again while a previous OCR capture is still processing"
+      )
+    }
+    static var engineUnavailable: String {
+      string(
+        "ocr.engine-unavailable",
+        defaultValue: "Text recognition couldn't load. Try again, or quit and reopen Rockshot if it keeps happening.",
+        comment: "Error shown when the system text recognition engine fails to run"
+      )
+    }
+    static var preparingModel: String {
+      string(
+        "ocr.preparing-model",
+        defaultValue: "Still reading text. macOS may be preparing the recognition model, which can take over a minute.",
+        comment: "Progress toast shown when built-in text recognition is taking much longer than usual"
+      )
+    }
+    static var takingLonger: String {
+      string(
+        "ocr.taking-longer",
+        defaultValue: "Still reading text. This is taking longer than usual.",
+        comment: "Progress toast shown when text recognition by a custom model is taking much longer than usual"
+      )
+    }
+    static var stillPreparing: String {
+      string(
+        "ocr.still-preparing",
+        defaultValue: "Still preparing text recognition…",
+        comment: "Bubble at the pointer when OCR capture is triggered again while recognition is slow"
+      )
+    }
+    static var pendingTitle: String {
+      string(
+        "ocr.pending-title",
+        defaultValue: "Text is ready",
+        comment: "Title of the prompt shown when slow text recognition finishes and the result is waiting for the user"
+      )
+    }
+    static var pendingCopyMessage: String {
+      string(
+        "ocr.pending-copy-message",
+        defaultValue: "Your clipboard changed in the meantime, so it wasn't replaced.",
+        comment: "Explanation in the prompt shown when OCR did not overwrite a newer clipboard"
+      )
+    }
+    static var pendingCopyAction: String {
+      string(
+        "ocr.pending-copy-action",
+        defaultValue: "Copy Text",
+        comment: "Button that copies recognized text to the clipboard"
+      )
+    }
+    static var pendingTranslateMessage: String {
+      string(
+        "ocr.pending-translate-message",
+        defaultValue: "Reading took a while. Open the translation when you're ready.",
+        comment: "Explanation in the prompt shown when slow recognition finishes before translating"
+      )
+    }
+    static var pendingTranslateAction: String {
+      string(
+        "ocr.pending-translate-action",
+        defaultValue: "Translate",
+        comment: "Button that opens the translation of recognized text"
+      )
+    }
+    static var extractingContent: String {
+      string(
+        "ocr.extracting-content",
+        defaultValue: "Extracting content...",
+        comment: "Progress toast shown while OCR is extracting text or QR content from the selected area"
+      )
+    }
+    static var imageConversionFailed: String {
+      string(
+        "ocr.image-conversion-failed",
+        defaultValue: "Failed to convert image for OCR processing",
+        comment: "Error shown when OCR cannot convert an image into a processable format"
+      )
+    }
+    static var noTextFound: String {
+      string(
+        "ocr.no-text-found",
+        defaultValue: "No text found in the selected area",
+        comment: "Error shown when OCR cannot detect text in the selected area"
+      )
+    }
+    static var notificationCopiedTitle: String {
+      string(
+        "ocr.notification-copied-title",
+        defaultValue: "Text has been copied",
+        comment: "System notification title shown when OCR copies recognized text to the clipboard"
+      )
+    }
+    static var notificationNoTextTitle: String {
+      string(
+        "ocr.notification-no-text-title",
+        defaultValue: "No Text Detected",
+        comment: "System notification title shown when OCR finds no readable text"
+      )
+    }
+    static var notificationNoTextBody: String {
+      string(
+        "ocr.notification-no-text-body",
+        defaultValue: "Rockshot could not find readable text in the selected area.",
+        comment: "System notification body shown when OCR finds no readable text"
+      )
+    }
+    static var notificationFailedTitle: String {
+      string(
+        "ocr.notification-failed-title",
+        defaultValue: "OCR Failed",
+        comment: "System notification title shown when OCR recognition fails"
+      )
+    }
+    static var notificationFailedBody: String {
+      string(
+        "ocr.notification-failed-body",
+        defaultValue: "Rockshot could not recognize text from the selected area.",
+        comment: "System notification body shown when OCR recognition fails"
+      )
+    }
+    static var qrCodesLabel: String {
+      string(
+        "ocr.qr-codes-label",
+        defaultValue: "QR Codes",
+        comment: "Clipboard section title shown before multiple QR code payloads copied from OCR capture"
+      )
+    }
+    static var qrTextOnlyUnsupported: String {
+      string(
+        "ocr.qr-text-only-unsupported",
+        defaultValue: "QR code detected, but Rockshot can only copy text-based QR content.",
+        comment: "Warning shown when OCR capture detects a QR code whose content cannot be represented as text"
+      )
+    }
     static func recognitionFailed(_ message: String) -> String {
       format(
         "ocr.recognition-failed",
@@ -10850,11 +14576,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let linkDetectedTitle = string(
-      "ocr.link-detected-title",
-      defaultValue: "Link detected",
-      comment: "Title of the prompt shown when OCR capture finds one web link in the recognized text"
-    )
+    static var linkDetectedTitle: String {
+      string(
+        "ocr.link-detected-title",
+        defaultValue: "Link detected",
+        comment: "Title of the prompt shown when OCR capture finds one web link in the recognized text"
+      )
+    }
     static func linksDetectedTitle(_ count: Int) -> String {
       format(
         "ocr.links-detected-title",
@@ -10873,36 +14601,48 @@ nonisolated enum L10n {
       )
     }
 
-    static let openAllLinks = string(
-      "ocr.open-all-links",
-      defaultValue: "Open All",
-      comment: "Button label to open all detected OCR links at once"
-    )
-    static let copyLink = string(
-      "ocr.copy-link",
-      defaultValue: "Copy link",
-      comment: "Tooltip for copying a detected web link"
-    )
-    static let linkCopiedToast = string(
-      "ocr.link-copied-toast",
-      defaultValue: "Link copied to clipboard",
-      comment: "Toast message shown when a detected link is copied to the clipboard"
-    )
-    static let remoteErrorInvalidBaseURL = string(
-      "ocr.remote-error-invalid-base-url",
-      defaultValue: "The custom OCR endpoint URL is invalid",
-      comment: "Error shown when the custom OCR endpoint URL cannot be parsed"
-    )
-    static let remoteErrorImageEncodingFailed = string(
-      "ocr.remote-error-image-encoding-failed",
-      defaultValue: "Failed to encode the image for the OCR request",
-      comment: "Error shown when the image cannot be encoded for a custom OCR endpoint request"
-    )
-    static let remoteErrorUnauthorized = string(
-      "ocr.remote-error-unauthorized",
-      defaultValue: "The custom OCR endpoint rejected the request — check the API key",
-      comment: "Error shown when the custom OCR endpoint answers with HTTP 401 or 403"
-    )
+    static var openAllLinks: String {
+      string(
+        "ocr.open-all-links",
+        defaultValue: "Open All",
+        comment: "Button label to open all detected OCR links at once"
+      )
+    }
+    static var copyLink: String {
+      string(
+        "ocr.copy-link",
+        defaultValue: "Copy link",
+        comment: "Tooltip for copying a detected web link"
+      )
+    }
+    static var linkCopiedToast: String {
+      string(
+        "ocr.link-copied-toast",
+        defaultValue: "Link copied to clipboard",
+        comment: "Toast message shown when a detected link is copied to the clipboard"
+      )
+    }
+    static var remoteErrorInvalidBaseURL: String {
+      string(
+        "ocr.remote-error-invalid-base-url",
+        defaultValue: "The custom OCR endpoint URL is invalid",
+        comment: "Error shown when the custom OCR endpoint URL cannot be parsed"
+      )
+    }
+    static var remoteErrorImageEncodingFailed: String {
+      string(
+        "ocr.remote-error-image-encoding-failed",
+        defaultValue: "Failed to encode the image for the OCR request",
+        comment: "Error shown when the image cannot be encoded for a custom OCR endpoint request"
+      )
+    }
+    static var remoteErrorUnauthorized: String {
+      string(
+        "ocr.remote-error-unauthorized",
+        defaultValue: "The custom OCR endpoint rejected the request — check the API key",
+        comment: "Error shown when the custom OCR endpoint answers with HTTP 401 or 403"
+      )
+    }
     static func remoteErrorHTTPStatus(_ statusCode: Int) -> String {
       format(
         "ocr.remote-error-http-status",
@@ -10912,11 +14652,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let remoteErrorInvalidResponse = string(
-      "ocr.remote-error-invalid-response",
-      defaultValue: "The custom OCR endpoint returned an unreadable or empty response",
-      comment: "Error shown when the custom OCR endpoint response cannot be decoded"
-    )
+    static var remoteErrorInvalidResponse: String {
+      string(
+        "ocr.remote-error-invalid-response",
+        defaultValue: "The custom OCR endpoint returned an unreadable or empty response",
+        comment: "Error shown when the custom OCR endpoint response cannot be decoded"
+      )
+    }
     static func remoteErrorUnreachable(_ description: String) -> String {
       format(
         "ocr.remote-error-unreachable",
@@ -10928,59 +14670,79 @@ nonisolated enum L10n {
   }
 
   enum GIF {
-    static let invalidVideo = string(
-      "gif.invalid-video",
-      defaultValue: "Invalid or empty video file",
-      comment: "Error shown when converting an invalid video to GIF"
-    )
-    static let noFramesFromVideo = string(
-      "gif.no-frames-from-video",
-      defaultValue: "Could not extract any frames from video",
-      comment: "Error shown when converting a video to GIF but no frames can be extracted"
-    )
-    static let cannotReadSource = string(
-      "gif.cannot-read-source",
-      defaultValue: "Cannot read GIF file",
-      comment: "Error shown when a GIF source file cannot be read"
-    )
-    static let noFramesInGIF = string(
-      "gif.no-frames-in-gif",
-      defaultValue: "GIF contains no frames",
-      comment: "Error shown when a GIF file contains no frames"
-    )
-    static let cannotCreateOutputFile = string(
-      "gif.cannot-create-output-file",
-      defaultValue: "Failed to create GIF output file",
-      comment: "Error shown when a GIF destination file cannot be created"
-    )
-    static let finalizeFailed = string(
-      "gif.finalize-failed",
-      defaultValue: "Failed to finalize GIF file",
-      comment: "Error shown when GIF generation or resizing cannot be finalized"
-    )
-    static let finalizeResizedFailed = string(
-      "gif.finalize-resized-failed",
-      defaultValue: "Failed to finalize resized GIF",
-      comment: "Error shown when a resized GIF cannot be finalized"
-    )
+    static var invalidVideo: String {
+      string(
+        "gif.invalid-video",
+        defaultValue: "Invalid or empty video file",
+        comment: "Error shown when converting an invalid video to GIF"
+      )
+    }
+    static var noFramesFromVideo: String {
+      string(
+        "gif.no-frames-from-video",
+        defaultValue: "Could not extract any frames from video",
+        comment: "Error shown when converting a video to GIF but no frames can be extracted"
+      )
+    }
+    static var cannotReadSource: String {
+      string(
+        "gif.cannot-read-source",
+        defaultValue: "Cannot read GIF file",
+        comment: "Error shown when a GIF source file cannot be read"
+      )
+    }
+    static var noFramesInGIF: String {
+      string(
+        "gif.no-frames-in-gif",
+        defaultValue: "GIF contains no frames",
+        comment: "Error shown when a GIF file contains no frames"
+      )
+    }
+    static var cannotCreateOutputFile: String {
+      string(
+        "gif.cannot-create-output-file",
+        defaultValue: "Failed to create GIF output file",
+        comment: "Error shown when a GIF destination file cannot be created"
+      )
+    }
+    static var finalizeFailed: String {
+      string(
+        "gif.finalize-failed",
+        defaultValue: "Failed to finalize GIF file",
+        comment: "Error shown when GIF generation or resizing cannot be finalized"
+      )
+    }
+    static var finalizeResizedFailed: String {
+      string(
+        "gif.finalize-resized-failed",
+        defaultValue: "Failed to finalize resized GIF",
+        comment: "Error shown when a resized GIF cannot be finalized"
+      )
+    }
   }
 
   enum ForegroundCutout {
-    static let unsupportedOS = string(
-      "foreground-cutout.unsupported-os",
-      defaultValue: "Background cutout requires macOS 14 or newer.",
-      comment: "Error shown when foreground cutout is unavailable on the current macOS version"
-    )
-    static let noSubjectDetected = string(
-      "foreground-cutout.no-subject-detected",
-      defaultValue: "No foreground subject was detected in the selected area.",
-      comment: "Error shown when no foreground subject can be detected for background removal"
-    )
-    static let noSubjectDetectedTryTighterArea = string(
-      "foreground-cutout.no-subject-detected-try-tighter-area",
-      defaultValue: "No subject detected. Try selecting a tighter area around the subject.",
-      comment: "Toast shown when background removal cannot find a subject and the user should tighten the selection"
-    )
+    static var unsupportedOS: String {
+      string(
+        "foreground-cutout.unsupported-os",
+        defaultValue: "Background cutout requires macOS 14 or newer.",
+        comment: "Error shown when foreground cutout is unavailable on the current macOS version"
+      )
+    }
+    static var noSubjectDetected: String {
+      string(
+        "foreground-cutout.no-subject-detected",
+        defaultValue: "No foreground subject was detected in the selected area.",
+        comment: "Error shown when no foreground subject can be detected for background removal"
+      )
+    }
+    static var noSubjectDetectedTryTighterArea: String {
+      string(
+        "foreground-cutout.no-subject-detected-try-tighter-area",
+        defaultValue: "No subject detected. Try selecting a tighter area around the subject.",
+        comment: "Toast shown when background removal cannot find a subject and the user should tighten the selection"
+      )
+    }
     static func cutoutFailed(_ message: String) -> String {
       format(
         "foreground-cutout.cutout-failed",
@@ -10990,83 +14752,109 @@ nonisolated enum L10n {
       )
     }
 
-    static let imageConversionFailed = string(
-      "foreground-cutout.image-conversion-failed",
-      defaultValue: "Unable to convert cutout result to image.",
-      comment: "Error shown when the cutout result cannot be converted back to an image"
-    )
-    static let unableToProcessImageTryAgain = string(
-      "foreground-cutout.unable-to-process-image-try-again",
-      defaultValue: "Unable to process the cutout image. Please try again.",
-      comment: "Toast shown when background removal fails while processing the cutout image"
-    )
-    static let genericFailure = string(
-      "foreground-cutout.generic-failure",
-      defaultValue: "Background cutout failed. Please try again.",
-      comment: "Generic toast shown when background removal fails for an unknown reason"
-    )
+    static var imageConversionFailed: String {
+      string(
+        "foreground-cutout.image-conversion-failed",
+        defaultValue: "Unable to convert cutout result to image.",
+        comment: "Error shown when the cutout result cannot be converted back to an image"
+      )
+    }
+    static var unableToProcessImageTryAgain: String {
+      string(
+        "foreground-cutout.unable-to-process-image-try-again",
+        defaultValue: "Unable to process the cutout image. Please try again.",
+        comment: "Toast shown when background removal fails while processing the cutout image"
+      )
+    }
+    static var genericFailure: String {
+      string(
+        "foreground-cutout.generic-failure",
+        defaultValue: "Background cutout failed. Please try again.",
+        comment: "Generic toast shown when background removal fails for an unknown reason"
+      )
+    }
   }
 
   enum CaptureStorage {
-    static let empty = string(
-      "capture-storage.empty",
-      defaultValue: "Empty",
-      comment: "Label shown when the capture cache is empty"
-    )
-    static let operationInProgress = string(
-      "capture-storage.operation-in-progress",
-      defaultValue: "Cannot clear cache while a capture or recording is in progress.",
-      comment: "Error shown when cache cleanup is attempted while a capture or recording is active"
-    )
+    static var empty: String {
+      string(
+        "capture-storage.empty",
+        defaultValue: "Empty",
+        comment: "Label shown when the capture cache is empty"
+      )
+    }
+    static var operationInProgress: String {
+      string(
+        "capture-storage.operation-in-progress",
+        defaultValue: "Cannot clear cache while a capture or recording is in progress.",
+        comment: "Error shown when cache cleanup is attempted while a capture or recording is active"
+      )
+    }
   }
 
   enum VideoEditorTimeline {
-    static let extractingFrames = string(
-      "video-editor-timeline.extracting-frames",
-      defaultValue: "Extracting frames...",
-      comment: "Loading label shown while the video timeline frame strip is extracting thumbnails"
-    )
-    static let zoomIn = string(
-      "video-editor-timeline.zoom-in",
-      defaultValue: "Zoom In",
-      comment: "Tooltip for the video editor timeline zoom-in control"
-    )
-    static let zoomOut = string(
-      "video-editor-timeline.zoom-out",
-      defaultValue: "Zoom Out",
-      comment: "Tooltip for the video editor timeline zoom-out control"
-    )
-    static let fit = string(
-      "video-editor-timeline.fit",
-      defaultValue: "Fit",
-      comment: "Label for the video editor timeline fit-to-window zoom control"
-    )
+    static var extractingFrames: String {
+      string(
+        "video-editor-timeline.extracting-frames",
+        defaultValue: "Extracting frames...",
+        comment: "Loading label shown while the video timeline frame strip is extracting thumbnails"
+      )
+    }
+    static var zoomIn: String {
+      string(
+        "video-editor-timeline.zoom-in",
+        defaultValue: "Zoom In",
+        comment: "Tooltip for the video editor timeline zoom-in control"
+      )
+    }
+    static var zoomOut: String {
+      string(
+        "video-editor-timeline.zoom-out",
+        defaultValue: "Zoom Out",
+        comment: "Tooltip for the video editor timeline zoom-out control"
+      )
+    }
+    static var fit: String {
+      string(
+        "video-editor-timeline.fit",
+        defaultValue: "Fit",
+        comment: "Label for the video editor timeline fit-to-window zoom control"
+      )
+    }
   }
 
   enum VideoExport {
-    nonisolated static let sessionCreationFailed = string(
-      "video-export.session-creation-failed",
-      defaultValue: "Failed to create export session",
-      comment: "Error shown when the video editor cannot create an export session"
-    )
-    nonisolated static let exportFailed = string(
-      "video-export.export-failed",
-      defaultValue: "Video export failed",
-      comment: "Error shown when exporting a video fails"
-    )
+    nonisolated static var sessionCreationFailed: String {
+      string(
+        "video-export.session-creation-failed",
+        defaultValue: "Failed to create export session",
+        comment: "Error shown when the video editor cannot create an export session"
+      )
+    }
+    nonisolated static var exportFailed: String {
+      string(
+        "video-export.export-failed",
+        defaultValue: "Video export failed",
+        comment: "Error shown when exporting a video fails"
+      )
+    }
   }
 
   enum ZoomCompositor {
-    static let noVideoTrack = string(
-      "zoom-compositor.no-video-track",
-      defaultValue: "Video file format is incompatible or corrupted. Please try re-recording.",
-      comment: "Error shown when the video editor export cannot find a usable video track"
-    )
-    static let compositionFailed = string(
-      "zoom-compositor.composition-failed",
-      defaultValue: "Failed to apply zoom effects. The video may be corrupted or in an unsupported format.",
-      comment: "Error shown when applying zoom effects during video export fails"
-    )
+    static var noVideoTrack: String {
+      string(
+        "zoom-compositor.no-video-track",
+        defaultValue: "Video file format is incompatible or corrupted. Please try re-recording.",
+        comment: "Error shown when the video editor export cannot find a usable video track"
+      )
+    }
+    static var compositionFailed: String {
+      string(
+        "zoom-compositor.composition-failed",
+        defaultValue: "Failed to apply zoom effects. The video may be corrupted or in an unsupported format.",
+        comment: "Error shown when applying zoom effects during video export fails"
+      )
+    }
     static func trackMismatch(_ expected: String, _ available: String) -> String {
       format(
         "zoom-compositor.track-mismatch",
@@ -11079,96 +14867,132 @@ nonisolated enum L10n {
   }
 
   enum ScrollingCaptureStatus {
-    static let adjustRegion = string(
-      "scrolling-capture-status.adjust-region",
-      defaultValue: "Adjust the region so only the moving content stays inside, then press Start Capture. Press Esc to cancel.",
-      comment: "Status shown before a scrolling capture starts"
-    )
-    static let releaseToLockUpdatedRegion = string(
-      "scrolling-capture-status.release-to-lock-updated-region",
-      defaultValue: "Release to lock the updated scrolling region.",
-      comment: "Status shown while dragging or resizing the scrolling capture region"
-    )
-    static let regionUpdated = string(
-      "scrolling-capture-status.region-updated",
-      defaultValue: "Region updated. Keep only the moving content inside, then press Start Capture. Press Esc to cancel.",
-      comment: "Status shown after updating the scrolling capture region"
-    )
-    static let capturingFirstFrame = string(
-      "scrolling-capture-status.capturing-first-frame",
-      defaultValue: "Capturing the first frame. After that, keep scrolling downward at a steady pace.",
-      comment: "Status shown when the scrolling capture session starts"
-    )
-    static let noSavableResultReady = string(
-      "scrolling-capture-status.no-savable-result-ready",
-      defaultValue: "Rockshot couldn't lock a savable stitched image yet. You can keep capturing, try Done again, or Cancel.",
-      comment: "Status shown when Done is pressed before a savable stitched result exists"
-    )
-    static let savingStitchedImage = string(
-      "scrolling-capture-status.saving-stitched-image",
-      defaultValue: "Saving the stitched long image.",
-      comment: "Status shown while saving a scrolling capture result"
-    )
-    static let saveFailedResultStillReady = string(
-      "scrolling-capture-status.save-failed-result-still-ready",
-      defaultValue: "Save failed. The stitched result is frozen, so you can try Done again or Cancel.",
-      comment: "Status shown when saving a scrolling capture result fails but the stitched image is still available"
-    )
-    static let directionChanged = string(
-      "scrolling-capture-status.direction-changed",
-      defaultValue: "Direction changed. Keep scrolling the same way or restart the session.",
-      comment: "Status shown when the user reverses scrolling direction during scrolling capture"
-    )
-    static let aligningLatestContent = string(
-      "scrolling-capture-status.aligning-latest-content",
-      defaultValue: "Capturing and aligning the latest visible content...",
-      comment: "Status shown while the live preview is being aligned into the stitched result"
-    )
-    static let autoScrollNeedsAccessibility = string(
-      "scrolling-capture-status.auto-scroll-needs-accessibility",
-      defaultValue: "Auto Scroll needs Accessibility permission. Enable Rockshot in System Settings > Privacy & Security > Accessibility.",
-      comment: "Status shown when auto-scroll cannot start because Accessibility permission is missing"
-    )
-    static let autoScrollPausedMoveMouseInside = string(
-      "scrolling-capture-status.auto-scroll-paused-move-mouse-inside",
-      defaultValue: "Auto-scroll paused. Move the pointer back into the selected region to continue.",
-      comment: "Status shown when auto-scroll pauses because the pointer left the selected region"
-    )
-    static let mixedDirectionsFinalizing = string(
-      "scrolling-capture-status.mixed-directions-finalizing",
-      defaultValue: "Finalizing the current stitched result after mixed scroll directions.",
-      comment: "Status shown when finalizing after mixed scroll directions were detected"
-    )
-    static let mixedDirectionsDetected = string(
-      "scrolling-capture-status.mixed-directions-detected",
-      defaultValue: "Mixed scroll directions detected. Keep one direction so Rockshot can align.",
-      comment: "Status shown when mixed scroll directions are detected during scrolling capture"
-    )
-    static let couldntCaptureLastFrame = string(
-      "scrolling-capture-status.couldnt-capture-last-frame",
-      defaultValue: "Couldn't capture the last frame. Rockshot will save the current stitched result.",
-      comment: "Status shown when the final scrolling capture frame cannot be captured"
-    )
-    static let unableToCaptureArea = string(
-      "scrolling-capture-status.unable-to-capture-area",
-      defaultValue: "Unable to capture the selected area.",
-      comment: "Status shown when the selected scrolling capture area cannot be captured"
-    )
-    static let couldntRefreshLastFrame = string(
-      "scrolling-capture-status.couldnt-refresh-last-frame",
-      defaultValue: "Couldn't refresh the last frame. Rockshot will save the current stitched result.",
-      comment: "Status shown when the final scrolling capture refresh fails"
-    )
-    static let unableToRenderPreview = string(
-      "scrolling-capture-status.unable-to-render-preview",
-      defaultValue: "Unable to render the stitched preview.",
-      comment: "Status shown when the scrolling capture preview cannot be rendered"
-    )
-    static let firstFrameLocked = string(
-      "scrolling-capture-status.first-frame-locked",
-      defaultValue: "First frame locked. Keep the pointer over the highlighted region and scroll downward steadily.",
-      comment: "Status shown after the first scrolling capture frame is locked"
-    )
+    static var adjustRegion: String {
+      string(
+        "scrolling-capture-status.adjust-region",
+        defaultValue: "Adjust the region so only the moving content stays inside, then press Start Capture. Press Esc to cancel.",
+        comment: "Status shown before a scrolling capture starts"
+      )
+    }
+    static var releaseToLockUpdatedRegion: String {
+      string(
+        "scrolling-capture-status.release-to-lock-updated-region",
+        defaultValue: "Release to lock the updated scrolling region.",
+        comment: "Status shown while dragging or resizing the scrolling capture region"
+      )
+    }
+    static var regionUpdated: String {
+      string(
+        "scrolling-capture-status.region-updated",
+        defaultValue: "Region updated. Keep only the moving content inside, then press Start Capture. Press Esc to cancel.",
+        comment: "Status shown after updating the scrolling capture region"
+      )
+    }
+    static var capturingFirstFrame: String {
+      string(
+        "scrolling-capture-status.capturing-first-frame",
+        defaultValue: "Capturing the first frame. After that, keep scrolling downward at a steady pace.",
+        comment: "Status shown when the scrolling capture session starts"
+      )
+    }
+    static var noSavableResultReady: String {
+      string(
+        "scrolling-capture-status.no-savable-result-ready",
+        defaultValue: "Rockshot couldn't lock a savable stitched image yet. You can keep capturing, try Done again, or Cancel.",
+        comment: "Status shown when Done is pressed before a savable stitched result exists"
+      )
+    }
+    static var savingStitchedImage: String {
+      string(
+        "scrolling-capture-status.saving-stitched-image",
+        defaultValue: "Saving the stitched long image.",
+        comment: "Status shown while saving a scrolling capture result"
+      )
+    }
+    static var saveFailedResultStillReady: String {
+      string(
+        "scrolling-capture-status.save-failed-result-still-ready",
+        defaultValue: "Save failed. The stitched result is frozen, so you can try Done again or Cancel.",
+        comment: "Status shown when saving a scrolling capture result fails but the stitched image is still available"
+      )
+    }
+    static var directionChanged: String {
+      string(
+        "scrolling-capture-status.direction-changed",
+        defaultValue: "Direction changed. Keep scrolling the same way or restart the session.",
+        comment: "Status shown when the user reverses scrolling direction during scrolling capture"
+      )
+    }
+    static var aligningLatestContent: String {
+      string(
+        "scrolling-capture-status.aligning-latest-content",
+        defaultValue: "Capturing and aligning the latest visible content...",
+        comment: "Status shown while the live preview is being aligned into the stitched result"
+      )
+    }
+    static var autoScrollNeedsAccessibility: String {
+      string(
+        "scrolling-capture-status.auto-scroll-needs-accessibility",
+        defaultValue: "Auto Scroll needs Accessibility permission. Enable Rockshot in System Settings > Privacy & Security > Accessibility.",
+        comment: "Status shown when auto-scroll cannot start because Accessibility permission is missing"
+      )
+    }
+    static var autoScrollPausedMoveMouseInside: String {
+      string(
+        "scrolling-capture-status.auto-scroll-paused-move-mouse-inside",
+        defaultValue: "Auto-scroll paused. Move the pointer back into the selected region to continue.",
+        comment: "Status shown when auto-scroll pauses because the pointer left the selected region"
+      )
+    }
+    static var mixedDirectionsFinalizing: String {
+      string(
+        "scrolling-capture-status.mixed-directions-finalizing",
+        defaultValue: "Finalizing the current stitched result after mixed scroll directions.",
+        comment: "Status shown when finalizing after mixed scroll directions were detected"
+      )
+    }
+    static var mixedDirectionsDetected: String {
+      string(
+        "scrolling-capture-status.mixed-directions-detected",
+        defaultValue: "Mixed scroll directions detected. Keep one direction so Rockshot can align.",
+        comment: "Status shown when mixed scroll directions are detected during scrolling capture"
+      )
+    }
+    static var couldntCaptureLastFrame: String {
+      string(
+        "scrolling-capture-status.couldnt-capture-last-frame",
+        defaultValue: "Couldn't capture the last frame. Rockshot will save the current stitched result.",
+        comment: "Status shown when the final scrolling capture frame cannot be captured"
+      )
+    }
+    static var unableToCaptureArea: String {
+      string(
+        "scrolling-capture-status.unable-to-capture-area",
+        defaultValue: "Unable to capture the selected area.",
+        comment: "Status shown when the selected scrolling capture area cannot be captured"
+      )
+    }
+    static var couldntRefreshLastFrame: String {
+      string(
+        "scrolling-capture-status.couldnt-refresh-last-frame",
+        defaultValue: "Couldn't refresh the last frame. Rockshot will save the current stitched result.",
+        comment: "Status shown when the final scrolling capture refresh fails"
+      )
+    }
+    static var unableToRenderPreview: String {
+      string(
+        "scrolling-capture-status.unable-to-render-preview",
+        defaultValue: "Unable to render the stitched preview.",
+        comment: "Status shown when the scrolling capture preview cannot be rendered"
+      )
+    }
+    static var firstFrameLocked: String {
+      string(
+        "scrolling-capture-status.first-frame-locked",
+        defaultValue: "First frame locked. Keep the pointer over the highlighted region and scroll downward steadily.",
+        comment: "Status shown after the first scrolling capture frame is locked"
+      )
+    }
     static func sessionActive(_ frameCount: Int, _ outputHeight: Int) -> String {
       format(
         "scrolling-capture-status.session-active",
@@ -11179,26 +15003,34 @@ nonisolated enum L10n {
       )
     }
 
-    static let endReachedNoNewContent = string(
-      "scrolling-capture-status.end-reached-no-new-content",
-      defaultValue: "No new content detected. You're probably at the end of the scrollable content. Press Done to save.",
-      comment: "Status shown when the end of scrollable content is likely reached"
-    )
-    static let waitingForNewContent = string(
-      "scrolling-capture-status.waiting-for-new-content",
-      defaultValue: "Waiting for new content. Keep the scroll moving in one direction.",
-      comment: "Status shown while waiting for the next scrollable content to appear"
-    )
-    static let alignmentPaused = string(
-      "scrolling-capture-status.alignment-paused",
-      defaultValue: "Alignment paused. Slow down and keep one direction so Rockshot can recover.",
-      comment: "Status shown when scrolling capture pauses to recover alignment"
-    )
-    static let couldntAlignFrame = string(
-      "scrolling-capture-status.couldnt-align-frame",
-      defaultValue: "Couldn't align that frame. Keep the same direction and a steadier pace.",
-      comment: "Status shown when a scrolling capture frame cannot be aligned"
-    )
+    static var endReachedNoNewContent: String {
+      string(
+        "scrolling-capture-status.end-reached-no-new-content",
+        defaultValue: "No new content detected. You're probably at the end of the scrollable content. Press Done to save.",
+        comment: "Status shown when the end of scrollable content is likely reached"
+      )
+    }
+    static var waitingForNewContent: String {
+      string(
+        "scrolling-capture-status.waiting-for-new-content",
+        defaultValue: "Waiting for new content. Keep the scroll moving in one direction.",
+        comment: "Status shown while waiting for the next scrollable content to appear"
+      )
+    }
+    static var alignmentPaused: String {
+      string(
+        "scrolling-capture-status.alignment-paused",
+        defaultValue: "Alignment paused. Slow down and keep one direction so Rockshot can recover.",
+        comment: "Status shown when scrolling capture pauses to recover alignment"
+      )
+    }
+    static var couldntAlignFrame: String {
+      string(
+        "scrolling-capture-status.couldnt-align-frame",
+        defaultValue: "Couldn't align that frame. Keep the same direction and a steadier pace.",
+        comment: "Status shown when a scrolling capture frame cannot be aligned"
+      )
+    }
     static func heightLimitReached(_ maxHeight: Int) -> String {
       format(
         "scrolling-capture-status.height-limit-reached",
@@ -11208,16 +15040,20 @@ nonisolated enum L10n {
       )
     }
 
-    static let previewRefreshFailed = string(
-      "scrolling-capture-status.preview-refresh-failed",
-      defaultValue: "Preview refresh failed. You can Cancel and try again.",
-      comment: "Status shown when a scrolling capture preview refresh fails"
-    )
-    static let finalizingCurrentCapture = string(
-      "scrolling-capture-status.finalizing-current-capture",
-      defaultValue: "Finalizing the current capture. Rockshot is locking the latest stitched result before saving.",
-      comment: "Status shown when the scrolling capture result is being finalized"
-    )
+    static var previewRefreshFailed: String {
+      string(
+        "scrolling-capture-status.preview-refresh-failed",
+        defaultValue: "Preview refresh failed. You can Cancel and try again.",
+        comment: "Status shown when a scrolling capture preview refresh fails"
+      )
+    }
+    static var finalizingCurrentCapture: String {
+      string(
+        "scrolling-capture-status.finalizing-current-capture",
+        defaultValue: "Finalizing the current capture. Rockshot is locking the latest stitched result before saving.",
+        comment: "Status shown when the scrolling capture result is being finalized"
+      )
+    }
     static func finalizingFrames(_ count: Int) -> String {
       format(
         "scrolling-capture-status.finalizing-frames",
@@ -11227,26 +15063,34 @@ nonisolated enum L10n {
       )
     }
 
-    static let finalizingNoNewContent = string(
-      "scrolling-capture-status.finalizing-no-new-content",
-      defaultValue: "No new content was detected. Rockshot is saving the current stitched result.",
-      comment: "Status shown while finalizing a scrolling capture after reaching the end of content"
-    )
-    static let finalizingCouldntAlignLastFrame = string(
-      "scrolling-capture-status.finalizing-couldnt-align-last-frame",
-      defaultValue: "Couldn't align the last frame cleanly. Rockshot will save the current stitched result.",
-      comment: "Status shown while finalizing when the last frame could not be aligned"
-    )
-    static let finalizingHeightLimitReached = string(
-      "scrolling-capture-status.finalizing-height-limit-reached",
-      defaultValue: "Height limit reached. Rockshot is saving the current stitched result.",
-      comment: "Status shown while finalizing after the scrolling capture reaches the height limit"
-    )
-    static let readyHintToast = string(
-      "scrolling-capture-status.ready-hint-toast",
-      defaultValue: "Select only the moving content, press Start Capture, then keep scrolling in one direction at a steady pace.",
-      comment: "Toast shown when a scrolling capture session first appears"
-    )
+    static var finalizingNoNewContent: String {
+      string(
+        "scrolling-capture-status.finalizing-no-new-content",
+        defaultValue: "No new content was detected. Rockshot is saving the current stitched result.",
+        comment: "Status shown while finalizing a scrolling capture after reaching the end of content"
+      )
+    }
+    static var finalizingCouldntAlignLastFrame: String {
+      string(
+        "scrolling-capture-status.finalizing-couldnt-align-last-frame",
+        defaultValue: "Couldn't align the last frame cleanly. Rockshot will save the current stitched result.",
+        comment: "Status shown while finalizing when the last frame could not be aligned"
+      )
+    }
+    static var finalizingHeightLimitReached: String {
+      string(
+        "scrolling-capture-status.finalizing-height-limit-reached",
+        defaultValue: "Height limit reached. Rockshot is saving the current stitched result.",
+        comment: "Status shown while finalizing after the scrolling capture reaches the height limit"
+      )
+    }
+    static var readyHintToast: String {
+      string(
+        "scrolling-capture-status.ready-hint-toast",
+        defaultValue: "Select only the moving content, press Start Capture, then keep scrolling in one direction at a steady pace.",
+        comment: "Toast shown when a scrolling capture session first appears"
+      )
+    }
   }
 
   enum AppIdentity {
@@ -11260,11 +15104,13 @@ nonisolated enum L10n {
       )
     }
 
-    static let invalidSignature = string(
-      "app-identity.invalid-signature",
-      defaultValue: "This app bundle does not pass macOS code-signature validation.",
-      comment: "Identity issue message when bundle signature validation fails"
-    )
+    static var invalidSignature: String {
+      string(
+        "app-identity.invalid-signature",
+        defaultValue: "This app bundle does not pass macOS code-signature validation.",
+        comment: "Identity issue message when bundle signature validation fails"
+      )
+    }
 
     static func outsideApplications(_ bundlePath: String) -> String {
       format(
@@ -11275,220 +15121,304 @@ nonisolated enum L10n {
       )
     }
 
-    static let quarantined = string(
-      "app-identity.quarantined",
-      defaultValue: "This app still has the macOS quarantine flag. Reinstall with the installer script or remove quarantine before granting permissions.",
-      comment: "Identity issue message when app is quarantined"
-    )
+    static var quarantined: String {
+      string(
+        "app-identity.quarantined",
+        defaultValue: "This app still has the macOS quarantine flag. Reinstall with the installer script or remove quarantine before granting permissions.",
+        comment: "Identity issue message when app is quarantined"
+      )
+    }
 
-    static let healthy = string(
-      "app-identity.healthy",
-      defaultValue: "App identity is healthy.",
-      comment: "Identity summary when no issues exist"
-    )
+    static var healthy: String {
+      string(
+        "app-identity.healthy",
+        defaultValue: "App identity is healthy.",
+        comment: "Identity summary when no issues exist"
+      )
+    }
   }
 
   enum PreferencesHistory {
-    static let enableTitle = string(
-      "preferences-history.enable-title",
-      defaultValue: "Record capture history",
-      comment: "History settings toggle for recording screenshots and recordings"
-    )
-    static let enableDescription = string(
-      "preferences-history.enable-description",
-      defaultValue: "Save screenshots and recordings to History and show them in the Clipboard panel.",
-      comment: "History settings description for recording capture history"
-    )
-    static let fileMissing = string(
-      "preferences-history.file-missing",
-      defaultValue: "File missing",
-      comment: "Label displayed over a history item card when the underlying capture file cannot be found"
-    )
-    static let floatingPanelSection = string(
-      "preferences-history.floating-panel-section",
-      defaultValue: "Floating Panel",
-      comment: "History settings section title for floating panel"
-    )
-    static let floatingPanelTitle = string(
-      "preferences-history.floating-panel-title",
-      defaultValue: "Enable Floating Panel",
-      comment: "History settings toggle for floating panel"
-    )
-    static let floatingPanelDescription = string(
-      "preferences-history.floating-panel-description",
-      defaultValue: "Show a floating panel for quick access to recent captures",
-      comment: "History settings description for floating panel"
-    )
-    static let toggleModeShortcutTitle = string(
-      "preferences-history.toggle-mode-shortcut-title",
-      defaultValue: "Toggle Mode Shortcut",
-      comment: "History settings title for toggle mode shortcut"
-    )
-    static let toggleModeShortcutDescription = string(
-      "preferences-history.toggle-mode-shortcut-description",
-      defaultValue: "Toggle between floating and expanded history mode when the panel is active",
-      comment: "History settings description for toggle mode shortcut"
-    )
-    static let panelPositionTitle = string(
-      "preferences-history.panel-position-title",
-      defaultValue: "Panel Position",
-      comment: "History settings title for panel position"
-    )
-    static let panelPositionDescription = string(
-      "preferences-history.panel-position-description",
-      defaultValue: "Choose where the floating panel appears on screen",
-      comment: "History settings description for panel position"
-    )
-    static let pinPanel = string(
-      "preferences-history.pin-panel",
-      defaultValue: "Pin Panel (⌘P)",
-      comment: "Tooltip for pinning the history floating panel"
-    )
-    static let unpinPanel = string(
-      "preferences-history.unpin-panel",
-      defaultValue: "Unpin Panel (⌘P)",
-      comment: "Tooltip for unpinning the history floating panel"
-    )
-    static let displaySection = string(
-      "preferences-history.display-section",
-      defaultValue: "Display",
-      comment: "History settings section title for display options"
-    )
-    static let backgroundStyleTitle = string(
-      "preferences-history.background-style-title",
-      defaultValue: "Background Style",
-      comment: "History settings title for choosing the History background style"
-    )
-    static let backgroundStyleDescription = string(
-      "preferences-history.background-style-description",
-      defaultValue: "Applies to the History window and floating panel",
-      comment: "History settings description for choosing the History background style"
-    )
-    static let defaultFilterTitle = string(
-      "preferences-history.default-filter-title",
-      defaultValue: "Default Filter",
-      comment: "History settings title for default filter"
-    )
-    static let defaultFilterDescription = string(
-      "preferences-history.default-filter-description",
-      defaultValue: "Filter shown when opening the floating panel",
-      comment: "History settings description for default filter"
-    )
-    static let defaultFilterAll = string(
-      "preferences-history.default-filter-all",
-      defaultValue: "All",
-      comment: "History settings default filter option for all capture types"
-    )
-    static let defaultFilterScreenshots = string(
-      "preferences-history.default-filter-screenshots",
-      defaultValue: "Screenshots",
-      comment: "History settings default filter option for screenshots"
-    )
-    static let defaultFilterVideos = string(
-      "preferences-history.default-filter-videos",
-      defaultValue: "Videos",
-      comment: "History settings default filter option for videos"
-    )
-    static let defaultFilterGifs = string(
-      "preferences-history.default-filter-gifs",
-      defaultValue: "GIFs",
-      comment: "History settings default filter option for GIFs"
-    )
-    static let floatingSearchPlaceholder = string(
-      "preferences-history.floating-search-placeholder",
-      defaultValue: "Search captures",
-      comment: "Placeholder for the search field in the floating history panel"
-    )
-    static let searchByFilename = string(
-      "preferences-history.search-by-filename",
-      defaultValue: "Search by filename",
-      comment: "Placeholder for the search field in the history window"
-    )
-    static let collapsePanel = string(
-      "preferences-history.collapse-panel",
-      defaultValue: "Collapse",
-      comment: "Tooltip for the button that collapses the expanded floating history panel"
-    )
-    static let timeFilterAnyTime = string(
-      "preferences-history.time-filter-any-time",
-      defaultValue: "Any Time",
-      comment: "Floating history time filter that shows captures from any date"
-    )
-    static let emptyNoMatches = string(
-      "preferences-history.empty-no-matches",
-      defaultValue: "No matches found",
-      comment: "History empty state title when a search has no results"
-    )
-    static let emptyNoScreenshots = string(
-      "preferences-history.empty-no-screenshots",
-      defaultValue: "No screenshots yet",
-      comment: "History empty state title when there are no screenshots"
-    )
-    static let emptyNoVideos = string(
-      "preferences-history.empty-no-videos",
-      defaultValue: "No videos yet",
-      comment: "History empty state title when there are no videos"
-    )
-    static let emptyNoGifs = string(
-      "preferences-history.empty-no-gifs",
-      defaultValue: "No GIFs yet",
-      comment: "History empty state title when there are no GIFs"
-    )
-    static let emptyNoCaptures = string(
-      "preferences-history.empty-no-captures",
-      defaultValue: "No captures yet",
-      comment: "History empty state title when there are no captures"
-    )
-    static let emptySearchHint = string(
-      "preferences-history.empty-search-hint",
-      defaultValue: "Try a different search term.",
-      comment: "History empty state hint when a search has no results"
-    )
-    static let emptyHint = string(
-      "preferences-history.empty-hint",
-      defaultValue: "Take a screenshot or record your screen to see them here.",
-      comment: "History empty state hint when there are no captures"
-    )
-    static let maxItemsTitle = string(
-      "preferences-history.max-items-title",
-      defaultValue: "Max Displayed Items",
-      comment: "History settings title for max displayed items"
-    )
-    static let panelSizeTitle = string(
-      "preferences-history.panel-size-title",
-      defaultValue: "Panel Size",
-      comment: "History settings title for floating panel size"
-    )
-    static let panelSizeDescription = string(
-      "preferences-history.panel-size-description",
-      defaultValue: "Resize the floating panel and its preview cards",
-      comment: "History settings description for floating panel size"
-    )
-    static let panelSizeSmall = string(
-      "preferences-history.panel-size-small",
-      defaultValue: "S",
-      comment: "History settings short label for the small end of the panel size slider"
-    )
-    static let panelSizeLarge = string(
-      "preferences-history.panel-size-large",
-      defaultValue: "L",
-      comment: "History settings short label for the large end of the panel size slider"
-    )
-    static let maxItemsDescription = string(
-      "preferences-history.max-items-description",
-      defaultValue: "Maximum number of items shown in the floating panel",
-      comment: "History settings description for max displayed items"
-    )
-    static let retentionSection = string(
-      "preferences-history.retention-section",
-      defaultValue: "Retention",
-      comment: "History settings section title for retention"
-    )
-    static let retentionDaysTitle = string(
-      "preferences-history.retention-days-title",
-      defaultValue: "Auto-Clear After",
-      comment: "History settings title for retention days"
-    )
+    static var enableTitle: String {
+      string(
+        "preferences-history.enable-title",
+        defaultValue: "Record capture history",
+        comment: "History settings toggle for recording screenshots and recordings"
+      )
+    }
+    static var enableDescription: String {
+      string(
+        "preferences-history.enable-description",
+        defaultValue: "Save screenshots and recordings to History and show them in the Clipboard panel.",
+        comment: "History settings description for recording capture history"
+      )
+    }
+    static var fileMissing: String {
+      string(
+        "preferences-history.file-missing",
+        defaultValue: "File missing",
+        comment: "Label displayed over a history item card when the underlying capture file cannot be found"
+      )
+    }
+    static var floatingPanelSection: String {
+      string(
+        "preferences-history.floating-panel-section",
+        defaultValue: "Floating Panel",
+        comment: "History settings section title for floating panel"
+      )
+    }
+    static var floatingPanelTitle: String {
+      string(
+        "preferences-history.floating-panel-title",
+        defaultValue: "Enable Floating Panel",
+        comment: "History settings toggle for floating panel"
+      )
+    }
+    static var floatingPanelDescription: String {
+      string(
+        "preferences-history.floating-panel-description",
+        defaultValue: "Show a floating panel for quick access to recent captures",
+        comment: "History settings description for floating panel"
+      )
+    }
+    static var toggleModeShortcutTitle: String {
+      string(
+        "preferences-history.toggle-mode-shortcut-title",
+        defaultValue: "Toggle Mode Shortcut",
+        comment: "History settings title for toggle mode shortcut"
+      )
+    }
+    static var toggleModeShortcutDescription: String {
+      string(
+        "preferences-history.toggle-mode-shortcut-description",
+        defaultValue: "Toggle between floating and expanded history mode when the panel is active",
+        comment: "History settings description for toggle mode shortcut"
+      )
+    }
+    static var panelPositionTitle: String {
+      string(
+        "preferences-history.panel-position-title",
+        defaultValue: "Panel Position",
+        comment: "History settings title for panel position"
+      )
+    }
+    static var panelPositionDescription: String {
+      string(
+        "preferences-history.panel-position-description",
+        defaultValue: "Choose where the floating panel appears on screen",
+        comment: "History settings description for panel position"
+      )
+    }
+    static var pinPanel: String {
+      string(
+        "preferences-history.pin-panel",
+        defaultValue: "Pin Panel (⌘P)",
+        comment: "Tooltip for pinning the history floating panel"
+      )
+    }
+    static var unpinPanel: String {
+      string(
+        "preferences-history.unpin-panel",
+        defaultValue: "Unpin Panel (⌘P)",
+        comment: "Tooltip for unpinning the history floating panel"
+      )
+    }
+    static var displaySection: String {
+      string(
+        "preferences-history.display-section",
+        defaultValue: "Display",
+        comment: "History settings section title for display options"
+      )
+    }
+    static var backgroundStyleTitle: String {
+      string(
+        "preferences-history.background-style-title",
+        defaultValue: "Background Style",
+        comment: "History settings title for choosing the History background style"
+      )
+    }
+    static var backgroundStyleDescription: String {
+      string(
+        "preferences-history.background-style-description",
+        defaultValue: "Applies to the History window and floating panel",
+        comment: "History settings description for choosing the History background style"
+      )
+    }
+    static var defaultFilterTitle: String {
+      string(
+        "preferences-history.default-filter-title",
+        defaultValue: "Default Filter",
+        comment: "History settings title for default filter"
+      )
+    }
+    static var defaultFilterDescription: String {
+      string(
+        "preferences-history.default-filter-description",
+        defaultValue: "Filter shown when opening the floating panel",
+        comment: "History settings description for default filter"
+      )
+    }
+    static var defaultFilterAll: String {
+      string(
+        "preferences-history.default-filter-all",
+        defaultValue: "All",
+        comment: "History settings default filter option for all capture types"
+      )
+    }
+    static var defaultFilterScreenshots: String {
+      string(
+        "preferences-history.default-filter-screenshots",
+        defaultValue: "Screenshots",
+        comment: "History settings default filter option for screenshots"
+      )
+    }
+    static var defaultFilterVideos: String {
+      string(
+        "preferences-history.default-filter-videos",
+        defaultValue: "Videos",
+        comment: "History settings default filter option for videos"
+      )
+    }
+    static var defaultFilterGifs: String {
+      string(
+        "preferences-history.default-filter-gifs",
+        defaultValue: "GIFs",
+        comment: "History settings default filter option for GIFs"
+      )
+    }
+    static var floatingSearchPlaceholder: String {
+      string(
+        "preferences-history.floating-search-placeholder",
+        defaultValue: "Search captures",
+        comment: "Placeholder for the search field in the floating history panel"
+      )
+    }
+    static var searchByFilename: String {
+      string(
+        "preferences-history.search-by-filename",
+        defaultValue: "Search by filename",
+        comment: "Placeholder for the search field in the history window"
+      )
+    }
+    static var collapsePanel: String {
+      string(
+        "preferences-history.collapse-panel",
+        defaultValue: "Collapse",
+        comment: "Tooltip for the button that collapses the expanded floating history panel"
+      )
+    }
+    static var timeFilterAnyTime: String {
+      string(
+        "preferences-history.time-filter-any-time",
+        defaultValue: "Any Time",
+        comment: "Floating history time filter that shows captures from any date"
+      )
+    }
+    static var emptyNoMatches: String {
+      string(
+        "preferences-history.empty-no-matches",
+        defaultValue: "No matches found",
+        comment: "History empty state title when a search has no results"
+      )
+    }
+    static var emptyNoScreenshots: String {
+      string(
+        "preferences-history.empty-no-screenshots",
+        defaultValue: "No screenshots yet",
+        comment: "History empty state title when there are no screenshots"
+      )
+    }
+    static var emptyNoVideos: String {
+      string(
+        "preferences-history.empty-no-videos",
+        defaultValue: "No videos yet",
+        comment: "History empty state title when there are no videos"
+      )
+    }
+    static var emptyNoGifs: String {
+      string(
+        "preferences-history.empty-no-gifs",
+        defaultValue: "No GIFs yet",
+        comment: "History empty state title when there are no GIFs"
+      )
+    }
+    static var emptyNoCaptures: String {
+      string(
+        "preferences-history.empty-no-captures",
+        defaultValue: "No captures yet",
+        comment: "History empty state title when there are no captures"
+      )
+    }
+    static var emptySearchHint: String {
+      string(
+        "preferences-history.empty-search-hint",
+        defaultValue: "Try a different search term.",
+        comment: "History empty state hint when a search has no results"
+      )
+    }
+    static var emptyHint: String {
+      string(
+        "preferences-history.empty-hint",
+        defaultValue: "Take a screenshot or record your screen to see them here.",
+        comment: "History empty state hint when there are no captures"
+      )
+    }
+    static var maxItemsTitle: String {
+      string(
+        "preferences-history.max-items-title",
+        defaultValue: "Max Displayed Items",
+        comment: "History settings title for max displayed items"
+      )
+    }
+    static var panelSizeTitle: String {
+      string(
+        "preferences-history.panel-size-title",
+        defaultValue: "Panel Size",
+        comment: "History settings title for floating panel size"
+      )
+    }
+    static var panelSizeDescription: String {
+      string(
+        "preferences-history.panel-size-description",
+        defaultValue: "Resize the floating panel and its preview cards",
+        comment: "History settings description for floating panel size"
+      )
+    }
+    static var panelSizeSmall: String {
+      string(
+        "preferences-history.panel-size-small",
+        defaultValue: "S",
+        comment: "History settings short label for the small end of the panel size slider"
+      )
+    }
+    static var panelSizeLarge: String {
+      string(
+        "preferences-history.panel-size-large",
+        defaultValue: "L",
+        comment: "History settings short label for the large end of the panel size slider"
+      )
+    }
+    static var maxItemsDescription: String {
+      string(
+        "preferences-history.max-items-description",
+        defaultValue: "Maximum number of items shown in the floating panel",
+        comment: "History settings description for max displayed items"
+      )
+    }
+    static var retentionSection: String {
+      string(
+        "preferences-history.retention-section",
+        defaultValue: "Retention",
+        comment: "History settings section title for retention"
+      )
+    }
+    static var retentionDaysTitle: String {
+      string(
+        "preferences-history.retention-days-title",
+        defaultValue: "Auto-Clear After",
+        comment: "History settings title for retention days"
+      )
+    }
     static func deleteAfterDays(_ days: Int) -> String {
       format(
         "preferences-history.delete-after-days",
@@ -11498,66 +15428,90 @@ nonisolated enum L10n {
       )
     }
 
-    static let keepForever = string(
-      "preferences-history.keep-forever",
-      defaultValue: "Keep captures forever",
-      comment: "History settings description when retention is disabled"
-    )
-    static let maxCountTitle = string(
-      "preferences-history.max-count-title",
-      defaultValue: "Max Stored Items",
-      comment: "History settings title for max stored items"
-    )
-    static let maxCountDescription = string(
-      "preferences-history.max-count-description",
-      defaultValue: "Maximum number of captures stored in history",
-      comment: "History settings description for max stored items"
-    )
-    static let storageSection = string(
-      "preferences-history.storage-section",
-      defaultValue: "Storage",
-      comment: "History settings section title for storage"
-    )
-    static let captureStorageTitle = string(
-      "preferences-history.capture-storage-title",
-      defaultValue: "Capture Storage",
-      comment: "History settings title for local capture storage"
-    )
-    static let openCaptureStorageButton = string(
-      "preferences-history.open-capture-storage-button",
-      defaultValue: "Open Folder",
-      comment: "History settings button for opening local capture storage in Finder"
-    )
-    static let clearHistoryTitle = string(
-      "preferences-history.clear-history-title",
-      defaultValue: "Clear All History",
-      comment: "History settings title for clearing history"
-    )
-    static let clearHistoryDescription = string(
-      "preferences-history.clear-history-description",
-      defaultValue: "Move all captures to Trash and clear History",
-      comment: "History settings description for clearing history"
-    )
-    static let clearHistoryButton = string(
-      "preferences-history.clear-history-button",
-      defaultValue: "Clear History",
-      comment: "History settings button for clearing history"
-    )
-    static let clearHistoryAlertTitle = string(
-      "preferences-history.clear-history-alert-title",
-      defaultValue: "Clear All History?",
-      comment: "Alert title when clearing history"
-    )
-    static let clearHistoryAlertMessage = string(
-      "preferences-history.clear-history-alert-message",
-      defaultValue: "This will move all capture files to Trash and remove them from History. This action cannot be undone in Rockshot.",
-      comment: "Alert message when clearing history"
-    )
-    static let clearHistoryConfirm = string(
-      "preferences-history.clear-history-confirm",
-      defaultValue: "Clear",
-      comment: "Confirm button for clearing history"
-    )
+    static var keepForever: String {
+      string(
+        "preferences-history.keep-forever",
+        defaultValue: "Keep captures forever",
+        comment: "History settings description when retention is disabled"
+      )
+    }
+    static var maxCountTitle: String {
+      string(
+        "preferences-history.max-count-title",
+        defaultValue: "Max Stored Items",
+        comment: "History settings title for max stored items"
+      )
+    }
+    static var maxCountDescription: String {
+      string(
+        "preferences-history.max-count-description",
+        defaultValue: "Maximum number of captures stored in history",
+        comment: "History settings description for max stored items"
+      )
+    }
+    static var storageSection: String {
+      string(
+        "preferences-history.storage-section",
+        defaultValue: "Storage",
+        comment: "History settings section title for storage"
+      )
+    }
+    static var captureStorageTitle: String {
+      string(
+        "preferences-history.capture-storage-title",
+        defaultValue: "Capture Storage",
+        comment: "History settings title for local capture storage"
+      )
+    }
+    static var openCaptureStorageButton: String {
+      string(
+        "preferences-history.open-capture-storage-button",
+        defaultValue: "Open Folder",
+        comment: "History settings button for opening local capture storage in Finder"
+      )
+    }
+    static var clearHistoryTitle: String {
+      string(
+        "preferences-history.clear-history-title",
+        defaultValue: "Clear All History",
+        comment: "History settings title for clearing history"
+      )
+    }
+    static var clearHistoryDescription: String {
+      string(
+        "preferences-history.clear-history-description",
+        defaultValue: "Move all captures to Trash and clear History",
+        comment: "History settings description for clearing history"
+      )
+    }
+    static var clearHistoryButton: String {
+      string(
+        "preferences-history.clear-history-button",
+        defaultValue: "Clear History",
+        comment: "History settings button for clearing history"
+      )
+    }
+    static var clearHistoryAlertTitle: String {
+      string(
+        "preferences-history.clear-history-alert-title",
+        defaultValue: "Clear All History?",
+        comment: "Alert title when clearing history"
+      )
+    }
+    static var clearHistoryAlertMessage: String {
+      string(
+        "preferences-history.clear-history-alert-message",
+        defaultValue: "This will move all capture files to Trash and remove them from History. This action cannot be undone in Rockshot.",
+        comment: "Alert message when clearing history"
+      )
+    }
+    static var clearHistoryConfirm: String {
+      string(
+        "preferences-history.clear-history-confirm",
+        defaultValue: "Clear",
+        comment: "Confirm button for clearing history"
+      )
+    }
     static func selectedCaptures(_ count: Int) -> String {
       format(
         "preferences-history.selected-captures",
@@ -11567,21 +15521,27 @@ nonisolated enum L10n {
       )
     }
 
-    static let selectAll = string(
-      "preferences-history.select-all",
-      defaultValue: "Select All",
-      comment: "Button title for selecting all visible history captures"
-    )
-    static let clearSelection = string(
-      "preferences-history.clear-selection",
-      defaultValue: "Clear",
-      comment: "Button title for clearing selected history captures"
-    )
-    static let deleteSelectedAlertTitle = string(
-      "preferences-history.delete-selected-alert-title",
-      defaultValue: "Delete Selected Captures?",
-      comment: "Alert title when deleting selected capture history items"
-    )
+    static var selectAll: String {
+      string(
+        "preferences-history.select-all",
+        defaultValue: "Select All",
+        comment: "Button title for selecting all visible history captures"
+      )
+    }
+    static var clearSelection: String {
+      string(
+        "preferences-history.clear-selection",
+        defaultValue: "Clear",
+        comment: "Button title for clearing selected history captures"
+      )
+    }
+    static var deleteSelectedAlertTitle: String {
+      string(
+        "preferences-history.delete-selected-alert-title",
+        defaultValue: "Delete Selected Captures?",
+        comment: "Alert title when deleting selected capture history items"
+      )
+    }
     static func deleteSelectedAlertMessage(_ count: Int) -> String {
       format(
         "preferences-history.delete-selected-alert-message",
@@ -11600,75 +15560,99 @@ nonisolated enum L10n {
       )
     }
 
-    static let uploadToCloud = string(
-      "preferences-history.upload-to-cloud",
-      defaultValue: "Upload to Cloud",
-      comment: "Context menu title for uploading a capture history item to cloud storage"
-    )
-    static let uploadingToCloud = string(
-      "preferences-history.uploading-to-cloud",
-      defaultValue: "Uploading to Cloud...",
-      comment: "Loading label shown while a capture history item is uploading to cloud storage"
-    )
-    static let uploadedToCloud = string(
-      "preferences-history.uploaded-to-cloud",
-      defaultValue: "Uploaded to Cloud",
-      comment: "Success label shown after a capture history item has uploaded to cloud storage"
-    )
-    static let uploadedToCloudAndCopiedLink = string(
-      "preferences-history.uploaded-to-cloud-and-copied-link",
-      defaultValue: "Uploaded to Cloud and copied link",
-      comment: "Toast shown after a capture history item uploads to cloud and its public link is copied"
-    )
+    static var uploadToCloud: String {
+      string(
+        "preferences-history.upload-to-cloud",
+        defaultValue: "Upload to Cloud",
+        comment: "Context menu title for uploading a capture history item to cloud storage"
+      )
+    }
+    static var uploadingToCloud: String {
+      string(
+        "preferences-history.uploading-to-cloud",
+        defaultValue: "Uploading to Cloud...",
+        comment: "Loading label shown while a capture history item is uploading to cloud storage"
+      )
+    }
+    static var uploadedToCloud: String {
+      string(
+        "preferences-history.uploaded-to-cloud",
+        defaultValue: "Uploaded to Cloud",
+        comment: "Success label shown after a capture history item has uploaded to cloud storage"
+      )
+    }
+    static var uploadedToCloudAndCopiedLink: String {
+      string(
+        "preferences-history.uploaded-to-cloud-and-copied-link",
+        defaultValue: "Uploaded to Cloud and copied link",
+        comment: "Toast shown after a capture history item uploads to cloud and its public link is copied"
+      )
+    }
   }
 
   enum HistoryPanelPosition {
-    static let topCenter = string(
-      "history-panel-position.top-center",
-      defaultValue: "Top Center",
-      comment: "History panel position option"
-    )
-    static let bottomCenter = string(
-      "history-panel-position.bottom-center",
-      defaultValue: "Bottom Center",
-      comment: "History panel position option"
-    )
-    static let center = string(
-      "history-panel-position.center",
-      defaultValue: "Center",
-      comment: "History panel position option"
-    )
+    static var topCenter: String {
+      string(
+        "history-panel-position.top-center",
+        defaultValue: "Top Center",
+        comment: "History panel position option"
+      )
+    }
+    static var bottomCenter: String {
+      string(
+        "history-panel-position.bottom-center",
+        defaultValue: "Bottom Center",
+        comment: "History panel position option"
+      )
+    }
+    static var center: String {
+      string(
+        "history-panel-position.center",
+        defaultValue: "Center",
+        comment: "History panel position option"
+      )
+    }
   }
 
   enum HistoryBackgroundStyle {
-    static let hud = string(
-      "history-background-style.hud",
-      defaultValue: "HUD",
-      comment: "History background style option"
-    )
-    static let solid = string(
-      "history-background-style.solid",
-      defaultValue: "Solid",
-      comment: "History background style option"
-    )
-    static let glass = string(
-      "history-background-style.glass",
-      defaultValue: "Glass",
-      comment: "History background style option"
-    )
-    static let gradient = string(
-      "history-background-style.gradient",
-      defaultValue: "Gradient",
-      comment: "History background style option"
-    )
+    static var hud: String {
+      string(
+        "history-background-style.hud",
+        defaultValue: "HUD",
+        comment: "History background style option"
+      )
+    }
+    static var solid: String {
+      string(
+        "history-background-style.solid",
+        defaultValue: "Solid",
+        comment: "History background style option"
+      )
+    }
+    static var glass: String {
+      string(
+        "history-background-style.glass",
+        defaultValue: "Glass",
+        comment: "History background style option"
+      )
+    }
+    static var gradient: String {
+      string(
+        "history-background-style.gradient",
+        defaultValue: "Gradient",
+        comment: "History background style option"
+      )
+    }
   }
 
   enum WhatsNew {
-    static let title = string(
-      "whats-new.title",
-      defaultValue: "What's new in Rockshot",
-      comment: "Welcome screen title"
-    )
+    static var title: String {
+      string(
+        "whats-new.title",
+        defaultValue: "What's new in Rockshot",
+        comment: "Welcome screen title"
+      )
+    }
     static func desc(_ version: String) -> String {
       format(
         "whats-new.desc",
@@ -11678,16 +15662,20 @@ nonisolated enum L10n {
       )
     }
 
-    static let notarizationTitle = string(
-      "whats-new.notarization.title",
-      defaultValue: "Apple Notarization",
-      comment: "Notarization feature title"
-    )
-    static let notarizationDesc = string(
-      "whats-new.notarization.desc",
-      defaultValue: "Rockshot is now officially registered with the Apple Developer Program and certified by Apple, bypassing Gatekeeper's protections for a secure launch.",
-      comment: "Notarization feature description"
-    )
+    static var notarizationTitle: String {
+      string(
+        "whats-new.notarization.title",
+        defaultValue: "Apple Notarization",
+        comment: "Notarization feature title"
+      )
+    }
+    static var notarizationDesc: String {
+      string(
+        "whats-new.notarization.desc",
+        defaultValue: "Rockshot is now officially registered with the Apple Developer Program and certified by Apple, bypassing Gatekeeper's protections for a secure launch.",
+        comment: "Notarization feature description"
+      )
+    }
   }
 }
 

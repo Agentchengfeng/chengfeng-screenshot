@@ -14,6 +14,7 @@ final class RockshotOnboardingStateTests: XCTestCase {
   // cleanup can crash while deinitializing them on the macOS 15 back-deployed
   // Swift concurrency runtime.
   private static var retainedStates: [RockshotOnboardingState] = []
+  private static var retainedLocalizationControllers: [OnboardingLocalizationController] = []
 
   private func makeState(systemShortcuts: FakeSystemShortcuts? = nil) -> RockshotOnboardingState {
     let state = RockshotOnboardingState(systemShortcuts: systemShortcuts ?? FakeSystemShortcuts())
@@ -27,6 +28,7 @@ final class RockshotOnboardingStateTests: XCTestCase {
   }
 
   override func tearDown() {
+    L10n.overrideLocaleIdentifier = nil
     UserDefaults.standard.removeObject(forKey: PreferencesKeys.onboardingActiveStep)
     super.tearDown()
   }
@@ -315,14 +317,83 @@ final class RockshotOnboardingStateTests: XCTestCase {
     XCTAssertTrue(state.completedChallenges.contains(.grantScreenRecording))
     XCTAssertFalse(state.isCurrentStepComplete)
 
-    state.setChallenge(.grantSaveFolder, completed: true)
-    XCTAssertTrue(state.completedChallenges.contains(.grantSaveFolder))
+    state.setChallenge(.grantAccessibility, completed: true)
+    XCTAssertTrue(state.completedChallenges.contains(.grantAccessibility))
     XCTAssertTrue(state.isCurrentStepComplete)
     XCTAssertTrue(state.completedSteps.contains(.permissions))
 
     state.setChallenge(.grantScreenRecording, completed: false)
     XCTAssertFalse(state.isCurrentStepComplete)
     XCTAssertFalse(state.completedSteps.contains(.permissions))
+  }
+
+  func testLocalizationControllerSwitchesL10nStringsImmediately() {
+    let controller = OnboardingLocalizationController()
+    Self.retainedLocalizationControllers.append(controller)
+
+    controller.selectLanguage("zh-Hans")
+    XCTAssertEqual(L10n.overrideLocaleIdentifier, "zh-Hans")
+    XCTAssertEqual(L10n.Onboarding.stepRecordingTitle, "屏幕录制与视频编辑")
+
+    controller.selectLanguage("en")
+    XCTAssertEqual(L10n.overrideLocaleIdentifier, "en")
+    XCTAssertEqual(L10n.Onboarding.stepRecordingTitle, "Screen Recording & Video Editor")
+  }
+
+  func testTriggerChallengeAndInteractiveShortcutsDriveStep1AndStep2() {
+    let state = makeState()
+
+    // Step 1: ⇧⌘4 (keyCode 21) -> selectingArea
+    XCTAssertTrue(state.handleInteractiveKeyCode(21, modifiers: [.command, .shift]))
+    XCTAssertEqual(state.step1Stage, .selectingArea)
+    XCTAssertTrue(state.completedChallenges.contains(.selectArea))
+
+    // Step 1: clicking challenge row .openAnnotateWindow completes full Step 1
+    state.triggerChallenge(.openAnnotateWindow)
+    XCTAssertEqual(state.step1Stage, .annotateWindowOpen)
+    XCTAssertTrue(state.isCurrentStepComplete)
+
+    // Step 2: ⇧⌘5 (keyCode 23) -> prerecordArea, then ⌘E (keyCode 14) -> videoEditorOpen
+    state.transition(to: .quickAccess)
+    XCTAssertTrue(state.handleInteractiveKeyCode(23, modifiers: [.command, .shift]))
+    XCTAssertEqual(state.step2Stage, .prerecordArea)
+    XCTAssertTrue(state.completedChallenges.contains(.selectRecordArea))
+
+    XCTAssertTrue(state.handleInteractiveKeyCode(14, modifiers: [.command]))
+    XCTAssertEqual(state.step2Stage, .videoEditorOpen)
+    XCTAssertTrue(state.isCurrentStepComplete)
+  }
+
+  func testTooltipParsedContentExtractsShortcutKeycaps() {
+    XCTAssertEqual(TooltipController.showDelay, 0.10, accuracy: 0.001)
+
+    let singleKey = TooltipParsedContent.parse("矩形  R")
+    XCTAssertEqual(singleKey, TooltipParsedContent(label: "矩形", shortcut: "R", detail: nil))
+
+    let parenKey = TooltipParsedContent.parse("完成 (⌘S)")
+    XCTAssertEqual(parenKey, TooltipParsedContent(label: "完成", shortcut: "⌘S", detail: nil))
+
+    let multiLine = TooltipParsedContent.parse("矩形  R\n再次点击切换更多工具")
+    XCTAssertEqual(
+      multiLine,
+      TooltipParsedContent(label: "矩形", shortcut: "R", detail: "再次点击切换更多工具")
+    )
+  }
+
+  func testClipboardPinServiceParsesHexAndRGBColorStrings() {
+    XCTAssertEqual(
+      ClipboardPinService.parseColorString("#3A5FFF"),
+      ColorPickerColor(red: 0x3A, green: 0x5F, blue: 0xFF)
+    )
+    XCTAssertEqual(
+      ClipboardPinService.parseColorString("#F0A"),
+      ColorPickerColor(red: 0xFF, green: 0x00, blue: 0xAA)
+    )
+    XCTAssertEqual(
+      ClipboardPinService.parseColorString("rgb(18, 171, 52)"),
+      ColorPickerColor(red: 18, green: 171, blue: 52)
+    )
+    XCTAssertNil(ClipboardPinService.parseColorString("Hello Rockshot"))
   }
 }
 

@@ -3870,7 +3870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Interactive Demo"
+            "value": "Interactive Preview · Click a step, press Space, or try on the right"
           }
         },
         "es": {
@@ -3918,13 +3918,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "互动演示"
+            "value": "互动预览 · 点击左侧步骤、按空格或点右侧画面体验"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "互動示範"
+            "value": "互動預覽 · 點擊左側步驟、按空白鍵或點右側畫面體驗"
           }
         }
       }
@@ -12040,7 +12040,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click to freeze the screen and simulate selecting an area with ⇧⌘4."
+            "value": "Press ⇧⌘4 or Space, or click any step or the right preview to walk through area capture (system shortcuts are handed over in Step 3)."
           }
         },
         "es": {
@@ -12088,13 +12088,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击以冻结屏幕并模拟使用 ⇧⌘4 选取区域。"
+            "value": "按 ⇧⌘4 / 空格，或点击左侧步骤与右侧画面，体验框选截图流程（系统快捷键将在第 3 步一键接管）。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下以凍結螢幕並模擬使用 ⇧⌘4 選取區域。"
+            "value": "按 ⇧⌘4 / 空白鍵，或點擊左側步驟與右側畫面，體驗框選截圖流程（系統快捷鍵將在第 3 步一鍵接管）。"
           }
         }
       }
@@ -13020,7 +13020,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click to simulate ⇧⌘5 recording shortcut and open prerecord area."
+            "value": "Press ⇧⌘5 or Space, or click any step or the right preview to walk through screen recording (system shortcuts are handed over in Step 3)."
           }
         },
         "es": {
@@ -13068,13 +13068,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击以模拟 ⇧⌘5 录屏快捷键并调出录制选框。"
+            "value": "按 ⇧⌘5 / 空格，或点击左侧步骤与右侧画面，体验区域录屏与剪辑（系统快捷键将在第 3 步一键接管）。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下以模擬 ⇧⌘5 錄影快速鍵並調出錄製選框。"
+            "value": "按 ⇧⌘5 / 空白鍵，或點擊左側步驟與右側畫面，體驗區域錄影與剪輯（系統快捷鍵將在第 3 步一鍵接管）。"
           }
         }
       }

@@ -23,6 +23,8 @@ extension GlobalShortcutKind {
     case .delayedCapture: L10n.PreferencesShortcuts.captureDelayedDescription
     case .delayedFullscreen: L10n.PreferencesShortcuts.captureDelayedFullscreenDescription
     case .areaAnnotate: L10n.PreferencesShortcuts.captureAreaAnnotateDescription
+    case .capturePin: L10n.PreferencesShortcuts.capturePinDescription
+    case .pinClipboard: L10n.PreferencesShortcuts.pinClipboardDescription
     case .activeWindow: L10n.PreferencesShortcuts.captureActiveWindowDescription
     case .scrollingCapture: L10n.PreferencesShortcuts.captureScrollingDescription
     case .objectCutout: L10n.PreferencesShortcuts.captureCutoutDescription

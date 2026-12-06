@@ -2,8 +2,12 @@
 //  RockshotOnboardingWindowController.swift
 //  Rockshot
 //
-//  Window controller hosting the borderless Dark Liquid Glass onboarding window.
-//
+/**
+ * [INPUT]: 依赖 `RockshotOnboardingView`、`RockshotOnboardingState`、`OnboardingLocalizationController` 与 `AppStatusBarController`。
+ * [OUTPUT]: 对外提供 `RockshotOnboardingWindowController.shared`，承载引导窗口生命周期、桌面入菜单栏收尾动画与全局热键拦截路由。
+ * [POS]: `Rockshot/Features/Onboarding` 窗口控制器，确保引导页显示期间快捷键演练在窗口内闭环完成。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -13,6 +17,7 @@ final class RockshotOnboardingWindowController: NSObject, NSWindowDelegate {
   static let shared = RockshotOnboardingWindowController()
 
   private var window: NSWindow?
+  private weak var activeState: RockshotOnboardingState?
   private var finaleOverlay: OnboardingFinaleOverlayController?
   var onClose: (() -> Void)?
 
@@ -20,6 +25,12 @@ final class RockshotOnboardingWindowController: NSObject, NSWindowDelegate {
   private var isEnforcing = false
 
   var isVisible: Bool { window?.isVisible ?? false }
+
+  /// Intercepts global hotkeys (e.g. ⇧⌘4 / ⇧⌘5) while the onboarding tutorial window is key so they drive the interactive demo instead of launching live screen capture over onboarding.
+  func handleGlobalShortcutIfActive(_ action: ShortcutAction) -> Bool {
+    guard let window, window.isVisible, window.isKeyWindow, let activeState else { return false }
+    return activeState.handleGlobalShortcut(action)
+  }
 
   func show() {
     NSApp.setActivationPolicy(.regular)
@@ -289,8 +300,10 @@ final class RockshotOnboardingWindowController: NSObject, NSWindowDelegate {
     created.isMovableByWindowBackground = true
     created.appearance = NSAppearance(named: .darkAqua)
 
+    let state = RockshotOnboardingState()
+    activeState = state
     let hosting = NSHostingView(
-      rootView: RockshotOnboardingView(onDismiss: { [weak self] launchIconWindowFrame in
+      rootView: RockshotOnboardingView(state: state, onDismiss: { [weak self] launchIconWindowFrame in
         self?.close(launchIconWindowFrame: launchIconWindowFrame)
       })
       .environmentObject(OnboardingLocalizationController())
