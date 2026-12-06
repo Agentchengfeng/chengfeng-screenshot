@@ -3,13 +3,13 @@
 //  Rockshot
 //
 //  [INPUT]: ClipLibraryStore（剪贴 + 截图文字 + 截图收藏）、CaptureHistoryStore（截图）、ClipboardMonitor（暂停）、
-//           ClipSearchQuery、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
+//           ClipSmartQuery（斜杠 / app: / 尺寸令牌，内含 ClipSearchQuery）、ClipFeedCategory.memberships、ClipboardLibraryPreferences、ClipPasteService
 //  [OUTPUT]: ClipboardPanelViewModel、ClipDaySection、ClipFacet
 //  [POS]: 剪贴板面板的状态中心。把两张表合成一条 Feed（过滤已删除或磁盘失效文件，提供 reconcileDeletedFiles 同步清理），
 //         按分类、标签、来源与搜索过滤、按天分组，
 //         持有焦点、多选模式（isSelectionMode / selectedIDs）、快捷键循环状态（isHotkeyCycling）、
 //         面板内确认弹框（pendingDeletion / isConfirmingClear）、预览与大图状态（含快捷键循环焦点 stepFocusLinear）；
-//         键盘事件由 ClipboardPanel 转成这里的方法调用。
+//         键盘事件由 ClipboardPanel 转成这里的方法调用。粘贴栈与 AI 复制动作在 ClipboardPanelViewModel+PasteStack.swift。
 //         数据变化时为每个条目建一次索引（分类集合 + 折叠后的全文），每次按键只做集合查找与子串匹配。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -259,13 +259,14 @@ final class ClipboardPanelViewModel: ObservableObject {
   }
 
   private func applyFilter(resetFocus: Bool) {
-    let query = ClipSearchQuery(queryText)
+    let query = ClipSmartQuery(queryText)
+    let now = Date()
     let filtered = entries.lazy
       .filter { [category, tagFilter, appFilter] entry in
         entry.categories.contains(category)
           && (tagFilter.map { entry.item.tags.contains($0) } ?? true)
           && (appFilter.map { $0 == entry.appKey } ?? true)
-          && (query.isEmpty || query.matches(entry.item, foldedText: entry.foldedText))
+          && (query.isEmpty || query.matches(entry.item, foldedText: entry.foldedText, now: now))
       }
       .map(\.item)
     let items = Array(filtered)
@@ -641,7 +642,7 @@ final class ClipboardPanelViewModel: ObservableObject {
     case .capture:
       return true
     case .clip(let record):
-      return record.kind == .image
+      return record.kind == .image || ClipVisualStyle.isVideo(item)
     }
   }
 
@@ -657,8 +658,10 @@ final class ClipboardPanelViewModel: ObservableObject {
       ) else { return }
       closeRequests.send()
       AnnotateManager.shared.openAnnotation(url: url)
-    default:
-      break
+    case .clip:
+      guard let videoURL = ClipVisualStyle.videoURL(of: item) else { return }
+      closeRequests.send()
+      VideoEditorManager.shared.openEditor(for: videoURL)
     }
   }
 
@@ -686,7 +689,7 @@ final class ClipboardPanelViewModel: ObservableObject {
   }
 
   /// 反馈画在被复制的卡片上，不弹全局 Toast：视线本来就在那张卡片上。
-  private func markCopied(_ item: ClipFeedItem) {
+  func markCopied(_ item: ClipFeedItem) {
     lastCopiedID = item.id
     copiedResetTask?.cancel()
     copiedResetTask = Task { [weak self] in

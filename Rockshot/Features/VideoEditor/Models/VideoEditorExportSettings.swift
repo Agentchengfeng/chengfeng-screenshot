@@ -2,8 +2,12 @@
 //  VideoEditorExportSettings.swift
 //  Rockshot
 //
-//  Export configuration models for video editor
-//
+/**
+ * [INPUT]: 依赖 AVFoundation、Foundation、L10n 与 GIFQualityPreset。
+ * [OUTPUT]: 提供 VideoEditorExportLayout、ExportOutputFormat、ExportQuality、AudioExportMode、VideoEditorAudioTrackRole、VideoEditorAudioMixFactory、ExportDimensionPreset 与 ExportSettings。
+ * [POS]: VideoEditor/Models 的导出画布布局与参数模型，决定导出尺寸、aspect-fit 区域与音频混音策略。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AVFoundation
 import Foundation

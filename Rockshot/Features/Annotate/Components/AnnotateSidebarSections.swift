@@ -2,8 +2,12 @@
 //  AnnotateSidebarSections.swift
 //  Rockshot
 //
-//  Section components for the annotation sidebar
-//
+/**
+ * [INPUT]: 依赖 AppKit、SwiftUI、AnnotateState、BlurStyleGlyphView 与 SidebarColors。
+ * [OUTPUT]: 提供 SidebarGradientSection、BlurTypeSection、BlurTypeButton 等侧栏分组组件。
+ * [POS]: 标注左侧栏的设置分组模块；马赛克区块展示 4 个核心样式与「更多样式」渐进式菜单。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -273,19 +277,12 @@ struct SidebarSlidersSection: View {
 struct BlurTypeSection: View {
   @ObservedObject var state: AnnotateState
 
-  private let columns = [
-    GridItem(.flexible(), spacing: Spacing.sm),
-    GridItem(.flexible(), spacing: Spacing.sm),
-    GridItem(.flexible(), spacing: Spacing.sm),
-    GridItem(.flexible(), spacing: Spacing.sm)
-  ]
-
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
       SidebarSectionHeader(title: L10n.AnnotateUI.blurType)
 
-      LazyVGrid(columns: columns, spacing: Spacing.sm) {
-        ForEach(BlurType.allCases) { blurType in
+      HStack(spacing: 6) {
+        ForEach(BlurType.primaryCases) { blurType in
           BlurTypeButton(
             blurType: blurType,
             isSelected: state.blurType == blurType
@@ -293,12 +290,16 @@ struct BlurTypeSection: View {
             state.blurType = blurType
           }
         }
+
+        SidebarBlurOverflowButton(selectedType: $state.blurType)
       }
 
       let description: String = {
         switch state.blurType {
         case .pixelated: return L10n.AnnotateUI.pixelatedBlurDescription
         case .gaussian: return L10n.AnnotateUI.gaussianBlurDescription
+        case .skeleton: return L10n.SuperAnnotate.skeletonRedact
+        case .secureRedact: return L10n.SuperAnnotate.secureRedact
         case .hexagonal: return L10n.AnnotateUI.hexagonalBlurDescription
         case .crystallized: return L10n.AnnotateUI.crystallizedBlurDescription
         case .pointillism: return L10n.AnnotateUI.pointillismBlurDescription
@@ -325,28 +326,31 @@ struct BlurTypeButton: View {
   var body: some View {
     Button(action: action) {
       VStack(spacing: Spacing.xs) {
-        Image(systemName: blurType.icon)
-          .font(.system(size: 16))
+        BlurStyleGlyphView(blurType: blurType, size: 15)
           .foregroundColor(isSelected ? .accentColor : SidebarColors.labelPrimary)
 
         Text(blurType.displayName)
           .font(Typography.labelSmall)
           .fontWeight(.medium)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
           .foregroundColor(isSelected ? .accentColor : SidebarColors.labelSecondary)
       }
       .frame(maxWidth: .infinity)
+      .padding(.horizontal, 3)
       .padding(.vertical, Spacing.sm)
       .background(
-        Capsule(style: .continuous)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
           .fill(backgroundColor)
       )
       .overlay(
-        Capsule(style: .continuous)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
           .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: Size.strokeDefault + 0.5)
       )
     }
     .buttonStyle(.plain)
     .onHover { isHovering = $0 }
+    .tip(blurType.displayName)
   }
 
   private var backgroundColor: Color {
@@ -356,5 +360,86 @@ struct BlurTypeButton: View {
       return SidebarColors.itemHover
     }
     return SidebarColors.itemDefault
+  }
+}
+
+private struct SidebarBlurOverflowButton: View {
+  @Binding var selectedType: BlurType
+  @State private var anchor = MenuAnchor()
+  @State private var isHovering = false
+  @State private var isMenuOpen = false
+
+  private var isOverflowSelected: Bool {
+    selectedType.isOverflowStyle
+  }
+
+  var body: some View {
+    Button {
+      presentMenu()
+    } label: {
+      VStack(spacing: Spacing.xs) {
+        HStack(spacing: 2) {
+          if isOverflowSelected {
+            BlurStyleGlyphView(blurType: selectedType, size: 15)
+            Image(systemName: "chevron.down")
+              .font(.system(size: 7, weight: .bold))
+          } else {
+            Image(systemName: "ellipsis")
+              .font(.system(size: 13, weight: .bold))
+              .frame(height: 15)
+          }
+        }
+        .foregroundColor(isOverflowSelected || isMenuOpen ? .accentColor : SidebarColors.labelPrimary)
+
+        Text(isOverflowSelected ? selectedType.displayName : L10n.Common.more)
+          .font(Typography.labelSmall)
+          .fontWeight(.medium)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+          .foregroundColor(isOverflowSelected || isMenuOpen ? .accentColor : SidebarColors.labelSecondary)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, 3)
+      .padding(.vertical, Spacing.sm)
+      .background(
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(backgroundColor)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .stroke(isOverflowSelected ? Color.accentColor : Color.clear, lineWidth: Size.strokeDefault + 0.5)
+      )
+    }
+    .buttonStyle(.plain)
+    .background(MenuAnchorView(anchor: anchor))
+    .onHover { isHovering = $0 }
+    .tip(isOverflowSelected ? "\(selectedType.displayName) · \(L10n.SuperAnnotate.moreBlurStyles)" : L10n.SuperAnnotate.moreBlurStyles)
+  }
+
+  private var backgroundColor: Color {
+    if isOverflowSelected || isMenuOpen {
+      return SidebarColors.itemSelected
+    } else if isHovering {
+      return SidebarColors.itemHover
+    }
+    return SidebarColors.itemDefault
+  }
+
+  private func presentMenu() {
+    guard let view = anchor.view else { return }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    for style in BlurType.overflowCases {
+      let item = ClosureMenuItem(title: style.displayName, keyEquivalent: "") {
+        selectedType = style
+      }
+      item.image = BlurStyleGlyphView.menuTemplateImage(for: style, pointSize: 14)
+      item.state = (selectedType == style) ? .on : .off
+      menu.addItem(item)
+    }
+    isMenuOpen = true
+    let origin = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
+    menu.popUp(positioning: nil, at: origin, in: view)
+    isMenuOpen = false
   }
 }

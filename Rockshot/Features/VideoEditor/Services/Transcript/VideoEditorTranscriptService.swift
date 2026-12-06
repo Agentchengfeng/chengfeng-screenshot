@@ -17,6 +17,7 @@ actor VideoEditorTranscriptService {
     let url: URL
     let modified: Date?
     let engine: TranscriptEngineID
+    let variant: String
     let locale: String
   }
 
@@ -74,6 +75,136 @@ actor VideoEditorTranscriptService {
     let key = Self.key(asset: asset, engine: engine.id, locale: locale)
     if let key, let hit = cache.first(where: { $0.key == key }) { return hit.result }
 
+    return try await runAndCache(
+      engine: engine,
+      cacheKey: key,
+      asset: asset,
+      tracks: tracks,
+      locale: locale,
+      contextualStrings: contextualStrings,
+      progress: progress
+    )
+  }
+
+  /// Transcribes using the user's selected recognizer in Settings › AI (or Automatic: Qwen3-ASR 0.6B when
+  /// installed on disk, otherwise Apple SpeechAnalyzer / SFSpeech).
+  func transcribeWithSelectedRecognizer(
+    asset: AVAsset,
+    roles: [VideoEditorAudioTrackRole],
+    locale: Locale,
+    contextualStrings: [String] = [],
+    selectionOverride: CaptionRecognizerSelection? = nil,
+    defaults: UserDefaults = .standard,
+    progress: (@Sendable (TranscriptProgress) -> Void)? = nil
+  ) async throws -> TranscriptResult {
+    let all = try await asset.loadTracks(withMediaType: .audio)
+    guard !all.isEmpty else { throw VideoEditorTranscriptError.noAudio }
+    let microphone = zip(all, roles).filter { $0.1 == .microphone }.map(\.0)
+    let tracks = microphone.isEmpty ? all : microphone
+
+    let selection = selectionOverride
+      ?? CaptionRecognizerSelection(persistedValue: defaults.string(forKey: PreferencesKeys.videoEditorCaptionRecognizer))
+
+    switch selection {
+    case .automatic:
+      let qwen = Qwen3ASREngine(modelID: "qwen3-asr")
+      if await qwen.availability(for: locale) == .available {
+        let key = Self.key(asset: asset, engine: .localASR, variant: "qwen3-asr", locale: locale)
+        if let key, let hit = cache.first(where: { $0.key == key }) { return hit.result }
+        do {
+          return try await runAndCache(
+            engine: qwen,
+            cacheKey: key,
+            asset: asset,
+            tracks: tracks,
+            locale: locale,
+            contextualStrings: contextualStrings,
+            progress: progress
+          )
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch {
+          // Graceful fallback to Apple on-device speech if local binary invocation fails unexpectedly.
+        }
+      }
+      return try await transcribe(
+        asset: asset,
+        roles: roles,
+        locale: locale,
+        contextualStrings: contextualStrings,
+        allowRemote: false,
+        progress: progress
+      )
+
+    case .appleSpeech:
+      return try await transcribe(
+        asset: asset,
+        roles: roles,
+        locale: locale,
+        contextualStrings: contextualStrings,
+        allowRemote: false,
+        progress: progress
+      )
+
+    case .localModel(let modelID):
+      let engine = Qwen3ASREngine(modelID: modelID)
+      let key = Self.key(asset: asset, engine: .localASR, variant: modelID, locale: locale)
+      if let key, let hit = cache.first(where: { $0.key == key }) { return hit.result }
+      return try await runAndCache(
+        engine: engine,
+        cacheKey: key,
+        asset: asset,
+        tracks: tracks,
+        locale: locale,
+        contextualStrings: contextualStrings,
+        progress: progress
+      )
+
+    case .cloudProvider(let providerID):
+      let engine = CloudASREngine(providerID: providerID, defaults: defaults)
+      let key = Self.key(asset: asset, engine: .cloudASR, variant: providerID, locale: locale)
+      if let key, let hit = cache.first(where: { $0.key == key }) { return hit.result }
+      return try await runAndCache(
+        engine: engine,
+        cacheKey: key,
+        asset: asset,
+        tracks: tracks,
+        locale: locale,
+        contextualStrings: contextualStrings,
+        progress: progress
+      )
+
+    case .customEndpoint(let modelUUID):
+      guard let data = defaults.data(forKey: PreferencesKeys.ocrCustomModels),
+            let models = try? JSONDecoder().decode([CustomOCRModel].self, from: data),
+            let model = models.first(where: { $0.id == modelUUID })
+      else {
+        throw VideoEditorTranscriptError.failed("Selected transcription endpoint was not found")
+      }
+      let engine = RemoteTranscriptionEngine(model: model, userOptedIn: true)
+      let key = Self.key(asset: asset, engine: .remote, variant: modelUUID.uuidString, locale: locale)
+      if let key, let hit = cache.first(where: { $0.key == key }) { return hit.result }
+      return try await runAndCache(
+        engine: engine,
+        cacheKey: key,
+        asset: asset,
+        tracks: tracks,
+        locale: locale,
+        contextualStrings: contextualStrings,
+        progress: progress
+      )
+    }
+  }
+
+  private func runAndCache(
+    engine: any TranscriptEngine,
+    cacheKey: CacheKey?,
+    asset: AVAsset,
+    tracks: [AVAssetTrack],
+    locale: Locale,
+    contextualStrings: [String],
+    progress: (@Sendable (TranscriptProgress) -> Void)?
+  ) async throws -> TranscriptResult {
     running = engine
     defer { running = nil }
     let result = try await withTaskCancellationHandler {
@@ -83,9 +214,9 @@ actor VideoEditorTranscriptService {
     } onCancel: {
       engine.cancel()
     }
-    if let key {
-      cache.append((key, result))
-      if cache.count > 4 { cache.removeFirst() }
+    if let cacheKey {
+      cache.append((cacheKey, result))
+      if cache.count > 6 { cache.removeFirst() }
     }
     return result
   }
@@ -95,10 +226,15 @@ actor VideoEditorTranscriptService {
     running?.cancel()
   }
 
-  nonisolated static func key(asset: AVAsset, engine: TranscriptEngineID, locale: Locale) -> CacheKey? {
+  nonisolated static func key(
+    asset: AVAsset,
+    engine: TranscriptEngineID,
+    variant: String = "",
+    locale: Locale
+  ) -> CacheKey? {
     guard let url = (asset as? AVURLAsset)?.url else { return nil }
     let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-    return CacheKey(url: url, modified: modified, engine: engine, locale: locale.identifier)
+    return CacheKey(url: url, modified: modified, engine: engine, variant: variant, locale: locale.identifier)
   }
 
   /// Adapter for the video-editor agent: words only, on-device engines only.

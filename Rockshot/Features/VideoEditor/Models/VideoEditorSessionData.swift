@@ -2,9 +2,12 @@
 //  VideoEditorSessionData.swift
 //  Rockshot
 //
-//  In-memory and persisted representations of the non-destructive video editor
-//  authoring session.
-//
+/**
+ * [INPUT]: 依赖 CoreGraphics、Foundation，以及 TimelineClip、ZoomSegment、SpeedSegment、BackgroundStyle、CanvasFrameStyle、ImageAlignment、AspectRatioOption、ExportSettings 与 Studio 图层设置。
+ * [OUTPUT]: 提供 VideoEditorSessionData、PersistedVideoEditorEditState 与 PersistedVideoEditorSession（支持 schema v1 向后兼容持久化）。
+ * [POS]: VideoEditor/Models 的非破坏性会话数据与 JSON 持久化映射层，供 VideoEditorSessionStore 与 VideoEditorState 读写。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import Foundation
@@ -23,8 +26,11 @@ nonisolated struct VideoEditorSessionData: Equatable {
   var speedSegments: [SpeedSegment]
   var backgroundStyle: BackgroundStyle
   var backgroundPadding: CGFloat
+  var backgroundInset: CGFloat
   var backgroundShadowIntensity: CGFloat
   var backgroundCornerRadius: CGFloat
+  var backgroundOuterCornerRadius: CGFloat?
+  var backgroundFrameStyle: CanvasFrameStyle
   var backgroundAlignment: ImageAlignment
   var backgroundAspectRatio: AspectRatioOption
   var exportSettings: ExportSettings
@@ -43,8 +49,11 @@ nonisolated struct VideoEditorSessionData: Equatable {
     speedSegments: [SpeedSegment] = [],
     backgroundStyle: BackgroundStyle = .none,
     backgroundPadding: CGFloat = 0,
+    backgroundInset: CGFloat = 0,
     backgroundShadowIntensity: CGFloat = 0,
     backgroundCornerRadius: CGFloat = 0,
+    backgroundOuterCornerRadius: CGFloat? = nil,
+    backgroundFrameStyle: CanvasFrameStyle = .none,
     backgroundAlignment: ImageAlignment = .center,
     backgroundAspectRatio: AspectRatioOption = .auto,
     exportSettings: ExportSettings = .init(),
@@ -61,8 +70,11 @@ nonisolated struct VideoEditorSessionData: Equatable {
     self.speedSegments = speedSegments
     self.backgroundStyle = backgroundStyle
     self.backgroundPadding = backgroundPadding
+    self.backgroundInset = VideoEditorFrameInsetHelper.clampInset(backgroundInset)
     self.backgroundShadowIntensity = backgroundShadowIntensity
     self.backgroundCornerRadius = backgroundCornerRadius
+    self.backgroundOuterCornerRadius = backgroundOuterCornerRadius
+    self.backgroundFrameStyle = VideoEditorFrameInsetHelper.sanitizedFrameStyle(backgroundFrameStyle)
     self.backgroundAlignment = backgroundAlignment
     self.backgroundAspectRatio = backgroundAspectRatio
     self.exportSettings = exportSettings
@@ -94,6 +106,9 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
   var cameraSettings: VideoEditorCameraSettings?
   var captions: VideoEditorCaptions?
   var motionBlurSettings: VideoEditorMotionBlurSettings?
+  var backgroundInset: CGFloat?
+  var backgroundOuterCornerRadius: CGFloat?
+  var backgroundFrameStyle: String?
 
   init(sessionData: VideoEditorSessionData) {
     clips = sessionData.clips
@@ -102,8 +117,11 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
     backgroundStyle = CodableBackgroundStyle(from: sessionData.backgroundStyle)
       ?? CodableBackgroundStyle(from: .none)!
     backgroundPadding = sessionData.backgroundPadding
+    backgroundInset = sessionData.backgroundInset > 0 ? sessionData.backgroundInset : nil
     backgroundShadowIntensity = sessionData.backgroundShadowIntensity
     backgroundCornerRadius = sessionData.backgroundCornerRadius
+    backgroundOuterCornerRadius = sessionData.backgroundOuterCornerRadius
+    backgroundFrameStyle = sessionData.backgroundFrameStyle == .none ? nil : sessionData.backgroundFrameStyle.rawValue
     backgroundAlignment = sessionData.backgroundAlignment.rawValue
     backgroundAspectRatio = sessionData.backgroundAspectRatio.rawValue
     exportSettings = sessionData.exportSettings
@@ -126,8 +144,13 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
       speedSegments: speedSegments,
       backgroundStyle: backgroundStyle.toBackgroundStyle(),
       backgroundPadding: backgroundPadding,
+      backgroundInset: VideoEditorFrameInsetHelper.clampInset(backgroundInset ?? 0),
       backgroundShadowIntensity: backgroundShadowIntensity,
       backgroundCornerRadius: backgroundCornerRadius,
+      backgroundOuterCornerRadius: backgroundOuterCornerRadius,
+      backgroundFrameStyle: backgroundFrameStyle
+        .flatMap(CanvasFrameStyle.init(rawValue:))
+        .map(VideoEditorFrameInsetHelper.sanitizedFrameStyle) ?? .none,
       backgroundAlignment: ImageAlignment(rawValue: backgroundAlignment) ?? .center,
       backgroundAspectRatio: AspectRatioOption(rawValue: backgroundAspectRatio) ?? .auto,
       exportSettings: exportSettings,
@@ -203,8 +226,11 @@ extension VideoEditorSessionData {
       speedSegments: state.speedSegments,
       backgroundStyle: state.backgroundStyle,
       backgroundPadding: state.backgroundPadding,
+      backgroundInset: state.backgroundInset,
       backgroundShadowIntensity: state.backgroundShadowIntensity,
       backgroundCornerRadius: state.backgroundCornerRadius,
+      backgroundOuterCornerRadius: state.backgroundOuterCornerRadius,
+      backgroundFrameStyle: state.backgroundFrameStyle,
       backgroundAlignment: state.backgroundAlignment,
       backgroundAspectRatio: state.backgroundAspectRatio,
       exportSettings: state.exportSettings,

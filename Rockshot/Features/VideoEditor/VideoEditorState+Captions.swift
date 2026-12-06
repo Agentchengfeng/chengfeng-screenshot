@@ -2,9 +2,12 @@
 //  VideoEditorState+Captions.swift
 //  Rockshot
 //
-//  Captions: generate from speech (transcript service → segmenter), edit with undo,
-//  preview lookup and SRT/VTT text in output time.
-//
+/**
+ * [INPUT]: 依赖 AVFoundation、Foundation、VideoEditorCaptionResolver、VideoEditorSubtitleWriter、TranslationEngineResolver 与 AppleTranslationAvailability
+ * [OUTPUT]: 扩展 VideoEditorState，提供字幕增删改查、撤销提交、SRT/VTT 双语顺序导出及无阻塞一键双语翻译
+ * [POS]: 视频编辑器状态层的字幕编辑与翻译控制入口，保证 Apple Translation 离线包未就绪时无弹窗切换至 FreeWebTranslator
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AVFoundation
 import Foundation
@@ -57,7 +60,7 @@ extension VideoEditorState {
     if recordUndo { recordAction(.updateCaptions(old: old, new: new)) }
   }
 
-  /// One undo step for a slider drag or a text field edit that changed `captions` live.
+  /// One undo step for a slider drag, preview vertical drag, or text field edit that changed `captions` live.
   func commitCaptions(from old: VideoEditorCaptions) {
     guard old != captions else { return }
     recordAction(.updateCaptions(old: old, new: captions))
@@ -125,17 +128,72 @@ extension VideoEditorState {
     return resolver.segment(atSource: source, rate: Double(previewSourceRate(atSequence: time)))
   }
 
-  /// SRT or WebVTT text in output time (cuts dropped, speed applied).
+  /// SRT or WebVTT text in output time (cuts dropped, speed & bilingual order applied).
   func subtitleText(vtt: Bool) -> String {
     let cues = VideoEditorCaptionResolver.outputCues(
       segments: captions.segments,
       playbackPlacements: playbackPlacements,
-      sequenceMap: sequenceMap
+      sequenceMap: sequenceMap,
+      displayMode: captions.settings.displayMode,
+      bilingualOrder: captions.settings.bilingualOrder
     )
     let limit = captions.settings.maxCharsPerLine
     return vtt
       ? VideoEditorSubtitleWriter.vtt(cues, maxCharsPerLine: limit)
       : VideoEditorSubtitleWriter.srt(cues, maxCharsPerLine: limit)
+  }
+
+  /// Resolves default target language for 1-click subtitle translation (`en` when captions are Chinese, else `zh-Hans`).
+  func resolvedCaptionTranslationLanguage() -> TranslationLanguage {
+    if let stored = captions.settings.translationLanguageIdentifier,
+       let lang = TranslationLanguage.all.first(where: { $0.identifier == stored }) {
+      return lang
+    }
+    if let global = UserDefaults.standard.string(forKey: PreferencesKeys.translateTargetLanguage),
+       !global.isEmpty,
+       let lang = TranslationLanguage.all.first(where: { $0.identifier == global }) {
+      return lang
+    }
+    let sample = captions.segments.prefix(6).map(\.text).joined()
+    let hasCJK = sample.contains(where: VideoEditorCaptionSegmenter.isCJK)
+    let fallbackID = hasCJK ? "en" : "zh-Hans"
+    return TranslationLanguage.all.first(where: { $0.identifier == fallbackID }) ?? TranslationLanguage.all[0]
+  }
+
+  /// Translates all caption segments in 1 click using the selected translation engine.
+  /// Checks `LanguageAvailability` BEFORE mounting `.translationTask` when `.apple` is selected,
+  /// seamlessly routing non-installed language pairs to `FreeWebTranslator` with zero system modal.
+  func translateAllCaptions(targetOverride: TranslationLanguage? = nil) async {
+    guard !captions.segments.isEmpty else { return }
+    let target = targetOverride ?? resolvedCaptionTranslationLanguage()
+    let texts = captions.segments.map(\.text)
+    let initialRoute = TranslationEngineResolver().resolve()
+
+    captionNotice = nil
+    do {
+      let (output, _) = try await captionTranslator.translateNonBlocking(
+        texts,
+        sourceLanguage: captions.settings.languageIdentifier,
+        target: target,
+        route: initialRoute
+      )
+
+      var updated = captions
+      for index in updated.segments.indices where output.texts.indices.contains(index) {
+        if let translated = output.texts[index]?.trimmingCharacters(in: .whitespacesAndNewlines), !translated.isEmpty {
+          updated.segments[index].translatedText = translated
+        }
+      }
+      updated.settings.translationLanguageIdentifier = target.identifier
+      if updated.settings.displayMode == .original {
+        updated.settings.displayMode = .bilingual
+      }
+      setCaptions(updated, recordUndo: true)
+    } catch is CancellationError {
+      return
+    } catch {
+      captionNotice = error.localizedDescription
+    }
   }
 }
 

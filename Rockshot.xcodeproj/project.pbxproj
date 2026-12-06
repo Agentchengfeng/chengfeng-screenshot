@@ -61,12 +61,15 @@
 				Config/Secrets.xcconfig,
 				Features/Annotate/CLAUDE.md,
 				Features/ClipboardLibrary/CLAUDE.md,
+				Features/Composer/CLAUDE.md,
 				Features/Onboarding/CLAUDE.md,
 				Features/Preferences/CLAUDE.md,
 				Resources/Info.plist,
 				Resources/Localization/Generated/README.md,
 				Resources/Localization/README.md,
+				Services/AppIdentity/CLAUDE.md,
 				Services/ClipboardLibrary/CLAUDE.md,
+				Services/Shortcuts/CLAUDE.md,
 			);
 			target = A36462A22F18EEDA0003453D /* Rockshot */;
 		};
@@ -488,7 +491,7 @@
 				CODE_SIGN_ENTITLEMENTS = Rockshot/Rockshot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 250;
+				CURRENT_PROJECT_VERSION = 251;
 				DEVELOPMENT_TEAM = BRCU3DPFH4;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -506,7 +509,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot.debug;
 				PRODUCT_MODULE_NAME = Rockshot;
 				PRODUCT_NAME = "Rockshot Debug";
@@ -530,7 +533,7 @@
 				CODE_SIGN_ENTITLEMENTS = Rockshot/Rockshot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 250;
+				CURRENT_PROJECT_VERSION = 251;
 				DEVELOPMENT_TEAM = BRCU3DPFH4;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -547,7 +550,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				EXECUTABLE_NAME = Rockshot;
 				PRODUCT_BUNDLE_IDENTIFIER = ai.qiaomu.rockshot;
 				PRODUCT_MODULE_NAME = Rockshot;

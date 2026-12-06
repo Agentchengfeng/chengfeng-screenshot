@@ -2,8 +2,12 @@
 //  RockshotDeepLinkHandlerTests.swift
 //  RockshotTests
 //
-//  Unit tests for rockshot:// automation URL parsing.
-//
+/**
+ * [INPUT]: 依赖 @testable import Rockshot 的 RockshotDeepLinkHandler 与 RockshotDeepLinkAction。
+ * [OUTPUT]: 提供 RockshotDeepLinkHandlerTests，验证 rockshot:// URL 路由、别名与参数解析。
+ * [POS]: RockshotTests/App 的 URL Scheme 单元测试套件。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import XCTest
 @testable import Rockshot
@@ -28,6 +32,8 @@ final class RockshotDeepLinkHandlerTests: XCTestCase {
       ("rockshot://record/application", .recordApplication),
       ("rockshot://open/annotate", .openAnnotate),
       ("rockshot://open/combine", .openCombine([])),
+      ("rockshot://open/slicer", .openSlicer(nil)),
+      ("rockshot://open/bento", .openBento([])),
       ("rockshot://open/video-editor", .openVideoEditor),
       ("rockshot://open/cloud-uploads", .openCloudUploads),
       ("rockshot://open/history", .openHistory),
@@ -111,6 +117,38 @@ final class RockshotDeepLinkHandlerTests: XCTestCase {
       .openCombine([
         URL(fileURLWithPath: "/tmp/first image.png"),
         URL(fileURLWithPath: "/tmp/second.jpg"),
+      ])
+    )
+  }
+
+  func testComposerSlicerAndBentoRoutesParseAliasesAndFiles() throws {
+    for alias in ["rockshot://open/slicer", "rockshot://slicer", "rockshot://slice", "rockshot://open-slicer"] {
+      let url = try XCTUnwrap(URL(string: alias))
+      XCTAssertEqual(RockshotDeepLinkAction(url: url), .openSlicer(nil), alias)
+    }
+
+    var slicerWithFile = try XCTUnwrap(URLComponents(string: "rockshot://open/slicer"))
+    slicerWithFile.queryItems = [URLQueryItem(name: "file", value: "/tmp/long-scroll.png")]
+    XCTAssertEqual(
+      RockshotDeepLinkAction(url: try XCTUnwrap(slicerWithFile.url)),
+      .openSlicer(URL(fileURLWithPath: "/tmp/long-scroll.png"))
+    )
+
+    for alias in ["rockshot://open/bento", "rockshot://bento", "rockshot://before-after", "rockshot://open-bento"] {
+      let url = try XCTUnwrap(URL(string: alias))
+      XCTAssertEqual(RockshotDeepLinkAction(url: url), .openBento([]), alias)
+    }
+
+    var bentoWithFiles = try XCTUnwrap(URLComponents(string: "rockshot://open/bento"))
+    bentoWithFiles.queryItems = [
+      URLQueryItem(name: "file", value: "/tmp/before.png"),
+      URLQueryItem(name: "file", value: "/tmp/after.png"),
+    ]
+    XCTAssertEqual(
+      RockshotDeepLinkAction(url: try XCTUnwrap(bentoWithFiles.url)),
+      .openBento([
+        URL(fileURLWithPath: "/tmp/before.png"),
+        URL(fileURLWithPath: "/tmp/after.png"),
       ])
     )
   }

@@ -22,16 +22,20 @@ struct AISettingsView: View {
   @ObservedObject private var detector = AnnotateAgentCLIDetector.shared
   @State private var appleStatus: AnnotateAgentAppleIntelligence.Status = .modelNotReady
   @State private var consentCount = 0
+  @State private var showProviderPresetSheet = false
 
   var body: some View {
     PrefForm {
-
-      providerSection
+      AITaskRoutingMatrixSection()
+      AISpeechModelsSection()
       appleSection
       endpointSection
       cliSection
       videoEditorSection
       privacySection
+    }
+    .sheet(isPresented: $showProviderPresetSheet) {
+      AIProviderPresetSheet()
     }
     .task {
       appleStatus = AnnotateAgentAppleIntelligence.status
@@ -106,7 +110,7 @@ struct AISettingsView: View {
   /// Why the picked provider won't answer yet.
   private var selectionWarning: String? {
     switch AgentProviderSelection(persistedValue: providerBinding.wrappedValue) {
-    case .automatic, .appleIntelligence:
+    case .automatic, .followGlobalDefault, .appleIntelligence:
       return appleStatus == .available ? nil : appleStatusText
     case .cli(let kind):
       guard detector.hasScanned, detector.installed[kind] == nil else { return nil }
@@ -163,6 +167,9 @@ struct AISettingsView: View {
       }
     } header: {
       AISettingsSectionHeader(title: L10n.AnnotateAI.settingsEndpointsSection) {
+        Button(L10n.AnnotateAI.hubPresetsButton) { showProviderPresetSheet = true }
+          .buttonStyle(.borderless)
+          .font(.caption)
         Button(L10n.AnnotateAI.settingsManageEndpoints) { Self.openEndpointList() }
           .buttonStyle(.borderless)
           .font(.caption)
@@ -783,7 +790,7 @@ private struct AISettingsCLIRowLabel: View {
   }
 }
 
-private struct AISettingsStatusDot: View {
+struct AISettingsStatusDot: View {
   let isOn: Bool
 
   var body: some View {
@@ -794,7 +801,7 @@ private struct AISettingsStatusDot: View {
   }
 }
 
-private struct AISettingsSectionHeader<Accessory: View>: View {
+struct AISettingsSectionHeader<Accessory: View>: View {
   let title: String
   @ViewBuilder let accessory: () -> Accessory
 
@@ -807,7 +814,7 @@ private struct AISettingsSectionHeader<Accessory: View>: View {
   }
 }
 
-private struct AISettingsFooter: View {
+struct AISettingsFooter: View {
   let text: String
 
   var body: some View {

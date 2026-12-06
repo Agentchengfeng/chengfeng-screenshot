@@ -1,11 +1,9 @@
-//
-//  RecordingCursorAppearanceTracker.swift
-//  Rockshot
-//
-//  Studio recording: records which system cursor is visible (arrow, I-beam, ...) and
-//  every click, on the same clock and pause-exclusion as `RecordingMouseTracker`, so
-//  the editor and the flatten pass can redraw the cursor exactly.
-//
+/**
+ * [INPUT]: depends on RecordingMouseTracker clock/captureRect and AppKit NSCursor/NSEvent
+ * [OUTPUT]: provides RecordingCursorAppearanceTracker producing RecordingCursorCapture (cursor PNGs + clicks, or clicks-only)
+ * [POS]: cursor and mouse-click telemetry recorder inside Services/Capture, driven by ScreenRecordingManager
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
 
 import AppKit
 import Foundation
@@ -20,6 +18,7 @@ final class RecordingCursorAppearanceTracker {
   private static let pollInterval: TimeInterval = 1.0 / 30.0
 
   private let mouseTracker: RecordingMouseTracker
+  private let trackAppearance: Bool
   private let cursorProvider: () -> NSCursor?
 
   private var timer: Timer?
@@ -35,9 +34,11 @@ final class RecordingCursorAppearanceTracker {
 
   init(
     mouseTracker: RecordingMouseTracker,
+    trackAppearance: Bool = true,
     cursorProvider: @escaping () -> NSCursor? = { NSCursor.currentSystem }
   ) {
     self.mouseTracker = mouseTracker
+    self.trackAppearance = trackAppearance
     self.cursorProvider = cursorProvider
   }
 
@@ -48,12 +49,14 @@ final class RecordingCursorAppearanceTracker {
   /// Call right after `mouseTracker.start()`.
   func start() {
     reset()
-    poll()
-    let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-      Task { @MainActor [weak self] in self?.poll() }
+    if trackAppearance {
+      poll()
+      let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
+        Task { @MainActor [weak self] in self?.poll() }
+      }
+      self.timer = timer
+      RunLoop.main.add(timer, forMode: .common)
     }
-    self.timer = timer
-    RunLoop.main.add(timer, forMode: .common)
     installClickMonitors()
   }
 

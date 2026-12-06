@@ -2,8 +2,12 @@
 //  PreferencesCaptureSettingsView.swift
 //  Rockshot
 //
-//  Capture preferences tab combining screenshot behavior, recording settings, and post-capture actions
-//
+/**
+ * [INPUT]: Depends on PreferencesKeys (@AppStorage), RecordingUXPreferences, RecordingMicrophoneDeviceProvider, and PrefForm/PrefSection components.
+ * [OUTPUT]: Exports CaptureSettingsView for configuring General, Screenshot, Recording, and OCR preferences.
+ * [POS]: Capture tab inside Preferences window, syncing default-on microphone & Studio recording settings with the recording toolbar.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AVFoundation
 import SwiftUI
@@ -77,17 +81,26 @@ struct CaptureSettingsView: View {
   @AppStorage(PreferencesKeys.recordingGIFQuality) private var gifQuality = GIFQualityPreset.wechat.rawValue
   @AppStorage(PreferencesKeys.recordingMaxResolution) private var maxResolution = "auto"
   @AppStorage(PreferencesKeys.recordingCaptureAudio) private var captureAudio = true
-  @AppStorage(PreferencesKeys.recordingCaptureMicrophone) private var captureMicrophone = false
+  @AppStorage(PreferencesKeys.recordingCaptureMicrophone) private var captureMicrophone = true
   @AppStorage(PreferencesKeys.recordingMicrophoneDeviceID)
   private var microphoneDeviceID = RecordingMicrophoneDevice.systemDefaultID
   @AppStorage(PreferencesKeys.recordingRememberLastArea) private var rememberLastArea = true
   @AppStorage(PreferencesKeys.recordingIncludeOwnApp) private var includeOwnAppInRecordings = false
   @AppStorage(PreferencesKeys.recordingShowCursor) private var recordingShowCursor = true
-  @AppStorage(PreferencesKeys.recordingStudioMode) private var recordingStudioMode = false
+  @AppStorage(PreferencesKeys.recordingStudioMode) private var recordingStudioMode = true
+  @AppStorage(PreferencesKeys.recordingCountdownSeconds)
+  private var recordingCountdownSeconds = RecordingCountdownOption.defaultOption.seconds
+  @AppStorage(PreferencesKeys.recordingHideDesktopIcons) private var recordingHideDesktopIcons = false
   @AppStorage(PreferencesKeys.recordingDimNonSelectedArea) private var recordingDimNonSelectedArea = true
   @AppStorage(PreferencesKeys.recordingShowAreaBorder) private var recordingShowAreaBorder = true
   @AppStorage(PreferencesKeys.recordingHoverBarVisible) private var recordingHoverBarVisible = true
   @AppStorage(PreferencesKeys.recordingShowTimeOnMenuBar) private var recordingShowTimeOnMenuBar = true
+  @AppStorage(PreferencesKeys.videoEditorAutoZoomEnabled)
+  private var videoEditorAutoZoomEnabled = VideoEditorAutoPreparationPreferences.defaultAutoZoomEnabled
+  @AppStorage(PreferencesKeys.videoEditorAutoZoomStyle)
+  private var videoEditorAutoZoomStyle = VideoEditorAutoPreparationPreferences.defaultAutoZoomStyle.rawValue
+  @AppStorage(PreferencesKeys.videoEditorAutoCaptionsEnabled)
+  private var videoEditorAutoCaptionsEnabled = VideoEditorAutoPreparationPreferences.defaultAutoCaptionsEnabled
 
   // Mouse Highlight settings
   @AppStorage(PreferencesKeys.mouseHighlightSize) private var mouseHighlightSize: Double = 50
@@ -530,7 +543,9 @@ struct CaptureSettingsView: View {
         // MARK: - Recording
 
         if selectedPane == .recording {
-          PreferencesInlineShortcutSection(kinds: [.recording, .pauseResumeRecording])
+          PreferencesInlineShortcutSection(
+            kinds: [.recording, .pauseResumeRecording, .restartRecording, .deleteRecording]
+          )
 
           PrefSection(L10n.PreferencesCapture.recordingFormatQualitySection) {
             SettingRow(
@@ -629,6 +644,70 @@ struct CaptureSettingsView: View {
               Toggle("", isOn: $rememberLastArea)
                 .labelsHidden()
             }
+
+            SettingRow(
+              title: L10n.RecordingUX.countdownTitle,
+              description: L10n.RecordingUX.countdownDescription
+            ) {
+              Picker("", selection: $recordingCountdownSeconds) {
+                ForEach(RecordingCountdownOption.allCases) { option in
+                  Text(option.displayName).tag(option.seconds)
+                }
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+            }
+
+            SettingRow(
+              title: L10n.RecordingUX.hideDesktopIconsTitle,
+              description: L10n.RecordingUX.hideDesktopIconsDescription
+            ) {
+              Toggle("", isOn: $recordingHideDesktopIcons)
+                .labelsHidden()
+            }
+          }
+
+          PrefSection(L10n.PreferencesCapture.smartEditingSection) {
+            SettingRow(
+              title: L10n.PreferencesCapture.autoZoomTitle,
+              description: L10n.PreferencesCapture.autoZoomDescription
+            ) {
+              Toggle("", isOn: $videoEditorAutoZoomEnabled)
+                .labelsHidden()
+            }
+
+            if videoEditorAutoZoomEnabled {
+              SettingRow(
+                title: L10n.PreferencesCapture.autoZoomStyleTitle,
+                description: L10n.PreferencesCapture.autoZoomStyleDescription
+              ) {
+                Picker("", selection: $videoEditorAutoZoomStyle) {
+                  ForEach(SmartAutoZoomStyle.allCases, id: \.rawValue) { style in
+                    Text(style.displayName).tag(style.rawValue)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+              }
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.autoCaptionsTitle,
+              description: L10n.PreferencesCapture.autoCaptionsDescription
+            ) {
+              Toggle("", isOn: $videoEditorAutoCaptionsEnabled)
+                .labelsHidden()
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.configureSpeechModelsButton,
+              description: L10n.PreferencesCapture.configureSpeechModelsDescription
+            ) {
+              Button(L10n.PreferencesCapture.configureSpeechModelsButton) {
+                PreferencesNavigationState.shared.reveal(tab: .ai)
+              }
+              .controlSize(.regular)
+            }
           }
 
           PrefSection(L10n.PreferencesCapture.audioSection) {
@@ -651,10 +730,23 @@ struct CaptureSettingsView: View {
                     handleMicrophoneEnable()
                   } else {
                     captureMicrophone = false
+                    showPermissionDeniedAlert = false
                   }
                 }
               ))
               .labelsHidden()
+            }
+
+            if showPermissionDeniedAlert {
+              permissionHintRow(
+                icon: "exclamationmark.triangle.fill",
+                iconColor: .orange,
+                textColor: .orange,
+                message: L10n.RecordingUX.micPermissionFallbackBanner,
+                actionTitle: L10n.Common.openSystemSettings
+              ) {
+                openMicrophoneSettings()
+              }
             }
 
             SettingRow(
@@ -802,14 +894,6 @@ struct CaptureSettingsView: View {
                 .buttonStyle(.plain)
               }
             }
-          }
-          .alert(L10n.Microphone.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
-            Button(L10n.Common.openSystemSettings) {
-              openMicrophoneSettings()
-            }
-            Button(L10n.Common.cancel, role: .cancel) {}
-          } message: {
-            Text(L10n.Microphone.preferencesMessage)
           }
         }
       }

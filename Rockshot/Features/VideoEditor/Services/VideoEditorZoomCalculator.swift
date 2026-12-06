@@ -2,8 +2,12 @@
 //  VideoEditorZoomCalculator.swift
 //  Rockshot
 //
-//  Utility functions for zoom calculations and animations
-//
+/**
+ * [INPUT]: 依赖 CoreGraphics、Foundation，以及 ZoomSegment 与 VideoEditorSpringKinematics。
+ * [OUTPUT]: 提供 ZoomCalculator（光学缩放换算、解析弹簧过渡进度、裁切框与预览变换计算）。
+ * [POS]: VideoEditor/Services 的缩放几何与单段过渡计算器，供预览层与导出合成器共用。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import Foundation
@@ -80,20 +84,16 @@ nonisolated enum ZoomCalculator {
     return x * x * x * (x * (x * 6 - 15) + 10)
   }
 
-  /// Cinema magnetic zoom-in curve: decisive acceleration into a long, silky critically-damped settle.
-  /// C²-smooth at both endpoints so shutter-angle motion blur ramps cleanly without flicker.
+  /// Cinema magnetic zoom-in curve driven by analytical second-order spring kinematics (ζ ≈ 0.94).
   static func cinemaEaseIn(_ t: Double) -> Double {
     let x = min(max(t, 0), 1)
-    // Warp time slightly toward early arrival, then apply C² smootherstep.
-    let warped = 1.0 - pow(1.0 - x, 1.38)
-    return smootherstep(warped)
+    return VideoEditorSpringKinematics.normalizedProgress(x, dampingRatio: 0.94)
   }
 
-  /// Cinema calm zoom-out curve: gentle release into steady spatial reveal.
+  /// Cinema calm zoom-out curve driven by analytical critically-damped spring kinematics (ζ = 1.0).
   static func cinemaEaseOut(_ t: Double) -> Double {
     let x = min(max(t, 0), 1)
-    let warped = pow(x, 0.92)
-    return smootherstep(warped)
+    return VideoEditorSpringKinematics.normalizedProgress(x, dampingRatio: 1.0)
   }
 
   /// Cubic ease-in-out for smooth zoom transitions
@@ -175,26 +175,30 @@ nonisolated enum ZoomCalculator {
     let zoomInEnd = max(effectiveIn, 0.0001)
     let zoomOutStart = min(max(segment.duration - effectiveOut, zoomInEnd), segment.duration)
 
+    let springParams = VideoEditorSpringParameters.from(transitionDuration: clampedTransition)
     var progress: Double
 
     if timeInSegment < zoomInEnd {
-      // Zooming in with C² cinema magnetic deceleration
+      // Zooming in with analytical second-order spring envelope
       let t = timeInSegment / zoomInEnd
-      progress = cinemaEaseIn(t)
+      progress = VideoEditorSpringKinematics.normalizedProgress(t, dampingRatio: springParams.dampingRatio)
     } else if timeInSegment > zoomOutStart {
-      // Zooming out with C² smooth reveal
+      // Zooming out with critically-damped spring release
       let outSpan = max(segment.duration - zoomOutStart, 0.0001)
       let t = (timeInSegment - zoomOutStart) / outSpan
-      progress = 1.0 - cinemaEaseOut(t)
+      progress = 1.0 - VideoEditorSpringKinematics.normalizedProgress(
+        t,
+        dampingRatio: max(springParams.dampingRatio, 0.98)
+      )
     } else {
       // Fully zoomed
       progress = 1.0
     }
 
     // Interpolate zoom level in reciprocal viewport space for straight optical rays
-    let currentLevel = opticalZoomLevel(target: segment.zoomLevel, progress: progress)
+    let currentLevel = opticalZoomLevel(target: segment.zoomLevel, progress: min(max(progress, 0), 1))
 
-    return (level: currentLevel, center: segment.zoomCenter, progress: progress)
+    return (level: currentLevel, center: segment.zoomCenter, progress: min(max(progress, 0), 1))
   }
 
   // MARK: - Transform Calculation

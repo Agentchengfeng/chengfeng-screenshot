@@ -15,6 +15,10 @@ import Foundation
 nonisolated enum AnnotateAgentCLIKind: String, CaseIterable, Identifiable, Sendable {
   case claudeCode = "claude"
   case codex
+  case antigravity
+  case gemini
+  case qwen
+  case kimi
   case openCode = "opencode"
 
   var id: String { rawValue }
@@ -23,18 +27,30 @@ nonisolated enum AnnotateAgentCLIKind: String, CaseIterable, Identifiable, Senda
     switch self {
     case .claudeCode: "Claude Code"
     case .codex: "Codex"
+    case .antigravity: "Antigravity"
+    case .gemini: "Gemini CLI"
+    case .qwen: "Qwen Code"
+    case .kimi: "Kimi Code"
     case .openCode: "OpenCode"
     }
   }
 
-  var executableName: String { rawValue }
+  var executableName: String {
+    switch self {
+    case .antigravity: "agy"
+    default: rawValue
+    }
+  }
 
-  /// The maker's own mark in the asset catalog (Claude for Claude Code, OpenAI for Codex,
-  /// OpenCode's frame). Claude keeps its brand color; the other two are template images.
+  /// The maker's own mark in the asset catalog when bundled; views fall back to `terminal` SF Symbol otherwise.
   var logoImageName: String {
     switch self {
     case .claudeCode: "AgentLogoClaude"
     case .codex: "AgentLogoOpenAI"
+    case .antigravity: "AgentLogoAntigravity"
+    case .gemini: "AgentLogoGemini"
+    case .qwen: "AgentLogoQwen"
+    case .kimi: "AgentLogoKimi"
     case .openCode: "AgentLogoOpenCode"
     }
   }
@@ -58,10 +74,12 @@ nonisolated enum AnnotateAgentCLIKind: String, CaseIterable, Identifiable, Senda
 nonisolated enum AnnotateAgentCLIEnvironment {
   /// Install locations the login shell's PATH may miss (non-interactive shells skip .zshrc).
   static func commonDirectories(home: String = NSHomeDirectory()) -> [String] {
-    [
+    var dirs = [
       "\(home)/.local/bin",
       "\(home)/.opencode/bin",
       "\(home)/.claude/local",
+      "\(home)/.kimi-code/bin",
+      "\(home)/.cargo/bin",
       "\(home)/.bun/bin",
       "\(home)/.npm-global/bin",
       "\(home)/.volta/bin",
@@ -69,6 +87,14 @@ nonisolated enum AnnotateAgentCLIEnvironment {
       "/opt/homebrew/bin",
       "/usr/local/bin",
     ]
+    for nodeParent in ["\(home)/.nvm/versions/node", "\(home)/.volta/tools/image/node"] {
+      if let versions = try? FileManager.default.contentsOfDirectory(atPath: nodeParent) {
+        for ver in versions.sorted().reversed() {
+          dirs.append("\(nodeParent)/\(ver)/bin")
+        }
+      }
+    }
+    return dirs
   }
 
   private static let lock = NSLock()
@@ -149,6 +175,9 @@ nonisolated enum AnnotateAgentCLIEnvironment {
     // Plain output: no colors or TTY tricks in JSON streams.
     environment["NO_COLOR"] = "1"
     environment["TERM"] = "dumb"
+    if (executable as NSString).lastPathComponent.lowercased() == "agy" {
+      environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "1"
+    }
     return environment
   }
 

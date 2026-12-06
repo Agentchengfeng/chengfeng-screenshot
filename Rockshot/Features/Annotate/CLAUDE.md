@@ -6,12 +6,13 @@
 
 背景与画布效果（预览与导出共用同一个渲染器，所见即所得）
 Models/AnnotateBackdrop.swift: BackdropSpec 数据模型（线性底色 + 丝绸流体层 + 径向光斑 + 暗角 + 颗粒），25 个预设分 4 个家族；aurora、pastel 用 silk() 生成
-Models/AnnotateBackgroundStyle.swift: BackgroundStyle、GradientPreset、CanvasFrameStyle、AspectRatioOption；旧预设原始值仍可解码
+Models/AnnotateBackgroundStyle.swift: BackgroundStyle、GradientPreset、CanvasFrameStyle（none / hairline / glass / macosLight / macosDark / arcMinimal）、AspectRatioOption；旧预设原始值仍可解码
+Models/L10n+SuperAnnotate.swift: Annotate 增强能力专属本地化入口（焦点卡片、骨架屏脱敏、聊天头像昵称打码、马赛克更多样式、原位改字、窗口顶栏边框）
 Services/AnnotateBackdropRenderer.swift: 唯一的 CoreGraphics 背景渲染器，按像素尺寸缓存 48 张位图。绘制顺序：底色 → 流体层 → 光斑 → 暗角 → 颗粒
 Services/AnnotateBackdropFlowField.swift: 丝绸流体色场。二次域扭曲噪声 + 褶皱 + 柔光 + 三遍模糊，长边 192px，按宽高比缓存
 Services/AnnotateBackdropPalette.swift: 「自动」配色。以截图最鲜明色相为锚取和谐辅色，输出丝绸流体规格；亮图配深色背景，暗图配浅色背景
 Services/AnnotateContentBalancer.swift: 自动平衡。检测边缘色与内容框，用边缘色扩画布使四边留白相等；补边再加一圈边缘色
-Services/AnnotateCanvasFrameRenderer.swift: 细线 / 玻璃边框，预览用同一套 Metrics
+Services/AnnotateCanvasFrameRenderer.swift: 细线 / 玻璃边框及 macOS 浅色、macOS 深色、Arc 极简窗口顶栏（红黄绿灯 + 地址栏胶囊），预览与导出共用同一套 CoreGraphics 绘制与裁剪路径
 Services/AnnotateBeautifyStyle.swift: 「美化」样式唯一来源。记住最近用过的背景及当时截图尺寸，按新尺寸缩放边距与圆角；编辑器首次背景、快捷访问「美化」、「最近使用的背景」自动套用三处共用
 Models/AnnotateOuterCorner.swift: 外框圆角公式与 CG 裁切。nil 为自动：截图圆角 + 边距 × 0.5，上限 80。导出器与画布预览共用
 Components/AnnotateBackdropView.swift: SwiftUI 背景视图与侧栏色块，画布、Mockup、视频背景面板共用
@@ -26,7 +27,8 @@ Components/AnnotateAIDockView.swift: AI 圆钮。默认隐藏（annotate.showsAI
 浮动检查器（渐进式呈现）
 AnnotateMainView.swift: 根布局。工具栏 → 画布 → 底栏；检查器（AnnotateInspectorPlacement）支持顶/底停靠，不占布局，显隐时截图不跳动。AnnotateInspectorMotion 收口位置与动效
 AnnotateState+Inspector.swift: 检查器显隐的唯一判断。有可编辑样式才显示；选择工具空选时隐藏
-Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观（含尾部顶/底切换钮与箭头 3 组紧凑控件）。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
+Components/AnnotateQuickPropertiesBar.swift: 检查器内容与玻璃胶囊外观（含尾部顶/底切换钮、马赛克「4 常用 + ⋯ 更多」渐进式菜单、一键聊天隐私打码与箭头 3 组紧凑控件）。ViewThatFits 按宽度降级：常规 → 紧凑 → 去提示。文字不提供「文本样式」切换：选了背景色即自动切为标签样式（精简标注栏同样处理）
+Components/BlurStyleGlyphView.swift: 10 款马赛克与脱敏样式的 14×14pt 光学矢量图标（像素格、高斯雾化、骨架条、实心遮挡、撕边胶带、日式斜纹和纸、蜂窝、晶格、点彩、半调网点）、聊天双气泡隐私图标及 BlurOverflowMenuButton 溢出菜单按钮
 AnnotateState.isCanvasPointerActive: 画布按下期间为 true，检查器淡出让位；由 AnnotateCanvasDrawingView 的 mouseDown / mouseUp 维护
 Components/AnnotateCanvasDrawingView.swift: 画布绘制与点击命中。除序号（.counter）保持空白处连续点选落号外，其余绘制工具（含贴纸）在已有选中项时点空白画布或外围背景区均取消选中；文本编辑态下先记录编辑状态再切换焦点，确保失焦提交后文字保持选中移动态
 Models/AnnotateStamp.swift / Components/AnnotateStampPicker.swift: 贴纸库包含 12 枚中文常用/标注徽章（zh-*，思源黑体排版）；中文界面优先展示中文贴纸分组
@@ -37,15 +39,22 @@ Managers/AnnotateWindowController.swift: 开窗时按 annotate.showsSidebarOnOpe
 Components/AnnotateToolbarView.swift: 顶栏。左：裁剪 / 背景 / 图像菜单；中：选择 + 7 个工具家族 + 更多；右：撤销重做与完成。宽度不够时家族从末尾折进「更多」
 Models/AnnotateToolFamily.swift: 工具家族（形状、线条、文字、马赛克、聚光灯、计数、画笔）。马赛克与聚光灯各自独立占位；马赛克使用像素默认样式并跨会话记忆 blurType（annotate.lastBlurType）
 Components/AnnotateToolFamilyButton.swift: 家族槽位。单击用该变体；已选中时再点弹出变体菜单；右下小三角提示有变体。AnnotateToolbarHelp 统一工具提示与菜单项（带单键快捷键）
-Components/AnnotateImageTransformMenu.swift: 「图像」菜单。添加图片、剪切、旋转翻转、移除背景；画布右键菜单共用旋转翻转动作
+Components/AnnotateImageTransformMenu.swift: 「图像」菜单。添加图片、剪切、旋转翻转、原位改字（⇧⌘E）、一键骨架屏脱敏、一键打码聊天头像与昵称、移除背景；画布右键菜单共用动作
+
+像素手术、焦点放大卡片与隐私脱敏（预览与导出共用同一 CoreGraphics 管线）
+Models/AnnotateMagnifierGeometry.swift + Services/AnnotateMagnifierRenderer.swift + Services/AnnotateCalloutCardRenderer.swift: 放大镜支持圆形/圆角与 Apple/Linear 风格圆角焦点放大卡片（calloutCard，1.8×–2.5× 缩放、同心圆角、柔和双层海拔阴影、0.5pt 高光边框、卡片外画布压暗）
+Services/AnnotateRedactionStyleRenderer.swift: 磨砂骨架屏胶囊条（skeleton，仅采样外围背景色相与亮度、不可逆销毁底层像素、绘制 UI 骨架屏胶囊条）与不可逆实心胶囊遮挡（secureRedact）
+Services/AnnotateSensitiveDataDetector.swift + Services/AnnotateSensitiveRedactionService.swift: 本机敏感信息检测（sk-/ghp_/AKIA/Bearer/JWT 密钥、大陆 11 位与国际手机号、Luhn 银行卡、18 位身份证号/SSN、邮箱、URL、IPv4），支持一键批量磨砂骨架屏脱敏（单步撤销）
+Services/AnnotateChatRedactionService.swift + Services/AnnotateChatAvatarDetector.swift + AnnotateState+ChatRedaction.swift: 微信/飞书/IM 聊天隐私一键脱敏。融合人脸检测与左右边距高对比度头像色块检测（真人、动物、二次元、几何 Logo 头像全覆盖）及锚定头像顶部的发送者昵称与群标题识别，严格排除居中时间戳与气泡正文；头像套用 .gaussian，昵称套用 .skeleton/.pixelated，单步撤销
+Services/AnnotateInPlaceTextService.swift + Services/AnnotateLocalFontIndex.swift + Services/AnnotateVisualFontMatcher.swift + Services/AnnotateTypographyAnalyzer.swift + AnnotateState+InPlaceText.swift: 原位改字（Edit Image Text）。局部 Vision OCR → 四边 Coons/调和边缘插值合成无缝净版补丁（.embeddedImage）+ 两阶段粗到精本机全量光学字体字重识别（AnnotateLocalFontIndex 枚举全量 CoreText 本机/用户已装字体并监听 kCTFontManagerRegisteredFontsChangedNotification 热重载，过滤符号/Emoji/盲文/STSongti；第一阶段按 >=75% 字形覆盖率 + 描述符特征 + 解析包围盒宽高比选出 Top 28 本机决选池，第二阶段执行极性对齐 CoreText 模板渲染与 Accelerate SIMD「以字比字」匹配），100% 无损且单步撤销
 
 文字字体与缩放（预览、提交、导出、会话恢复走同一数据）
-Models/AnnotateTextFont.swift: 文字字体目录。系统字体 + 6 款内置 OFL 字体（霞鹜文楷、思源黑体、思源宋体、得意黑、Caveat、JetBrains Mono）。fontName 存 PostScript 名；字体只注册到本进程
+Models/AnnotateTextFont.swift: 文字字体目录与 resolveFont(named:size:) 任意 PostScript 字体解析。系统字体 + 6 款内置 OFL 字体（霞鹜文楷、思源黑体、思源宋体、得意黑、Caveat、JetBrains Mono），严禁 STSongti-SC。fontName 存 PostScript 名；字体只注册到本进程
 默认字体与字号: 文字工具默认思源黑体（AnnotateState.defaultTextFontName）；旧版持久化的「系统」只迁移一次。滑杆改选中文字或拖角缩放后，字号都记为下次默认
 提交与选中: 正在编辑文字时点画布其他地方，只提交不新建，提交后选中这段文字（commitTextEditing(selectsCommittedText:)）
 选区外观: 单选文字时框内浅蓝底色 = 拖动区；方形角标 = 缩放（斜向箭头光标）；蓝色圆钮带旋转箭头 = 旋转。尺寸见 AnnotateSelectionChromeMetrics
 Rockshot/Resources/Fonts/: 字体文件与 FONT-LICENSES.txt。同步文件夹把它们平铺进 bundle，注册时两种路径都找
-Components/AnnotateTextFontMenu.swift: 字体菜单唯一实现，编辑器浮动检查器与选区内标注属性条共用。系统 + 内置 +「更多字体」子菜单（本机字体族，取常规字重，首次打开时缓存）。按钮用当前字体显示名字；有选中改选中，无选中改文字工具默认值
+Components/AnnotateTextFontMenu.swift: 字体菜单唯一实现，编辑器浮动检查器与选区内标注属性条共用。非预设本机特定字重置顶勾选展示 + 系统 + 内置 +「更多字体」子菜单（本机字体族，取常规字重，监听字体变更通知自动刷新）。按钮用当前字体显示本地化族名/可读名；有选中改选中，无选中改文字工具默认值
 AnnotationItem.applyingTextScale: 文字拖角缩放的纯函数。字号 × 宽度比例，受 AnnotateTextLayout 8–144pt 限制；框按新字号重排，换行不变；锚定对角；气泡尾巴同比缩放；有旋转时补偿位移
 AnnotateCanvasDrawingView: 文字拖角强制等比。手势中只改本地副本，首帧记撤销点，松手调 AnnotateState.scaleTextAnnotation 提交一次
 AnnotateState.updateAnnotationBounds 仍只改框不改字号。翻译块与旧测试依赖这个语义

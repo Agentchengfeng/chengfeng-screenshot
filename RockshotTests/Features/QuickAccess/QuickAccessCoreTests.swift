@@ -1,7 +1,9 @@
-//
-//  QuickAccessCoreTests.swift
-//  RockshotTests
-//
+/**
+ * [INPUT]: 依赖 XCTest 与 @testable import Rockshot 的 QuickAccess 状态、布局与钉图视口组件。
+ * [OUTPUT]: 提供 QuickAccessCoreTests：覆盖 QuickAccess 核心尺寸、缩放、平移与交互契约。
+ * [POS]: QuickAccess 模块的基础回归测试集；超级钉图专项能力见同目录 SuperPinStateTests.swift。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 //  Unit tests for Quick Access models and countdown behavior.
 //
 
@@ -534,13 +536,13 @@ final class QuickAccessCoreTests: XCTestCase {
     state.setZoomPercent(10)
 
     XCTAssertEqual(state.displaySize, minimumSize)
-    XCTAssertEqual(state.imageDisplaySize.width, 96, accuracy: 0.001)
-    XCTAssertEqual(state.imageDisplaySize.height, 64, accuracy: 0.001)
-    XCTAssertEqual(state.zoomPercent, 40)
-    XCTAssertTrue(state.zoomMenuPercents.contains(800))
+    XCTAssertEqual(state.imageDisplaySize.width, 60, accuracy: 0.001)
+    XCTAssertEqual(state.imageDisplaySize.height, 40, accuracy: 0.001)
+    XCTAssertEqual(state.zoomPercent, 25)
+    XCTAssertTrue(state.zoomMenuPercents.contains(400))
 
     state.setZoomPercent(900)
-    XCTAssertEqual(state.zoomPercent, 800)
+    XCTAssertEqual(state.zoomPercent, 400)
   }
 
   func testQuickAccessPinWindowState_preservesFortyPercentForLargeImagesAndFixedViewportSize() {
@@ -962,9 +964,9 @@ final class QuickAccessCoreTests: XCTestCase {
     XCTAssertEqual(state.zoomFactor, 1.5, accuracy: 0.001)
 
     documentView.magnify(with: QuickAccessPinMockMagnifyEvent(delta: 20))
-    XCTAssertEqual(scrollView.magnification, 8, accuracy: 0.001)
+    XCTAssertEqual(scrollView.magnification, 4, accuracy: 0.001)
     documentView.magnify(with: QuickAccessPinMockMagnifyEvent(delta: -20))
-    XCTAssertEqual(scrollView.magnification, 0.4, accuracy: 0.001)
+    XCTAssertEqual(scrollView.magnification, 0.25, accuracy: 0.001)
 
     state.isLocked = true
     let zoomBeforeLock = state.zoomFactor
@@ -1105,14 +1107,14 @@ final class QuickAccessCoreTests: XCTestCase {
     )
 
     let requestedEventSize = try XCTUnwrap(eventResizeRequest)
-    XCTAssertEqual(state.zoomFactor, 0.4, accuracy: 0.001)
+    XCTAssertEqual(state.zoomFactor, 0.25, accuracy: 0.001)
     XCTAssertEqual(state.displaySize, minimumSize)
     XCTAssertEqual(requestedEventSize, state.displaySize)
-    XCTAssertEqual(state.imageDisplaySize, CGSize(width: 96, height: 64))
+    XCTAssertEqual(state.imageDisplaySize, CGSize(width: 60, height: 40))
     XCTAssertEqual(scrollView.currentPanOffset.x, 0, accuracy: 0.001)
     XCTAssertEqual(scrollView.currentPanOffset.y, 0, accuracy: 0.001)
 
-    state.updateZoomFactor(0.4)
+    state.updateZoomFactor(0.25)
     XCTAssertEqual(stateResizeRequests.last, requestedEventSize)
   }
 
@@ -1406,7 +1408,6 @@ final class QuickAccessCoreTests: XCTestCase {
     let panBeforeRejectedScrolls = state.panOffset
     for modifier in [
       NSEvent.ModifierFlags.shift,
-      .option,
       .control,
     ] {
       let event = QuickAccessPinMockScrollWheelEvent(
@@ -1417,6 +1418,13 @@ final class QuickAccessCoreTests: XCTestCase {
       XCTAssertEqual(scrollView.scrollAction(for: event), .reject("modifiers"))
       scrollView.scrollWheel(with: event)
     }
+
+    let optionScrollEvent = QuickAccessPinMockScrollWheelEvent(
+      deltaY: 10,
+      modifierFlags: [.option],
+      hasPreciseDeltas: true
+    )
+    XCTAssertEqual(scrollView.scrollAction(for: optionScrollEvent), .adjustOpacity)
 
     let commandScrollEvent = QuickAccessPinMockScrollWheelEvent(
       deltaY: 10,
@@ -1435,12 +1443,13 @@ final class QuickAccessCoreTests: XCTestCase {
     )
     XCTAssertEqual(scrollView.scrollAction(for: commandHorizontalScrollEvent), .reject("horizontalOrZeroDelta"))
 
-    let coarseEvent = QuickAccessPinMockScrollWheelEvent(
-      deltaY: 10,
+    let coarseHorizontalEvent = QuickAccessPinMockScrollWheelEvent(
+      deltaX: 10,
+      deltaY: 0,
       hasPreciseDeltas: false
     )
-    XCTAssertEqual(scrollView.scrollAction(for: coarseEvent), .reject("nonPrecise"))
-    scrollView.scrollWheel(with: coarseEvent)
+    XCTAssertEqual(scrollView.scrollAction(for: coarseHorizontalEvent), .reject("horizontalOrZeroDelta"))
+    scrollView.scrollWheel(with: coarseHorizontalEvent)
 
     state.isLocked = true
     let lockedEvent = QuickAccessPinMockScrollWheelEvent(

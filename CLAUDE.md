@@ -13,9 +13,9 @@ Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公
 </identity>
 
 <directory>
-Rockshot/App/ - 启动、AppCoordinator、菜单栏、deep link 路由
-Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, History, Onboarding, Preferences, Recording, VideoEditor 等）
-Rockshot/Services/ - 无界面服务（Capture, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）
+Rockshot/App/ - 启动、AppCoordinator、菜单栏（含切片与拼图直达入口）、deep link 路由（含 rockshot://open/slicer 与 open/bento）
+Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, Composer, History, Onboarding, Preferences, QuickAccess, Recording, VideoEditor 等）
+Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）
 Rockshot/Shared/ - 共享组件与 L10n 字符串入口
 Rockshot/Resources/ - Info.plist、Localization/*.xcstrings 与 manifest.json
 RockshotTests/ - XCTest，目录镜像 Rockshot/
@@ -30,23 +30,46 @@ Rockshot/Resources/Localization/manifest.json - xcstrings 分片清单，新增�
 scripts/build_and_run.sh - 已停用，转调 install_local.sh；不再启动 Debug 版
 scripts/install_local.sh - 构建签名版，替换 /Applications/Rockshot.app 并重启，旧版备份到 .build/app-backups/
 scripts/import-lucide-glyphs.py - 界面图标唯一导入入口，生成 Assets.xcassets/Glyphs/lucide.*；代码经 Shared/Styles/Glyph.swift 解析。Lucide 许可见 THIRD_PARTY_NOTICES.md
+scripts/dmg/render-background.swift - DMG 窗口背景唯一来源（中英文拖拽提示 + 三步安装路径），产出 assets/dmg-background{,@2x}.png 与发布用 .tiff；画布与 create-dmg 的窗口 660×440、图标 (180,150)/(480,150) 绑定，四处调用点须同步
 assets/brand/rockshot-icon-1024.png - 品牌图标源（海军蓝像素 R）；AppIcon.appiconset 由它缩放生成
 Rockshot/Resources/Sounds/ - 截图快门音效 shutter-*.wav，由 Shared/Services/ScreenshotSound.swift 读取。文件须先处理成单声道 48 kHz、开头无静音、峰值 -6 dBFS；来源与许可见 THIRD_PARTY_NOTICES.md
 Rockshot/Resources/Fonts/ - 标注文字工具的 6 款内置 OFL 字体，由 Features/Annotate/Models/AnnotateTextFont.swift 注册到本进程。许可见 FONT-LICENSES.txt 与 THIRD_PARTY_NOTICES.md
 Rockshot/Resources/Assets.xcassets/MenubarIcon - 6×7 像素 R 模板图，字形高占画布 75.28%，与 MenuBarIconRenderer 常量一致
 </config>
 
+<install>
+小白安装三道关，全部一键：
+1. DMG：背景画拖拽箭头与三步路径。
+2. 首次启动：不在「应用程序」里时 AppInstallLocationService 一键移入并重开（Services/AppIdentity）。
+3. 引导第 3 步：与 macOS 截图快捷键撞键时一键接管，偏好设置可还原（Services/Shortcuts）。第 4 步权限走 RockshotPermissionCenter + 拖拽授权浮窗。
+</install>
+
 <fusion>
 剪贴板历史与截图历史融合为同一个 feed：截图是一种 Clip。
+支持连续粘贴栈 / 实时收集篮（PasteQueueManager + 浮动 Liquid Glass 胶囊，FIFO/LIFO）、斜杠智能令牌搜索（/shot /img /code /link /color /fav /today app: >1000 wide tall）与 AI 优化图（≤1568px）/ Markdown 复制。
 macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终允许时读内容，否则只轮询 changeCount，不弹询问。
 授权入口：引导第 4 步、剪贴板面板横幅、偏好设置 ▸ 剪贴板，均走 ClipboardAccess。
 详见 Rockshot/Services/ClipboardLibrary/CLAUDE.md 与 Rockshot/Features/ClipboardLibrary/CLAUDE.md。
 </fusion>
 
 <annotate>
-截图背景（丝绸流体渐变、自动配色、自动平衡、补边、边框）由同一个 CoreGraphics 渲染器画出。画布预览、导出、Mockup 与视频共用它。
+截图背景（丝绸流体渐变、自动配色、自动平衡、补边、边框与 macOS/Arc 窗口顶栏）由同一个 CoreGraphics 渲染器画出。画布预览、导出、Composer、Mockup 与视频共用它。
+内建圆角焦点放大卡片（calloutCard）、渐进式打码样式（4 常用 + ⋯ 更多，含磨砂骨架屏 skeleton / secureRedact）、一键聊天头像与昵称打码（人脸 + 侧栏非人脸头像块 + 昵称锚定，避开时间戳与正文）及无损原位改字（Vision OCR + 边缘插值净版补丁 + 以字比字光学字体/字重匹配）。
 详见 Rockshot/Features/Annotate/CLAUDE.md 与 docs/ANNOTATE.md。
 </annotate>
+
+<composer>
+长图切片与 Bento / 前后对比工作室（ComposerWindowController.shared）：零断行语义切线（3:4 小红书、4:5、1:1、16:9）与 6 种对比/Bento/步骤流版式。
+支持菜单栏、QuickAccess 卡片右键菜单、Combine 分流菜单及 rockshot://open/slicer、rockshot://open/bento 调用。
+详见 Rockshot/Features/Composer/CLAUDE.md 与 docs/COMPOSER.md。
+</composer>
+
+<capabilities>
+结构化 OCR（Services/Media/OCR + Features/Capture/OCR*）：自动识别二维表格（输出 Excel/飞书 HTML+TSV、Markdown、CSV）与代码/终端块（去行号栏、恢复缩进），普通正文保持零打扰直拷。
+超级钉图与滚动截图（Features/QuickAccess + Services/Capture/ScrollingCapture）：钉图支持穿透临摹（Ghost Overlay + 解锁胶囊/⌥ 临时显形）、25%–400% 滚轮缩放与 ≥300% 像素网格、边缘磁吸折叠与即时 OCR；滚动截图支持毛玻璃吸顶栏结构边缘检测与右下悬浮按钮剔除。
+零翻车专业录屏（Features/Recording + Services/Capture）：默认开启麦克风与 Studio 录制（无权限自动降级不中断 + 一键授权提示）、录前实时试音电平、5 秒静音防翻车提醒、可跳过 3·2·1 倒计时、⌘⇧R 一键重录与零闪烁壁纸遮罩隐藏桌面图标。
+大片级录屏剪辑与字幕（Features/VideoEditor + Services/Media/ASR & Translation）：解析二阶弹簧运镜、丝滑光标轨迹、平移+缩放动态模糊、边缘采样内补边（inset）与同款背景美化面板、SubCast 四套视觉预设/开源中文字体/主副双语层级/预览拖拽定位，以及本地 Qwen3-ASR 与非阻塞双语翻译（Apple Translation 已装直连，未装自动无缝切 FreeWebTranslator）。
+</capabilities>
 
 <perf>
 响应速度四条硬规则（2026-12-05 实测得出）:

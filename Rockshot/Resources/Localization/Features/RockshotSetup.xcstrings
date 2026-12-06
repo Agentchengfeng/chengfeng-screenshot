@@ -97,6 +97,23 @@
         }
       }
     },
+    "rockshot-setup.accessibility.smart-body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powers Smart Auto-Zoom click tracking, global shortcuts, and Return-to-paste in Clipboard."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驱动录屏「智能自动缩放」点击追踪、全局快捷键与剪贴板回车直粘。"
+          }
+        }
+      }
+    },
     "rockshot-setup.accessibility.title": {
       "comment": "Stage title",
       "extractionState": "manual",
@@ -237,6 +254,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "剪貼板歷史已暫停：需要允許讀取剪貼板。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.checklist.essential-ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essentials Ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心已就绪"
           }
         }
       }
@@ -433,6 +467,57 @@
         }
       }
     },
+    "rockshot-setup.completion.clipboard-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search text, images, colors, and play copied videos inline."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒搜文本、图片与色值，复制的视频可直接缩略图预览与内联播放。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.completion.clipboard-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant Clipboard & Video Shelf"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灵动剪贴板与视频秒播"
+          }
+        }
+      }
+    },
+    "rockshot-setup.completion.smart-video-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 FPS recording with automatic Smart Zoom and Qwen3 captions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 帧高清录屏，自动生成智能点击缩放与 Qwen3 双语字幕。"
+          }
+        }
+      }
+    },
     "rockshot-setup.guide.accessibility-body": {
       "comment": "Drag guide body",
       "extractionState": "manual",
@@ -501,6 +586,283 @@
           "stringUnit": {
             "state": "translated",
             "value": "把 Rockshot 拖進列表"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-body": {
+      "comment": "Alert body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot is running from the installer or Downloads. Move it once so permissions and updates keep working. Rockshot reopens by itself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot 现在是从安装盘或「下载」里打开的。移过去一次，截图权限和自动更新才会一直有效。移完会自动重新打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rockshot 目前是從安裝磁碟或「下載項目」開啟的。移過去一次，截圖權限和自動更新才會一直有效。移完會自動重新開啟。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-confirm": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Applications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到应用程序文件夹"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到應用程式檔案夾"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-dont-ask": {
+      "comment": "Checkbox",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't ask again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再詢問"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-failed-body": {
+      "comment": "Alert body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag Rockshot into the Applications folder, then open it from there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请把 Rockshot 拖进「应用程序」文件夹，再从那里打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請把 Rockshot 拖進「應用程式」檔案夾，再從那裡開啟。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-failed-title": {
+      "comment": "Alert title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't move Rockshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能自动移动 Rockshot"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能自動移動 Rockshot"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-later": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫不"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-show-in-finder": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示"
+          }
+        }
+      }
+    },
+    "rockshot-setup.install.move-title": {
+      "comment": "Alert title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Rockshot to the Applications folder?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 Rockshot 移到「应用程序」文件夹？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 Rockshot 移到「應用程式」檔案夾？"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Microphone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许麦克风"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures your voice in screen recordings and generates Qwen3 subtitles automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在录屏中同步收录麦克风讲解，并由本机 Qwen3 自动识别时间轴字幕。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.done-body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceover and automatic captions are ready whenever you record."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时可录制旁白讲解并自动生成字幕。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.done-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone is ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风已就绪"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record voiceover & auto-captions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制讲解人声与自动生成字幕"
           }
         }
       }
@@ -741,6 +1103,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "已永遠允許"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-action-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Screen Recording and Clipboard Access so captures and clipboard history work seamlessly."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启「屏幕录制」与「剪贴板访问」后，截图录屏与无感剪贴历史即可完整运行。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-action-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish granting essential permissions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请完成核心权限授权"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-ready-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status updates live in real time whenever you change switches in macOS System Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限状态会实时同步更新，你在「系统设置」中切换开关无需手动刷新。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-ready-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Core permissions are active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心权限已全部就绪"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.essential-section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essential Permissions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心必需权限"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.grant-now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去开启…"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.recommended-section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Features & Optional"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能增强与可选权限"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.screen-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required for area screenshots, scrolling capture, OCR, and 60 FPS screen recording."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于区域/窗口截图、长截图拼接、OCR 识字与 60 帧高清录屏。"
           }
         }
       }
@@ -1125,6 +1623,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待你在系統設定中打開"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.action": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand Them to Rockshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键交给 Rockshot"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵交給 Rockshot"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.overline": {
+      "comment": "Overline of the step 3 prompt card; the action changes real System Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-click fix · changes System Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键处理 · 直接修改系统设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵處理 · 直接修改系統設定"
+          }
+        }
+      }
+    },
+    "rockshot-setup.takeover.restore": {
+      "comment": "Button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore macOS Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还原系统截图快捷键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原系統截圖快速鍵"
+          }
+        }
+      }
+    },
+    "rockshot-setup.waiting.auto-advance-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening live — advances automatically once switched on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在实时检测——打开开关后将自动进入下一步"
           }
         }
       }

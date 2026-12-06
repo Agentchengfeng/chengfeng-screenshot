@@ -2,8 +2,12 @@
 //  ScreenRecordingManager.swift
 //  Rockshot
 //
-//  Core manager for screen recording functionality using ScreenCaptureKit
-//
+/**
+ * [INPUT]: Depends on ScreenCaptureKit, AVFoundation, RecordingSession, MicrophoneAudioCapturer, MicrophoneFallbackResolver, and RecordingMutedMicGuard.
+ * [OUTPUT]: Exports ScreenRecordingManager, VideoFormat, VideoQuality, RecordingMaxResolution, RecordingState, and RecordingError.
+ * [POS]: Core media capture pipeline in Services/Capture; degrades gracefully to system audio when mic access/hardware is unavailable and feeds the 5s muted-mic guard.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AVFoundation
 import AppKit
@@ -724,6 +728,18 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
   /// recording status-bar waveform. Observed directly by the status bar UI.
   let audioLevelMeter = RecordingAudioLevelMeter()
 
+  /// Monitors the first 5.0s of active microphone recording for muted/dead input (< -58 dBFS).
+  let mutedMicGuard = RecordingMutedMicGuard()
+
+  /// True when the caller requested microphone capture, bit permission or input hardware degraded cleanly to silent mic.
+  @Published private(set) var didDegradeMicrophone: Bool = false
+
+  /// Whether the active/prepared session is actually capturing a microphone track.
+  var isCapturingMicrophone: Bool { captureMicrophone }
+
+  /// Injectable availability checker so headless tests can verify permission fallback deterministically.
+  var microphoneAvailabilityChecker: MicrophoneAvailabilityChecking = SystemMicrophoneAvailabilityChecker()
+
   // MARK: - Timing
 
   private var timer: Timer?
@@ -819,6 +835,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     excludeDesktopWidgets: Bool = false,
     excludeOwnApplication: Bool = true,
     excludedWindowIDs: [CGWindowID] = [],
+    additionalExceptedWindowIDs: [CGWindowID] = [],
     context: CaptureContext = .empty
   ) async throws {
     guard state == .idle else {
@@ -856,7 +873,23 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     self.fps = fps
     self.maxResolution = maxResolution
     self.captureSystemAudio = captureSystemAudio
-    self.captureMicrophone = captureMicrophone
+    let micResolution = await MicrophoneFallbackResolver.resolve(
+      requestedCaptureMicrophone: captureMicrophone,
+      outputMode: .video,
+      preferredDeviceID: microphoneDeviceID,
+      checker: microphoneAvailabilityChecker
+    )
+    if micResolution.didDegrade {
+      DiagnosticLogger.shared.log(
+        .warning,
+        .recording,
+        "Microphone unavailable; degrading cleanly to video + system audio",
+        context: ["reason": "\(String(describing: micResolution.fallbackReason))"]
+      )
+    }
+    let resolvedCaptureMicrophone = micResolution.effectiveCaptureMicrophone
+    self.captureMicrophone = resolvedCaptureMicrophone
+    self.didDegradeMicrophone = micResolution.didDegrade
     self.microphoneDeviceID = microphoneDeviceID
     self.showCursorInRecording = showCursor
     // Studio only makes sense when the cursor should appear in the result.
@@ -866,7 +899,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     self.excludeDesktopWidgetsFromCapture = excludeDesktopWidgets
     self.captureWindowTarget = windowTarget
     self.excludedWindowIDs = Set(excludedWindowIDs)
-    self.exceptedWindowIDs.removeAll()
+    self.exceptedWindowIDs = Set(additionalExceptedWindowIDs)
 
     let captureManager = ScreenCaptureManager.shared
     await captureManager.checkPermission()
@@ -1067,19 +1100,19 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
         width: captureGeometry.outputWidth,
         height: captureGeometry.outputHeight,
         captureSystemAudio: captureSystemAudio,
-        captureMicrophone: captureMicrophone
+        captureMicrophone: resolvedCaptureMicrophone
       )
 
       try await setupStream(
         display: display,
         captureGeometry: captureGeometry,
         captureSystemAudio: captureSystemAudio,
-        captureMicrophone: captureMicrophone,
+        captureMicrophone: resolvedCaptureMicrophone,
         content: content
       )
 
-      // Setup independent microphone capture if requested
-      if captureMicrophone {
+      // Setup independent microphone capture if requested and available
+      if resolvedCaptureMicrophone {
         let capturer = MicrophoneAudioCapturer(preferredDeviceID: microphoneDeviceID)
         capturer.delegate = self
         microphoneCapturer = capturer
@@ -1087,7 +1120,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
       let tracker = RecordingMouseTracker(recordingRect: captureGeometry.globalCaptureRect, fps: fps)
       mouseTracker = tracker
-      cursorTracker = isStudioRecording ? RecordingCursorAppearanceTracker(mouseTracker: tracker) : nil
+      cursorTracker = RecordingCursorAppearanceTracker(mouseTracker: tracker, trackAppearance: isStudioRecording)
       DiagnosticLogger.shared.log(.info, .recording, "Recording prepare completed", context: [
         "file": outputURL?.lastPathComponent ?? "nil",
         "outputSize": "\(captureGeometry.outputWidth)x\(captureGeometry.outputHeight)",
@@ -1156,6 +1189,11 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
     // Start independent microphone capture
     microphoneCapturer?.start()
+    if captureMicrophone {
+      mutedMicGuard.startMonitoring()
+    } else {
+      mutedMicGuard.reset()
+    }
 
     state = .recording
     DiagnosticLogger.shared.log(.info, .recording, "Recording started", context: [
@@ -1183,6 +1221,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     session.pause(atHostTime: CMClockGetTime(CMClockGetHostTimeClock()))
     mouseTracker?.pause()
     audioLevelMeter.freeze()
+    mutedMicGuard.pause()
     pauseStartTime = Date()
     state = .paused
     DiagnosticLogger.shared.log(.info, .recording, "Recording paused")
@@ -1201,6 +1240,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     let offset = session.resume(atHostTime: CMClockGetTime(CMClockGetHostTimeClock()))
     mouseTracker?.resume()
     audioLevelMeter.unfreeze()
+    mutedMicGuard.resume()
     state = .recording
     DiagnosticLogger.shared.log(.info, .recording, "Recording resumed", context: [
       "pauseOffsetSeconds": String(format: "%.3f", offset.seconds)
@@ -1303,6 +1343,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     let videoWriteStats = session.videoWriteStats()
 
     let mouseSamples = mouseTracker?.stop() ?? []
+    let wasStudioRecording = isStudioRecording
     let cursorCapture = stopCursorCapture()
     let cameraSource = await finishStudioCamera(writerURL: outputURL)
     let writerURL = outputURL
@@ -1331,7 +1372,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
             audioSourceTrackRoles: audioSourceTrackRoles,
             audioSourceTracks: audioSourceTracks,
             cursorCapture: cursorCapture,
-            isCursorBaked: cursorCapture == nil,
+            isCursorBaked: !wasStudioRecording || cursorCapture == nil,
             cameraSource: cameraSource
           )
           try RecordingMetadataStore.save(metadata, for: url)
@@ -1421,11 +1462,14 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
   }
 
-  /// Studio recording: stops cursor capture and stores its images as a sidecar.
-  /// `nil` for non-Studio recordings; never fails the recording itself.
+  /// Stops cursor/click capture. Studio recordings store cursor PNGs as a sidecar;
+  /// standard recordings keep lightweight click telemetry only (`nil` when no clicks occurred).
   private func stopCursorCapture() -> RecordingCursorCapture? {
-    guard isStudioRecording, let cursorTracker else { return nil }
+    guard let cursorTracker else { return nil }
     var capture = cursorTracker.stop()
+    guard isStudioRecording else {
+      return capture.clicks.isEmpty ? nil : capture
+    }
     guard cursorTracker.hasImages else { return capture }
     let stagingURL = FileManager.default.temporaryDirectory
       .appendingPathComponent("rockshot-cursor-\(UUID().uuidString)", isDirectory: true)
@@ -2003,29 +2047,8 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
       config.channelCount = 2
     }
 
-    // Microphone permission check (captured independently via MicrophoneAudioCapturer)
-    if captureMicrophone {
-      let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-      switch micStatus {
-      case .notDetermined:
-        DiagnosticLogger.shared.log(.debug, .recording, "Requesting microphone permission for recording")
-        let granted = await AVCaptureDevice.requestAccess(for: .audio)
-        if !granted {
-          DiagnosticLogger.shared.log(.warning, .recording, "Microphone permission denied during request")
-          throw RecordingError.microphonePermissionDenied
-        }
-      case .denied, .restricted:
-        DiagnosticLogger.shared.log(.warning, .recording, "Microphone permission unavailable", context: [
-          "status": audioAuthorizationStatusLabel(micStatus)
-        ])
-        throw RecordingError.microphonePermissionDenied
-      case .authorized:
-        break
-      @unknown default:
-        DiagnosticLogger.shared.log(.warning, .recording, "Unknown microphone permission status")
-        break
-      }
-    }
+    // Microphone availability & permission were already resolved cleanly in prepareRecording
+    // via MicrophoneFallbackResolver so recording never aborts on mic denial or missing input.
 
     stream = SCStream(filter: filter, configuration: config, delegate: self)
     registeredOutputTypes.removeAll()
@@ -2129,7 +2152,9 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
       }
     }
 
-    var excludedWindows = content.windows.filter { excludedWindowIDs.contains($0.windowID) }
+    var excludedWindows = content.windows.filter {
+      excludedWindowIDs.contains($0.windowID) && !exceptedWindowIDs.contains($0.windowID)
+    }
     if excludeDesktopIconsFromCapture {
       excludedWindows += iconManager.getDesktopIconWindows(from: content)
     }
@@ -2175,7 +2200,8 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
   }
 
   private func loadShareableContentForCurrentFilters() async throws -> SCShareableContent {
-    let requiresDesktopWindowEnumeration = excludeDesktopIconsFromCapture || excludeDesktopWidgetsFromCapture
+    let requiresDesktopWindowEnumeration =
+      excludeDesktopIconsFromCapture || excludeDesktopWidgetsFromCapture || !exceptedWindowIDs.isEmpty
     if requiresDesktopWindowEnumeration {
       // Finder/widget exclusion needs desktop windows in the shareable snapshot. Off-screen
       // windows are listed so hidden capture overlays can be excepted up front; the
@@ -2209,7 +2235,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
   }
 
   private func startTimer() {
-    timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+    timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
         self?.updateElapsedTime()
       }
@@ -2219,6 +2245,9 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
   private func updateElapsedTime() {
     guard let start = startTime, state == .recording else { return }
     elapsedSeconds = Int(Date().timeIntervalSince(start) - pausedDuration)
+    if captureMicrophone {
+      mutedMicGuard.evaluateElapsed()
+    }
   }
 
   private func logRecordingFrameDiagnostics(outputURL: URL?, stats: RecordingSession.VideoWriteStats) async {
@@ -2293,8 +2322,11 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     cameraWriter = nil
     cameraLayout = nil
     isStudioRecording = false
+    captureMicrophone = false
+    didDegradeMicrophone = false
     microphoneCapturer = nil
     audioLevelMeter.reset()
+    mutedMicGuard.reset()
     session.reset()
     cleanupRecordingProcessingDirectoryIfNeeded()
     finalOutputURL = nil
@@ -2391,6 +2423,7 @@ extension ScreenRecordingManager: MicrophoneAudioCapturerDelegate {
   nonisolated func microphoneCapturer(_ capturer: MicrophoneAudioCapturer, didOutput sampleBuffer: CMSampleBuffer) {
     session.appendMicrophoneSample(sampleBuffer)
     audioLevelMeter.ingest(sampleBuffer, source: .microphone)
+    mutedMicGuard.ingest(sampleBuffer)
   }
 }
 
@@ -2415,6 +2448,7 @@ extension ScreenRecordingManager: SCStreamOutput {
       case .microphone:
         session.appendMicrophoneSample(sampleBuffer)
         audioLevelMeter.ingest(sampleBuffer, source: .microphone)
+        mutedMicGuard.ingest(sampleBuffer)
       @unknown default:
         break
       }

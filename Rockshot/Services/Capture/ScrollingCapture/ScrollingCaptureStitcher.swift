@@ -1,9 +1,11 @@
-//
-//  ScrollingCaptureStitcher.swift
-//  Rockshot
-//
-//  Vertical stitcher for scrolling capture sessions.
-//
+/**
+ * [INPUT]: 依赖 ScrollingCaptureStickyEdges（识别顶底固定栏、毛玻璃栏与底角悬浮按钮及静态侧边栏）、
+ *          ScrollingCaptureGlobalMatcher、ScrollingCaptureOffsetVerifier、ScrollingCaptureEdgeDimmingDetector 与 Vision。
+ * [OUTPUT]: 提供 ScrollingCaptureStitcher、ScrollingCaptureStitchUpdate 及对齐结果类型。
+ * [POS]: 滚动截图的纵向拼接核心。对每帧先剔除固定顶底栏与悬浮控件再做全局偏移匹配，
+ *        并用未提交尾部缓冲保护底边渐隐与动态浮现的回到顶部按钮，最终输出无重影的长图。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Foundation
@@ -899,7 +901,8 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       to: raster,
       deltaY: match.deltaY,
       acceptedDelta: acceptedDelta,
-      effectiveHeaderHeight: max(headerHeight, pairStickyEdges.top)
+      effectiveHeaderHeight: max(headerHeight, pairStickyEdges.top),
+      effectiveFooterHeight: max(footerHeight, pairStickyEdges.bottom)
     )
     self.lastRaster = raster
     self.lastLuma = currentLuma
@@ -1318,7 +1321,8 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
     to current: RasterImage,
     deltaY: Int,
     acceptedDelta: Int,
-    effectiveHeaderHeight: Int
+    effectiveHeaderHeight: Int,
+    effectiveFooterHeight: Int
   ) {
     let previousContentBottom = previous.height - footerHeight
     let contentBottom = current.height - footerHeight
@@ -1342,7 +1346,10 @@ nonisolated final class ScrollingCaptureStitcher: @unchecked Sendable {
       return
     }
 
-    let clean = contentBottom - edgeClearance - tailTop
+    // 滚动中途才浮现的「回到顶部」按钮在投票尚未满三轮前先由单帧对估计保护，
+    // 留在未提交尾部里，等后续帧把它上方的真实内容推过安全线后再提交。
+    let guardedBottom = current.height - max(footerHeight, effectiveFooterHeight)
+    let clean = guardedBottom - edgeClearance - tailTop
     if clean > 0 {
       commitRows(from: current, startRow: tailTop, rowCount: clean)
       tailTop += clean

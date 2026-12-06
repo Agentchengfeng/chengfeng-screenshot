@@ -1,9 +1,12 @@
-//
-//  QuickAccessPinWindowState.swift
-//  Rockshot
-//
-//  Observable state for independent pinned screenshot windows.
-//
+/**
+ * [INPUT]: 依赖 QuickAccessPinZoomMode、QuickAccessPinImageGeometry、QuickAccessPinWindowSizing 的尺寸规则；
+ *          依赖 QuickAccessSuperPinModels 的透明度与穿透会话类型。
+ * [OUTPUT]: 提供 QuickAccessPinWindowState（单个钉图的可观察状态：图像、缩放、平移、锁定、
+ *           超级钉图的透明度 / 穿透 / 折叠 / HUD）。
+ * [POS]: 钉图模块的唯一状态源。视图只读它，窗口与 QuickAccessSuperPinController 写它；
+ *        超级钉图的行为方法在 QuickAccessPinWindowState+SuperPin.swift。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Combine
@@ -22,11 +25,25 @@ final class QuickAccessPinWindowState: ObservableObject {
   @Published private(set) var panOffset: CGPoint = .zero
   @Published private(set) var zoomMode: QuickAccessPinZoomMode
 
+  // ---- 超级钉图 ----
+  /// 钉图图像的透明度，范围见 QuickAccessPinOpacity。
+  @Published var opacity: Double = 1
+  /// 穿透临摹模式：窗口整体放行鼠标，只有右上角药丸接收点击。
+  @Published var isGhost = false
+  /// 穿透中按住 ⌥ 且指针在钉图上：窗口临时可交互，并亮出全部控件。
+  @Published var isGhostRevealed = false
+  /// 已折叠到屏幕边缘。
+  @Published var isCollapsed = false
+  /// 当前显示的玻璃 HUD 胶囊。
+  @Published var hud: QuickAccessPinHUD?
+  var ghostSession = QuickAccessPinGhostSession()
+  var hudToken = 0
+
   private(set) var baseSize: CGSize
   var onWindowResize: ((CGSize, CGPoint) -> Void)?
 
-  static let minimumZoomFactor: CGFloat = 0.4
-  static let maximumZoomFactor: CGFloat = 8
+  static let minimumZoomFactor: CGFloat = 0.25
+  static let maximumZoomFactor: CGFloat = 4
 
   static func windowFollowsImageDisplaySize(baseSize: CGSize, zoomFactor: CGFloat) -> CGSize {
     let factor = min(max(zoomFactor, minimumZoomFactor), maximumZoomFactor)
@@ -45,6 +62,8 @@ final class QuickAccessPinWindowState: ObservableObject {
     self.baseSize = baseSize
     self.zoomMode = zoomMode
   }
+
+  nonisolated deinit {}
 
   var displaySize: CGSize {
     zoomMode == .windowFollowsImage
@@ -72,7 +91,7 @@ final class QuickAccessPinWindowState: ObservableObject {
   }
 
   var zoomMenuPercents: [Int] {
-    var percents = [40, 50, 75, 100, 125, 150, 200, 400, 800].filter { percent in
+    var percents = [25, 50, 75, 100, 150, 200, 300, 400].filter { percent in
       let factor = CGFloat(percent) / 100
       return factor >= Self.minimumZoomFactor - 0.001 && factor <= Self.maximumZoomFactor + 0.001
     }

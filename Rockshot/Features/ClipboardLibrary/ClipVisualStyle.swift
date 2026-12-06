@@ -11,6 +11,7 @@
 //
 
 import AppKit
+import AVFoundation
 import SwiftUI
 
 // ============================================================
@@ -152,6 +153,57 @@ enum ClipVisualStyle {
     }
   }
 
+  static func videoURL(of item: ClipFeedItem) -> URL? {
+    switch item {
+    case .capture(let r, _, _):
+      return (r.captureType == .video && r.fileExists) ? r.fileURL : nil
+    case .clip(let r):
+      guard r.kind == .file, item.fileFamily == .video else { return nil }
+      return r.fileURLs.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+  }
+
+  static func isVideo(_ item: ClipFeedItem) -> Bool {
+    videoURL(of: item) != nil
+  }
+
+  static func isVisualMedia(_ item: ClipFeedItem) -> Bool {
+    isImage(item) || isVideo(item)
+  }
+
+  static func formatDuration(_ seconds: TimeInterval) -> String {
+    let total = max(0, Int(seconds.rounded()))
+    let hours = total / 3600
+    let mins = (total % 3600) / 60
+    let secs = total % 60
+    if hours > 0 {
+      return String(format: "%d:%02d:%02d", hours, mins, secs)
+    }
+    return String(format: "%d:%02d", mins, secs)
+  }
+
+  /// 图片或视频卡片底部的说明：时长 · 尺寸 · 文件大小。
+  @MainActor
+  static func mediaCaption(of item: ClipFeedItem) -> String {
+    if isVideo(item) {
+      let bytes: Int64
+      let explicitDuration: TimeInterval?
+      switch item {
+      case .clip(let r):
+        bytes = r.byteSize
+        explicitDuration = ClipThumbnailCache.shared.videoDuration(for: item)
+      case .capture(let r, _, _):
+        bytes = r.fileSize
+        explicitDuration = r.duration ?? ClipThumbnailCache.shared.videoDuration(for: item)
+      }
+      let durationLabel = explicitDuration.flatMap { $0 > 0 ? formatDuration($0) : nil }
+      let resolutionLabel = pixelSize(of: item) ?? ClipThumbnailCache.shared.videoResolution(for: item)
+      let byteLabel = bytes > 0 ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : nil
+      return [durationLabel, resolutionLabel, byteLabel].compactMap { $0 }.joined(separator: " · ")
+    }
+    return imageCaption(of: item)
+  }
+
   private static let timeFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.timeStyle = .short
@@ -180,6 +232,8 @@ final class ClipThumbnailCache {
   private let images = NSCache<NSString, NSImage>()
   private let backdrops = NSCache<NSString, NSImage>()
   private let icons = NSCache<NSString, NSImage>()
+  private var videoDurations: [UUID: TimeInterval] = [:]
+  private var videoResolutions: [UUID: String] = [:]
 
   /// 模糊底图的边长。放大显示时双线性插值自然发虚，等于免费的模糊。
   static let backdropPixelSize = 20
@@ -205,13 +259,28 @@ final class ClipThumbnailCache {
     guard let recordIDs, !recordIDs.isEmpty else {
       images.removeAllObjects()
       backdrops.removeAllObjects()
+      videoDurations.removeAll()
+      videoResolutions.removeAll()
       return
     }
     for id in recordIDs {
       let key = id.uuidString as NSString
       images.removeObject(forKey: key)
       backdrops.removeObject(forKey: key)
+      videoDurations.removeValue(forKey: id)
+      videoResolutions.removeValue(forKey: id)
     }
+  }
+
+  func videoDuration(for item: ClipFeedItem) -> TimeInterval? {
+    if case .capture(let r, _, _) = item, let d = r.duration, d > 0 {
+      return d
+    }
+    return videoDurations[item.id]
+  }
+
+  func videoResolution(for item: ClipFeedItem) -> String? {
+    videoResolutions[item.id]
   }
 
   func thumbnail(for item: ClipFeedItem) -> NSImage? {
@@ -240,12 +309,24 @@ final class ClipThumbnailCache {
     let resolvedImage: NSImage?
     switch item {
     case .clip(let record):
-      let url = ClipLibraryStore.shared.payloads.thumbnailURL(for: record.id)
-      resolvedImage = await Task.detached(priority: .utility) {
-        guard let url else { return nil }
-        return NSImage(contentsOf: url)
-      }.value
+      if let vURL = ClipVisualStyle.videoURL(of: item) {
+        let extracted = await Self.extractVideoPosterAndMeta(url: vURL)
+        if let dur = extracted.duration, dur > 0 { videoDurations[item.id] = dur }
+        if let res = extracted.resolution { videoResolutions[item.id] = res }
+        resolvedImage = extracted.image
+      } else {
+        let url = ClipLibraryStore.shared.payloads.thumbnailURL(for: record.id)
+        resolvedImage = await Task.detached(priority: .utility) {
+          guard let url else { return nil }
+          return NSImage(contentsOf: url)
+        }.value
+      }
     case .capture(let record, _, _):
+      if record.captureType == .video, record.duration == nil, record.fileExists {
+        let meta = await Self.extractVideoPosterAndMeta(url: record.fileURL, generatePoster: false)
+        if let dur = meta.duration, dur > 0 { videoDurations[item.id] = dur }
+        if let res = meta.resolution { videoResolutions[item.id] = res }
+      }
       resolvedImage = await HistoryThumbnailGenerator.shared.loadThumbnailImage(for: record)
     }
     guard let resolvedImage else { return (nil, nil) }
@@ -288,5 +369,39 @@ final class ClipThumbnailCache {
 
   func fileIcon(for url: URL) -> NSImage {
     NSWorkspace.shared.icon(forFile: url.path)
+  }
+
+  private nonisolated static func extractVideoPosterAndMeta(
+    url: URL,
+    generatePoster: Bool = true
+  ) async -> (image: NSImage?, duration: TimeInterval?, resolution: String?) {
+    let asset = AVURLAsset(url: url)
+    let durationSec = (try? await asset.load(.duration)).map(CMTimeGetSeconds).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    var resolutionText: String?
+    if let vTrack = (try? await asset.loadTracks(withMediaType: .video))?.first,
+       let natSize = try? await vTrack.load(.naturalSize),
+       let prefTransform = try? await vTrack.load(.preferredTransform) {
+      let transformed = natSize.applying(prefTransform)
+      let w = Int(abs(transformed.width).rounded())
+      let h = Int(abs(transformed.height).rounded())
+      if w > 0, h > 0 {
+        resolutionText = "\(w) × \(h)"
+      }
+    }
+    guard generatePoster else { return (nil, durationSec, resolutionText) }
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 640, height: 640)
+    let sampleTime = CMTime(seconds: min(0.5, (durationSec ?? 0) * 0.12), preferredTimescale: 600)
+    if let cgImage = try? generator.copyCGImage(at: sampleTime, actualTime: nil) {
+      let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+      return (nsImage, durationSec, resolutionText)
+    }
+    if let cgFallback = try? generator.copyCGImage(at: .zero, actualTime: nil) {
+      let nsImage = NSImage(cgImage: cgFallback, size: NSSize(width: cgFallback.width, height: cgFallback.height))
+      return (nsImage, durationSec, resolutionText)
+    }
+    return (nil, durationSec, resolutionText)
   }
 }

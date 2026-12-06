@@ -219,7 +219,7 @@ final class AnnotateAgentCLIProviderTests: XCTestCase {
       let selection = AnnotateAgentProviderSelection.cli(kind)
       XCTAssertEqual(AnnotateAgentProviderSelection(persistedValue: selection.persistedValue), selection)
     }
-    XCTAssertEqual(AnnotateAgentProviderSelection(persistedValue: "cli:gemini"), .automatic)
+    XCTAssertEqual(AnnotateAgentProviderSelection(persistedValue: "cli:nonexistent"), .automatic)
 
     let suite = "AnnotateAgentCLIProviderTests.\(UUID().uuidString)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

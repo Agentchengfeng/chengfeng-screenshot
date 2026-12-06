@@ -2,8 +2,12 @@
 //  MenuBarCustomizationStoreTests.swift
 //  RockshotTests
 //
-//  Unit tests for menu bar item order/visibility and icon style persistence.
-//
+/**
+ * [INPUT]: 依赖 @testable import Rockshot 的 MenuBarCustomizationStore 与 MenuBarItemKind。
+ * [OUTPUT]: 提供 MenuBarCustomizationStoreTests，验证菜单栏排序、隐藏与图标样式持久化。
+ * [POS]: RockshotTests/App 的状态栏菜单自定义测试套件。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import XCTest
 @testable import Rockshot
@@ -217,6 +221,15 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     store.resetToDefaults()
 
     XCTAssertFalse(store.showItemIcons)
+  }
+
+  func testComposerMenuBarItemsBelongToToolsGroup() {
+    XCTAssertEqual(MenuBarItemKind.sliceLongImage.group, .tools)
+    XCTAssertEqual(MenuBarItemKind.composeBento.group, .tools)
+    XCTAssertEqual(MenuBarItemKind.sliceLongImage.systemImage, "scissors")
+    XCTAssertEqual(MenuBarItemKind.composeBento.systemImage, "square.grid.2x2")
+    XCTAssertFalse(MenuBarItemKind.sliceLongImage.settingsTitle.isEmpty)
+    XCTAssertFalse(MenuBarItemKind.composeBento.settingsTitle.isEmpty)
   }
 
   // MARK: - Helpers

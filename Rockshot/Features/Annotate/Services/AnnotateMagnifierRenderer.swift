@@ -16,6 +16,9 @@ nonisolated enum AnnotateMagnifierRenderer {
   /// outline and connector when shown. Nil for other types.
   static func drawnBounds(for item: AnnotationItem) -> CGRect? {
     guard case .magnifier(let geometry) = item.type else { return nil }
+    if geometry.shape == .calloutCard {
+      return AnnotateCalloutCardRenderer.drawnBounds(for: item, geometry: geometry)
+    }
     let lens = item.bounds.standardized
     let border = max(0, item.properties.strokeWidth) / 2
     var result = lens.insetBy(dx: -border, dy: -border)
@@ -52,6 +55,34 @@ nonisolated enum AnnotateMagnifierRenderer {
     let borderColor = NSColor(item.properties.strokeColor).cgColor
     let borderWidth = max(0, item.properties.strokeWidth)
     let source = geometry.sourceRect(forLens: lens)
+
+    if geometry.shape == .calloutCard {
+      AnnotateCalloutCardRenderer.drawCard(
+        item,
+        geometry: geometry,
+        drawConnector: {
+          drawConnector(geometry: geometry, lens: lens, source: source, color: borderColor, lensBorderWidth: max(borderWidth, 1.5), in: context)
+        },
+        drawMagnifiedContent: { cardClipPath in
+          if let sourceImage, let sourceCGImage {
+            drawMagnifiedPixels(
+              sourceImage: sourceImage,
+              image: sourceCGImage,
+              imageOrigin: sourceImageOrigin,
+              blurItems: blurItems,
+              geometry: geometry,
+              lens: lens,
+              source: source,
+              clipPath: cardClipPath,
+              in: context
+            )
+          }
+        },
+        in: context
+      )
+      return
+    }
+
     let lensPath = MagnifierGeometry.path(for: geometry.shape, in: lens)
 
     if geometry.showsConnector {

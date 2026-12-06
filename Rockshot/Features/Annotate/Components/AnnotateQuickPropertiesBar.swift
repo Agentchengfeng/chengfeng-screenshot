@@ -2,7 +2,8 @@
 //  AnnotateQuickPropertiesBar.swift
 //  Rockshot
 //
-//  [INPUT]: 依赖 AnnotateState 的 quickProperties* 绑定；依赖 LiquidGlass 设计系统与 PreferencesKeys
+//  [INPUT]: 依赖 AnnotateState 的 quickProperties* 绑定；依赖 BlurStyleGlyphView、BlurOverflowMenuButton、
+//           ChatPrivacyGlyphView、LiquidGlass 设计系统与 PreferencesKeys
 //  [OUTPUT]: 提供 AnnotateQuickPropertiesBar（浮动检查器胶囊，含顶/底停靠切换）与 QuickPropertiesMetrics。
 //            文字工具含字体分组（复用 AnnotateTextFontMenu，写 state.setTextFont）
 //            标注旋转：点图标转 90°（state.rotateQuickAnnotations），点角度数字才可输入自定义角度
@@ -100,13 +101,13 @@ private enum QuickPropertiesDensity {
   }
 
   var blurTypeControlWidth: CGFloat {
-    let buttonCount = CGFloat(BlurType.allCases.count)
+    let primaryCount = CGFloat(BlurType.primaryCases.count)
     let spacing: CGFloat = 5
     switch self {
     case .regular:
-      return buttonCount * 28 + (buttonCount - 1) * spacing + 48
+      return primaryCount * 28 + 36 + primaryCount * spacing + 48
     case .compact:
-      return buttonCount * 24 + (buttonCount - 1) * spacing + 40
+      return primaryCount * 24 + 32 + primaryCount * spacing + 40
     }
   }
 
@@ -365,7 +366,7 @@ struct AnnotateQuickPropertiesBar: View {
 
       activePropertySlot(
         isVisible: showBlurType,
-        isEnabled: state.quickPropertiesSupportsBlurType && state.hasImage && !state.isSensitiveRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive,
+        isEnabled: state.quickPropertiesSupportsBlurType && state.hasImage && !state.isAnyAutoRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive,
         showsLeadingDivider: true,
         width: nil
       ) {
@@ -1548,7 +1549,7 @@ private struct QuickMeasureUnitControl: View {
   }
 }
 
-/// Zoom, lens shape, shadow and connector for magnifiers.
+/// Zoom, lens/card mode, ambient dim, shadow and connector for magnifiers.
 private struct QuickMagnifierControl: View {
   let style: MagnifierStyle
   let buttonWidth: CGFloat
@@ -1559,7 +1560,7 @@ private struct QuickMagnifierControl: View {
     HStack(spacing: groupSpacing * 2) {
       QuickPropertiesGroup(title: L10n.AnnotateUI.magnifierZoom, spacing: groupSpacing) {
         Menu {
-          ForEach(MagnifierGeometry.zoomPresets, id: \.self) { zoom in
+          ForEach(MagnifierGeometry.zoomPresets(for: style.shape), id: \.self) { zoom in
             Button {
               update { $0.zoom = zoom }
             } label: {
@@ -1587,16 +1588,35 @@ private struct QuickMagnifierControl: View {
       QuickPropertiesGroup(title: L10n.AnnotateUI.magnifierShape, spacing: groupSpacing) {
         ForEach(MagnifierShape.allCases, id: \.self) { shape in
           chip(
-            symbol: shape == .circle ? "circle" : "app",
-            title: shape == .circle ? L10n.AnnotateUI.magnifierShapeCircle : L10n.AnnotateUI.magnifierShapeRoundedRect,
+            symbol: Self.shapeSymbol(for: shape),
+            title: Self.shapeTitle(for: shape),
             isActive: style.shape == shape
           ) {
-            update { $0.shape = shape }
+            update { draft in
+              let wasCallout = draft.shape == .calloutCard
+              draft.shape = shape
+              if shape == .calloutCard, !wasCallout {
+                draft.zoom = MagnifierGeometry.clampedZoom(draft.zoom, for: .calloutCard)
+                draft.showsConnector = false
+                draft.showsShadow = true
+              } else if wasCallout, shape != .calloutCard {
+                draft.showsConnector = true
+              }
+            }
           }
         }
       }
 
       HStack(spacing: groupSpacing) {
+        if style.shape == .calloutCard {
+          chip(
+            symbol: "circle.lefthalf.filled",
+            title: L10n.SuperAnnotate.ambientDim,
+            isActive: style.dimsCanvas
+          ) {
+            update { $0.dimsCanvas.toggle() }
+          }
+        }
         chip(symbol: "shadow", title: L10n.AnnotateUI.magnifierShadow, isActive: style.showsShadow) {
           update { $0.showsShadow.toggle() }
         }
@@ -1604,6 +1624,22 @@ private struct QuickMagnifierControl: View {
           update { $0.showsConnector.toggle() }
         }
       }
+    }
+  }
+
+  private static func shapeSymbol(for shape: MagnifierShape) -> String {
+    switch shape {
+    case .circle: return "circle"
+    case .roundedRect: return "app"
+    case .calloutCard: return "rectangle.on.rectangle"
+    }
+  }
+
+  private static func shapeTitle(for shape: MagnifierShape) -> String {
+    switch shape {
+    case .circle: return L10n.SuperAnnotate.circleLoupe
+    case .roundedRect: return L10n.AnnotateUI.magnifierShapeRoundedRect
+    case .calloutCard: return L10n.SuperAnnotate.calloutCard
     }
   }
 
@@ -1854,7 +1890,7 @@ private struct QuickCornerRadiusControl: View {
   var body: some View {
     QuickPropertiesGroup(title: L10n.Common.corners, spacing: groupSpacing) {
       HStack(spacing: 6) {
-        Image(systemName: "roundedbottom.horizontal")
+        Image(systemName: "app.dashed")
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
@@ -1881,19 +1917,26 @@ private struct QuickBlurTypeControl: View {
   var body: some View {
     QuickPropertiesGroup(title: L10n.AnnotateUI.blurType, spacing: groupSpacing) {
       HStack(spacing: 5) {
-        ForEach(BlurType.allCases) { blurType in
+        ForEach(BlurType.primaryCases) { blurType in
           Button {
             selectedType = blurType
           } label: {
-            Image(systemName: blurType.icon)
-              .font(.system(size: 12, weight: .semibold))
+            BlurStyleGlyphView(blurType: blurType, size: 13)
               .foregroundColor(selectedType == blurType ? LiquidGlassTokens.inkPrimary : .secondary)
               .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
               .liquidGlassControl(isActive: selectedType == blurType, activeGlassTint: nil)
           }
           .buttonStyle(.plain)
           .tip(blurType.displayName)
+          .accessibilityLabel(blurType.displayName)
         }
+
+        BlurOverflowMenuButton(
+          selectedType: $selectedType,
+          width: buttonWidth + 8,
+          height: QuickPropertiesMetrics.chip,
+          glyphSize: 13
+        )
       }
     }
   }
@@ -1905,7 +1948,7 @@ private struct QuickAutoRedactControl: View {
   let groupSpacing: CGFloat
 
   private var isDisabled: Bool {
-    !state.hasImage || state.isSensitiveRedactionScanning || state.editorMode != .annotate || state.isCropInteractionActive
+    !state.hasImage || state.isAnyAutoRedactionScanning || state.editorMode != .annotate || state.isCropInteractionActive
   }
 
   var body: some View {
@@ -1915,10 +1958,31 @@ private struct QuickAutoRedactControl: View {
         tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
         help: state.isSensitiveRedactionScanning
           ? L10n.AnnotateUI.autoRedactionScanning
-          : L10n.AnnotateUI.autoRedactSensitiveData
+          : L10n.SuperAnnotate.privacyShieldSkeleton
       ) {
-        state.autoRedactSensitiveData()
+        let style: BlurType = state.blurType == .secureRedact ? .secureRedact : .skeleton
+        state.autoRedactSensitiveData(preferredBlurType: style)
       }
+
+      Button {
+        state.autoRedactChat()
+      } label: {
+        Group {
+          if state.isChatRedactionScanning {
+            GlyphView(name: "hourglass", pointSize: 12, weight: .semibold)
+          } else {
+            ChatPrivacyGlyphView(size: 13)
+          }
+        }
+        .foregroundColor(state.isChatRedactionScanning ? .accentColor : .secondary)
+        .frame(width: buttonWidth, height: QuickPropertiesMetrics.chip)
+        .liquidGlassControl(isActive: false)
+      }
+      .buttonStyle(.plain)
+      .disabled(isDisabled)
+      .opacity(isDisabled ? 0.4 : 1)
+      .tip(state.isChatRedactionScanning ? L10n.SuperAnnotate.chatRedactScanning : L10n.SuperAnnotate.chatRedact)
+      .accessibilityLabel(L10n.SuperAnnotate.chatRedact)
 
       ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
         redactButton(icon: target.quickPropertiesIcon, tint: .secondary, help: L10n.AnnotateUI.autoRedact(target)) {

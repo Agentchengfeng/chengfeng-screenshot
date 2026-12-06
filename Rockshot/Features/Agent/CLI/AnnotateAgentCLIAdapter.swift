@@ -73,6 +73,10 @@ nonisolated enum AnnotateAgentCLIAdapter {
     switch kind {
     case .claudeCode: claudeCode(input)
     case .codex: codex(input)
+    case .antigravity: antigravity(input)
+    case .gemini: geminiLike(input, configFolder: ".gemini")
+    case .qwen: geminiLike(input, configFolder: ".qwen")
+    case .kimi: kimi(input)
     case .openCode: openCode(input)
     }
   }
@@ -171,6 +175,60 @@ nonisolated enum AnnotateAgentCLIAdapter {
     )
   }
 
+  // MARK: Antigravity / Gemini / Qwen / Kimi
+
+  private static func antigravity(_ input: AnnotateAgentCLIRunInput) -> AnnotateAgentCLIInvocation {
+    let server: [String: Any] = [
+      "command": input.mcp.helperPath,
+      "args": input.mcp.arguments,
+      "env": input.mcp.environment,
+    ]
+    let settings = json(["mcpServers": [AnnotateAgentMCPLaunch.serverName: server]])
+    var arguments = [
+      "-p", firstMessage(input),
+      "--output-format", "json",
+      "--disable-slash-commands",
+      "--mode", "plan",
+      "--settings", settings,
+    ]
+    if let resume = input.resumeSessionID { arguments += ["--resume", resume] }
+    if let model = input.model { arguments += ["--model", model] }
+    if let effort = input.effort { arguments += ["--effort", effort] }
+    return AnnotateAgentCLIInvocation(
+      arguments: arguments,
+      environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "1"]
+    )
+  }
+
+  private static func geminiLike(_ input: AnnotateAgentCLIRunInput, configFolder: String) -> AnnotateAgentCLIInvocation {
+    let server: [String: Any] = [
+      "command": input.mcp.helperPath,
+      "args": input.mcp.arguments,
+      "env": input.mcp.environment,
+    ]
+    let settings = json(["mcpServers": [AnnotateAgentMCPLaunch.serverName: server]])
+    let relPath = "\(configFolder)/settings.json"
+    var arguments = [
+      "-p", firstMessage(input),
+      "--approval-mode", "plan",
+      "--allowed-mcp-server-names", AnnotateAgentMCPLaunch.serverName,
+      "--output-format", "json",
+    ]
+    if let model = input.model { arguments += ["-m", model] }
+    return AnnotateAgentCLIInvocation(arguments: arguments, files: [relPath: settings])
+  }
+
+  private static func kimi(_ input: AnnotateAgentCLIRunInput) -> AnnotateAgentCLIInvocation {
+    var arguments = [
+      "--plan",
+      "--output-format", "text",
+      "-p", firstMessage(input),
+    ]
+    if let resume = input.resumeSessionID { arguments += ["--session", resume] }
+    if let model = input.model { arguments += ["-m", model] }
+    return AnnotateAgentCLIInvocation(arguments: arguments)
+  }
+
   // MARK: Text only
 
   /// A one-shot text task (translation): no MCP server, no built-in tools, no image.
@@ -225,6 +283,50 @@ nonisolated enum AnnotateAgentCLIAdapter {
         environment: ["OPENCODE_CONFIG": configPath],
         files: [configName: config]
       )
+    case .antigravity:
+      let agentDef = """
+      ---
+      name: rockshot-text
+      description: Answers in text only
+      mainAgent: true
+      subagent: false
+      tools: []
+      inheritMcp: false
+      inheritCustomizations: false
+      excludeDefaultComponents: true
+      ---
+      Answer in text only. You have no tools.
+      """
+      var arguments = [
+        "-p", prompt,
+        "--output-format", "json",
+        "--disable-slash-commands",
+        "--mode", "plan",
+        "--agent", "rockshot-text",
+      ]
+      if let model { arguments += ["--model", model] }
+      if let effort { arguments += ["--effort", effort] }
+      return AnnotateAgentCLIInvocation(
+        arguments: arguments,
+        environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "1"],
+        files: [".agents/agents/rockshot-text/agent.md": agentDef]
+      )
+    case .gemini, .qwen:
+      var arguments = [
+        "-p", prompt,
+        "--approval-mode", "plan",
+        "--output-format", "json",
+      ]
+      if let model { arguments += ["-m", model] }
+      return AnnotateAgentCLIInvocation(arguments: arguments)
+    case .kimi:
+      var arguments = [
+        "--plan",
+        "--output-format", "text",
+        "-p", prompt,
+      ]
+      if let model { arguments += ["-m", model] }
+      return AnnotateAgentCLIInvocation(arguments: arguments)
     }
   }
 
@@ -238,14 +340,82 @@ nonisolated enum AnnotateAgentCLIAdapter {
 
   /// Events in one stdout line. Lines that are not JSON (banners, warnings) yield nothing.
   static func events(in line: String, kind: AnnotateAgentCLIKind) -> [AnnotateAgentCLIEvent] {
-    guard let data = line.data(using: .utf8),
-          let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-          let type = object["type"] as? String else { return [] }
-    switch kind {
-    case .claudeCode: return claudeEvents(object, type: type)
-    case .codex: return codexEvents(object, type: type)
-    case .openCode: return openCodeEvents(object, type: type)
+    if kind == .kimi {
+      let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? [] : [.message(trimmed)]
     }
+    guard let data = line.data(using: .utf8),
+          let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    else { return [] }
+    switch kind {
+    case .claudeCode:
+      guard let type = object["type"] as? String else { return [] }
+      return claudeEvents(object, type: type)
+    case .codex:
+      guard let type = object["type"] as? String else { return [] }
+      return codexEvents(object, type: type)
+    case .openCode:
+      guard let type = object["type"] as? String else { return [] }
+      return openCodeEvents(object, type: type)
+    case .antigravity, .gemini, .qwen:
+      return singleJSONObjectEvents(object)
+    case .kimi:
+      return []
+    }
+  }
+
+  /// Parses full stdout when a CLI pretty-prints a multi-line JSON response (`gemini`/`qwen`/`agy`) or plain text (`kimi`).
+  static func events(inFullOutput fullOutput: String, kind: AnnotateAgentCLIKind) -> [AnnotateAgentCLIEvent] {
+    let trimmed = fullOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return [] }
+    if kind == .kimi {
+      return [.message(trimmed)]
+    }
+    if let start = trimmed.firstIndex(of: "{"),
+       let end = trimmed.lastIndex(of: "}"),
+       end >= start,
+       let data = String(trimmed[start ... end]).data(using: .utf8),
+       let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+      let parsed = singleJSONObjectEvents(object)
+      if !parsed.isEmpty { return parsed }
+    }
+    if kind == .antigravity || kind == .gemini || kind == .qwen {
+      return [.message(trimmed)]
+    }
+    return []
+  }
+
+  private static func singleJSONObjectEvents(_ object: [String: Any]) -> [AnnotateAgentCLIEvent] {
+    var events: [AnnotateAgentCLIEvent] = []
+    if let sid = (object["session_id"] as? String) ?? (object["conversation_id"] as? String) ?? (object["sessionId"] as? String),
+       !sid.isEmpty {
+      events.append(.session(sid))
+    }
+    let status = (object["status"] as? String)?.uppercased()
+    if status == "ERROR" || status == "FAILED" {
+      let errText = (object["error"] as? String)
+        ?? ((object["error"] as? [String: Any])?["message"] as? String)
+        ?? "CLI reported an error"
+      events.append(.failure(errText))
+      return events
+    }
+    if let errObj = object["error"] {
+      if let errStr = errObj as? String, !errStr.isEmpty {
+        events.append(.failure(errStr))
+        return events
+      }
+      if let errDict = errObj as? [String: Any], let msg = errDict["message"] as? String, !msg.isEmpty {
+        events.append(.failure(msg))
+        return events
+      }
+    }
+    for key in ["response", "result", "text", "output", "message"] {
+      if let text = object[key] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        events.append(.message(text))
+        return events
+      }
+    }
+    return events
   }
 
   private static func claudeEvents(_ object: [String: Any], type: String) -> [AnnotateAgentCLIEvent] {

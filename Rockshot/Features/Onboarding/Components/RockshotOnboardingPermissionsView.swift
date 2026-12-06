@@ -2,13 +2,12 @@
 //  RockshotOnboardingPermissionsView.swift
 //  Rockshot
 //
-//  [INPUT]: RockshotPermissionCenter（状态机）；RockshotOnboardingState（步骤挑战）；
-//           KeyboardShortcutManager（剪贴板快捷键显示）；L10n.RockshotSetup
-//  [OUTPUT]: RockshotOnboardingPermissionsView（引导第 4 步）
-//  [POS]: 左侧清单 + 右侧单一舞台卡片（参照 Capwise）。一次只讲一项权限：标题、一句话、一个主按钮；
-//         授权落地自动前进。状态判断全部在 RockshotPermissionCenter，这里只渲染。
-//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
-//
+/**
+ * [INPUT]: depends on RockshotPermissionCenter, RockshotOnboardingState, KeyboardShortcutManager, and L10n.RockshotSetup
+ * [OUTPUT]: provides RockshotOnboardingPermissionsView (Onboarding Step 4) with interactive checklist and pure-SwiftUI kinetic stage vignettes
+ * [POS]: wide two-column permission setup inside Features/Onboarding/Components; stays 100% pure SwiftUI vector (no AppKit NSViewRepresentable or Liquid Glass inside drawingGroup) so GPU page transitions run at 120fps
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
 
 import SwiftUI
 
@@ -19,9 +18,9 @@ struct RockshotOnboardingPermissionsView: View {
   var body: some View {
     HStack(alignment: .center, spacing: RockshotSpace.hero) {
       checklist
-        .frame(width: 300)
+        .frame(width: 308)
       stage
-        .frame(maxWidth: 560)
+        .frame(maxWidth: 568)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .onAppear {
@@ -39,11 +38,30 @@ struct RockshotOnboardingPermissionsView: View {
   }
 
   // ============================================================
-  // MARK: - Checklist
+  // MARK: - Left Checklist
   // ============================================================
 
   private var checklist: some View {
     VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) {
+        Text("\(center.grantedCount) / \(center.kinds.count)")
+          .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+          .foregroundStyle(center.requiredGranted ? Color.green : RockshotGlassInk.primary)
+          .padding(.horizontal, 8)
+          .padding(.vertical, 3)
+          .background(
+            Capsule(style: .continuous)
+              .fill((center.requiredGranted ? Color.green : Color.white).opacity(0.14))
+          )
+
+        if center.requiredGranted {
+          Text(L10n.RockshotSetup.essentialReadyBadge)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.green)
+        }
+      }
+      .padding(.bottom, RockshotSpace.md)
+
       Text(L10n.RockshotSetup.checklistTitle)
         .font(.system(size: RockshotOnboardingType.title, weight: .bold))
         .tracking(-0.5)
@@ -53,9 +71,9 @@ struct RockshotOnboardingPermissionsView: View {
         .font(.system(size: RockshotOnboardingType.body))
         .foregroundStyle(RockshotGlassInk.muted)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, RockshotSpace.md)
+        .padding(.top, RockshotSpace.sm)
 
-      VStack(spacing: RockshotSpace.sm) {
+      VStack(spacing: 6) {
         ForEach(center.kinds) { kind in
           ChecklistRow(
             kind: kind,
@@ -65,12 +83,12 @@ struct RockshotOnboardingPermissionsView: View {
           )
         }
       }
-      .padding(.top, RockshotSpace.huge)
+      .padding(.top, RockshotSpace.xxl)
     }
   }
 
   // ============================================================
-  // MARK: - Stage
+  // MARK: - Right Stage
   // ============================================================
 
   @ViewBuilder
@@ -80,13 +98,12 @@ struct RockshotOnboardingPermissionsView: View {
         permissionStage(kind)
           .id(kind)
       } else {
-        stageHeader(symbol: "checkmark.seal.fill", tint: .green,
-                    title: L10n.RockshotSetup.allSetTitle, body: L10n.RockshotSetup.allSetBody)
+        allSetStage
       }
     }
-    .frame(maxWidth: .infinity, minHeight: 380)
+    .frame(maxWidth: .infinity, minHeight: 396)
     .padding(.horizontal, RockshotSpace.giant)
-    .padding(.vertical, RockshotSpace.giant)
+    .padding(.vertical, RockshotSpace.xxl + 6)
     .background(
       Radius.rect(RockshotRadius.card)
         .fill(Color.white.opacity(0.05))
@@ -100,45 +117,76 @@ struct RockshotOnboardingPermissionsView: View {
     let copy = StageCopy(kind: kind, clipboardShortcut: clipboardShortcutText)
     let status = center.status(kind)
 
-    if status == .granted {
-      let body = (kind == .screenRecording && center.screenNeedsRelaunch)
-        ? L10n.RockshotSetup.screenRelaunchBody
-        : copy.doneBody
-      stageHeader(symbol: "checkmark.circle.fill", tint: .green, title: copy.doneTitle, body: body)
-    } else {
-      let isWaiting = status == .waiting
-      stageHeader(
-        symbol: kind.symbol,
-        tint: RockshotGlassInk.primary,
-        title: isWaiting ? L10n.RockshotSetup.switchOnTitle : copy.title,
-        body: hint(for: kind, status: status, copy: copy)
-      )
+    VStack(spacing: RockshotSpace.xl) {
+      PermissionStageVignette(kind: kind, status: status, shortcut: clipboardShortcutText)
+        .frame(height: 126)
 
-      HStack(spacing: RockshotSpace.lg) {
-        StageButton(title: primaryTitle(for: kind, status: status, copy: copy), isPrimary: true) {
-          center.act(kind)
+      if status == .granted {
+        let body = (kind == .screenRecording && center.screenNeedsRelaunch)
+          ? L10n.RockshotSetup.screenRelaunchBody
+          : copy.doneBody
+        stageCopyBlock(title: copy.doneTitle, body: body, accent: .green)
+      } else {
+        let isWaiting = status == .waiting
+        stageCopyBlock(
+          title: isWaiting ? L10n.RockshotSetup.switchOnTitle : copy.title,
+          body: hint(for: kind, status: status, copy: copy),
+          accent: nil
+        )
+
+        HStack(spacing: RockshotSpace.lg) {
+          StageButton(title: primaryTitle(for: kind, status: status, copy: copy), isPrimary: true) {
+            center.act(kind)
+          }
+          if kind.importance != .required {
+            StageButton(title: L10n.RockshotSetup.skip, isPrimary: false) { center.skip(kind) }
+          }
         }
-        if kind.importance != .required {
-          StageButton(title: L10n.RockshotSetup.skip, isPrimary: false) { center.skip(kind) }
+        .padding(.top, RockshotSpace.sm)
+
+        if isWaiting {
+          HStack(spacing: 6) {
+            Circle()
+              .fill(Color.green)
+              .frame(width: 6, height: 6)
+            Text(L10n.RockshotSetup.autoAdvanceLiveHint)
+              .font(.system(size: 11.5, weight: .medium))
+              .foregroundStyle(RockshotGlassInk.muted)
+          }
+          .padding(.top, 2)
         }
       }
-      .padding(.top, RockshotSpace.huge)
     }
   }
 
-  private func stageHeader(symbol: String, tint: Color, title: String, body: String) -> some View {
+  private var allSetStage: some View {
     VStack(spacing: RockshotSpace.xl) {
-      Image(systemName: symbol)
-        .font(.system(size: 30, weight: .regular))
-        .foregroundStyle(tint)
-        .frame(width: 72, height: 72)
-        .background(Circle().fill(Color.white.opacity(0.08)))
+      ZStack {
+        Circle()
+          .fill(Color.green.opacity(0.14))
+          .frame(width: 84, height: 84)
+        Circle()
+          .strokeBorder(Color.green.opacity(0.38), lineWidth: 1)
+          .frame(width: 84, height: 84)
+        Image(systemName: "checkmark.seal.fill")
+          .font(.system(size: 36, weight: .semibold))
+          .foregroundStyle(.green)
+      }
 
+      stageCopyBlock(
+        title: L10n.RockshotSetup.allSetTitle,
+        body: L10n.RockshotSetup.allSetBody,
+        accent: .green
+      )
+    }
+  }
+
+  private func stageCopyBlock(title: String, body: String, accent: Color?) -> some View {
+    VStack(spacing: RockshotSpace.md) {
       Text(title)
-        .font(.system(size: 21, weight: .semibold))
-        .foregroundStyle(RockshotGlassInk.primary)
+        .font(.system(size: 20, weight: .semibold))
+        .foregroundStyle(accent ?? RockshotGlassInk.primary)
         .multilineTextAlignment(.center)
-        .padding(.top, RockshotSpace.md)
 
       Text(body)
         .font(.system(size: RockshotOnboardingType.lede))
@@ -146,13 +194,9 @@ struct RockshotOnboardingPermissionsView: View {
         .multilineTextAlignment(.center)
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 400)
+        .frame(maxWidth: 420)
     }
   }
-
-  // ------------------------------------------------------------
-  // MARK: Copy rules
-  // ------------------------------------------------------------
 
   private func hint(for kind: RockshotPermissionKind, status: RockshotPermissionStatus, copy: StageCopy) -> String {
     switch status {
@@ -178,6 +222,227 @@ struct RockshotOnboardingPermissionsView: View {
 }
 
 // ============================================================
+// MARK: - Pure-SwiftUI Kinetic Stage Vignette
+// ============================================================
+
+private struct PermissionStageVignette: View {
+  let kind: RockshotPermissionKind
+  let status: RockshotPermissionStatus
+  let shortcut: String
+
+  var body: some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .fill(
+          LinearGradient(
+            colors: [Color.white.opacity(0.07), Color.white.opacity(0.025)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+        )
+
+      if status == .granted {
+        HStack(spacing: 12) {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 32))
+            .foregroundStyle(.green)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(kind.name)
+              .font(.system(size: 14, weight: .semibold))
+              .foregroundStyle(RockshotGlassInk.primary)
+            Text(L10n.RockshotSetup.statusAllowed)
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(.green)
+          }
+        }
+      } else if status == .waiting {
+        systemSettingsSwitchIllustration
+      } else {
+        capabilityIllustration
+      }
+    }
+    .frame(maxWidth: 380)
+  }
+
+  private var systemSettingsSwitchIllustration: some View {
+    HStack(spacing: 14) {
+      RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .fill(Color(red: 0.18, green: 0.38, blue: 1.0))
+        .frame(width: 34, height: 34)
+        .overlay(
+          Image(systemName: "camera.aperture")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+        )
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: "Rockshot")
+          .font(.system(size: 13.5, weight: .semibold))
+          .foregroundStyle(RockshotGlassInk.primary)
+        Text(kind.name)
+          .font(.system(size: 11))
+          .foregroundStyle(RockshotGlassInk.muted)
+      }
+
+      Spacer(minLength: 16)
+
+      // Stylized macOS blue switch pill showing the target "ON" state
+      ZStack(alignment: .trailing) {
+        Capsule(style: .continuous)
+          .fill(Color(red: 0.20, green: 0.48, blue: 1.0))
+          .frame(width: 42, height: 24)
+        Circle()
+          .fill(Color.white)
+          .frame(width: 20, height: 20)
+          .padding(.trailing, 2)
+      }
+    }
+    .padding(.horizontal, 22)
+    .padding(.vertical, 14)
+    .frame(width: 310)
+    .background(
+      RoundedRectangle(cornerRadius: 11, style: .continuous)
+        .fill(Color.black.opacity(0.28))
+        .overlay(
+          RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
+        )
+    )
+  }
+
+  @ViewBuilder
+  private var capabilityIllustration: some View {
+    switch kind {
+    case .screenRecording:
+      HStack(spacing: 16) {
+        ZStack {
+          RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [5, 3]))
+            .foregroundStyle(Color(red: 0.38, green: 0.62, blue: 1.0))
+            .frame(width: 118, height: 74)
+          VStack(spacing: 4) {
+            Image(systemName: "viewfinder")
+              .font(.system(size: 20, weight: .medium))
+              .foregroundStyle(RockshotGlassInk.primary)
+            Text(verbatim: "60 FPS · Retina")
+              .font(.system(size: 10, weight: .semibold, design: .monospaced))
+              .foregroundStyle(RockshotGlassInk.muted)
+          }
+        }
+        VStack(alignment: .leading, spacing: 6) {
+          featurePill(icon: "camera.viewfinder", text: "2× Crisp Area & Window")
+          featurePill(icon: "plus.magnifyingglass", text: "Smart Auto-Zoom Video")
+          featurePill(icon: "text.viewfinder", text: "Instant OCR & Translate")
+        }
+      }
+
+    case .clipboard:
+      HStack(spacing: 10) {
+        miniClipTile(icon: "photo", label: "PNG · 2K", tint: .green)
+        miniClipTile(icon: "play.fill", label: "MOV · 0:14", tint: Color(red: 0.36, green: 0.58, blue: 1.0))
+        miniClipTile(icon: "paintpalette", label: "#2A58FF", tint: .cyan)
+      }
+      .padding(.horizontal, 14)
+
+    case .accessibility:
+      HStack(spacing: 16) {
+        ZStack {
+          Circle()
+            .strokeBorder(Color(red: 0.35, green: 0.60, blue: 1.0).opacity(0.45), lineWidth: 1.5)
+            .frame(width: 64, height: 64)
+          Circle()
+            .fill(Color(red: 0.35, green: 0.60, blue: 1.0).opacity(0.18))
+            .frame(width: 42, height: 42)
+          Image(systemName: "cursorarrow.click.2")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(RockshotGlassInk.primary)
+        }
+        VStack(alignment: .leading, spacing: 6) {
+          featurePill(icon: "plus.magnifyingglass", text: "Auto-Zoom Click Tracking")
+          featurePill(icon: "return", text: "\(shortcut) One-Key Direct Paste")
+          featurePill(icon: "command", text: "Global Capture Hotkeys")
+        }
+      }
+
+    case .microphone:
+      HStack(spacing: 16) {
+        HStack(spacing: 4) {
+          ForEach([16.0, 32.0, 48.0, 26.0, 42.0, 20.0], id: \.self) { h in
+            Capsule(style: .continuous)
+              .fill(Color(red: 0.36, green: 0.62, blue: 1.0))
+              .frame(width: 4.5, height: h)
+          }
+        }
+        .frame(width: 56)
+        VStack(alignment: .leading, spacing: 6) {
+          featurePill(icon: "mic.fill", text: "Studio Voiceover Track")
+          featurePill(icon: "captions.bubble", text: "Qwen3 Auto-Captions")
+        }
+      }
+
+    case .notifications:
+      HStack(spacing: 12) {
+        Image(systemName: "checkmark.circle.fill")
+          .font(.system(size: 22))
+          .foregroundStyle(.green)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: "OCR & Video Export Complete")
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(RockshotGlassInk.primary)
+          Text(verbatim: "Copied to clipboard · Ready to share")
+            .font(.system(size: 11))
+            .foregroundStyle(RockshotGlassInk.muted)
+        }
+      }
+      .padding(.horizontal, 18)
+      .padding(.vertical, 12)
+      .background(
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(Color.black.opacity(0.26))
+      )
+    }
+  }
+
+  private func featurePill(icon: String, text: String) -> some View {
+    HStack(spacing: 6) {
+      Image(systemName: icon)
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(Color(red: 0.45, green: 0.68, blue: 1.0))
+        .frame(width: 14)
+      Text(verbatim: text)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(RockshotGlassInk.body)
+    }
+  }
+
+  private func miniClipTile(icon: String, label: String, tint: Color) -> some View {
+    VStack(spacing: 6) {
+      Image(systemName: icon)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(tint)
+        .frame(width: 34, height: 34)
+        .background(Circle().fill(tint.opacity(0.16)))
+      Text(verbatim: label)
+        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+        .foregroundStyle(RockshotGlassInk.body)
+    }
+    .frame(width: 98, height: 78)
+    .background(
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .fill(Color.black.opacity(0.24))
+        .overlay(
+          RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+        )
+    )
+  }
+}
+
+// ============================================================
 // MARK: - Copy
 // ============================================================
 
@@ -196,7 +461,9 @@ private struct StageCopy {
     case .clipboard:
       (title, body, allow, doneTitle, doneBody) = (T.clipboardTitle, T.clipboardBody, T.clipboardAllow, T.clipboardDoneTitle, T.clipboardDoneBody(clipboardShortcut))
     case .accessibility:
-      (title, body, allow, doneTitle, doneBody) = (T.accessibilityTitle, T.accessibilityBody, T.accessibilityAllow, T.accessibilityDoneTitle, T.accessibilityDoneBody)
+      (title, body, allow, doneTitle, doneBody) = (T.accessibilityTitle, T.accessibilitySmartBody, T.accessibilityAllow, T.accessibilityDoneTitle, T.accessibilityDoneBody)
+    case .microphone:
+      (title, body, allow, doneTitle, doneBody) = (T.microphoneTitle, T.microphoneBody, T.microphoneAllow, T.microphoneDoneTitle, T.microphoneDoneBody)
     case .notifications:
       (title, body, allow, doneTitle, doneBody) = (T.notificationsTitle, T.notificationsBody, T.notificationsAllow, T.notificationsDoneTitle, T.notificationsDoneBody)
     }
@@ -204,7 +471,7 @@ private struct StageCopy {
 }
 
 // ============================================================
-// MARK: - Checklist row
+// MARK: - Checklist row & Stage button
 // ============================================================
 
 private struct ChecklistRow: View {
@@ -233,7 +500,7 @@ private struct ChecklistRow: View {
         Spacer(minLength: 0)
       }
       .padding(.horizontal, RockshotSpace.xl)
-      .frame(height: 54)
+      .frame(height: 50)
       .background(
         Radius.rect(Radius.controlM)
           .fill(Color.white.opacity(isActive ? 0.09 : (isHovered ? 0.05 : 0)))
@@ -289,10 +556,6 @@ private struct ChecklistRow: View {
     }
   }
 }
-
-// ============================================================
-// MARK: - Stage button
-// ============================================================
 
 private struct StageButton: View {
   let title: String

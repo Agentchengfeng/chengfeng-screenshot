@@ -2,10 +2,13 @@
 //  AnnotateImageTransformMenu.swift
 //  Rockshot
 //
-//  Rotate / flip actions, offered from the toolbar Image menu and the canvas context menu.
-//  Shortcuts are handled in `AnnotateWindow.performKeyEquivalent`; the menus only show the hints
-//  so users can learn them.
-//
+/**
+ * [INPUT]: 依赖 AppKit、SwiftUI、AnnotateState、ToolbarButton 与 L10n.SuperAnnotate。
+ * [OUTPUT]: 提供 AnnotateImageTransformAction、AnnotateImageTransformMenuItems、
+ *           AnnotateImageToolbarMenuButton、ClosureMenuItem、MenuAnchor 与 MenuAnchorView。
+ * [POS]: 标注工具栏「图像」菜单与画布右键菜单共用的整图动作入口（旋转翻转、原位改字、隐私盾、聊天头像昵称打码、抠图）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -129,6 +132,10 @@ struct AnnotateImageToolbarMenuButton: View {
     }
 
     menu.addItem(.separator())
+    menu.addItem(editImageTextItem())
+    menu.addItem(privacyShieldItem())
+    menu.addItem(chatRedactItem())
+    menu.addItem(.separator())
     menu.addItem(removeBackgroundItem())
 
     isMenuOpen = true
@@ -136,6 +143,35 @@ struct AnnotateImageToolbarMenuButton: View {
     let origin = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
     menu.popUp(positioning: nil, at: origin, in: view)
     isMenuOpen = false
+  }
+
+  private func editImageTextItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.editImageText, keyEquivalent: "e") { [weak state] in
+      state?.triggerInPlaceTextAction()
+    }
+    item.keyEquivalentModifierMask = [.command, .shift]
+    item.image = NSImage.glyph(state.isInPlaceTextProcessing ? "lucide.hourglass" : "lucide.pencil-line")
+    item.state = state.isInPlaceTextSelecting ? .on : .off
+    item.isEnabled = state.canEditImageTextInPlace
+    return item
+  }
+
+  private func privacyShieldItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.privacyShieldSkeleton, keyEquivalent: "") { [weak state] in
+      state?.autoRedactSensitiveData(preferredBlurType: .skeleton)
+    }
+    item.image = NSImage.glyph(state.isSensitiveRedactionScanning ? "lucide.hourglass" : "shield.lefthalf.filled")
+    item.isEnabled = state.hasImage && !state.isAnyAutoRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive
+    return item
+  }
+
+  private func chatRedactItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.chatRedact, keyEquivalent: "") { [weak state] in
+      state?.autoRedactChat()
+    }
+    item.image = NSImage.glyph(state.isChatRedactionScanning ? "lucide.hourglass" : "bubble.left.and.bubble.right")
+    item.isEnabled = state.canAutoRedactChat
+    return item
   }
 
   private func removeBackgroundItem() -> NSMenuItem {

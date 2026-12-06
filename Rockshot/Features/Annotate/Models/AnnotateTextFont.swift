@@ -3,9 +3,10 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 CoreText 的 CTFontManagerRegisterFontsForURL；依赖 app bundle 里 Resources/Fonts 的 .ttf。
+ * [INPUT]: 依赖 CoreText 的 CTFontManagerRegisterFontsForURL、AppKit NSFontManager 与 Services/AnnotateLocalFontIndex.swift；依赖 app bundle 里 Resources/Fonts 的 .ttf。
  * [OUTPUT]: 提供 AnnotateTextFont：文字工具的字体目录（系统字体 + 6 款内置开源字体）、registerBundledFonts()、
- *           installedFamilies()（「更多字体」：本机已装字体族）与 displayName(forStoredName:)。
+ *           resolveFont(named:size:)、installedFamilies() / invalidateInstalledFamiliesCache()（「更多字体」：本机已装字体族，热重载）、
+ *           displayName(forStoredName:systemTitle:) 与 activeCustomFaceDisplayName(forStoredName:)。
  * [POS]: 文字字体的唯一来源。AnnotateTextLayout.font 与译文排版取字体前先注册；
  *        浮动检查器的字体菜单读 menuOptions 与 installedFamilies。fontName 存 PostScript 名，序列化与导出都用它。
  *        字体只注册到本进程（.process），不装进系统。许可证见 Resources/Fonts/FONT-LICENSES.txt。
@@ -105,17 +106,22 @@ nonisolated struct AnnotateTextFont: Identifiable, Equatable, Sendable {
     var id: String { familyName }
   }
 
-  /// 本机字体族，按显示名排序。首次调用时读取并缓存，新装字体重启后出现。
-  /// 跳过隐藏族（以 "." 开头）与已在内置目录里的族。
+  /// 本机字体族，按显示名排序。首次调用时读取并缓存；收到字体注册变更通知时自动失效重读。
+  /// 跳过隐藏族（以 "." 开头）、符号/禁用族与已在内置目录里的族。
   @MainActor
   static func installedFamilies() -> [InstalledFamily] {
+    _ = AnnotateLocalFontIndex.shared
     if let cachedInstalledFamilies { return cachedInstalledFamilies }
     registerBundledFonts()
     let manager = NSFontManager.shared
     let bundledFamilies = Set(bundled.compactMap { NSFont(name: $0.postScriptName, size: 12)?.familyName })
     let families = manager.availableFontFamilies.compactMap { family -> InstalledFamily? in
-      guard !family.hasPrefix("."), !bundledFamilies.contains(family),
-            let postScriptName = regularMember(of: family, manager: manager) else { return nil }
+      guard !family.hasPrefix("."),
+            !bundledFamilies.contains(family),
+            let postScriptName = regularMember(of: family, manager: manager),
+            !AnnotateLocalFontIndex.isExcludedFontName(postScriptName: postScriptName, familyName: family) else {
+        return nil
+      }
       return InstalledFamily(
         familyName: family,
         displayName: manager.localizedName(forFamily: family, face: nil),
@@ -125,6 +131,11 @@ nonisolated struct AnnotateTextFont: Identifiable, Equatable, Sendable {
     .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     cachedInstalledFamilies = families
     return families
+  }
+
+  @MainActor
+  static func invalidateInstalledFamiliesCache() {
+    cachedInstalledFamilies = nil
   }
 
   @MainActor private static var cachedInstalledFamilies: [InstalledFamily]?
@@ -146,15 +157,118 @@ nonisolated struct AnnotateTextFont: Identifiable, Equatable, Sendable {
       .name
   }
 
-  /// 存储值的显示名：目录项用目录名；本机字体用本地化族名；找不到的字体原样返回。
+  /// 存储值的显示名：目录项用目录名；本机字体用本地化族名（无族名时回退到 CoreText 可读显示名）；找不到的字体原样返回。
   @MainActor
   static func displayName(forStoredName name: String, systemTitle: String) -> String {
     if let option = option(named: name) {
       return option.isBundled ? option.displayName() : systemTitle
     }
+    if isSystemUIFontToken(name) {
+      return systemTitle
+    }
+    if isSystemMonospacedToken(name) {
+      return "SF Mono"
+    }
     registerBundledFonts()
-    guard let family = NSFont(name: name, size: 12)?.familyName else { return name }
-    return NSFontManager.shared.localizedName(forFamily: family, face: nil)
+    guard let font = resolveFont(named: name, size: 12) else { return name }
+    if let family = font.familyName, !family.isEmpty, !family.hasPrefix(".") {
+      let localized = NSFontManager.shared.localizedName(forFamily: family, face: nil)
+      if !localized.isEmpty {
+        return localized
+      }
+    }
+    let ctDisplay = (CTFontCopyDisplayName(font as CTFont) as String).trimmingCharacters(in: .whitespacesAndNewlines)
+    return ctDisplay.isEmpty ? name : ctDisplay
+  }
+
+  /// 当前存储字体若为非预设的特定本机字重成员（如 Futura-Bold），返回其完整可读字面名称供菜单勾选展示。
+  @MainActor
+  static func activeCustomFaceDisplayName(forStoredName name: String) -> String? {
+    guard option(named: name) == nil,
+          !isSystemUIFontToken(name),
+          !isSystemMonospacedToken(name),
+          let font = resolveFont(named: name, size: 12) else {
+      return nil
+    }
+    let regularMatches = installedFamilies().contains { $0.postScriptName == name }
+    guard !regularMatches else { return nil }
+    let fullDisplay = (CTFontCopyDisplayName(font as CTFont) as String).trimmingCharacters(in: .whitespacesAndNewlines)
+    return fullDisplay.isEmpty ? font.displayName : fullDisplay
+  }
+
+  /// 解析任意 PostScript 字体名（含内置 OFL 字体、系统各字重与等宽字体别名、本机已安装字体）。
+  /// 严禁回退或解析 STSongti-SC。
+  static func resolveFont(named fontName: String?, size: CGFloat) -> NSFont? {
+    let resolvedSize = max(size, 1)
+    registerBundledFonts()
+    let legacySongti = "ST" + "Songti"
+    guard let rawName = fontName?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !rawName.isEmpty,
+          !rawName.hasPrefix(legacySongti),
+          !AnnotateLocalFontIndex.isExcludedFontName(postScriptName: rawName, familyName: rawName) else {
+      return nil
+    }
+
+    if rawName == systemFontName {
+      return NSFont.systemFont(ofSize: resolvedSize, weight: .regular)
+    }
+
+    if let weight = systemUIWeight(for: rawName) {
+      return NSFont.systemFont(ofSize: resolvedSize, weight: weight)
+    }
+
+    if let monoWeight = systemMonospacedWeight(for: rawName) {
+      return NSFont.monospacedSystemFont(ofSize: resolvedSize, weight: monoWeight)
+    }
+
+    if rawName == "Caveat-Bold" {
+      return NSFont(name: "CaveatRoman-Bold", size: resolvedSize)
+        ?? NSFont(name: "Caveat-Regular", size: resolvedSize)
+    }
+
+    if let direct = NSFont(name: rawName, size: resolvedSize) {
+      return direct
+    }
+
+    let ctFont = CTFontCreateWithName(rawName as CFString, resolvedSize, nil)
+    let actualPS = CTFontCopyPostScriptName(ctFont) as String
+    if actualPS.caseInsensitiveCompare(rawName) == .orderedSame {
+      return ctFont as NSFont
+    }
+    return nil
+  }
+
+  private static func isSystemUIFontToken(_ name: String) -> Bool {
+    systemUIWeight(for: name) != nil || name == systemFontName
+  }
+
+  private static func isSystemMonospacedToken(_ name: String) -> Bool {
+    systemMonospacedWeight(for: name) != nil
+  }
+
+  private static func systemUIWeight(for name: String) -> NSFont.Weight? {
+    switch name {
+    case ".AppleSystemUIFontUltralight", ".SFNS-Ultralight": return .ultraLight
+    case ".AppleSystemUIFontThin", ".SFNS-Thin": return .thin
+    case ".AppleSystemUIFontLight", ".SFNS-Light": return .light
+    case ".AppleSystemUIFont", ".SFNS-Regular": return .regular
+    case ".AppleSystemUIFontMedium", ".SFNS-Medium": return .medium
+    case ".AppleSystemUIFontDemi", ".AppleSystemUIFontSemibold", ".SFNS-Semibold": return .semibold
+    case ".AppleSystemUIFontBold", ".SFNS-Bold": return .bold
+    case ".AppleSystemUIFontHeavy", ".SFNS-Heavy": return .heavy
+    case ".AppleSystemUIFontBlack", ".SFNS-Black": return .black
+    default: return nil
+    }
+  }
+
+  private static func systemMonospacedWeight(for name: String) -> NSFont.Weight? {
+    switch name {
+    case ".AppleSystemUIFontMonospaced-Regular", "SFMono-Regular": return .regular
+    case ".AppleSystemUIFontMonospaced-Medium", "SFMono-Medium": return .medium
+    case ".AppleSystemUIFontMonospaced-Semibold", "SFMono-Semibold": return .semibold
+    case ".AppleSystemUIFontMonospaced-Bold", "SFMono-Bold": return .bold
+    default: return nil
+    }
   }
 
   // ------------------------------------------------------------

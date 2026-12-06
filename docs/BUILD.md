@@ -110,11 +110,12 @@ After exporting, create distributable DMG:
 # Using create-dmg (brew install create-dmg)
 create-dmg \
   --volname "Rockshot" \
-  --background "assets/dmg-background.png" \
-  --window-size 660 400 \
+  --background "assets/dmg-background.tiff" \
+  --window-size 660 440 \
   --icon-size 120 \
-  --icon "Rockshot.app" 180 170 \
-  --app-drop-link 480 170 \
+  --text-size 12 \
+  --icon "Rockshot.app" 180 150 \
+  --app-drop-link 480 150 \
   --no-internet-enable \
   "Rockshot.dmg" \
   "./exported_app/Rockshot.app"

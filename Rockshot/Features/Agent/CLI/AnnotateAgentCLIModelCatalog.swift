@@ -24,12 +24,15 @@ nonisolated struct AnnotateAgentCLIModelOption: Hashable, Identifiable, Sendable
 nonisolated enum AnnotateAgentCLIEffort {
   /// Effort levels a CLI takes when the model doesn't say.
   static func levels(for kind: AnnotateAgentCLIKind) -> [String] {
-    switch kind {
-    case .claudeCode: ["low", "medium", "high", "xhigh", "max"]
+    switch selfOrDefault(kind) {
+    case .claudeCode, .antigravity: ["low", "medium", "high", "xhigh", "max"]
     case .codex: ["low", "medium", "high", "xhigh"]
     case .openCode: ["low", "medium", "high", "max"]
+    case .gemini, .qwen, .kimi: []
     }
   }
+
+  private static func selfOrDefault(_ kind: AnnotateAgentCLIKind) -> AnnotateAgentCLIKind { kind }
 
   private static let order = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
 
@@ -59,6 +62,45 @@ nonisolated enum AnnotateAgentCLIModelCatalog {
       let environment = AnnotateAgentCLIEnvironment.environment(forExecutable: executable)
       let output = AnnotateAgentCLIEnvironment.run(executable, ["models"], environment: environment, timeout: 20) ?? ""
       return openCodeModels(from: output)
+    case .antigravity:
+      guard let executable else { return [] }
+      let environment = AnnotateAgentCLIEnvironment.environment(forExecutable: executable)
+      let output = AnnotateAgentCLIEnvironment.run(executable, ["models"], environment: environment, timeout: 15) ?? ""
+      let parsed = plainLineModels(from: output, efforts: AnnotateAgentCLIEffort.levels(for: .antigravity))
+      return parsed.isEmpty ? [
+        AnnotateAgentCLIModelOption(id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", efforts: AnnotateAgentCLIEffort.levels(for: .antigravity)),
+        AnnotateAgentCLIModelOption(id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", efforts: AnnotateAgentCLIEffort.levels(for: .antigravity)),
+        AnnotateAgentCLIModelOption(id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", efforts: AnnotateAgentCLIEffort.levels(for: .antigravity)),
+      ] : parsed
+    case .gemini:
+      return [
+        AnnotateAgentCLIModelOption(id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", efforts: []),
+        AnnotateAgentCLIModelOption(id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", efforts: []),
+      ]
+    case .qwen:
+      return [
+        AnnotateAgentCLIModelOption(id: "qwen3-coder-plus", name: "Qwen3 Coder Plus", efforts: []),
+        AnnotateAgentCLIModelOption(id: "qwen-max-latest", name: "Qwen Max", efforts: []),
+      ]
+    case .kimi:
+      return [
+        AnnotateAgentCLIModelOption(id: "kimi-k2-0905-preview", name: "Kimi K2", efforts: []),
+        AnnotateAgentCLIModelOption(id: "kimi-latest", name: "Kimi Latest", efforts: []),
+      ]
+    }
+  }
+
+  private static func plainLineModels(from output: String, efforts: [String]) -> [AnnotateAgentCLIModelOption] {
+    var seen = Set<String>()
+    return output.split(whereSeparator: \.isNewline).compactMap { raw in
+      let token = raw.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
+      guard !token.isEmpty,
+            !token.hasPrefix("-"),
+            !token.lowercased().hasPrefix("available"),
+            !token.lowercased().hasPrefix("model"),
+            seen.insert(token).inserted
+      else { return nil }
+      return AnnotateAgentCLIModelOption(id: token, name: token, efforts: efforts)
     }
   }
 

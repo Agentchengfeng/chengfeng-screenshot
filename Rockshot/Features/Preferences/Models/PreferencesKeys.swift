@@ -226,7 +226,23 @@ enum PreferencesKeys {
   /// Video Editor AI assistant layout: "sidebar" (right panel, default) or "dock" (floating over the player).
   static let videoEditorAILayout = "videoEditor.ai.layout"
   /// Speech language for new captions (BCP-47); unset = app language, then the Mac's.
-  static let videoEditorCaptionLanguage = "videoEditor.captions.language"
+  nonisolated static let videoEditorCaptionLanguage = "videoEditor.captions.language"
+  /// Automatically generate Smart Auto-Zoom segments when opening a new recording (default true).
+  nonisolated static let videoEditorAutoZoomEnabled = "videoEditor.autoZoom.enabled"
+  /// Preferred SmartAutoZoomStyle raw value for automatic & initial manual generation (default "balanced").
+  nonisolated static let videoEditorAutoZoomStyle = "videoEditor.autoZoom.style"
+  /// Automatically transcribe speech into captions in the background when opening a new recording (default true).
+  nonisolated static let videoEditorAutoCaptionsEnabled = "videoEditor.autoCaptions.enabled"
+  /// Selected speech recognizer ("auto", "apple", "local:<id>", or "cloud:<id>").
+  nonisolated static let videoEditorCaptionRecognizer = "videoEditor.captions.recognizer"
+  /// Align Qwen3-ASR / chunked transcripts to word timestamps via Qwen3-Forced-Aligner when installed (default true).
+  nonisolated static let asrAlignWordsEnabled = "asr.alignWords.enabled"
+  /// Prefer hf-mirror.com before huggingface.co when downloading local speech models (default true).
+  nonisolated static let asrMirrorFirstEnabled = "asr.mirrorFirst.enabled"
+  /// JSON dictionary of cloud ASR service configurations (`[String: CloudASREndpointConfig]`).
+  nonisolated static let cloudASRConfigurations = "asr.cloudConfigurations"
+  /// Unified global default AI model selection (`automatic`, `apple`, `endpoint:<uuid>`, `cli:<kind>`).
+  nonisolated static let aiGlobalDefaultProvider = "ai.globalDefaultProvider"
 
   // Mouse Highlight Customization
   static let mouseHighlightSize = "recording.mouseHighlight.size"

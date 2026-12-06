@@ -2,8 +2,12 @@
 //  VideoEditorExporter.swift
 //  Rockshot
 //
-//  Video trimming, zoom effects, and export functionality
-//
+/**
+ * [INPUT]: 依赖 AVFoundation、Foundation，以及 VideoEditorExportSnapshot、ZoomCompositor 与 RecordingAudioCompatibilityExporter。
+ * [OUTPUT]: 提供 VideoEditorExporter 的无损标准导出、ZoomCompositor 合成导出、覆盖原文件与另存副本。
+ * [POS]: VideoEditor/Services 的导出管线总控。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AVFoundation
 import Foundation
@@ -61,6 +65,9 @@ enum VideoEditorExporter {
 
     let hasCameraEffects = state.zoomSegments.contains { $0.isEnabled }
     let hasBackground = state.backgroundStyle != .none && state.backgroundPadding > 0
+    let hasCardEffects = state.backgroundInset > 0
+      || state.backgroundFrameStyle != .none
+      || (state.backgroundStyle != .none && (state.backgroundCornerRadius > 0 || state.backgroundShadowIntensity > 0))
     let hasCustomAudio = state.exportSettings.audioMode == .custom
     let hasSpeed = state.hasSpeedSegments
     // Anything beyond a single untouched primary clip needs the composition path.
@@ -72,7 +79,7 @@ enum VideoEditorExporter {
     // play, use composition-based export. Speed scaling requires the composition path
     // even with no other effects (and even when muted — audio is simply dropped while
     // the video is still time-scaled).
-    if hasCameraEffects || hasBackground || hasCustomAudio || hasSpeed || hasSequenceEdits || hasStudioLayers {
+    if hasCameraEffects || hasBackground || hasCardEffects || hasCustomAudio || hasSpeed || hasSequenceEdits || hasStudioLayers {
       try await exportWithZooms(state: state, to: scopedOutputURL, progress: progress)
       try await normalizeExportAudioForCompatibilityIfNeeded(
         at: scopedOutputURL,
@@ -428,7 +435,12 @@ enum VideoEditorExporter {
       transitionDuration: state.zoomTransitionDuration,
       backgroundStyle: state.backgroundStyle,
       backgroundPadding: state.backgroundPadding,
+      backgroundInset: state.backgroundInset,
+      shadowIntensity: state.backgroundShadowIntensity,
       cornerRadius: state.backgroundCornerRadius,
+      outerCornerRadius: state.backgroundOuterCornerRadius,
+      frameStyle: state.backgroundFrameStyle,
+      autoBackdropSpec: state.resolvedAutoBackdropSpec,
       studioRecipe: state.studioRecipe,
       motionBlur: state.motionBlurSettings
     )

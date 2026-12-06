@@ -2,8 +2,12 @@
 //  VideoEditorAutoFocusEngine.swift
 //  Rockshot
 //
-//  Precomputes and resolves smart-camera states for cursor-follow zoom.
-//
+/**
+ * [INPUT]: 依赖 CoreGraphics、Foundation，以及 RecordingMetadata、ZoomSegment、TimelineSequence 与 VideoEditorSpringKinematics。
+ * [OUTPUT]: 提供 VideoEditorAutoFocusEngine 与 VideoEditorAutoFocusWorker（智能跟随路径二阶弹簧生成、时间轴重映射与跨段相机状态解析）。
+ * [POS]: VideoEditor/Services 的智能镜头路径构建器与相机状态统一查询入口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import CoreGraphics
 import Foundation
@@ -49,12 +53,14 @@ nonisolated enum VideoEditorAutoFocusEngine {
 
     let minimumDelta = 1.0 / Double(max(metadata.samplesPerSecond, 1))
     let maxResampleStep: TimeInterval = 1.0 / 60.0
+    var spring2D = VideoEditorSpringKinematics.SpringState2D(point: currentCenter, velocity: .zero)
     var path: [AutoFocusCameraSample] = [
       AutoFocusCameraSample(time: samples[0].time, center: currentCenter),
     ]
 
     var previousTime = samples[0].time
     var previousCursorPoint = samples[0].point.clampedToUnitRect
+    let clampedFollowSpeed = settings.followSpeed.clamped(to: AutoFocusSettings.followSpeedRange)
 
     for sample in samples.dropFirst() {
       if Task.isCancelled { return [] }
@@ -76,6 +82,11 @@ nonisolated enum VideoEditorAutoFocusEngine {
         to: filteredCursorTarget,
         deltaTime: deltaTime
       )
+      let stepDt = deltaTime / Double(stepCount)
+      let springParams = VideoEditorSpringParameters.forCursorFollow(
+        followSpeed: clampedFollowSpeed,
+        motionIntensity: motion
+      )
 
       for step in 1 ... stepCount {
         let progress = CGFloat(step) / CGFloat(stepCount)
@@ -96,19 +107,17 @@ nonisolated enum VideoEditorAutoFocusEngine {
           cropHalfHeight: cropHalfHeight
         )
 
-        let alpha = smoothingAlpha(
-          deltaTime: deltaTime / Double(stepCount),
-          followSpeed: settings.followSpeed.clamped(to: AutoFocusSettings.followSpeedRange),
-          motionIntensity: motion
+        spring2D = spring2D.advanced(by: stepDt, target: targetCenter, parameters: springParams)
+        let softClamped = VideoEditorSpringKinematics.softClampViewportCenter(
+          spring2D.point,
+          zoomLevel: zoomLevel,
+          velocity: spring2D.velocity,
+          kneeRatio: springParams.edgeSoftKnee
         )
-        currentCenter = CGPoint(
-          x: currentCenter.x + (targetCenter.x - currentCenter.x) * alpha,
-          y: currentCenter.y + (targetCenter.y - currentCenter.y) * alpha
-        )
-        currentCenter = clampCenter(
-          currentCenter,
-          cropHalfWidth: cropHalfWidth,
-          cropHalfHeight: cropHalfHeight
+        currentCenter = softClamped.center
+        spring2D = VideoEditorSpringKinematics.SpringState2D(
+          point: currentCenter,
+          velocity: softClamped.velocity
         )
 
         path.append(
@@ -177,37 +186,13 @@ nonisolated enum VideoEditorAutoFocusEngine {
     path: [AutoFocusCameraSample],
     transitionDuration: TimeInterval
   ) -> VideoEditorCameraState {
-    let interpolated = ZoomCalculator.interpolateZoom(
-      segment: segment,
-      currentTime: time,
-      transitionDuration: transitionDuration
-    )
-
-    guard interpolated.progress > 0.0001 else {
-      return .identity
-    }
-
-    let resolvedSample: (center: CGPoint, zoomMultiplier: CGFloat) = path.isEmpty
-      ? (segment.zoomCenter, 1.0)
-      : sampleState(at: time, in: path)
-
-    let targetZoom = (1.0 + (segment.zoomLevel - 1.0) * resolvedSample.zoomMultiplier)
-      .clamped(to: AutoFocusSettings.zoomRange)
-    let effectiveZoom = ZoomCalculator.opticalZoomLevel(
-      target: targetZoom,
-      progress: interpolated.progress
-    )
-
-    guard effectiveZoom > 1.0 else {
-      return .identity
-    }
-
-    let blendedCenter = ZoomCalculator.interpolateCenter(
-      from: ZoomCalculator.neutralCenter,
-      to: resolvedSample.center,
-      progress: interpolated.progress
-    )
-    return VideoEditorCameraState(zoomLevel: effectiveZoom, center: blendedCenter)
+    VideoEditorSpringKinematics.evaluateCamera(
+      at: time,
+      segments: [segment],
+      autoFocusPaths: path.isEmpty ? [:] : [segment.id: path],
+      transitionDuration: transitionDuration,
+      edgeSoftKnee: 0
+    ).cameraState
   }
 
   static func resolvedCameraState(
@@ -216,34 +201,30 @@ nonisolated enum VideoEditorAutoFocusEngine {
     autoFocusPaths: [UUID: [AutoFocusCameraSample]],
     transitionDuration: TimeInterval
   ) -> VideoEditorCameraState {
-    guard let activeSegment = ZoomCalculator.activeSegment(at: time, in: segments) else {
-      return .identity
-    }
+    resolvedCameraKinematics(
+      at: time,
+      segments: segments,
+      autoFocusPaths: autoFocusPaths,
+      transitionDuration: transitionDuration
+    ).cameraState
+  }
 
-    switch activeSegment.zoomType {
-    case .manual:
-      let interpolated = ZoomCalculator.interpolateZoom(
-        segment: activeSegment,
-        currentTime: time,
-        transitionDuration: transitionDuration
-      )
-      let blendedCenter = ZoomCalculator.interpolateCenter(
-        from: ZoomCalculator.neutralCenter,
-        to: interpolated.center,
-        progress: interpolated.progress
-      )
-      return VideoEditorCameraState(
-        zoomLevel: interpolated.level,
-        center: blendedCenter
-      )
-    case .auto:
-      return cameraState(
-        at: time,
-        segment: activeSegment,
-        path: autoFocusPaths[activeSegment.id] ?? [],
-        transitionDuration: transitionDuration
-      )
-    }
+  static func resolvedCameraKinematics(
+    at time: TimeInterval,
+    segments: [ZoomSegment],
+    autoFocusPaths: [UUID: [AutoFocusCameraSample]],
+    transitionDuration: TimeInterval,
+    dampingRatio: Double? = nil,
+    edgeSoftKnee: CGFloat = 0.16
+  ) -> VideoEditorSpringKinematics.CameraKinematicsSample {
+    VideoEditorSpringKinematics.evaluateCamera(
+      at: time,
+      segments: segments,
+      autoFocusPaths: autoFocusPaths,
+      transitionDuration: transitionDuration,
+      dampingRatio: dampingRatio,
+      edgeSoftKnee: edgeSoftKnee
+    )
   }
 
   static func trimmedPath(
@@ -459,21 +440,6 @@ nonisolated enum VideoEditorAutoFocusEngine {
       )
     }
 
-    // Exact analytical step for critically-damped harmonic spring: x'' + 2ωx' + ω²(x - target) = 0.
-    func stepCriticallyDamped(
-      value: inout Double,
-      velocity: inout Double,
-      target: Double,
-      omega: Double,
-      dt: Double
-    ) {
-      let decay = exp(-omega * dt)
-      let delta = value - target
-      let temp = (velocity + omega * delta) * dt
-      value = target + (delta + temp) * decay
-      velocity = (velocity - omega * temp) * decay
-    }
-
     let startTime = sorted[0].time
     let endTime = sorted[sorted.count - 1].time
     let totalDuration = max(endTime - startTime, 0.0001)
@@ -482,34 +448,45 @@ nonisolated enum VideoEditorAutoFocusEngine {
 
     // Look-ahead compensates spring phase lag so the gimbal lands precisely on action beats.
     let lookAhead: TimeInterval = 0.11
-    let positionOmega: Double = 9.2
-    let zoomOmega: Double = 7.8
+    let posParams = VideoEditorSpringParameters(response: (2.0 * .pi) / 9.2, dampingRatio: 0.98, edgeSoftKnee: 0.14)
+    let zoomParams = VideoEditorSpringParameters(response: (2.0 * .pi) / 7.8, dampingRatio: 1.0, edgeSoftKnee: 0)
 
-    var x = Double(sorted[0].center.x)
-    var y = Double(sorted[0].center.y)
-    var mult = Double(sorted[0].zoomMultiplier)
-    var vx = 0.0
-    var vy = 0.0
-    var vMult = 0.0
+    var xState = VideoEditorSpringKinematics.SpringState1D(position: Double(sorted[0].center.x))
+    var yState = VideoEditorSpringKinematics.SpringState1D(position: Double(sorted[0].center.y))
+    var multState = VideoEditorSpringKinematics.SpringState1D(position: Double(sorted[0].zoomMultiplier))
 
     var result: [AutoFocusCameraSample] = []
     result.reserveCapacity(totalSteps + 2)
-    result.append(clampedSample(time: startTime, center: CGPoint(x: x, y: y), multiplier: CGFloat(mult)))
+    result.append(
+      clampedSample(
+        time: startTime,
+        center: CGPoint(x: xState.position, y: yState.position),
+        multiplier: CGFloat(multState.position)
+      )
+    )
 
     for step in 1 ... totalSteps {
       let t = min(endTime, startTime + Double(step) * dt)
       let stepDt = max(t - (startTime + Double(step - 1) * dt), 0.0001)
       let target = guideState(at: min(endTime, t + lookAhead))
 
-      stepCriticallyDamped(value: &x, velocity: &vx, target: target.x, omega: positionOmega, dt: stepDt)
-      stepCriticallyDamped(value: &y, velocity: &vy, target: target.y, omega: positionOmega, dt: stepDt)
-      stepCriticallyDamped(value: &mult, velocity: &vMult, target: target.mult, omega: zoomOmega, dt: stepDt)
+      xState = xState.advanced(by: stepDt, target: target.x, parameters: posParams)
+      yState = yState.advanced(by: stepDt, target: target.y, parameters: posParams)
+      multState = multState.advanced(by: stepDt, target: target.mult, parameters: zoomParams)
+
+      let safeMult = CGFloat(multState.position).clamped(to: 0 ... 1.5)
+      let effectiveZoom = (1.0 + (clampedZoom - 1.0) * safeMult).clamped(to: AutoFocusSettings.zoomRange)
+      let softCenter = VideoEditorSpringKinematics.softClampViewportCenter(
+        CGPoint(x: xState.position, y: yState.position),
+        zoomLevel: effectiveZoom,
+        kneeRatio: posParams.edgeSoftKnee
+      ).center
 
       result.append(
-        clampedSample(
+        AutoFocusCameraSample(
           time: t,
-          center: CGPoint(x: x, y: y),
-          multiplier: CGFloat(mult)
+          center: softCenter,
+          zoomMultiplier: safeMult
         )
       )
     }
@@ -563,16 +540,6 @@ nonisolated enum VideoEditorAutoFocusEngine {
       ),
       zoomMultiplier: previous.zoomMultiplier + (next.zoomMultiplier - previous.zoomMultiplier) * progress
     )
-  }
-
-  private static func smoothingAlpha(
-    deltaTime: TimeInterval,
-    followSpeed: Double,
-    motionIntensity: CGFloat
-  ) -> CGFloat {
-    let responseRate = 2.0 + (followSpeed * 10.0) + (Double(motionIntensity) * 6.0)
-    let alpha = 1.0 - exp(-responseRate * deltaTime)
-    return CGFloat(alpha).clamped(to: 0 ... 1)
   }
 
   private static func deadZoneAdjustedCenter(

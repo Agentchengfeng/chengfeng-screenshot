@@ -329,26 +329,43 @@ extension AnnotateSidebarView {
   }
 
   private var frameSection: some View {
-    VStack(alignment: .leading, spacing: Spacing.xs) {
+    let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 3)
+    return VStack(alignment: .leading, spacing: Spacing.xs) {
       Text(L10n.AnnotateBackdrop.frame)
         .font(Typography.labelSmall)
         .foregroundColor(SidebarColors.labelSecondary)
-      Picker("", selection: Binding(
-        get: { snapshot.frameStyle },
-        set: { newValue in
-          if newValue != .none, state.backgroundStyle == .none {
-            state.selectBackground(.gradient(.auto))
-          }
-          state.frameStyle = newValue
-        }
-      )) {
+      LazyVGrid(columns: columns, spacing: 5) {
         ForEach(CanvasFrameStyle.allCases) { style in
-          Text(style.displayName).tag(style)
+          let isSelected = snapshot.frameStyle == style
+          Button {
+            if style != .none, state.backgroundStyle == .none {
+              state.selectBackground(.gradient(.auto))
+            }
+            state.frameStyle = style
+          } label: {
+            Text(style.displayName)
+              .font(Typography.labelSmall)
+              .foregroundColor(isSelected ? SidebarColors.labelPrimary : SidebarColors.labelSecondary)
+              .lineLimit(1)
+              .minimumScaleFactor(0.82)
+              .frame(maxWidth: .infinity)
+              .frame(height: 24)
+              .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                  .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05))
+              )
+              .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                  .strokeBorder(
+                    isSelected ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08),
+                    lineWidth: 0.75
+                  )
+              )
+          }
+          .buttonStyle(.plain)
+          .tip(style.displayName)
         }
       }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .controlSize(.small)
     }
   }
 

@@ -128,7 +128,7 @@ struct ClipRowView: View {
     switch item {
     case .capture:
       imageRowContent
-    case .clip(let record) where record.kind == .image:
+    case .clip(let record) where record.kind == .image || ClipVisualStyle.isVideo(item):
       imageRowContent
     case .clip(let r) where r.kind == .color:
       HStack(spacing: 8) {
@@ -150,7 +150,7 @@ struct ClipRowView: View {
         .frame(width: 52, height: 32)
       VStack(alignment: .leading, spacing: 1) {
         Text(item.title).font(.system(size: 13.5)).lineLimit(1)
-        Text(ClipVisualStyle.imageCaption(of: item))
+        Text(ClipVisualStyle.mediaCaption(of: item))
           .font(.system(size: 11.5).monospacedDigit())
           .foregroundStyle(.secondary)
           .lineLimit(1)

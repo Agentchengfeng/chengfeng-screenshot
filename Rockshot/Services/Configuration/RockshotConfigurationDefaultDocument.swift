@@ -2,8 +2,12 @@
 //  RockshotConfigurationDefaultDocument.swift
 //  Rockshot
 //
-//  Builds a complete default TOML configuration for restore-defaults flows.
-//
+/**
+ * [INPUT]: Depends on SimpleTOMLWriter, Capture/Recording preference option enums, and SandboxFileAccessManager.
+ * [OUTPUT]: Provides RockshotConfigurationDefaultDocument.toml() for default and restore-defaults configuration generation.
+ * [POS]: Canonical TOML default snapshot builder in Services/Configuration, mirrored by RockshotConfigurationExporter.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AppKit
 import Foundation
@@ -99,15 +103,19 @@ enum RockshotConfigurationDefaultDocument {
     writer.value("fps", 30)
     writer.value("output_mode", RecordingOutputMode.video.rawValue)
     writer.value("capture_system_audio", true)
-    writer.value("capture_microphone", false)
+    writer.value("capture_microphone", true)
     writer.value("microphone_device_id", "")
     writer.value("remember_last_area", true)
     writer.value("include_rockshot", false)
     writer.value("show_cursor", true)
-    writer.value("studio_mode", false)
+    writer.value("studio_mode", true)
     writer.value("highlight_clicks", false)
     writer.value("show_keystrokes", false)
     writer.value("video_editor_zoom_transition_duration", 0.4)
+    writer.value("video_editor_auto_zoom", VideoEditorAutoPreparationPreferences.defaultAutoZoomEnabled)
+    writer.value("video_editor_auto_zoom_style", VideoEditorAutoPreparationPreferences.defaultAutoZoomStyle.rawValue)
+    writer.value("video_editor_auto_captions", VideoEditorAutoPreparationPreferences.defaultAutoCaptionsEnabled)
+    writer.value("video_editor_caption_recognizer", CaptionRecognizerSelection.automatic.persistedValue)
     writer.value("video_editor_caption_language", "")
 
     writer.section("recording.mouse_highlight")
@@ -204,7 +212,10 @@ enum RockshotConfigurationDefaultDocument {
     writer.value("measure_axis", MeasureAxis.both.rawValue)
 
     writer.section("annotate.ai")
+    writer.value("global_default_provider", AgentProviderSelection.automatic.persistedValue)
     writer.value("provider", AgentProviderSelection.automatic.persistedValue)
+    writer.value("asr_align_words", true)
+    writer.value("asr_mirror_first", true)
     writer.value("send_image", true)
     writer.value("cli_timeout", AnnotateAgentAISettings.defaultCLITimeout)
     for kind in AnnotateAgentCLIKind.allCases {

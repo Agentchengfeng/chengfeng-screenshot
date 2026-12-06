@@ -467,6 +467,48 @@ struct VideoControlsView: View {
       )
     }
 
+    if state.isGeneratingSmartAutoZoom {
+      statusBadge(systemName: "viewfinder", text: L10n.VideoEditor.smartAutoZoomAnalyzing)
+    }
+
+    if let captionProgress = state.backgroundCaptionProgress {
+      Button {
+        state.selectLeftSidebarPanel(.captions)
+      } label: {
+        HStack(spacing: 5) {
+          Image(systemName: "captions.bubble")
+            .font(.system(size: controlsLayout.badgeIconSize, weight: .medium))
+            .foregroundColor(.secondary)
+
+          Text(
+            captionProgress > 0.02
+              ? "\(L10n.VideoEditor.generatingCaptions) \(Int((captionProgress * 100).rounded()))%"
+              : L10n.VideoEditor.generatingCaptions
+          )
+          .font(.system(size: controlsLayout.badgeFontSize, weight: .medium))
+          .foregroundColor(.primary)
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+          .monospacedDigit()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .liquidGlassChrome(
+          shape: Capsule(style: .continuous),
+          isVisible: true,
+          isActive: false
+        )
+      }
+      .buttonStyle(.plain)
+    } else if !state.captions.isEmpty {
+      Button {
+        state.selectLeftSidebarPanel(.captions)
+      } label: {
+        statusBadge(systemName: "captions.bubble", text: "\(state.captions.segments.count)")
+      }
+      .buttonStyle(.plain)
+    }
+
     if state.hasUnsavedChanges {
       statusBadge(systemName: "scissors", text: state.formattedTrimmedDuration)
     }

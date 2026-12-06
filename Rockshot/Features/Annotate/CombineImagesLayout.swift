@@ -1,3 +1,16 @@
+//
+//  CombineImagesLayout.swift
+//  Rockshot
+//
+/**
+ * [INPUT]: 依赖 CoreGraphics 的几何类型；不依赖界面。
+ * [OUTPUT]: 提供 CombineImagesMode / Direction / StitchEdge / StitchGrid、CombineImagesLayout（条带与行对齐布局、拖放落点解析）、
+ *           CombineComposerSuggestion 与 CombineImagesLayout.composerSuggestion(for:)（按图片尺寸推荐工作室入口）。
+ * [POS]: 自动拼接的纯几何层，AnnotateState 读它排版。composerSuggestion 是 Composer 工作室的选图分流依据，
+ *        由 CombineImagesCoordinator 调用；它只看尺寸，不决定界面。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
 import CoreGraphics
 import Foundation
 
@@ -10,6 +23,14 @@ enum CombineImagesDirection: String, CaseIterable {
   case smart
   case horizontal
   case vertical
+}
+
+/// 选图之后推荐去哪里：切片工作室、前后对比、便当拼图，还是传统画布拼接。
+nonisolated enum CombineComposerSuggestion: Equatable, Sendable {
+  case slicer
+  case beforeAfter
+  case bento
+  case stitch
 }
 
 struct CombineImagesLayoutItem: Equatable {
@@ -351,4 +372,39 @@ struct CombineDropPreview: Equatable {
   let highlightRect: CGRect
   /// Edge the image attaches to; nil for an overlay.
   let insertionLine: CombineInsertionLine?
+}
+
+// ============================================================
+// MARK: - 工作室入口推荐
+// ============================================================
+
+nonisolated extension CombineImagesLayout {
+  /// 高宽比达到它即视为「长图」（滚动截图、聊天长图）。
+  static let longImageMinimumAspect: CGFloat = 2.2
+  /// 两张图宽高比相差不超过它，视为同一界面的前后版本。
+  static let beforeAfterAspectTolerance: CGFloat = 0.15
+  /// 拼图工作室接受的张数。
+  static let composerImageCountRange = 2 ... 5
+
+  static func isLongImage(_ size: CGSize) -> Bool {
+    size.width > 0 && size.height / size.width >= longImageMinimumAspect
+  }
+
+  /// 按选中图片的尺寸推荐工作室入口。1 张永远走切片；2 张宽高比接近走前后对比；
+  /// 3 到 5 张走便当拼图；超过 5 张或比例悬殊的 2 张走传统拼接。
+  static func composerSuggestion(for sizes: [CGSize]) -> CombineComposerSuggestion {
+    let usable = sizes.filter { $0.width > 0 && $0.height > 0 }
+    switch usable.count {
+    case 0, 1:
+      return .slicer
+    case 2:
+      let first = usable[0].width / usable[0].height
+      let second = usable[1].width / usable[1].height
+      let drift = abs(first - second) / max(first, second)
+      let hasLongImage = usable.contains(where: { isLongImage($0) })
+      return drift <= beforeAfterAspectTolerance && !hasLongImage ? .beforeAfter : .stitch
+    default:
+      return composerImageCountRange.contains(usable.count) ? .bento : .stitch
+    }
+  }
 }

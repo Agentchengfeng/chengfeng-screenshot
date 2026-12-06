@@ -1,0 +1,97 @@
+//
+//  ClipItemContextMenu.swift
+//  Rockshot
+//
+//  [INPUT]: ClipboardPanelViewModel（activate / copy / toggleSelection / toggleFavorite / requestDelete / openInEditor / reveal，
+//           以及 +PasteStack 的 addToPasteStack / copyAIOptimizedImage / copyMarkdown）；ClipPasteService.plainText；ClipTextTransform
+//  [OUTPUT]: ClipItemContextMenu（卡片与列表行共用的右键菜单）
+//  [POS]: 从 ClipboardPanelView.swift 拆出的右键菜单，行数腾给搜索令牌与粘贴栈入口。
+//         菜单只描述意图并调用视图模型；右键落在多选内时，删除与入栈都作用于整组（同 Finder）。
+//         图片与截图额外提供「复制为 AI 优化图」，图片 / 截图 / 代码 / 链接 / 颜色 / 文件提供「复制为 Markdown」。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+//
+
+import SwiftUI
+
+struct ClipItemContextMenu: View {
+  let item: ClipFeedItem
+  @ObservedObject var viewModel: ClipboardPanelViewModel
+
+  var body: some View {
+    let isSelected = viewModel.selectedIDs.contains(item.id)
+    let batchCount = (isSelected && viewModel.selectedIDs.count > 1) ? viewModel.selectedIDs.count : nil
+
+    Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
+    if ClipVisualStyle.isImage(item) {
+      Button(L10n.ClipboardLibrary.viewLarge) { viewModel.openLightbox(item) }
+    } else if ClipVisualStyle.isVideo(item) {
+      Button(L10n.ClipboardLibrary.preview) {
+        viewModel.focusedID = item.id
+        viewModel.previewItem = item
+      }
+    }
+    Button(L10n.ClipboardLibrary.pastePlain) { viewModel.activate(item, plainText: true) }
+    Divider()
+    Button(L10n.ClipboardLibrary.copy) { viewModel.copy(item) }
+    Button(L10n.ClipboardLibrary.copyPlain) { viewModel.copy(item, plainText: true) }
+    if viewModel.canCopyAIImage(item) {
+      Button(L10n.ClipboardLibrary.aiCopyImage) { viewModel.copyAIOptimizedImage(item) }
+    }
+    if Self.offersMarkdown(item) {
+      Button(L10n.ClipboardLibrary.aiCopyMarkdown) { viewModel.copyMarkdown(item) }
+    }
+    if ClipPasteService.plainText(of: item)?.isEmpty == false {
+      Menu(L10n.ClipboardLibrary.transform) {
+        ForEach(ClipTextTransform.allCases) { transform in
+          Button(transform.title) { viewModel.copy(item, transform: transform) }
+        }
+      }
+    }
+    Divider()
+    Button(batchCount.map { "\(L10n.ClipboardLibrary.stackAdd) (\($0))" } ?? L10n.ClipboardLibrary.stackAdd) {
+      viewModel.addToPasteStack(item)
+    }
+    Button(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select) {
+      viewModel.toggleSelection(item)
+    }
+    Button(item.isFavorite ? L10n.ClipboardLibrary.unfavorite : L10n.ClipboardLibrary.favorite) {
+      viewModel.toggleFavorite(item)
+    }
+    if case .clip(let record) = item {
+      Button(L10n.ClipboardLibrary.editTags) { viewModel.tagEditorItem = item }
+      if record.kind == .image || ClipVisualStyle.isVideo(item) {
+        Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
+      }
+      if record.kind == .link {
+        Button(L10n.ClipboardLibrary.openLink) { viewModel.openLink(item) }
+      }
+      if !record.fileURLs.isEmpty {
+        Button(L10n.ClipboardLibrary.revealInFinder) { viewModel.reveal(item) }
+      }
+    }
+    if case .capture = item {
+      Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
+      Button(L10n.ClipboardLibrary.revealInFinder) { viewModel.reveal(item) }
+    }
+    Divider()
+    // 右键落在多选内时删整组（同 Finder），先确认。
+    Button(
+      batchCount.map(L10n.ClipboardLibrary.deleteCount) ?? L10n.ClipboardLibrary.delete,
+      role: .destructive
+    ) {
+      viewModel.requestDelete(item)
+    }
+  }
+
+  /// 纯文本与富文本的 Markdown 就是它自己，不重复提供。
+  static func offersMarkdown(_ item: ClipFeedItem) -> Bool {
+    switch item {
+    case .capture: return true
+    case .clip(let record):
+      switch record.kind {
+      case .text, .richText: return false
+      case .link, .code, .color, .image, .file: return true
+      }
+    }
+  }
+}

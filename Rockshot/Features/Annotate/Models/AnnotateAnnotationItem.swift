@@ -19,12 +19,36 @@ import SwiftUI
 nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
   case pixelated
   case gaussian
+  case skeleton
+  case secureRedact
   case hexagonal
   case crystallized
   case pointillism
   case halftone
   case tape
   case washi
+
+  /// Core 4 high-frequency redaction/blur styles displayed inline in toolbars and inspectors.
+  static let primaryCases: [BlurType] = [
+    .pixelated,
+    .gaussian,
+    .skeleton,
+    .secureRedact,
+  ]
+
+  /// Secondary artistic and tape styles housed inside the progressive-disclosure `⋯` More menu.
+  static let overflowCases: [BlurType] = [
+    .tape,
+    .washi,
+    .hexagonal,
+    .crystallized,
+    .pointillism,
+    .halftone,
+  ]
+
+  var isOverflowStyle: Bool {
+    Self.overflowCases.contains(self)
+  }
 
   var id: String {
     rawValue
@@ -34,6 +58,8 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
     switch self {
     case .pixelated: L10n.AnnotateUI.pixelated
     case .gaussian: L10n.AnnotateUI.gaussian
+    case .skeleton: L10n.SuperAnnotate.skeletonRedact
+    case .secureRedact: L10n.SuperAnnotate.secureRedact
     case .hexagonal: L10n.AnnotateUI.hexagonal
     case .crystallized: L10n.AnnotateUI.crystallized
     case .pointillism: L10n.AnnotateUI.pointillism
@@ -46,13 +72,15 @@ nonisolated enum BlurType: String, CaseIterable, Identifiable, Equatable {
   var icon: String {
     switch self {
     case .pixelated: "square.grid.3x3"
-    case .gaussian: "drop.halffull"
+    case .gaussian: "aqi.medium"
+    case .skeleton: "capsule.inset.filled"
+    case .secureRedact: "capsule.fill"
     case .hexagonal: "hexagon"
     case .crystallized: "diamond"
     case .pointillism: "circle.grid.3x3.fill"
     case .halftone: "checkerboard.rectangle"
     case .tape: "bandage"
-    case .washi: "paintbrush"
+    case .washi: "rectangle.pattern.checkered"
     }
   }
 }

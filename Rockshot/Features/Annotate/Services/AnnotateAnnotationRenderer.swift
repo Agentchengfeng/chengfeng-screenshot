@@ -771,7 +771,7 @@ nonisolated struct AnnotationRenderer {
           context.interpolationQuality = .none
           context.draw(cachedImage, in: renderBounds)
           context.restoreGState()
-        case .gaussian, .hexagonal, .crystallized, .pointillism, .halftone, .tape, .washi:
+        case .gaussian, .skeleton, .secureRedact, .hexagonal, .crystallized, .pointillism, .halftone, .tape, .washi:
           context.interpolationQuality = .high
           context.draw(cachedImage, in: renderBounds)
         }
@@ -796,6 +796,22 @@ nonisolated struct AnnotationRenderer {
         sourceImage: sourceImage,
         region: renderBounds,
         radius: Double(effectValue)
+      )
+    case .skeleton:
+      AnnotateRedactionStyleRenderer.drawSkeletonRegion(
+        in: context,
+        sourceImage: sourceImage,
+        sourceRegion: renderBounds,
+        destRegion: renderBounds,
+        controlValue: effectValue
+      )
+    case .secureRedact:
+      AnnotateRedactionStyleRenderer.drawSecureRedactRegion(
+        in: context,
+        sourceImage: sourceImage,
+        sourceRegion: renderBounds,
+        destRegion: renderBounds,
+        controlValue: effectValue
       )
     case .hexagonal:
       BlurEffectRenderer.drawHexagonalRegion(
@@ -898,6 +914,22 @@ nonisolated struct AnnotationRenderer {
           region: rect,
           radius: Double(effectValue)
         )
+      case .skeleton:
+        AnnotateRedactionStyleRenderer.drawSkeletonRegion(
+          in: context,
+          sourceImage: sourceImage,
+          sourceRegion: rect,
+          destRegion: rect,
+          controlValue: effectValue
+        )
+      case .secureRedact:
+        AnnotateRedactionStyleRenderer.drawSecureRedactRegion(
+          in: context,
+          sourceImage: sourceImage,
+          sourceRegion: rect,
+          destRegion: rect,
+          controlValue: effectValue
+        )
       case .hexagonal:
         BlurEffectRenderer.drawHexagonalRegion(
           in: context,
@@ -955,6 +987,8 @@ nonisolated struct AnnotationRenderer {
       AnnotationProperties.pixelatedBlurSize(for: controlValue)
     case .gaussian:
       AnnotationProperties.gaussianBlurRadius(for: controlValue)
+    case .skeleton, .secureRedact:
+      AnnotationProperties.clampedControlValue(controlValue)
     case .hexagonal:
       AnnotationProperties.hexagonalScale(for: controlValue)
     case .crystallized:

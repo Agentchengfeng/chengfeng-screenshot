@@ -111,6 +111,11 @@ struct AgentCLITextRunner {
     )
     for (name, contents) in invocation.files {
       let url = directory.appendingPathComponent(name)
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(),
+        withIntermediateDirectories: true,
+        attributes: [.posixPermissions: 0o700]
+      )
       try AgentCLIProvider.writePrivate(Data(contents.utf8), to: url)
       runFiles.append(url)
     }

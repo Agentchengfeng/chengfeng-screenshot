@@ -2,10 +2,12 @@
 //  VideoEditorAgentToolbox+Captions.swift
 //  Rockshot
 //
-//  Caption tools: generate_captions, edit_caption, get_captions, add_caption,
-//  remove_captions, replace_in_captions and translate_captions. Captions are stored in
-//  recording (source) time; the model reads and writes timeline time.
-//
+/**
+ * [INPUT]: 依赖 Foundation、VideoEditorState、VideoEditorCaptionSettings、TranslationEngineResolver 与 AppleTranslationAvailability
+ * [OUTPUT]: 扩展 VideoEditorAgentToolbox，提供 generate_captions、edit_caption、get_captions、add_caption、remove_captions、replace_in_captions 与非阻塞 translate_captions
+ * [POS]: 视频剪辑 AI Agent 的字幕工具实现层，与面板编辑共享撤销历史与非阻塞翻译降级策略
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import Foundation
 
@@ -49,12 +51,19 @@ extension VideoEditorAgentToolbox {
       let range = VideoEditorCaptionSettings.fontSizeRange
       captions.settings.fontSize = min(max(CGFloat(size), range.lowerBound), range.upperBound)
     }
-    if let bold = args.bold { captions.settings.isBold = bold }
+    if let bold = args.bold {
+      captions.settings.stylePreset = .custom
+      captions.settings.isBold = bold
+    }
     if let raw = args.textColor {
+      captions.settings.stylePreset = .custom
       // Opaque, like the Captions panel's color well.
       captions.settings.textColor = try VideoEditorAgentStudioTools.color(raw, name: "text_color", alpha: 1)
     }
-    if let opacity = args.backgroundOpacity { captions.settings.backgroundOpacity = CGFloat(min(max(opacity, 0), 1)) }
+    if let opacity = args.backgroundOpacity {
+      captions.settings.stylePreset = .custom
+      captions.settings.backgroundOpacity = CGFloat(min(max(opacity, 0), 1))
+    }
     if let fast = args.hideWhenFast { captions.settings.hideDuringFastSpeed = fast }
     if let reference = args.id {
       guard let id = lookup(.caption, reference), let index = captions.segments.firstIndex(where: { $0.id == id }) else {
@@ -243,8 +252,14 @@ extension VideoEditorAgentToolbox {
     }
     let route = TranslationEngineResolver().resolve()
     let output: BlockTranslationOutput
+    let effectiveRoute: TranslationRoute
     do {
-      output = try await state.captionTranslator.translate(texts, sourceLanguage: source, target: target, route: route)
+      (output, effectiveRoute) = try await state.captionTranslator.translateNonBlocking(
+        texts,
+        sourceLanguage: source,
+        target: target,
+        route: route
+      )
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -271,7 +286,11 @@ extension VideoEditorAgentToolbox {
     state.setCaptions(captions)
     var payload: [String: Any] = ["language": target.identifier, "translated": translated]
     if translated < captions.segments.count { payload["untranslated"] = captions.segments.count - translated }
-    if case .remote(let engine) = route { payload["engine"] = engine.displayName } else { payload["engine"] = "Apple Translation (on this Mac)" }
+    if case .remote(let engine) = effectiveRoute {
+      payload["engine"] = engine.displayName
+    } else {
+      payload["engine"] = "Apple Translation (on this Mac)"
+    }
     return .success(payload)
   }
 

@@ -7,6 +7,7 @@
 //  [OUTPUT]: RockshotOnboardingShortcutsCard（引导第 3 步左栏的“你的快捷键”卡片）
 //  [POS]: 让用户在引导里直接看到并改掉最常用的 4 个全局快捷键，含剪贴板面板。
 //         校验与保存走偏好设置同一条路径，两处结果一致。
+//         每次保存回调 onSaved，第 3 步据此重新核对系统截图快捷键冲突。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -17,6 +18,8 @@ struct RockshotOnboardingShortcutsCard: View {
 
   @State private var shortcuts: [GlobalShortcutKind: ShortcutConfig] = [:]
   @State private var issues: [GlobalShortcutKind: ShortcutValidationIssue] = [:]
+  /// 保存后回调：让第 3 步重新核对与系统截图快捷键的冲突（改成别的键后冲突会消失）。
+  var onSaved: () -> Void = {}
 
   private let manager = KeyboardShortcutManager.shared
 
@@ -104,6 +107,7 @@ struct RockshotOnboardingShortcutsCard: View {
       case .clipboard: manager.setClipboardShortcut(config)
       default: break
       }
+      onSaved()
       return true
     }
   }

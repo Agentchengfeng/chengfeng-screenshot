@@ -54,6 +54,7 @@ struct RemoteBlockTranslator {
   static let maxCharactersPerCLIRequest = 60_000
 
   private let completer: TranslationPromptCompleter
+  private let directEngine: RemoteTranslationEngine?
   private let blocksPerRequest: Int
   private var charactersPerRequest = Int.max
 
@@ -64,11 +65,13 @@ struct RemoteBlockTranslator {
     timeout: TimeInterval = 90
   ) {
     completer = .endpoint(model, keychainStore: keychainStore, session: session, timeout: timeout)
+    directEngine = nil
     blocksPerRequest = Self.maxBlocksPerRequest
   }
 
   init(engine: RemoteTranslationEngine) {
     completer = .engine(engine, endpointTimeout: 90)
+    directEngine = engine
     if case .agentCLI = engine {
       blocksPerRequest = Self.maxBlocksPerCLIRequest
       charactersPerRequest = Self.maxCharactersPerCLIRequest
@@ -78,6 +81,14 @@ struct RemoteBlockTranslator {
   }
 
   func translate(_ blocks: [String], to target: TranslationLanguage) async throws -> BlockTranslationOutput {
+    if directEngine == .freeGoogle {
+      let translated = try await FreeWebTranslator.translateLines(blocks, targetLanguage: target.identifier)
+      let mapped: [String?] = translated.map { line in
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+      }
+      return BlockTranslationOutput(texts: mapped, sourceLanguageIdentifier: nil)
+    }
     var texts = [String?](repeating: nil, count: blocks.count)
     var firstError: Error?
     var translatedAny = false

@@ -2,12 +2,28 @@
 //  SystemScreenshotShortcutManager.swift
 //  Rockshot
 //
-//  Detects macOS system screenshot shortcut conflicts and guides user to disable them
+//  [INPUT]: KeyboardShortcutManager（Rockshot 当前全局快捷键）；SystemSymbolicHotKeys（开关系统快捷键）；
+//           com.apple.symbolichotkeys 偏好（读冲突）
+//  [OUTPUT]: SystemScreenshotShortcutControlling 协议；SystemScreenshotShortcutManager（冲突检测 Conflicts、按类开关、一键接管、一键还原、打开系统设置）
+//  [POS]: 引导第 3 步演示窗与偏好设置 ▸ 快捷键共用的唯一入口。接管只关与 Rockshot 撞键的那几个系统快捷键，
+//         并记住关了哪些，还原时只打开这些。私有接口不可用时回落到打开系统设置。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+
+/// 引导第 3 步依赖的最小接口（DIP）：测试注入假实现，真机用 SystemScreenshotShortcutManager。
+@MainActor
+protocol SystemScreenshotShortcutControlling: AnyObject {
+  func currentConflicts() -> SystemScreenshotShortcutManager.Conflicts
+  @discardableResult func setSystemShortcutsEnabled(_ enabled: Bool, for kind: GlobalShortcutKind) -> Bool
+  @discardableResult func takeOverConflictingSystemShortcuts() -> Bool
+  func openSystemScreenshotSettings()
+}
+
+extension SystemScreenshotShortcutManager: SystemScreenshotShortcutControlling {}
 
 /// Manages detection and resolution of conflicts between active Rockshot shortcuts
 /// and macOS built-in screenshot shortcuts.
@@ -25,10 +41,11 @@ final class SystemScreenshotShortcutManager {
   /// macOS symbolic hotkey IDs for screenshot shortcuts
   /// Reference: ~/Library/Preferences/com.apple.symbolichotkeys.plist
   private enum SystemHotkeyID: Int, CaseIterable {
-    case saveAreaToFile = 28        // ⌘⇧4 — Save picture of selected area as file
-    case copyAreaToClipboard = 29   // ⌃⌘⇧4 — Copy picture of selected area to clipboard
-    case saveScreenToFile = 30      // ⌘⇧3 — Save picture of screen as file
-    case copyScreenToClipboard = 31 // ⌃⌘⇧3 — Copy picture of screen to clipboard
+    // 实测 macOS 27 偏好：28/29 是整屏（⌘⇧3），30/31 是选区（⌘⇧4）。
+    case saveScreenToFile = 28      // ⌘⇧3 — Save picture of screen as file
+    case copyScreenToClipboard = 29 // ⌃⌘⇧3 — Copy picture of screen to clipboard
+    case saveAreaToFile = 30        // ⌘⇧4 — Save picture of selected area as file
+    case copyAreaToClipboard = 31   // ⌃⌘⇧4 — Copy picture of selected area to clipboard
     case screenshotOptions = 184    // ⌘⇧5 — Screenshot and recording options
 
     var fallbackShortcut: ShortcutConfig {
@@ -151,6 +168,90 @@ final class SystemScreenshotShortcutManager {
 
   func hasConflict(for kind: GlobalShortcutKind, shortcut: ShortcutConfig) -> Bool {
     !conflictDescriptions(for: kind, shortcut: shortcut).isEmpty
+  }
+
+  // ============================================================
+  // MARK: - 一键接管 / 还原
+  // ============================================================
+
+  private let takenOverIDsKey = "systemShortcutsTakenOverIDs"
+
+  /// 本机能否一键接管（私有接口可用）。不可用时界面只给“打开系统设置”。
+  var canTakeOver: Bool { SystemSymbolicHotKeys.isAvailable }
+
+  /// 被 Rockshot 关掉、可以还原的系统快捷键。
+  var hasTakenOver: Bool {
+    !(UserDefaults.standard.array(forKey: takenOverIDsKey) as? [Int] ?? []).isEmpty
+  }
+
+  /// 三类截图各自是否仍被系统快捷键抢走。引导第 3 步的演示窗按它回显真实状态。
+  struct Conflicts: Equatable {
+    var fullscreen: Bool
+    var area: Bool
+    var recording: Bool
+    var any: Bool { fullscreen || area || recording }
+  }
+
+  func currentConflicts() -> Conflicts {
+    guard let hotkeys = readHotkeys() else { return Conflicts(fullscreen: false, area: false, recording: false) }
+    func conflict(_ kind: GlobalShortcutKind) -> Bool {
+      guard KeyboardShortcutManager.shared.isShortcutEnabled(for: kind),
+            let shortcut = KeyboardShortcutManager.shared.shortcut(for: kind) else { return false }
+      return !matchingSystemHotkeys(for: kind, shortcut: shortcut, in: hotkeys).isEmpty
+    }
+    return Conflicts(fullscreen: conflict(.fullscreen), area: conflict(.area), recording: conflict(.recording))
+  }
+
+  /// 关掉与 Rockshot 当前快捷键撞键的全部系统截图快捷键。之后无冲突返回 true。
+  @discardableResult
+  func takeOverConflictingSystemShortcuts() -> Bool {
+    for kind in GlobalShortcutKind.allCases where kind.isSystemConflictRelevant {
+      setSystemShortcutsEnabled(false, for: kind)
+    }
+    hasSeenDisablePrompt = true
+    return !currentConflicts().any
+  }
+
+  /// 开关某一类截图对应的系统快捷键。
+  /// 关：只关与 Rockshot 撞键的那几个，并记进可还原清单。开：打开这一类的系统快捷键，移出清单。
+  @discardableResult
+  func setSystemShortcutsEnabled(_ enabled: Bool, for kind: GlobalShortcutKind) -> Bool {
+    guard let shortcut = KeyboardShortcutManager.shared.shortcut(for: kind),
+          let hotkeys = readHotkeys() else { return true }
+    let ids: [Int]
+    if enabled {
+      // 打开：键位与这一类相同的系统快捷键，不管它现在开没开
+      ids = relevantSystemHotkeys(for: kind)
+        .filter { shortcutConfig(for: $0, in: hotkeys) == shortcut }
+        .map(\.rawValue)
+    } else {
+      guard KeyboardShortcutManager.shared.isShortcutEnabled(for: kind) else { return true }
+      ids = matchingSystemHotkeys(for: kind, shortcut: shortcut, in: hotkeys).map(\.rawValue)
+    }
+    guard !ids.isEmpty else { return true }
+
+    let ok = SystemSymbolicHotKeys.setEnabled(enabled, ids: ids)
+    var takenOver = Set(UserDefaults.standard.array(forKey: takenOverIDsKey) as? [Int] ?? [])
+    if enabled { takenOver.subtract(ids) } else { takenOver.formUnion(ids) }
+    UserDefaults.standard.set(takenOver.sorted(), forKey: takenOverIDsKey)
+    DiagnosticLogger.shared.log(
+      ok ? .info : .warning, .action,
+      enabled ? "Enabled system screenshot shortcuts" : "Took over system screenshot shortcuts",
+      context: ["ids": ids.map(String.init).joined(separator: ","), "kind": kind.rawValue, "ok": "\(ok)"]
+    )
+    return ok
+  }
+
+  /// 打开之前被 Rockshot 关掉的系统截图快捷键。
+  func restoreSystemShortcuts() {
+    let ids = UserDefaults.standard.array(forKey: takenOverIDsKey) as? [Int] ?? []
+    guard !ids.isEmpty else { return }
+    SystemSymbolicHotKeys.setEnabled(true, ids: ids)
+    UserDefaults.standard.removeObject(forKey: takenOverIDsKey)
+    DiagnosticLogger.shared.log(
+      .info, .action, "Restored system screenshot shortcuts",
+      context: ["ids": ids.map(String.init).joined(separator: ",")]
+    )
   }
 
   /// Open System Settings to the Keyboard Shortcuts → Screenshots pane
@@ -381,20 +482,11 @@ final class SystemScreenshotShortcutManager {
     }
   }
 
+  /// 按真实键位比对，不按 ID 归类：用户在系统里改过截图键位时也能认出撞键。
   private func relevantSystemHotkeys(for kind: GlobalShortcutKind) -> [SystemHotkeyID] {
-    switch kind {
-    case .fullscreen:
-      return [.saveScreenToFile, .copyScreenToClipboard]
-    case .area:
-      return [.saveAreaToFile, .copyAreaToClipboard]
-    case .repeatArea:
-      return [.copyAreaToClipboard]
-    case .recording:
-      return [.screenshotOptions]
-    default:
-      return []
-    }
+    kind.isSystemConflictRelevant ? SystemHotkeyID.allCases : []
   }
+
 
   private init() {}
 }

@@ -3,7 +3,7 @@
 //  Rockshot
 //
 //  [INPUT]: ClipboardSnapshot 的原始表示；ImageIO 生成缩略图；RockshotPasteboardWrites 标记自写
-//  [OUTPUT]: ClipPayloadStore（存盘、读回、写回剪贴板、缩略图、删除、占用统计）
+//  [OUTPUT]: ClipPayloadStore（存盘、读回、图片表示文件清单 imageRepresentationURLs、写回剪贴板、缩略图、删除、占用统计）
 //  [POS]: ClipboardLibrary 服务的磁盘层。数据库只存索引字段，原始字节都在这里。
 //         ClipLibraryStore 入库/删除时调用它；ClipPasteService 复制时调用 write(to:)。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -142,6 +142,18 @@ final class ClipPayloadStore: @unchecked Sendable {
         return ClipRepresentation(type: entry.type, data: bytes)
       }
     }
+  }
+
+  /// 图片类表示所在的文件，非 TIFF 排前（TIFF 体积大且常为冗余副本）。只读 manifest，不读图片字节。
+  func imageRepresentationURLs(id: UUID) -> [URL] {
+    let dir = directory(for: id)
+    guard let data = try? Data(contentsOf: dir.appendingPathComponent("manifest.json")),
+          let manifest = try? JSONDecoder().decode([[ManifestEntry]].self, from: data)
+    else { return [] }
+    let tiff = NSPasteboard.PasteboardType.tiff.rawValue
+    let images = manifest.flatMap { $0 }.filter { UTType($0.type)?.conforms(to: .image) == true }
+    return (images.filter { $0.type != tiff } + images.filter { $0.type == tiff })
+      .map { dir.appendingPathComponent($0.file) }
   }
 
   /// 第一张可解码的图片（预览、OCR 用）。若是图片文件剪贴，优先读取真实文件而非 Finder 图标。

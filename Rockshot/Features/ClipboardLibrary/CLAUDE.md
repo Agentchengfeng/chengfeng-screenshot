@@ -6,15 +6,22 @@
 界面只依赖 Services/ClipboardLibrary 与 HistoryWindowController，不直接读写数据库。
 
 成员清单
-ClipboardPanelController.swift: 单例与 ClipboardPanel(NSPanel, borderless, nonactivating)；窗口层级设为 .popUpMenu - 2（置顶 -1），高于 AnnotateWindow（.floating + 1）、钉图窗（.floating + 2）及 .statusBar 浮窗，唤出时发出 clipboardPanelWillShow 让选区行内标注退让，同时低于右键菜单（.popUpMenu）；默认 880×600、最小 600×400；拖边缩放、拖顶栏移动后记住窗口（clipboardLibrary.panelFrame）；唤出时重置为“全部”、清空筛选与多选并触发 reconcileDeletedFiles 清理磁盘已删条目；失去 key 时先检查 isVisible，防止隐藏后误重现；全局快捷键支持 Maccy 式按住/连按/方向键循环选中（仅在修饰键仍按住时激活，杜绝快按残留态）、松开修饰键复制并关闭；拦截 ⌘Q / ⌘W 关闭面板（不退出驻留应用）、⌘, 直达设置、⌘E 打开标注器；中文输入法组字态（hasMarkedText）放行全部按键；非多选态有搜索词时首次 ⌘A 先全选搜索词
-ClipboardPanelViewModel.swift: 合并 Clip 与截图（含收藏态，并过滤已删与磁盘失效条目）为按天分组的 feed，并监听 includeCaptures 偏好变更；提供 reconcileDeletedFiles() 在面板打开时同步删除已不存在的截图与本地文件剪贴；数据变化时为每条建索引（分类集合 + 折叠全文 + 来源键）；分类、标签、来源、搜索四路筛选；焦点移动（上下键按 gridColumns 跳行，⇧ 扩选，stepFocusLinear 供快捷键循环）；多选模式（isSelectionMode、toggleSelection 复选框直点单选不带入旧焦点、⌘ 切换、⇧ 连选、⌘A 全选）；收藏同时支持 Clip 与截图；openInEditor 支持截图与任意复制图片（物化 PNG 进 AnnotateManager）；删除一条直接删、多条经 pendingDeletion 确认；灯箱在当前结果的图片间切换
-ClipboardPanelView.swift: 顶栏 = 搜索框 + 来源 App 菜单 + 多选开关 + 工具按钮，空白处是 ClipboardPanelDragArea 拖动区；侧栏分组：资料库 / 内容 / 媒体 / 文件 / 标签；置顶日期标题的网格/列表；多选操作栏与快捷键循环提示胶囊；预览、灯箱、标签编辑与自定义确认弹窗（ClipConfirmDialog）浮层；右键菜单对截图与复制图片均提供「在编辑器中打开」
+ClipboardPanelController.swift: 单例与 ClipboardPanel(NSPanel, borderless, nonactivating)；窗口层级设为 .popUpMenu - 2（置顶 -1），高于 AnnotateWindow（.floating + 1）、钉图窗（.floating + 2）及 .statusBar 浮窗，唤出时发出 clipboardPanelWillShow 让选区行内标注退让，同时低于右键菜单（.popUpMenu）；默认 880×600、最小 600×400；拖边缩放、拖顶栏移动后记住窗口（clipboardLibrary.panelFrame）；唤出时重置为“全部”、清空筛选与多选并触发 reconcileDeletedFiles 清理磁盘已删条目；失去 key 时先检查 isVisible，防止隐藏后误重现；全局快捷键支持 Maccy 式按住/连按/方向键循环选中（仅在修饰键仍按住时激活，杜绝快按残留态）、松开修饰键复制并关闭；拦截 ⌘Q / ⌘W 关闭面板（不退出驻留应用）、⌘, 直达设置、⌘E 打开标注器；中文输入法组字态（hasMarkedText）放行全部按键；非多选态有搜索词时首次 ⌘A 先全选搜索词；⌘⇧S 加入粘贴栈、⌘⇧L 连续收集、⌘⇧C AI 优化图、⌘⇧M Markdown
+ClipboardPanelViewModel.swift: 合并 Clip 与截图（含收藏态，并过滤已删与磁盘失效条目）为按天分组的 feed，并监听 includeCaptures 偏好变更；提供 reconcileDeletedFiles() 在面板打开时同步删除已不存在的截图与本地文件剪贴；数据变化时为每条建索引（分类集合 + 折叠全文 + 来源键）；分类、标签、来源、搜索四路筛选；焦点移动（上下键按 gridColumns 跳行，⇧ 扩选，stepFocusLinear 供快捷键循环）；多选模式（isSelectionMode、toggleSelection 复选框直点单选不带入旧焦点、⌘ 切换、⇧ 连选、⌘A 全选）；收藏同时支持 Clip 与截图；openInEditor 支持截图、任意复制图片（物化 PNG 进 AnnotateManager）及任意复制视频文件（直进 VideoEditorManager）；删除一条直接删、多条经 pendingDeletion 确认；灯箱在当前结果的图片间切换；筛选改走 ClipSmartQuery
+ClipboardPanelView.swift: 顶栏 = 搜索框（含智能令牌提示）+ 来源 App 菜单 + 多选开关 + 连续收集开关 + 工具按钮；搜索框下方按需显示 ClipSmartTokenBar，空白处是 ClipboardPanelDragArea 拖动区；侧栏分组：资料库 / 内容 / 媒体 / 文件 / 标签；置顶日期标题的网格/列表；多选操作栏与快捷键循环提示胶囊；预览、灯箱、标签编辑与自定义确认弹窗（ClipConfirmDialog）浮层；多选操作栏含「加入粘贴栈」；右键菜单拆入 ClipItemContextMenu（对截图、复制图片与复制视频均提供「预览与播放」及「在编辑器中打开」）
 ClipboardPanelResizeHandles.swift: 无边框窗口的缩放层。四边 6pt、四角 16pt 的近透明抓手（alpha 0 会点穿），自算新尺寸、钉住对边，松手写回记住的窗口
 ClipboardPanelGeometry.swift: 纯几何规则：默认/最小尺寸、唤出位置（恢复或夹到屏内）、卡片最小宽 210 切列，1–6 列
-ClipCardView.swift: 网格卡片、ClipCardActions、ClipSelectionCheckbox（可点击多选框）、ClipHoverButton（支持悬停高亮色）、ClipPressStyle（面板所有按钮的按压态：缩放 + 压暗）、⌘1…⌘9 键帽（ClipShortcutHint）、就地复制反馈（ClipCopiedBadge）、标签胶囊、来源应用图标、拖出提供者。卡片主体（onTapGesture + onDrag）与右上角复制/收藏/删除按钮、左上角复选框、右下角放大按钮在 ZStack 中互为兄弟层，避免手势劫持按钮点击。图片由 ClipImageThumbnail 画：同图缩到 20px 再放大作模糊底（ClipThumbnailCache.backdrop），原图等比整张显示；长图改为宽度铺满、从顶部显示；底部显示尺寸 · 大小
-ClipVisualStyle.swift: 从 ClipCardView.swift 拆出的视觉规则与缩略图缓存（ClipVisualStyle、ClipThumbnailCache，监听 captureHistoryFileDidChange 自动失效；未缓存的截图/视频/GIF 走后台 HistoryThumbnailGenerator 异步加载，零主线程 5K 解码）
-ClipRowView.swift: 剪贴板列表行视图（从 ClipCardView.swift 拆出），采用相同 ZStack 兄弟层架构，支持行首多选框与右侧悬停复制/收藏/删除按钮
-ClipPreviewView.swift: 非图片条目的空格预览（内嵌 AVPlayer 视频播放、文本、颜色值、文件、识别文字）与标签编辑器
+ClipCardView.swift: 网格卡片、ClipCardActions、ClipSelectionCheckbox（可点击多选框）、ClipHoverButton（支持悬停高亮色）、ClipPressStyle（面板所有按钮的按压态：缩放 + 压暗）、⌘1…⌘9 键帽（ClipShortcutHint）、就地复制反馈（ClipCopiedBadge）、标签胶囊、来源应用图标、拖出提供者。卡片主体（onTapGesture + onDrag）与右上角复制/收藏/删除按钮、左上角复选框、右下角放大/播放按钮在 ZStack 中互为兄弟层，避免手势劫持按钮点击。图片与复制视频均由 ClipImageThumbnail 画（视频带左下角时长胶囊与右下角悬停播放按钮）：同图缩到 20px 再放大作模糊底（ClipThumbnailCache.backdrop），原图等比整张显示；长图改为宽度铺满、从顶部显示；底部显示时长 · 尺寸 · 大小
+ClipVisualStyle.swift: 从 ClipCardView.swift 拆出的视觉规则与缩略图缓存（ClipVisualStyle、ClipThumbnailCache，监听 captureHistoryFileDidChange 自动失效；未缓存的截图/视频/GIF 走后台 HistoryThumbnailGenerator 或 AVAssetImageGenerator 异步抽帧并缓存视频时长与分辨率，零主线程 5K 解码）
+ClipRowView.swift: 剪贴板列表行视图（从 ClipCardView.swift 拆出），采用相同 ZStack 兄弟层架构，支持图片与复制视频缩略图、行首多选框与右侧悬停复制/收藏/删除按钮
+ClipPreviewView.swift: 空格与点击播放按钮打开的大预览（支持录屏与任意复制视频文件的自动内联 AVPlayer 播放及上下键切视频、一键在编辑器中打开、文本、颜色值、普通文件、识别文字）与标签编辑器
 ClipLightboxView.swift: 图片灯箱，盖住整个面板。空格或卡片右下角放大按钮打开；← → 在当前结果的图片间切换；双击或按钮在适合窗口与实际大小（按屏幕缩放折算）间切换；原图在后台线程解码，先显示缩略图
+
+ClipboardPanelViewModel+PasteStack.swift: 粘贴栈与 AI 复制动作扩展；addToPasteStack 按从旧到新入栈，toggleLiveCollect 切换连续收集，copyAIOptimizedImage 异步缩放，copyMarkdown 导出 Markdown
+ClipItemContextMenu.swift: 从 ClipboardPanelView.swift 拆出的右键菜单；图片/截图提供「复制为 AI 优化图 (≤1568px)」，非纯文本提供「复制为 Markdown」，支持批量「加入粘贴栈」
+ClipSmartTokenBar.swift: 搜索框下方的斜杠令牌补全胶囊条；独立 Button 架构，点击补全令牌并回到搜索框
+ClipboardStackStrings.swift: L10n.ClipboardLibrary 的粘贴栈、AI 复制与智能搜索占位文案扩展（对应 ClipboardLibrary.xcstrings）
+PasteQueuePanelController.swift: 粘贴栈 HUD 窗口层（borderless + nonactivating NSPanel，.popUpMenu - 3），鼠标所在屏底部居中并记住位置；activate() 订阅 PasteQueueManager 活跃态自动显隐
+PasteQueuePillView.swift: 粘贴栈浮动 Liquid Glass 胶囊；显示下一项缩略图/图标、[n/N] 进度、顺序/逆序切换、粘贴下一项（无权限回退复制下一项）/跳过/清空/连续收集/关闭
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

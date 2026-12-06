@@ -19,7 +19,7 @@ flowchart TD
     I --> J["ScreenRecordingManager.startRecording()"]
 
     J --> K["SCStream + AVAssetWriter in per-session Captures/RecordingProcessing/<UUID>/"]
-    J --> L["RecordingMouseTracker starts on first video frame"]
+    J --> L["RecordingMouseTracker + lightweight RecordedClick capture (full NSCursor PNG rasterizer only in Studio mode)"]
     J --> M["Optional click-highlight + keystroke + annotation overlays"]
     J --> N["Optional MicrophoneAudioCapturer"]
 

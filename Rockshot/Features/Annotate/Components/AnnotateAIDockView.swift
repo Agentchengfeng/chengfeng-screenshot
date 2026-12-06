@@ -901,6 +901,10 @@ private struct AnnotateAIDockTranslateSection: View {
     switch TranslationEngineResolver().resolve() {
     case .apple:
       return L10n.AnnotateTranslate.engineApple
+    case .remote(.freeGoogle):
+      return L10n.AnnotateTranslate.engineRemote(L10n.Translate.settingsFreeGoogleTitle)
+    case .remote(.freeBilibili):
+      return L10n.AnnotateTranslate.engineRemote(L10n.Translate.settingsFreeBilibiliTitle)
     case .remote(.endpoint(let model)):
       return L10n.AnnotateTranslate.engineRemote(model.name)
     case .remote(.agentCLI(let kind)):
@@ -998,7 +1002,7 @@ struct AnnotateAgentProviderIcon: View {
     // One fixed slot for every provider: marks are `size` wide but symbols run 15–17pt
     // (terminal, apple.intelligence…), so switching provider would resize the dock.
     Group {
-      if let logoImageName {
+      if let logoImageName, NSImage(named: logoImageName) != nil {
         Image(logoImageName)
           .resizable()
           .interpolation(.high)
