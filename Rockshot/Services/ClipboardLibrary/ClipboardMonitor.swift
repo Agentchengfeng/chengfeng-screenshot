@@ -106,7 +106,7 @@ final class ClipboardMonitor: ObservableObject {
     lastChangeCount = pasteboard.changeCount
     refreshReadAccess()
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.poll() }
+      MainActor.assumeIsolated { self?.poll(asyncLargePayloads: true) }
     }
     timer.tolerance = Self.pollInterval * 0.4
     RunLoop.main.add(timer, forMode: .common)
@@ -164,11 +164,10 @@ final class ClipboardMonitor: ObservableObject {
     if access != readAccess { readAccess = access }
   }
 
-  func poll() {
+  func poll(asyncLargePayloads: Bool = false) {
     if isPaused, let pausedUntil, pausedUntil <= Date() {
       resume()
     }
-
     let count = pasteboard.changeCount
     guard count != lastChangeCount else { return }
     lastChangeCount = count
@@ -211,6 +210,10 @@ final class ClipboardMonitor: ObservableObject {
             rules: rules
           )
     else { return }
-    store.ingest(snapshot)
+    if asyncLargePayloads && (snapshot.hasImageData || snapshot.totalBytes > 65_536) {
+      store.ingestAsync(snapshot)
+    } else {
+      store.ingest(snapshot)
+    }
   }
 }

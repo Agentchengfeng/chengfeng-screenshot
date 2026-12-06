@@ -25,5 +25,7 @@ ClipboardStackStrings.swift: L10n.ClipboardLibrary 的粘贴栈、AI 复制与�
 ClipboardCaptureGuardStrings.swift: L10n.ClipboardLibrary 的收录模式、类型体积门槛、应用图片过滤、定时暂停与清理图片文案扩展（计算属性支持实时切语言）
 PasteQueuePanelController.swift: 粘贴栈 HUD 窗口层（borderless + nonactivating NSPanel，.popUpMenu - 3），鼠标所在屏底部居中并记住位置；activate() 订阅 PasteQueueManager 活跃态自动显隐
 PasteQueuePillView.swift: 粘贴栈浮动 Liquid Glass 胶囊；显示下一项缩略图/图标、[n/N] 进度、顺序/逆序切换、粘贴下一项（无权限回退复制下一项）/跳过/清空/连续收集/关闭
+ClipboardPanelFeedIndex.swift: 剪贴与截图混合流的 O(1) 增量索引与文件存在性短期缓存（ClipFeedIndexCache），避免单条微改触发全表 ICU 变音折叠与磁盘 stat
+ClipboardPanelViewModel+SmartActions.swift: 灵动动作与高惊喜组件扩展（即敲即算结果条、OCR 命中透视徽章、净链/脱敏/JSON/即时 OCR 提字、全色域一键复制工作台、多选送入 Bento 拼图对比、长图切片与自适应快捷键 HUD）
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

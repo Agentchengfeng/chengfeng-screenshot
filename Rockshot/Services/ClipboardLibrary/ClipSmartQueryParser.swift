@@ -59,10 +59,16 @@ enum ClipSmartFilter: Equatable {
   /// 横竖图判定阈值：长边至少是短边的 1.25 倍，近似方图两边都不算。
   static let shapeRatio = 1.25
 
-  func matches(_ item: ClipFeedItem, now: Date, calendar: Calendar) -> Bool {
+  func matches(
+    _ item: ClipFeedItem,
+    categories cachedCategories: Set<ClipFeedCategory>? = nil,
+    now: Date,
+    yesterday: Date?,
+    calendar: Calendar
+  ) -> Bool {
     switch self {
     case .category(let category):
-      return ClipFeedCategory.memberships(of: item).contains(category)
+      return (cachedCategories ?? ClipFeedCategory.memberships(of: item)).contains(category)
     case .favorite:
       return item.isFavorite
     case .day(let day):
@@ -70,13 +76,16 @@ enum ClipSmartFilter: Equatable {
       case .today:
         return calendar.isDate(item.date, inSameDayAs: now)
       case .yesterday:
-        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: now) else { return false }
+        guard let yesterday else { return false }
         return calendar.isDate(item.date, inSameDayAs: yesterday)
       }
     case .app(let needle):
-      let name = ClipSearchQuery.fold(item.sourceAppName ?? "")
+      let needleBytes = Array(needle.utf8)
+      if let name = item.sourceAppName, ClipSearchQuery.utf8ExactContains(ClipSearchQuery.fold(name), needle: needleBytes) {
+        return true
+      }
       let bundle = (item.sourceAppBundleID ?? "").lowercased()
-      return name.contains(needle) || bundle.contains(needle)
+      return bundle.contains(needle)
     case .longSide(let comparison, let limit):
       guard let size = item.pixelDimensions else { return false }
       return comparison.holds(max(size.width, size.height), limit)
@@ -129,11 +138,24 @@ struct ClipSmartQuery: Equatable {
   func matches(
     _ item: ClipFeedItem,
     foldedText: String? = nil,
+    categories: Set<ClipFeedCategory>? = nil,
+    typeNames: Set<String>? = nil,
     now: Date = Date(),
     calendar: Calendar = .current
   ) -> Bool {
-    for filter in filters where !filter.matches(item, now: now, calendar: calendar) { return false }
-    return base.matches(item, foldedText: foldedText)
+    if !filters.isEmpty {
+      let yesterday = calendar.date(byAdding: .day, value: -1, to: now)
+      for filter in filters where !filter.matches(
+        item,
+        categories: categories,
+        now: now,
+        yesterday: yesterday,
+        calendar: calendar
+      ) {
+        return false
+      }
+    }
+    return base.matches(item, foldedText: foldedText, cachedTypeNames: typeNames)
   }
 }
 

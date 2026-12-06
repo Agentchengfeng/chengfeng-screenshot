@@ -1061,7 +1061,15 @@ final class KeyboardShortcutManager {
     isEnabled && !isTemporarilySuspended
   }
 
+  private var lastAppliedRegistrationSignature: String?
+
   func refreshShortcutRegistration() {
+    let signature = effectiveRegistrationSignature()
+    if signature == lastAppliedRegistrationSignature {
+      NotificationCenter.default.post(name: .globalShortcutsDidChange, object: nil)
+      return
+    }
+
     unregisterAllShortcuts()
     fnBindings.removeAll()
 
@@ -1069,8 +1077,32 @@ final class KeyboardShortcutManager {
       registerShortcuts()
     }
 
+    lastAppliedRegistrationSignature = signature
     updateFnMonitors()
     NotificationCenter.default.post(name: .globalShortcutsDidChange, object: nil)
+  }
+
+  private func effectiveRegistrationSignature() -> String {
+    guard shouldRegisterShortcuts else { return "disabled" }
+    let sessionActive = sessionActivityOverride ?? isRecordingSessionActive()
+    var parts: [String] = ["session=\(sessionActive)"]
+    parts.reserveCapacity(GlobalShortcutKind.allCases.count + 8)
+    for kind in GlobalShortcutKind.allCases {
+      guard isShortcutEnabled(for: kind), let config = shortcut(for: kind) else {
+        parts.append("\(kind.rawValue):off")
+        continue
+      }
+      parts.append("\(kind.rawValue):\(config.keyCode):\(config.modifiers):\(shouldRegisterNow(for: kind))")
+    }
+    let appCap = CaptureOverlayShortcutSettings.applicationCaptureIndependentShortcut
+    parts.append("appCap:\(isShortcutEnabled(for: .area)):\(appCap?.keyCode ?? 0):\(appCap?.modifiers ?? 0)")
+    let appRec = CaptureOverlayShortcutSettings.recordingApplicationCaptureIndependentShortcut
+    parts.append("appRec:\(isShortcutEnabled(for: .recording)):\(appRec?.keyCode ?? 0):\(appRec?.modifiers ?? 0)")
+    for automation in automationsOverride ?? automationStore.automations {
+      guard automation.isEnabled, !automation.hasUnsupportedSource, let hk = automation.hotkey else { continue }
+      parts.append("auto:\(automation.id.uuidString):\(hk.keyCode):\(hk.modifiers)")
+    }
+    return parts.joined(separator: "|")
   }
 
   /// Re-register shortcuts when a recording session starts or ends so
@@ -2322,6 +2354,7 @@ final class KeyboardShortcutManager {
   }
 
   private func unregisterAllShortcuts() {
+    lastAppliedRegistrationSignature = nil
     for ref in automationHotkeyRefs {
       UnregisterEventHotKey(ref)
     }

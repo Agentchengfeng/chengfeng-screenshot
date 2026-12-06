@@ -16,7 +16,7 @@
 ## 成员清单
 
 ### 区域选择叠加层
-AreaSelectionWindow.swift: 区域选择 NSPanel 池与 AreaSelectionController。每块屏一个窗口，画暗层、选框、尺寸标签与光标；松手调用 completion
+AreaSelectionWindow.swift: 区域选择 NSPanel 池（defer: true 延迟分配 WindowServer 显存，选区结束闲置 10s 自动 trimIdleWindowPool 回收）与 AreaSelectionController。每块屏一个窗口，画暗层、选框、尺寸标签与光标；松手调用 completion
 AreaSelectionBackdrop.swift: 叠加层背景快照与选择结果的值类型（AreaSelectionResult、FrozenDisplaySnapshot 等）
 AreaSelectionMagnifier.swift: 选区放大镜 CALayer 树，像素网格、取色与 C 键复制
 AreaSelectionMoveLogic.swift: 空格移动选区的锚点与位移纯逻辑

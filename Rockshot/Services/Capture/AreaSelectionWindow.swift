@@ -233,6 +233,8 @@ final class AreaSelectionController: NSObject {
 
   /// Debounced idle pool rebuild (see `scheduleIdlePoolRebuild`).
   private var idlePoolRebuildTask: Task<Void, Never>?
+  /// Reclaims GPU IOSurface backing stores after idle period following capture teardown.
+  private var idlePoolTrimTask: Task<Void, Never>?
   /// App-lifetime observers for Space churn signals that rot pooled windows' WindowServer
   /// all-spaces membership while they sit ordered out.
   private var spaceChurnObservers: [NSObjectProtocol] = []
@@ -313,20 +315,51 @@ final class AreaSelectionController: NSObject {
     }
   }
 
-  /// Debounced idle pool rebuild. Skipped while a session is presenting — the session
-  /// watchdog owns presentation healing mid-session.
+  /// Debounced idle pool maintenance on Space/wake churn.
+  /// Instead of tearing down and immediately re-allocating full-screen Retina windows while idle,
+  /// evict the idle pool so Space switches cost 0 MB and the next capture creates fresh windows.
   private func scheduleIdlePoolRebuild() {
     guard isPoolReady else { return }
     idlePoolRebuildTask?.cancel()
     idlePoolRebuildTask = Task { @MainActor [weak self] in
-      // Space switches arrive in bursts during Mission Control gestures — coalesce them.
       do {
         try await Task.sleep(for: .milliseconds(500))
       } catch {
         return
       }
       guard let self, !isPresenting else { return }
-      rebuildWindowPool()
+      trimIdleWindowPool()
+    }
+  }
+
+  /// Releases idle pooled overlay windows and their WindowServer Retina IOSurfaces (~24 MB/display).
+  /// Safe no-op while a session is presenting.
+  func trimIdleWindowPool() {
+    guard !isPresenting, !windowPool.isEmpty else { return }
+    idlePoolTrimTask?.cancel()
+    idlePoolTrimTask = nil
+    idlePoolRebuildTask?.cancel()
+    idlePoolRebuildTask = nil
+    for (_, window) in windowPool {
+      window.overlayView.clearBackdrop()
+      window.orderOut(nil)
+      window.close()
+    }
+    windowPool.removeAll()
+    isPoolReady = false
+  }
+
+  private func scheduleIdlePoolTrim() {
+    guard !DatabaseManager.isRunningUnderXCTest else { return }
+    idlePoolTrimTask?.cancel()
+    idlePoolTrimTask = Task { @MainActor [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(10))
+      } catch {
+        return
+      }
+      guard let self, !self.isPresenting else { return }
+      self.trimIdleWindowPool()
     }
   }
 
@@ -513,10 +546,11 @@ final class AreaSelectionController: NSObject {
     }
   }
 
-  /// Deactivate all windows (hide, don't close)
+  /// Deactivate all windows (hide, then reclaim GPU backing after idle grace window)
   private func deactivatePooledWindows() {
     resetPooledWindows()
     hidePooledWindows()
+    scheduleIdlePoolTrim()
   }
 
   // MARK: - Public API
@@ -609,6 +643,8 @@ final class AreaSelectionController: NSObject {
       cancelSelection()
     }
     QuickAccessManager.shared.suspendForCapture()
+    idlePoolTrimTask?.cancel()
+    idlePoolTrimTask = nil
     // Always clean up prior session's monitors to prevent orphaned leaks
     removeEscapeMonitors()
     stopPointerTracking()
@@ -2610,7 +2646,7 @@ final class AreaSelectionWindow: NSPanel {
       contentRect: screen.frame,
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
-      defer: false
+      defer: pooled
     )
 
     // Configure as non-activating panel to prevent background windows from blurring

@@ -8,4 +8,8 @@
 
 import RockshotCLICore
 
-await RockshotCommand.execute()
+if CommandLine.arguments.dropFirst().first == "--internal-vision-ocr-daemon" {
+  VisionOCRDaemon.run()
+} else {
+  await RockshotCommand.execute()
+}

@@ -30,6 +30,12 @@ struct ClipboardPanelView: View {
       header
       Divider().opacity(0.4)
       smartTokenBar
+      if let calc = viewModel.quickCalculation {
+        ClipQuickMathBanner(calculation: calc) {
+          _ = viewModel.activateQuickCalculation()
+        }
+        Divider().opacity(0.4)
+      }
       if !monitor.readAccess.canCapture {
         accessBanner
         Divider().opacity(0.4)
@@ -315,8 +321,8 @@ struct ClipboardPanelView: View {
             }
           }
           .padding(12)
-          // 多选栏或循环提示浮在底部，留出位置，最后一行不被盖住。
-          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 0)
+          // 多选栏、循环提示或轻量上下文捷径条浮在底部，留出底部间距避免遮挡末行。
+          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 34)
         }
         .onChange(of: viewModel.focusedID) { id in
           guard let id else { return }
@@ -341,6 +347,7 @@ struct ClipboardPanelView: View {
 
   @ViewBuilder
   private func sectionBody(_ section: ClipDaySection) -> some View {
+    let highlightWords = viewModel.activeSearchHighlightWords
     switch viewModel.layout {
     case .grid:
       LazyVGrid(
@@ -355,6 +362,7 @@ struct ClipboardPanelView: View {
             isSelectionActive: viewModel.isSelectionActive,
             isJustCopied: viewModel.lastCopiedID == item.id,
             shortcutIndex: shortcutIndex(of: item),
+            highlightWords: highlightWords,
             actions: itemActions(for: item)
           )
           .id(item.id)
@@ -547,6 +555,8 @@ struct ClipboardPanelView: View {
       selectionBar
     } else if viewModel.isHotkeyCycling {
       hotkeyCyclingBar
+    } else if !viewModel.flatItems.isEmpty {
+      ClipContextualShortcutHUD(hints: viewModel.contextualShortcutsSummary)
     }
   }
 
@@ -578,6 +588,11 @@ struct ClipboardPanelView: View {
         Label(L10n.ClipboardLibrary.stackAdd, systemImage: "square.stack.3d.up")
       }
       .disabled(count == 0)
+      if viewModel.canOpenSelectionInBento {
+        Button { _ = viewModel.openSelectionInBento() } label: {
+          Label("拼图对比", systemImage: "rectangle.grid.2x2")
+        }
+      }
       Button(role: .destructive) { viewModel.requestDelete() } label: {
         Label(
           count == 0 ? L10n.ClipboardLibrary.delete : L10n.ClipboardLibrary.deleteCount(count),

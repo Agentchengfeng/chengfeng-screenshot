@@ -32,14 +32,6 @@ struct ClipFacet: Identifiable, Equatable {
   var id: String { value }
 }
 
-/// 一个条目的检索索引。数据变化时重建，按键时只读。
-private struct ClipFeedEntry {
-  let item: ClipFeedItem
-  let categories: Set<ClipFeedCategory>
-  let foldedText: String
-  let appKey: String?
-}
-
 @MainActor
 final class ClipboardPanelViewModel: ObservableObject {
   // ------------------------------------------------------------
@@ -97,7 +89,8 @@ final class ClipboardPanelViewModel: ObservableObject {
   let store: ClipLibraryStore
   private let captures: CaptureHistoryStore
   let monitor: ClipboardMonitor
-  private var entries: [ClipFeedEntry] = []
+  private let indexCache = ClipFeedIndexCache()
+  private var entries: [ClipFeedIndexedEntry] = []
   /// ⇧ 连选的起点：最近一次普通点击或 ⌘ 点击的条目。
   private var selectionAnchorID: UUID?
   private var cancellables: Set<AnyCancellable> = []
@@ -173,6 +166,7 @@ final class ClipboardPanelViewModel: ObservableObject {
   }
 
   func reconcileDeletedFiles() {
+    indexCache.invalidateFileAvailability()
     let missingCaptureIDs = captures.records
       .filter { !$0.isDeleted && !$0.fileExists }
       .map(\.id)
@@ -191,6 +185,7 @@ final class ClipboardPanelViewModel: ObservableObject {
       store.delete(ids: missingClipIDs)
     }
 
+    guard !missingCaptureIDs.isEmpty || !missingClipIDs.isEmpty else { return }
     rebuildFeed(
       clips: store.records,
       captureRecords: captures.records,
@@ -205,30 +200,26 @@ final class ClipboardPanelViewModel: ObservableObject {
     texts: [UUID: String],
     favoriteCaptureIDs: Set<UUID>
   ) {
-    var items = clips
-      .filter(Self.isAvailableClip)
-      .map(ClipFeedItem.clip)
-    if ClipboardLibraryPreferences.includeCaptures() {
-      items += captureRecords
-        .filter { !$0.isDeleted && $0.fileExists }
-        .map {
-          ClipFeedItem.capture(
-            $0,
-            recognizedText: texts[$0.id],
-            isFavorite: favoriteCaptureIDs.contains($0.id)
-          )
-        }
+    let includeCaptures = ClipboardLibraryPreferences.includeCaptures()
+    if indexCache.tryUpdateInPlaceIfOrderAndIndexUnchanged(
+      current: &entries,
+      clips: clips,
+      captureRecords: captureRecords,
+      includeCaptures: includeCaptures,
+      texts: texts,
+      favoriteCaptureIDs: favoriteCaptureIDs
+    ) {
+      refreshVisibleItemsInPlace()
+      return
     }
-    entries = items
-      .sorted { $0.date > $1.date }
-      .map { item in
-        ClipFeedEntry(
-          item: item,
-          categories: ClipFeedCategory.memberships(of: item),
-          foldedText: ClipSearchQuery.fold(item.searchableText),
-          appKey: Self.appKey(of: item)
-        )
-      }
+
+    entries = indexCache.buildEntries(
+      clips: clips,
+      captureRecords: captureRecords,
+      includeCaptures: includeCaptures,
+      texts: texts,
+      favoriteCaptureIDs: favoriteCaptureIDs
+    )
 
     var counts: [ClipFeedCategory: Int] = [:]
     var tags: [String: Int] = [:]
@@ -251,6 +242,43 @@ final class ClipboardPanelViewModel: ObservableObject {
     applyFilter(resetFocus: false)
   }
 
+  private func refreshVisibleItemsInPlace() {
+    guard !flatItems.isEmpty else { return }
+    var freshByID: [UUID: ClipFeedItem] = [:]
+    freshByID.reserveCapacity(entries.count)
+    for entry in entries {
+      freshByID[entry.item.id] = entry.item
+    }
+    var didMutate = false
+    var nextFlat = flatItems
+    for i in nextFlat.indices {
+      if let updated = freshByID[nextFlat[i].id], updated != nextFlat[i] {
+        nextFlat[i] = updated
+        didMutate = true
+      }
+    }
+    guard didMutate else { return }
+    flatItems = nextFlat
+    var nextSections = sections
+    for sIdx in nextSections.indices {
+      var bucket = nextSections[sIdx].items
+      var bucketMutated = false
+      for iIdx in bucket.indices {
+        if let updated = freshByID[bucket[iIdx].id], updated != bucket[iIdx] {
+          bucket[iIdx] = updated
+          bucketMutated = true
+        }
+      }
+      if bucketMutated {
+        nextSections[sIdx] = ClipDaySection(id: nextSections[sIdx].id, title: nextSections[sIdx].title, items: bucket)
+      }
+    }
+    sections = nextSections
+    if let preview = previewItem, let fresh = freshByID[preview.id] {
+      previewItem = fresh
+    }
+  }
+
   private static func appKey(of item: ClipFeedItem) -> String? {
     item.sourceAppBundleID ?? item.sourceAppName
   }
@@ -268,7 +296,13 @@ final class ClipboardPanelViewModel: ObservableObject {
         entry.categories.contains(category)
           && (tagFilter.map { entry.item.tags.contains($0) } ?? true)
           && (appFilter.map { $0 == entry.appKey } ?? true)
-          && (query.isEmpty || query.matches(entry.item, foldedText: entry.foldedText, now: now))
+          && (query.isEmpty || query.matches(
+            entry.item,
+            foldedText: entry.foldedText,
+            categories: entry.categories,
+            typeNames: entry.typeNames,
+            now: now
+          ))
       }
       .map(\.item)
     let items = Array(filtered)
@@ -291,6 +325,7 @@ final class ClipboardPanelViewModel: ObservableObject {
     var sections: [ClipDaySection] = []
     var bucket: [ClipFeedItem] = []
     var bucketDay: Date?
+    var bucketNextDay: Date?
 
     func flush() {
       guard let day = bucketDay, !bucket.isEmpty else { return }
@@ -298,11 +333,17 @@ final class ClipboardPanelViewModel: ObservableObject {
     }
 
     for item in items {
-      let day = calendar.startOfDay(for: item.date)
+      let itemDate = item.date
+      if let start = bucketDay, let end = bucketNextDay, itemDate >= start && itemDate < end {
+        bucket.append(item)
+        continue
+      }
+      let day = calendar.startOfDay(for: itemDate)
       if day != bucketDay {
         flush()
         bucket = []
         bucketDay = day
+        bucketNextDay = calendar.date(byAdding: .day, value: 1, to: day)
       }
       bucket.append(item)
     }

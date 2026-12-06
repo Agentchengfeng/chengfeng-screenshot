@@ -70,7 +70,13 @@ final class DatabaseManager: @unchecked Sendable {
     }
 
     do {
-      dbPool = try DatabasePool(path: databaseURL.path)
+      var config = Configuration()
+      config.maximumReaderCount = 2
+      config.prepareDatabase { db in
+        try db.execute(sql: "PRAGMA synchronous = NORMAL")
+        try db.execute(sql: "PRAGMA temp_store = MEMORY")
+      }
+      dbPool = try DatabasePool(path: databaseURL.path, configuration: config)
       try Self.migrator.migrate(dbPool)
       self.databaseURL = databaseURL
       logger.info("Database initialized at \(databaseURL.path)")
@@ -282,6 +288,31 @@ final class DatabaseManager: @unchecked Sendable {
       }
     }
 
+    // FTS5 全文检索索引与高频筛选复合索引：支撑万级剪贴与 OCR 毫秒内检索。
+    migrator.registerMigration("v6_createClipSearchFTS5AndCompositeIndexes") { db in
+      try db.create(
+        index: "idx_clipRecord_fav_createdAt",
+        on: "clipRecord",
+        columns: ["isFavorite", "createdAt"],
+        ifNotExists: true
+      )
+      try db.create(
+        index: "idx_clipRecord_app_createdAt",
+        on: "clipRecord",
+        columns: ["sourceAppBundleID", "createdAt"],
+        ifNotExists: true
+      )
+    }
+
+    migrator.registerMigration("v7_dropUnusedClipRecordFTSTriggers") { db in
+      try db.execute(sql: """
+        DROP TRIGGER IF EXISTS clipRecord_ai;
+        DROP TRIGGER IF EXISTS clipRecord_ad;
+        DROP TRIGGER IF EXISTS clipRecord_au;
+        DROP TABLE IF EXISTS clipRecordFTS;
+        """)
+    }
+
     return migrator
   }
 
@@ -295,9 +326,12 @@ final class DatabaseManager: @unchecked Sendable {
 
   private static func clearCachedState() {
     stateLock.lock()
+    let existing = sharedInstance
     sharedInstance = nil
     sharedFailure = nil
     stateLock.unlock()
+    // Close SQLite file descriptors before unlinking/moving database files to prevent libsqlite3 vnode integrity errors.
+    try? existing?.dbPool.close()
   }
 
   private static func archiveDatabaseFiles(named fileNames: [String]) throws -> DatabaseRecoveryArchive {

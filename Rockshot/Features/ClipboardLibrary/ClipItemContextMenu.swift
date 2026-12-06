@@ -20,6 +20,7 @@ struct ClipItemContextMenu: View {
   var body: some View {
     let isSelected = viewModel.selectedIDs.contains(item.id)
     let batchCount = (isSelected && viewModel.selectedIDs.count > 1) ? viewModel.selectedIDs.count : nil
+    let insight = ClipSmartIntentEngine.analyze(item)
 
     Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
     if ClipVisualStyle.isImage(item) {
@@ -34,6 +35,36 @@ struct ClipItemContextMenu: View {
     Divider()
     Button(L10n.ClipboardLibrary.copy) { viewModel.copy(item) }
     Button(L10n.ClipboardLibrary.copyPlain) { viewModel.copy(item, plainText: true) }
+    if let cleaned = insight.cleanedURL {
+      Button("复制纯净链接（剥离 \(cleaned.strippedCount) 个追踪参数）") {
+        viewModel.copyCleanURL(item)
+      }
+    }
+    if let masked = insight.maskedSecrets {
+      Button("脱敏复制（隐藏 \(masked.secretCount) 处敏感凭证）") {
+        viewModel.copyMaskedSecrets(item)
+      }
+    }
+    if let json = insight.formattedJSON {
+      Button(json.isMinifying ? "复制压缩单行 JSON" : "复制格式化 JSON") {
+        viewModel.copyFormattedJSON(item)
+      }
+    }
+    if ClipVisualStyle.isImage(item) {
+      Button("提取图中文字并复制") {
+        viewModel.extractAndCopyImageText(item)
+      }
+      if insight.isTallSlicableImage {
+        Button("长图智能切片（小红书/社交比例）") {
+          viewModel.openInSlicer(item)
+        }
+      }
+      if viewModel.canOpenSelectionInBento {
+        Button("送入拼图对比工作室 (Bento)") {
+          viewModel.openSelectionInBento()
+        }
+      }
+    }
     if viewModel.canCopyAIImage(item) {
       Button(L10n.ClipboardLibrary.aiCopyImage) { viewModel.copyAIOptimizedImage(item) }
       Menu("发送到 AI") {

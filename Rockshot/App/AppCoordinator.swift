@@ -71,6 +71,7 @@ final class AppCoordinator {
     LogCleanupScheduler.shared.start()
     RecordingMetadataCleanupScheduler.shared.start()
     CaptureHistoryRetentionService.shared.start()
+    MemoryPressureCoordinator.shared.start()
     // 剪贴板历史：清理过期项 → 开始监听 → 为图片补齐识别文字
     ClipLibraryStore.shared.startRetentionSchedule()
     ClipboardMonitor.shared.startIfEnabled()
@@ -116,6 +117,7 @@ final class AppCoordinator {
     CrashSentinel.shared.markTerminated()
     LogCleanupScheduler.shared.stop()
     RecordingMetadataCleanupScheduler.shared.stop()
+    MemoryPressureCoordinator.shared.stop()
     RockshotConfigurationSyncCoordinator.shared.stop()
 
     for observer in observers {

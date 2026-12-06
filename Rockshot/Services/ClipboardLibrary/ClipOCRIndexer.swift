@@ -104,22 +104,62 @@ final class ClipOCRIndexer {
   // MARK: - Recognition
   // ============================================================
 
+  /// Maximum long edge fed into background clipboard/history OCR indexing.
+  /// Caps transient bitmap memory to ~14 MB instead of decoding raw 5K/8K images on main actor.
+  nonisolated private static let maxIndexingPixelSize = 2400
+
   private func run(_ job: Job) async {
     switch job {
     case .clip(let id):
       guard let record = store.records.first(where: { $0.id == id }) ?? (try? store.fetchRecords())?.first(where: { $0.id == id }),
-            record.kind == .image,
-            let image = store.payloads.loadImage(id: id, fallbackFileURL: record.fileURLs.first)?
-              .cgImage(forProposedRect: nil, context: nil, hints: nil)
+            record.kind == .image
       else { return }
+      let payloads = store.payloads
+      let fallbackURL = record.fileURLs.first
+      let candidateURLs = payloads.imageRepresentationURLs(id: id)
+      guard let image = await OCRWorkQueue.run({
+        Self.decodeDownsampledCGImage(fallbackFileURL: fallbackURL, representationURLs: candidateURLs)
+      }) else { return }
       store.setOCRText(await recognize(image), for: id)
 
     case .capture(let id):
-      guard let record = captures.records.first(where: { $0.id == id }), record.fileExists,
-            let source = CGImageSourceCreateWithURL(record.fileURL as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-      else { return }
+      guard let record = captures.records.first(where: { $0.id == id }), record.fileExists else { return }
+      let fileURL = record.fileURL
+      guard let image = await OCRWorkQueue.run({
+        Self.decodeDownsampledCGImage(from: fileURL)
+      }) else { return }
       store.setCaptureText(await recognize(image), for: id)
+    }
+  }
+
+  nonisolated private static func decodeDownsampledCGImage(
+    fallbackFileURL: URL?,
+    representationURLs: [URL]
+  ) -> CGImage? {
+    if let fallbackFileURL, let img = decodeDownsampledCGImage(from: fallbackFileURL) {
+      return img
+    }
+    for url in representationURLs {
+      if let img = decodeDownsampledCGImage(from: url) {
+        return img
+      }
+    }
+    return nil
+  }
+
+  nonisolated private static func decodeDownsampledCGImage(from url: URL) -> CGImage? {
+    autoreleasepool {
+      guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+        return nil
+      }
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: maxIndexingPixelSize,
+      ]
+      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        ?? CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
     }
   }
 

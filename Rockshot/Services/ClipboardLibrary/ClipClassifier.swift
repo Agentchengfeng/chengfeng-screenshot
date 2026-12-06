@@ -111,10 +111,10 @@ enum ClipClassifier {
 // ============================================================
 
 enum ClipColorParser {
-  private static let hexPattern = try! NSRegularExpression(
+  private static let hexPattern = try? NSRegularExpression(
     pattern: "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
   )
-  private static let functionPattern = try! NSRegularExpression(
+  private static let functionPattern = try? NSRegularExpression(
     pattern: "^(rgba?|hsla?)\\(\\s*([0-9.]+)%?\\s*[, ]\\s*([0-9.]+)%?\\s*[, ]\\s*([0-9.]+)%?\\s*(?:[,/]\\s*([0-9.]+%?))?\\s*\\)$",
     options: [.caseInsensitive]
   )
@@ -126,7 +126,7 @@ enum ClipColorParser {
     guard text.count <= 40 else { return nil }
     let range = NSRange(text.startIndex..., in: text)
 
-    if let match = hexPattern.firstMatch(in: text, range: range),
+    if let match = hexPattern?.firstMatch(in: text, range: range),
        let hexRange = Range(match.range(at: 1), in: text) {
       let hex = String(text[hexRange])
       if hex.count == 3, !text.hasPrefix("#") { return nil }
@@ -134,7 +134,7 @@ enum ClipColorParser {
       return colorFromHex(hex)
     }
 
-    if let match = functionPattern.firstMatch(in: text, range: range) {
+    if let match = functionPattern?.firstMatch(in: text, range: range) {
       func component(_ index: Int) -> Double? {
         guard let r = Range(match.range(at: index), in: text) else { return nil }
         return Double(text[r].replacingOccurrences(of: "%", with: ""))
