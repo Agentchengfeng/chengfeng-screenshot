@@ -15,8 +15,9 @@ cd "$ROOT_DIR"
 TEAM_ID="BRCU3DPFH4"
 NOTARY_PROFILE="notary"
 OUT_DIR=".build/release-local"
-DERIVED_DATA=".build/release-derived-data"
-ARCHIVE="$OUT_DIR/Rockshot.xcarchive"
+# 放在 ~/Library/Caches 避免仓库位于 ~/Documents 时被 macOS TCC 挂起 Xcode 后台插件/归档服务
+DERIVED_DATA="${ROCKSHOT_RELEASE_DERIVED_DATA:-$HOME/Library/Caches/rockshot-release-derived-data}"
+ARCHIVE="$DERIVED_DATA/Rockshot.xcarchive"
 APP="$OUT_DIR/stage/Rockshot.app"
 SKIP_NOTARIZE=0
 [[ "${1:-}" == "--skip-notarize" ]] && SKIP_NOTARIZE=1
@@ -99,4 +100,25 @@ if [[ $SKIP_NOTARIZE -eq 0 ]]; then
 fi
 
 shasum -a 256 "$DMG" | awk '{print $1}' > "$DMG.sha256"
+
+# ------------------------------------------------------------
+# 5. 可选生成 Sparkle 二进制增量包（.delta），让已装老版的用户免下整包。
+# ------------------------------------------------------------
+SPARKLE_BIN="$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/bin"
+PREV_APP="${PREV_APP_PATH:-/Applications/Rockshot.app}"
+if [[ -d "$PREV_APP" && -x "$SPARKLE_BIN/BinaryDelta" ]]; then
+  OLD_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PREV_APP/Contents/Info.plist" 2>/dev/null || echo "")
+  NEW_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null || echo "")
+  if [[ -n "$OLD_BUILD" && -n "$NEW_BUILD" && "$OLD_BUILD" != "$NEW_BUILD" ]]; then
+    DELTA="$OUT_DIR/Rockshot-${OLD_BUILD}-to-${NEW_BUILD}.delta"
+    echo "==> Generating Sparkle BinaryDelta ($OLD_BUILD -> $NEW_BUILD)"
+    if "$SPARKLE_BIN/BinaryDelta" create "$PREV_APP" "$APP" "$DELTA"; then
+      echo "    Delta size: $(du -h "$DELTA" | cut -f1) (fromVersion=$OLD_BUILD)"
+    else
+      rm -f "$DELTA"
+      echo "    warning: BinaryDelta skipped"
+    fi
+  fi
+fi
+
 echo "==> Done: $DMG ($(du -h "$DMG" | cut -f1)), sha256 $(cat "$DMG.sha256")"

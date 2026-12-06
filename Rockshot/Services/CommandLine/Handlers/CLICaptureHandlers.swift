@@ -63,12 +63,17 @@ enum CLICaptureBridge {
     options: CaptureOptions,
     caller: CLICallerIdentity?
   ) async throws -> CLICaptureResult {
+    try HeadlessAnnotateRenderer.validateStylingOptions(
+      beautify: options.beautify,
+      windowChrome: options.windowChrome
+    )
     let request = try HeadlessCaptureRequest(target: target, options: headlessOptions(options))
     CLIActivityIndicator.shared.begin(caller: caller)
     defer { CLIActivityIndicator.shared.end() }
     do {
-      let result = try await HeadlessCaptureService.shared.capture(request)
-      return cliResult(result, format: options.format, mainDisplayHeight: CLICoordinateSpace.mainDisplayHeight)
+      let captured = try await HeadlessCaptureService.shared.capture(request)
+      let finalResult = try await HeadlessAnnotateRenderer.beautifyCapturedResult(captured, options: options)
+      return cliResult(finalResult, format: options.format, mainDisplayHeight: CLICoordinateSpace.mainDisplayHeight)
     } catch let error as HeadlessCaptureError {
       throw cliError(error)
     }
@@ -101,11 +106,12 @@ enum CLICaptureBridge {
         hint: "Use png, jpg, webp or heic"
       )
     }
+    let hasCanvasStyling = options.beautify != nil || options.windowChrome != nil
     return HeadlessCaptureRequest.Options(
       format: format,
-      maxDimension: options.maxDimension,
+      maxDimension: hasCanvasStyling ? nil : options.maxDimension,
       showCursor: options.showCursor,
-      includeWindowShadow: options.windowShadow
+      includeWindowShadow: hasCanvasStyling ? false : options.windowShadow
     )
   }
 

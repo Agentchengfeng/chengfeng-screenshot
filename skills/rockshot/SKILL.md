@@ -13,7 +13,7 @@ This file covers **using** the tool. If you are changing the CLI's own code in t
 
 Try in order and use the first that works:
 
-1. `rockshot` on PATH (Homebrew cask, `install.sh`, or Settings → Command Line → Install).
+1. `rockshot` on PATH (`~/.local/bin/rockshot`, linked automatically on first launch or via Settings → Command Line → Install).
 2. `rockshot-debug` on PATH — the link a Debug build installs. Use it when the user is developing Rockshot.
 3. `/Applications/Rockshot.app/Contents/Helpers/rockshot` — always present in an installed app.
 
@@ -42,6 +42,8 @@ Run commands one at a time: the app serves one capture at a time and answers `bu
 | Exact window | `rockshot capture window --id 195 -o …` (ID from `list windows`) |
 | Focused window | `rockshot capture window --active -o …` |
 | Rectangle | `rockshot capture area --rect 0,0,800,600 -o …` |
+| Beautified window capture | `rockshot capture window --app Safari --beautify auto --chrome macos -o /tmp/safari-polished.png` |
+| Headless step callouts & OCR markup | `rockshot annotate /tmp/raw.png --beautify auto --step "1@Sign in" --box "Sign in" --callout "Click here@Sign in" -o /tmp/step1.png` |
 
 ### Recording video
 

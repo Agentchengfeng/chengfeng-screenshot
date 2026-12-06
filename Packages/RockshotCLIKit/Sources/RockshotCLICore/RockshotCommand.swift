@@ -35,6 +35,7 @@ public struct RockshotCommand: AsyncParsableCommand {
       VersionCommand.self,
       ListCommand.self,
       CaptureCommand.self,
+      AnnotateCommand.self,
       RecordCommand.self,
       AutomationCommand.self,
       MeasureCommand.self,

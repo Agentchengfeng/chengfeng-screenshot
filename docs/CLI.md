@@ -30,23 +30,11 @@ flowchart LR
 
 | Channel | How `rockshot` gets on PATH |
 | --- | --- |
-| Homebrew | The cask links `binary "#{appdir}/Rockshot.app/Contents/Helpers/rockshot"`, added by the release workflow from the first stable release that ships the tool |
-| `install.sh` | Links `/usr/local/bin/rockshot` when that directory is writable; otherwise prints the `sudo ln -sfn …` command. Never replaces a regular file or another tool's live link. Prints `brew reinstall --cask rockshot` instead when the cask is installed |
-| Settings → Command Line | **Install** creates the link (administrator password only if `/usr/local/bin` is not writable); refused while Rockshot runs from a DMG or AppTranslocation. **Uninstall** removes only a link to this app's helper. Homebrew-managed links are shown, not changed; a cask install without that link shows **Copy Command** (`brew reinstall --cask rockshot`) instead of Install |
-| Direct | Agents can always call `/Applications/Rockshot.app/Contents/Helpers/rockshot` |
+| First launch (default) | `RockshotDefaultOnFeatures` automatically symlinks `~/.local/bin/rockshot` (no administrator password required) once `Rockshot.app` is installed in `/Applications` |
+| Settings → Command Line | **Install** creates or repairs `~/.local/bin/rockshot`; **Uninstall** removes only a link pointing to this app's helper |
+| Direct | Agents and scripts can always invoke `/Applications/Rockshot.app/Contents/Helpers/rockshot` directly |
 
-Debug builds (`ai.qiaomu.rockshot.debug`) link `/usr/local/bin/rockshot-debug` instead (`CommandName`, keyed by bundle ID like the socket), so a development copy never takes the installed app's `rockshot`. Settings → Command Line in a Debug build only replaces links into `Rockshot Debug*.app`; a release build replaces any link into a `Rockshot*.app`, which reclaims a `rockshot` link made by a Debug build from before the split. `rockshot doctor` from a Debug helper checks and hints `rockshot-debug`.
-
-`uninstall.sh` removes `/usr/local/bin/rockshot` only if it points into a `Rockshot*.app`.
-
-### Homebrew and Sparkle
-
-Sparkle replaces the whole bundle at the same path, so the helper updates with the app and every link keeps working. Homebrew only links the helper when it installs or upgrades the cask, so:
-
-- A cask installed before the tool shipped and then updated in-app has no link. `CLIToolInstaller` reports `homebrewLinkMissing` (`Caskroom/rockshot` exists, the app is named `Rockshot.app`, no link works) and refuses to link, and `rockshot doctor` prints the same hint: `brew reinstall --cask rockshot`. Until a stable release adds the `binary` stanza (Sparkle beta users), link by hand or call the helper's full path.
-- On Intel Macs the cask's link and Rockshot's own link are both `/usr/local/bin/rockshot`. The cask's `preflight_steps` removes `$(brew --prefix)/bin/rockshot` when it is a symlink into an app's `Contents/Helpers/rockshot`, so `brew install`/`upgrade` never stops at "already a Binary". Anything else there is left alone; on Apple Silicon that path is never Rockshot's own link.
-- The cask keeps `auto_updates true`, as homebrew-cask requires for Sparkle apps. `brew upgrade` then reinstalls Rockshot only when the installed bundle is older than the tap, so a user Sparkle already updated never gets the link from it; the hint is `brew reinstall`, which always reruns the cask.
-- `Casks/rockshot.rb` mirrors [the official cask](https://github.com/Homebrew/homebrew-cask/blob/main/Casks/s/rockshot.rb). The release workflow only bumps the local copy and adds `binary`; Homebrew users get the link once a PR adds `binary` (and optionally `preflight_steps`) to homebrew-cask.
+Debug builds (`ai.qiaomu.rockshot.debug`) link `rockshot-debug` instead so development copies never collide with `/Applications/Rockshot.app`. `uninstall.sh` removes `~/.local/bin/rockshot` (and any legacy `/usr/local/bin/rockshot` link) only if it points into `Rockshot*.app`. Sparkle updates replace the app bundle in place, so the symlink stays valid across every update.
 
 ## Commands
 
@@ -61,6 +49,7 @@ Sparkle replaces the whole bundle at the same path, so the helper updates with t
 | `rockshot capture screen [--display main\|all\|ID]` | One file per display |
 | `rockshot capture window --id ID \| --app NAME [--title REGEX] [--index N] \| --active [--no-shadow]` | One window, even when covered. `--id` and `--app` only find on-screen windows; IDs from `list windows --all` that are off screen give `targetNotFound` |
 | `rockshot capture area --rect x,y,w,h` | A rectangle; must lie fully on screen |
+| `rockshot annotate PATH [--beautify auto] [--chrome macos] [--step N@target]… [--box target]… [--callout text@target]…` | Headlessly beautifies an image and adds numbered step badges, highlight boxes, callouts, arrows, spotlights, or blurs anchored by top-left coordinates OR on-device Vision OCR text |
 | `rockshot record screen [--display main\|ID]` | Records one display. Stays attached until Ctrl-C/SIGTERM/`--duration`, then prints the file — see [Recording](#recording) |
 | `rockshot record window --id ID \| --app NAME [--title REGEX] [--index N] \| --active` | Records one on-screen window, even when covered |
 | `rockshot record area --rect x,y,w,h` | Records a rectangle; one spanning displays records the part on the display it overlaps most |
@@ -85,7 +74,9 @@ App matching (`--app`): exact bundle ID, else exact name, else name prefix — c
 | `--quality 0…1` | capture | JPEG, HEIC and AVIF; default 0.9 |
 | `--max-dimension PX` | capture | Downscale so the longest edge is at most PX (never upscales) — e.g. `1568` for vision models |
 | `--cursor` | capture | Include the pointer |
-| `--force` | capture | Overwrite `--output` |
+| `--beautify auto\|PRESET\|#HEX\|none` | capture, annotate | Wrap screenshot in Silk auto-palette backdrop, a named gradient preset, or a solid hex color |
+| `--chrome none\|macos\|macos-dark\|arc\|glass\|hairline` | capture, annotate | Add macOS/Arc window title-bar chrome or bezel around the screenshot |
+| `--force` | capture, annotate | Overwrite `--output` |
 | `--at x,y` | measure | Repeatable. Measures the run of matching pixels around this point to the nearest edges (Screen Ruler's hover span) |
 | `--box x,y,w,h` | measure | Repeatable. A rectangle shrunk to the sharp edges of the content inside it (Screen Ruler's drag box). Clamped to the image; a box entirely outside is an error |
 | `--axis both\|horizontal\|vertical` | measure | Directions `--at` measures; default `both` |

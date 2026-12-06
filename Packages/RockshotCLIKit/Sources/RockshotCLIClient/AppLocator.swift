@@ -58,7 +58,7 @@ public enum AppLocator {
     throw CLIError(
       .appUnavailable,
       "Rockshot.app was not found",
-      hint: "Install Rockshot (brew install --cask rockshot) or set \(appPathEnvironmentKey)"
+      hint: "Install Rockshot from https://rockshot.qiaomu.ai or set \(appPathEnvironmentKey)"
     )
   }
 

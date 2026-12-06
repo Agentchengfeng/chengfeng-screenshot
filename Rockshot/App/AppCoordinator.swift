@@ -92,6 +92,7 @@ final class AppCoordinator {
     CLIServer.shared.startIfEnabled()
     // 开机启动（仅新装）与 rockshot 命令默认开启，用户关过的不覆盖。
     RockshotDefaultOnFeatures.applyIfNeeded(defaults: defaults)
+    UpdaterManager.shared.announcePostUpdateIfNeeded(defaults: defaults)
     // Shortcuts / Spotlight list automations by name; refresh when they change.
     automationShortcutsSubscription = AutomationStore.shared.$automations
       .map { automations in automations.map { [$0.id.uuidString, $0.displayName, "\($0.externalInvocation)", "\($0.isEnabled)"] } }

@@ -60,7 +60,13 @@ struct AboutSettingsView: View {
 
       Spacer(minLength: 12)
 
-      updateButton
+      HStack(spacing: 8) {
+        Button("更新说明") {
+          ReleaseNotesWindowController.shared.show(section: .changelog)
+        }
+        .buttonStyle(.bordered)
+        updateButton
+      }
     }
     .padding(.top, 4)
   }
@@ -193,11 +199,18 @@ struct AboutSettingsView: View {
 
   private var links: some View {
     HStack(spacing: 16) {
-      AboutLink(title: L10n.PreferencesShell.linkWebsite, url: "https://qiaomu.ai")
+      AboutLink(title: L10n.PreferencesShell.linkWebsite, url: "https://rockshot.qiaomu.ai")
       AboutLink(title: L10n.PreferencesShell.linkBlog, url: "https://blog.qiaomu.ai")
       AboutLink(title: "GitHub", url: "https://github.com/joeseesun/rockshot")
       AboutLink(title: L10n.PreferencesShell.linkFeedback, url: "https://github.com/joeseesun/rockshot/issues/new")
       AboutLink(title: "X @vista8", url: "https://x.com/vista8")
+      Button {
+        ReleaseNotesWindowController.shared.show(section: .snapzyEvolution)
+      } label: {
+        Text("开源致谢与演进")
+          .foregroundStyle(.secondary)
+      }
+      .buttonStyle(.plain)
       Spacer(minLength: 0)
     }
     .font(.system(size: 12))
@@ -207,7 +220,11 @@ struct AboutSettingsView: View {
     VStack(alignment: .leading, spacing: 4) {
       Divider().padding(.bottom, 6)
       Text(L10n.PreferencesShell.privacyNote)
-      Text(verbatim: "© \(String(Calendar.current.component(.year, from: Date()))) 向阳乔木 · BSD-3-Clause")
+      HStack(spacing: 6) {
+        Text(verbatim: "© \(String(Calendar.current.component(.year, from: Date()))) 向阳乔木 · BSD-3-Clause · 基于开源项目")
+        AboutLink(title: "Snapzy (Trong Duong Duc)", url: ReleaseNotesCatalog.snapzyRepositoryURL)
+        Text("深度演进")
+      }
     }
     .font(.system(size: 11))
     .foregroundStyle(.secondary)

@@ -77,6 +77,22 @@ struct CaptureOutputOptions: ParsableArguments {
   @Flag(help: "Include the mouse cursor.")
   var cursor = false
 
+  @Option(
+    help: ArgumentHelp(
+      "Beautify with a canvas backdrop: auto (silk auto-palette), a gradient preset, or #HEX.",
+      valueName: "style"
+    )
+  )
+  var beautify: String?
+
+  @Option(
+    help: ArgumentHelp(
+      "Window frame chrome when beautifying: none, macos, macos-dark, arc, glass, hairline.",
+      valueName: "frame"
+    )
+  )
+  var chrome: String?
+
   @Flag(help: "Overwrite existing files at --output.")
   var force = false
 
@@ -116,7 +132,9 @@ struct CaptureOutputOptions: ParsableArguments {
       quality: quality,
       maxDimension: maxDimension,
       showCursor: cursor,
-      windowShadow: windowShadow
+      windowShadow: windowShadow,
+      beautify: beautify,
+      windowChrome: chrome
     )
   }
 }
