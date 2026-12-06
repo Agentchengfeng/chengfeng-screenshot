@@ -1,9 +1,13 @@
 //
-//  ToolbarCaptureAreaToggle.swift
+//  RecordingToolbarCaptureAreaToggle.swift
 //  Rockshot
 //
-//  Segmented capture mode buttons (fullscreen / area / application window) with stable selection & hover chrome.
-//
+/**
+ * [INPUT]: Depends on SwiftUI, RecordingToolbarState, and ToolbarConstants.
+ * [OUTPUT]: Exports RecordingCaptureMode and ToolbarCaptureAreaToggle (`display` / `rectangle.dashed` / `macwindow`).
+ * [POS]: Semantically unambiguous capture-target mode selector in Features/Recording/Components.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import SwiftUI
 
@@ -11,6 +15,14 @@ enum RecordingCaptureMode: String {
   case area
   case fullscreen
   case application
+
+  var iconName: String {
+    switch self {
+    case .fullscreen: "display"
+    case .area: "rectangle.dashed"
+    case .application: "macwindow"
+    }
+  }
 }
 
 struct ToolbarCaptureAreaToggle: View {
@@ -27,7 +39,7 @@ struct ToolbarCaptureAreaToggle: View {
     HStack(spacing: ToolbarConstants.groupSpacing) {
       modeButton(
         mode: .fullscreen,
-        systemName: "rectangle.inset.filled",
+        systemName: RecordingCaptureMode.fullscreen.iconName,
         tooltip: L10n.RecordingToolbar.fullscreenCapture,
         accessibilityLabel: L10n.RecordingToolbar.fullscreenCapture,
         isHovered: $isFullscreenHovered
@@ -35,7 +47,7 @@ struct ToolbarCaptureAreaToggle: View {
 
       modeButton(
         mode: .area,
-        systemName: "rectangle.dashed",
+        systemName: RecordingCaptureMode.area.iconName,
         tooltip: L10n.RecordingToolbar.areaSelection,
         accessibilityLabel: L10n.RecordingToolbar.areaSelectionCapture,
         isHovered: $isAreaHovered
@@ -43,7 +55,7 @@ struct ToolbarCaptureAreaToggle: View {
 
       modeButton(
         mode: .application,
-        systemName: "square.on.square",
+        systemName: RecordingCaptureMode.application.iconName,
         tooltip: L10n.PreferencesShortcuts.applicationRecordingTitle,
         accessibilityLabel: L10n.PreferencesShortcuts.applicationRecordingTitle,
         isHovered: $isApplicationHovered

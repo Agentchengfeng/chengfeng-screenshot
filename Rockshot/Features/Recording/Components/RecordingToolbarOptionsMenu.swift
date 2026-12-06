@@ -1,10 +1,13 @@
 //
-//  ToolbarOptionsMenu.swift
+//  RecordingToolbarOptionsMenu.swift
 //  Rockshot
 //
-//  Options text button with popover for recording toolbar settings
-//  Styled to match Apple's native macOS recording toolbar ("Options▾")
-//
+/**
+ * [INPUT]: Depends on SwiftUI, RecordingToolbarState, RecordingUXPreferences, VideoEditorAutoPreparationPreferences, and LiquidGlass modifiers.
+ * [OUTPUT]: Exports ToolbarOptionsMenu with Format, Resolution, Quality, Preparation Countdown (`0s / 3s`), Clean-Stage Hide Desktop Icons, Overlays, and Smart Prep.
+ * [POS]: Options popover button inside RecordingToolbarView; persists recording options to UserDefaults and triggers instant Clean-Stage desktop shield updates.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import SwiftUI
 
@@ -18,7 +21,7 @@ struct ToolbarOptionsMenu: View {
     Button {
       showPopover.toggle()
     } label: {
-      HStack(spacing: 2) {
+      HStack(spacing: 3) {
         Text(L10n.RecordingToolbar.options)
           .font(.system(size: 13, weight: .regular))
         Image(systemName: "chevron.down")
@@ -55,10 +58,10 @@ private struct ToolbarOptionsPopoverContent: View {
   @ObservedObject var state: RecordingToolbarState
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 14) {
       // Header
       HStack {
-        Image(systemName: "gearshape")
+        Image(systemName: "slider.horizontal.3")
           .foregroundColor(.secondary)
         Text(L10n.RecordingToolbar.settingsTitle)
           .font(.system(size: 12, weight: .semibold))
@@ -69,7 +72,7 @@ private struct ToolbarOptionsPopoverContent: View {
 
       if state.outputMode == .gif {
         // GIF Quality Section
-        SettingsSection(title: L10n.RecordingToolbar.gifQualitySection, icon: "slider.horizontal.3") {
+        SettingsSection(title: L10n.RecordingToolbar.gifQualitySection, icon: "square.stack.3d.forward.dottedline") {
           LazyVGrid(
             columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
             alignment: .leading,
@@ -103,6 +106,7 @@ private struct ToolbarOptionsPopoverContent: View {
                 isSelected: state.selectedFormat == format
               ) {
                 state.selectedFormat = format
+                UserDefaults.standard.set(format.rawValue, forKey: PreferencesKeys.recordingFormat)
               }
             }
           }
@@ -111,9 +115,15 @@ private struct ToolbarOptionsPopoverContent: View {
         // Max Resolution Section
         SettingsSection(
           title: L10n.RecordingToolbar.maxResolutionSection,
-          icon: "arrow.down.right.and.arrow.up.left"
+          icon: "arrow.up.left.and.arrow.down.right"
         ) {
-          Picker("", selection: $state.selectedMaxResolution) {
+          Picker("", selection: Binding(
+            get: { state.selectedMaxResolution },
+            set: { newValue in
+              state.selectedMaxResolution = newValue
+              UserDefaults.standard.set(newValue.rawValue, forKey: PreferencesKeys.recordingMaxResolution)
+            }
+          )) {
             ForEach(RecordingMaxResolution.allCases, id: \.self) { resolution in
               Text(resolution.displayName).tag(resolution)
             }
@@ -123,7 +133,7 @@ private struct ToolbarOptionsPopoverContent: View {
         }
 
         // Quality Section
-        SettingsSection(title: L10n.RecordingToolbar.qualitySection, icon: "slider.horizontal.3") {
+        SettingsSection(title: L10n.RecordingToolbar.qualitySection, icon: "dial.high") {
           HStack(spacing: 6) {
             ForEach(VideoQuality.allCases, id: \.self) { quality in
               OptionPill(
@@ -131,10 +141,46 @@ private struct ToolbarOptionsPopoverContent: View {
                 isSelected: state.selectedQuality == quality
               ) {
                 state.selectedQuality = quality
+                UserDefaults.standard.set(quality.rawValue, forKey: PreferencesKeys.recordingQuality)
               }
             }
           }
         }
+      }
+
+      Divider()
+
+      // Preparation & Clean Stage Section (Countdown 0s/3s + Instant Hide Desktop Icons)
+      SettingsSection(title: L10n.RecordingUX.preparationSectionTitle, icon: "timer") {
+        HStack(spacing: 8) {
+          Text(L10n.RecordingUX.countdownTitle)
+            .font(.system(size: 11))
+          Spacer()
+          HStack(spacing: 5) {
+            ForEach(RecordingCountdownOption.allCases) { option in
+              OptionPill(
+                title: option.displayName,
+                isSelected: state.countdownSeconds == option.seconds
+              ) {
+                state.countdownSeconds = option.seconds
+                UserDefaults.standard.set(option.seconds, forKey: PreferencesKeys.recordingCountdownSeconds)
+              }
+            }
+          }
+        }
+
+        RightAlignedToggleRow(
+          title: L10n.RecordingUX.hideDesktopIconsTitle,
+          isOn: Binding(
+            get: { state.hideDesktopIcons },
+            set: { newValue in
+              state.hideDesktopIcons = newValue
+              UserDefaults.standard.set(newValue, forKey: PreferencesKeys.recordingHideDesktopIcons)
+              state.onHideDesktopIconsChanged?(newValue)
+            }
+          )
+        )
+        .tip(L10n.RecordingUX.hideDesktopIconsDescription)
       }
 
       Divider()
@@ -229,7 +275,7 @@ private struct ToolbarOptionsPopoverContent: View {
       }
     }
     .padding(12)
-    .frame(width: 280)
+    .frame(width: 288)
   }
 }
 

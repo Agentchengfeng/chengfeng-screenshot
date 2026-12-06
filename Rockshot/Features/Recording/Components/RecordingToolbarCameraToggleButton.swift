@@ -2,8 +2,12 @@
 //  RecordingToolbarCameraToggleButton.swift
 //  Rockshot
 //
-//  Camera input popover control for the recording toolbar (avoids AppKit Menu rendering dropouts).
-//
+/**
+ * [INPUT]: Depends on AVFoundation, SwiftUI, RecordingToolbarState, and RecordingCameraDeviceProvider.
+ * [OUTPUT]: Exports RecordingToolbarCameraToggleButton with unmistakable `web.camera` glyph and inline permission guidance.
+ * [POS]: Presenter webcam PiP quick control inside Features/Recording/Components with inline permission guidance.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AVFoundation
 import SwiftUI
@@ -12,11 +16,12 @@ struct RecordingToolbarCameraToggleButton: View {
   @ObservedObject var state: RecordingToolbarState
   @State private var isHovered = false
   @State private var showPopover = false
-  @State private var showPermissionDeniedAlert = false
   @State private var cachedDevices: [RecordingCameraDevice] = []
 
+  private let amberColor = Color(red: 0.96, green: 0.62, blue: 0.09)
+
   private var systemName: String {
-    state.captureCamera ? "video.fill" : "video.slash"
+    state.captureCamera ? "web.camera.fill" : "web.camera"
   }
 
   private var tooltipText: String {
@@ -44,18 +49,36 @@ struct RecordingToolbarCameraToggleButton: View {
     .tip(tooltipText)
     .accessibilityLabel(L10n.Camera.options)
     .accessibilityHint(L10n.Camera.chooseInput)
-    .alert(L10n.Camera.accessRequiredTitle, isPresented: $showPermissionDeniedAlert) {
-      Button(L10n.Common.openSystemSettings) {
-        openCameraSettings()
-      }
-      Button(L10n.Common.cancel, role: .cancel) {}
-    } message: {
-      Text(L10n.Camera.preferencesMessage)
-    }
   }
 
   private var cameraPopoverContent: some View {
     VStack(alignment: .leading, spacing: 6) {
+      if state.cameraPermissionDenied {
+        Button {
+          showPopover = false
+          openCameraSettings()
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+              .font(.system(size: 11, weight: .semibold))
+              .foregroundColor(amberColor)
+            Text(L10n.RecordingUX.cameraPermissionFallbackBanner)
+              .font(.system(size: 11, weight: .medium))
+              .foregroundColor(amberColor)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding(8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(
+            RoundedRectangle(cornerRadius: Radius.controlS, style: .continuous)
+              .fill(amberColor.opacity(0.14))
+          )
+        }
+        .buttonStyle(.plain)
+
+        Divider()
+      }
+
       popoverRow(
         title: L10n.Camera.doNotUse,
         isSelected: !state.captureCamera
@@ -135,7 +158,7 @@ struct RecordingToolbarCameraToggleButton: View {
       }
     }
     .padding(10)
-    .frame(width: 240)
+    .frame(width: 248)
   }
 
   private func popoverRow(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -172,6 +195,7 @@ struct RecordingToolbarCameraToggleButton: View {
 
   private func selectNoCamera() {
     state.captureCamera = false
+    state.cameraPermissionDenied = false
     UserDefaults.standard.set(false, forKey: PreferencesKeys.recordingCaptureCamera)
   }
 
@@ -202,20 +226,21 @@ struct RecordingToolbarCameraToggleButton: View {
           if granted {
             enableCamera(device)
           } else {
-            showPermissionDeniedAlert = true
+            state.cameraPermissionDenied = true
           }
         }
       }
     case .authorized:
       enableCamera(device)
     case .denied, .restricted:
-      showPermissionDeniedAlert = true
+      state.cameraPermissionDenied = true
     @unknown default:
-      showPermissionDeniedAlert = true
+      state.cameraPermissionDenied = true
     }
   }
 
   private func enableCamera(_ device: RecordingCameraDevice) {
+    state.cameraPermissionDenied = false
     state.cameraDeviceID = device.id
     state.captureCamera = true
     UserDefaults.standard.set(device.id, forKey: PreferencesKeys.recordingCameraDeviceID)

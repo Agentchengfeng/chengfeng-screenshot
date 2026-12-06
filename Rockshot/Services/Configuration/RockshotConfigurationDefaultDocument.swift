@@ -2,8 +2,12 @@
 //  RockshotConfigurationDefaultDocument.swift
 //  Rockshot
 //
-//  Builds a complete default TOML configuration for restore-defaults flows.
-//
+/**
+ * [INPUT]: Depends on SimpleTOMLWriter, Capture/Recording preference option enums, and SandboxFileAccessManager.
+ * [OUTPUT]: Provides RockshotConfigurationDefaultDocument.toml() for default and restore-defaults configuration generation.
+ * [POS]: Canonical TOML default snapshot builder in Services/Configuration, mirrored by RockshotConfigurationExporter.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AppKit
 import Foundation
@@ -99,12 +103,12 @@ enum RockshotConfigurationDefaultDocument {
     writer.value("fps", 30)
     writer.value("output_mode", RecordingOutputMode.video.rawValue)
     writer.value("capture_system_audio", true)
-    writer.value("capture_microphone", false)
+    writer.value("capture_microphone", true)
     writer.value("microphone_device_id", "")
     writer.value("remember_last_area", true)
     writer.value("include_rockshot", false)
     writer.value("show_cursor", true)
-    writer.value("studio_mode", false)
+    writer.value("studio_mode", true)
     writer.value("highlight_clicks", false)
     writer.value("show_keystrokes", false)
     writer.value("video_editor_zoom_transition_duration", 0.4)

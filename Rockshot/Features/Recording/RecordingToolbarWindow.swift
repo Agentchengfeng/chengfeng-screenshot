@@ -2,8 +2,12 @@
 //  RecordingToolbarWindow.swift
 //  Rockshot
 //
-//  Floating window container for recording toolbar and status bar
-//
+/**
+ * [INPUT]: Depends on AppKit, SwiftUI, CaptureChromeWindowRegistry, PreRecordMicMonitor, and RecordingUXPreferences.
+ * [OUTPUT]: Exports RecordingToolbarMode, RecordingOutputMode, RecordingToolbarPreferences, RecordingToolbarState, RecordingToolbarPlacement, and RecordingToolbarWindow.
+ * [POS]: Floating `.recordingControls` container hosting RecordingToolbarView in pre-record mode and RecordingStatusBarView during active recording.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AppKit
 import Combine
@@ -29,8 +33,8 @@ enum RecordingOutputMode: String, CaseIterable {
 
   var iconName: String {
     switch self {
-    case .video: "video"
-    case .gif: "photo.on.rectangle"
+    case .video: "film"
+    case .gif: "square.stack.3d.forward.dottedline"
     }
   }
 }
@@ -77,7 +81,21 @@ enum RecordingToolbarPreferences {
   }
 
   static func captureMicrophone(defaults: UserDefaults = .standard) -> Bool {
-    defaults.object(forKey: PreferencesKeys.recordingCaptureMicrophone) as? Bool ?? false
+    defaults.object(forKey: PreferencesKeys.recordingCaptureMicrophone) as? Bool ?? true
+  }
+
+  nonisolated static func effectiveCaptureMicrophone(
+    outputMode: RecordingOutputMode,
+    captureMicrophone: Bool
+  ) -> Bool {
+    outputMode != .gif && captureMicrophone
+  }
+
+  nonisolated static func effectiveCaptureSystemAudio(
+    outputMode: RecordingOutputMode,
+    captureAudio: Bool
+  ) -> Bool {
+    outputMode != .gif && captureAudio
   }
 
   static func microphoneDeviceID(defaults: UserDefaults = .standard) -> String {
@@ -122,7 +140,18 @@ enum RecordingToolbarPreferences {
   }
 
   static func studioRecording(defaults: UserDefaults = .standard) -> Bool {
-    defaults.object(forKey: PreferencesKeys.recordingStudioMode) as? Bool ?? false
+    defaults.object(forKey: PreferencesKeys.recordingStudioMode) as? Bool ?? true
+  }
+
+  static func countdownSeconds(defaults: UserDefaults = .standard) -> Int {
+    guard let raw = defaults.object(forKey: PreferencesKeys.recordingCountdownSeconds) as? Int else {
+      return RecordingCountdownOption.defaultOption.seconds
+    }
+    return RecordingCountdownOption.resolved(raw).seconds
+  }
+
+  static func hideDesktopIcons(defaults: UserDefaults = .standard) -> Bool {
+    defaults.object(forKey: PreferencesKeys.recordingHideDesktopIcons) as? Bool ?? false
   }
 
   static func showCursor(defaults: UserDefaults = .standard) -> Bool {
@@ -215,32 +244,72 @@ final class RecordingToolbarState: ObservableObject {
   @Published var dimNonSelectedArea: Bool
   @Published var autoZoomEnabled: Bool
   @Published var autoCaptionsEnabled: Bool
-  @Published var isPreparingToRecord: Bool = false
+  @Published var countdownSeconds: Int
+  @Published var hideDesktopIcons: Bool
+  @Published var micFallbackReason: MicrophoneFallbackReason?
+  @Published var cameraPermissionDenied: Bool = false
+  @Published var armedDiscardAction: RecordingDiscardAction?
+  @Published var isPreparingToRecord: Bool = false {
+    didSet {
+      if isPreparingToRecord {
+        preRecordMicMonitor.stop()
+      }
+    }
+  }
 
+  let preRecordMicMonitor: PreRecordMicMonitor
+  var microphoneAvailabilityChecker: MicrophoneAvailabilityChecking = SystemMicrophoneAvailabilityChecker()
   var onCaptureModeChanged: ((RecordingCaptureMode) -> Void)?
+  var onHideDesktopIconsChanged: ((Bool) -> Void)?
+  var onCancelArmedDiscard: (() -> Void)?
 
-  init() {
-    self.selectedFormat = RecordingToolbarPreferences.selectedFormat()
-    self.selectedQuality = RecordingToolbarPreferences.selectedQuality()
-    self.selectedGIFQuality = RecordingToolbarPreferences.selectedGIFQuality()
-    self.selectedMaxResolution = RecordingToolbarPreferences.selectedMaxResolution()
-    self.captureAudio = RecordingToolbarPreferences.captureAudio()
-    self.captureMicrophone = RecordingToolbarPreferences.captureMicrophone()
-    self.microphoneDeviceID = RecordingToolbarPreferences.microphoneDeviceID()
-    self.captureCamera = RecordingToolbarPreferences.captureCamera()
-    self.cameraDeviceID = RecordingToolbarPreferences.cameraDeviceID()
-    self.cameraShape = RecordingToolbarPreferences.cameraShape()
-    self.cameraSize = RecordingToolbarPreferences.cameraSize()
-    self.cameraMirrored = RecordingToolbarPreferences.cameraMirrored()
+  var shouldShowMicFallbackBanner: Bool {
+    outputMode != .gif && captureMicrophone && micFallbackReason != nil
+  }
+
+  init(
+    defaults: UserDefaults = .standard,
+    preRecordMicMonitor: PreRecordMicMonitor? = nil
+  ) {
+    self.preRecordMicMonitor = preRecordMicMonitor ?? PreRecordMicMonitor()
+    self.selectedFormat = RecordingToolbarPreferences.selectedFormat(defaults: defaults)
+    self.selectedQuality = RecordingToolbarPreferences.selectedQuality(defaults: defaults)
+    self.selectedGIFQuality = RecordingToolbarPreferences.selectedGIFQuality(defaults: defaults)
+    self.selectedMaxResolution = RecordingToolbarPreferences.selectedMaxResolution(defaults: defaults)
+    self.captureAudio = RecordingToolbarPreferences.captureAudio(defaults: defaults)
+    self.captureMicrophone = RecordingToolbarPreferences.captureMicrophone(defaults: defaults)
+    self.microphoneDeviceID = RecordingToolbarPreferences.microphoneDeviceID(defaults: defaults)
+    self.captureCamera = RecordingToolbarPreferences.captureCamera(defaults: defaults)
+    self.cameraDeviceID = RecordingToolbarPreferences.cameraDeviceID(defaults: defaults)
+    self.cameraShape = RecordingToolbarPreferences.cameraShape(defaults: defaults)
+    self.cameraSize = RecordingToolbarPreferences.cameraSize(defaults: defaults)
+    self.cameraMirrored = RecordingToolbarPreferences.cameraMirrored(defaults: defaults)
     self.captureMode = .area
-    self.outputMode = RecordingToolbarPreferences.outputMode()
-    self.showCursor = RecordingToolbarPreferences.showCursor()
-    self.studioRecording = RecordingToolbarPreferences.studioRecording()
-    self.highlightClicks = RecordingToolbarPreferences.highlightClicks()
-    self.showKeystrokes = RecordingToolbarPreferences.showKeystrokes()
-    self.dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea()
-    self.autoZoomEnabled = RecordingToolbarPreferences.autoZoomEnabled()
-    self.autoCaptionsEnabled = RecordingToolbarPreferences.autoCaptionsEnabled()
+    self.outputMode = RecordingToolbarPreferences.outputMode(defaults: defaults)
+    self.showCursor = RecordingToolbarPreferences.showCursor(defaults: defaults)
+    self.studioRecording = RecordingToolbarPreferences.studioRecording(defaults: defaults)
+    self.highlightClicks = RecordingToolbarPreferences.highlightClicks(defaults: defaults)
+    self.showKeystrokes = RecordingToolbarPreferences.showKeystrokes(defaults: defaults)
+    self.dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea(defaults: defaults)
+    self.autoZoomEnabled = RecordingToolbarPreferences.autoZoomEnabled(defaults: defaults)
+    self.autoCaptionsEnabled = RecordingToolbarPreferences.autoCaptionsEnabled(defaults: defaults)
+    self.countdownSeconds = RecordingToolbarPreferences.countdownSeconds(defaults: defaults)
+    self.hideDesktopIcons = RecordingToolbarPreferences.hideDesktopIcons(defaults: defaults)
+  }
+
+  func evaluatePreRecordMicrophone(isPreRecordMode: Bool = true) async {
+    let resolution = await MicrophoneFallbackResolver.resolve(
+      requestedCaptureMicrophone: captureMicrophone,
+      outputMode: outputMode,
+      preferredDeviceID: microphoneDeviceID,
+      checker: microphoneAvailabilityChecker
+    )
+    micFallbackReason = resolution.fallbackReason
+    if isPreRecordMode, resolution.effectiveCaptureMicrophone, !isPreparingToRecord {
+      preRecordMicMonitor.start(deviceID: microphoneDeviceID)
+    } else {
+      preRecordMicMonitor.stop()
+    }
   }
 }
 
@@ -369,6 +438,7 @@ final class RecordingToolbarWindow: NSWindow {
   }
 
   override func close() {
+    state.preRecordMicMonitor.stop()
     // A closed bar may outlive its session in a suspended start task. Stop observing so a later
     // preference write cannot order it back on screen.
     NotificationCenter.default.removeObserver(self)
@@ -396,6 +466,7 @@ final class RecordingToolbarWindow: NSWindow {
 
   func showPreRecordToolbar() {
     mode = .preRecord
+    state.armedDiscardAction = nil
 
     let view = RecordingToolbarView(
       state: state,
@@ -406,6 +477,26 @@ final class RecordingToolbarWindow: NSWindow {
 
     setContent(AnyView(view))
     showBelowRect(anchorRect)
+
+    NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(appDidBecomeActiveInPreRecord),
+      name: NSApplication.didBecomeActiveNotification,
+      object: nil
+    )
+    Task { @MainActor [weak self] in
+      guard let self, self.mode == .preRecord else { return }
+      await self.state.evaluatePreRecordMicrophone(isPreRecordMode: true)
+    }
+  }
+
+  @objc private func appDidBecomeActiveInPreRecord() {
+    guard mode == .preRecord else { return }
+    Task { @MainActor [weak self] in
+      guard let self, self.mode == .preRecord else { return }
+      await self.state.evaluatePreRecordMicrophone(isPreRecordMode: true)
+    }
   }
 
   /// Present the recording status bar.
@@ -415,6 +506,8 @@ final class RecordingToolbarWindow: NSWindow {
   ///   it mid-recording stays in sync with the menu bar stop control.
   func showRecordingStatusBar(recorder: ScreenRecordingManager, visible: Bool = true) {
     mode = .recording
+    state.preRecordMicMonitor.stop()
+    NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
     annotateButtonCenterXOffset = 0
 
     let view = RecordingStatusBarView(
