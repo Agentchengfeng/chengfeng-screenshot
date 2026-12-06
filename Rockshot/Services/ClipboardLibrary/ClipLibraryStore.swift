@@ -64,24 +64,30 @@ final class ClipLibraryStore: ObservableObject {
   }
 
   // ============================================================
-  // MARK: - State Loading & FTS5 Search
+  // MARK: - State Loading & Reconciliation
   // ============================================================
+
+  private static func readFullSnapshot(
+    from dbPool: DatabasePool
+  ) throws -> ([ClipRecord], [UUID: String], Set<UUID>) {
+    try dbPool.read { db in
+      let fetchedRecords = try ClipRecord.order(Column("createdAt").desc).fetchAll(db)
+      var textMap: [UUID: String] = [:]
+      for row in try Row.fetchAll(db, sql: "SELECT captureID, text FROM captureTextIndex") {
+        if let id: UUID = row["captureID"] { textMap[id] = row["text"] }
+      }
+      var favIDs: Set<UUID> = []
+      for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
+        if let id: UUID = row["captureID"] { favIDs.insert(id) }
+      }
+      return (fetchedRecords, textMap, favIDs)
+    }
+  }
 
   private func loadInitialState() {
     guard let dbPool else { return }
     do {
-      let snapshot = try dbPool.read { db -> ([ClipRecord], [UUID: String], Set<UUID>) in
-        let fetchedRecords = try ClipRecord.order(Column("createdAt").desc).fetchAll(db)
-        var textMap: [UUID: String] = [:]
-        for row in try Row.fetchAll(db, sql: "SELECT captureID, text FROM captureTextIndex") {
-          if let id: UUID = row["captureID"] { textMap[id] = row["text"] }
-        }
-        var favIDs: Set<UUID> = []
-        for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
-          if let id: UUID = row["captureID"] { favIDs.insert(id) }
-        }
-        return (fetchedRecords, textMap, favIDs)
-      }
+      let snapshot = try Self.readFullSnapshot(from: dbPool)
       records = snapshot.0
       captureTexts = snapshot.1
       favoriteCaptureIDs = snapshot.2
@@ -108,22 +114,15 @@ final class ClipLibraryStore: ObservableObject {
        synced == current {
       return
     }
-    guard let snapshot = try? dbPool.read({ db -> ([ClipRecord], [UUID: String], Set<UUID>) in
-      let fetched = try ClipRecord.order(Column("createdAt").desc).fetchAll(db)
-      var textMap: [UUID: String] = [:]
-      for row in try Row.fetchAll(db, sql: "SELECT captureID, text FROM captureTextIndex") {
-        if let id: UUID = row["captureID"] { textMap[id] = row["text"] }
-      }
-      var favIDs: Set<UUID> = []
-      for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
-        if let id: UUID = row["captureID"] { favIDs.insert(id) }
-      }
-      return (fetched, textMap, favIDs)
-    }) else { return }
-    syncedWriterChangesCount = currentWriterChangesCount()
-    if snapshot.0 != records { records = snapshot.0 }
-    if snapshot.1 != captureTexts { captureTexts = snapshot.1 }
-    if snapshot.2 != favoriteCaptureIDs { favoriteCaptureIDs = snapshot.2 }
+    do {
+      let snapshot = try Self.readFullSnapshot(from: dbPool)
+      syncedWriterChangesCount = currentWriterChangesCount()
+      if snapshot.0 != records { records = snapshot.0 }
+      if snapshot.1 != captureTexts { captureTexts = snapshot.1 }
+      if snapshot.2 != favoriteCaptureIDs { favoriteCaptureIDs = snapshot.2 }
+    } catch {
+      logger.error("Clip state refresh failed: \(error.localizedDescription)")
+    }
   }
 
   // ============================================================
