@@ -73,6 +73,19 @@ struct PreferencesCustomOCRModelSheet: View {
         }
 
         field(L10n.PreferencesCapture.ocrModelSheetPrompt) {
+          HStack(spacing: 6) {
+            Button(L10n.string("ocr.prompt-preset.latex", defaultValue: "LaTeX Formula", comment: "Preset prompt pill for extracting LaTeX math formulas")) {
+              prompt = "Extract all mathematical formulas and equations from the image as clean LaTeX. Output only raw LaTeX (use $$...$$ for display math and $...$ for inline math) with no extra explanation."
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+
+            Button(L10n.string("ocr.prompt-preset.markdown-table", defaultValue: "Markdown Table", comment: "Preset prompt pill for extracting complex tables as Markdown")) {
+              prompt = "Extract the table in the image as a clean GitHub Flavored Markdown table, preserving headers, alignment, and merged cell text. Output only the Markdown table."
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+          }
           TextEditor(text: $prompt)
             .font(.system(size: 12))
             .frame(height: 60)

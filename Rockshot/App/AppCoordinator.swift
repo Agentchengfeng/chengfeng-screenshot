@@ -76,6 +76,7 @@ final class AppCoordinator {
     ClipLibraryStore.shared.startRetentionSchedule()
     ClipboardMonitor.shared.startIfEnabled()
     ClipOCRIndexer.shared.start()
+    InstantReplayService.shared.startObservingPreferences()
     DiagnosticLogger.shared.log(.debug, .lifecycle, "Background schedulers started")
 
     AppStatusBarController.shared.setup(

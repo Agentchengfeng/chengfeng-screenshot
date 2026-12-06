@@ -144,6 +144,10 @@ enum ClipboardLibraryPreferences {
     bool(forKey: PreferencesKeys.clipboardLibraryRecognizeImageText, default: true, in: defaults)
   }
 
+  static func indexVideoText(_ defaults: UserDefaults = .standard) -> Bool {
+    bool(forKey: PreferencesKeys.clipboardLibraryIndexVideoText, default: true, in: defaults)
+  }
+
   static func includeCaptures(_ defaults: UserDefaults = .standard) -> Bool {
     bool(forKey: PreferencesKeys.clipboardLibraryIncludeCaptures, default: true, in: defaults)
   }

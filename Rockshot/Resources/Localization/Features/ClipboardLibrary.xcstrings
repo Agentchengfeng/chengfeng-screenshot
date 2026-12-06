@@ -2706,6 +2706,52 @@
         }
       }
     },
+    "clipboard-library.prefs.index-video-text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index Video Frames & Captions for Search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "索引录屏文字与字幕以便搜索"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "索引錄影文字與字幕以便搜尋"
+          }
+        }
+      }
+    },
+    "clipboard-library.prefs.index-video-text-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samples keyframes and reuses generated captions locally so recordings appear in text search."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台空闲时对录屏抽帧识别并合并已有字幕，纯本机运行，不上传内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景空閒時對錄影抽幀辨識並合併已有字幕，純本機執行，不上傳內容。"
+          }
+        }
+      }
+    },
     "clipboard-library.prefs.max-count": {
       "comment": "Picker label",
       "extractionState": "manual",

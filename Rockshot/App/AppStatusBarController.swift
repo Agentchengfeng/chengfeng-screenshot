@@ -550,6 +550,36 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(NSMenuItem.separator())
     }
 
+    // Instant Replay live status & 1-click save item when enabled
+    let replayService = InstantReplayService.shared
+    switch replayService.state {
+    case .buffering(let seconds):
+      let replayItem = NSMenuItem(
+        title: L10n.InstantReplay.menuSaveReplay(seconds),
+        action: #selector(saveInstantReplayAction),
+        keyEquivalent: ""
+      )
+      replayItem.target = self
+      replayItem.image = MenuBarItemImage.symbol("arrow.counterclockwise.circle")
+      replayItem.isEnabled = true
+      menu?.addItem(replayItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .pausedPrivacy:
+      let pausedItem = NSMenuItem(title: L10n.InstantReplay.menuPausedPrivacy, action: nil, keyEquivalent: "")
+      pausedItem.image = MenuBarItemImage.symbol("lock.shield")
+      pausedItem.isEnabled = false
+      menu?.addItem(pausedItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .pausedBattery:
+      let pausedItem = NSMenuItem(title: L10n.InstantReplay.menuPausedBattery, action: nil, keyEquivalent: "")
+      pausedItem.image = MenuBarItemImage.symbol("battery.50")
+      pausedItem.isEnabled = false
+      menu?.addItem(pausedItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .off, .saving:
+      break
+    }
+
     // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
     // items filtered out, separators only between non-empty groups.
     for group in MenuBarItemGroup.allCases {
@@ -1057,6 +1087,12 @@ final class AppStatusBarController: ObservableObject {
   @objc private func stopRecordingAction() {
     logMenuAction("stopRecording", context: ["state": "\(recorder.state)"])
     stopRecording()
+  }
+
+  @objc private func saveInstantReplayAction() {
+    Task { @MainActor in
+      _ = await InstantReplayService.shared.saveReplay()
+    }
   }
 
   @objc private func togglePauseRecordingAction() {

@@ -44,7 +44,7 @@ Components/AnnotateImageTransformMenu.swift: 「图像」菜单。添加图片�
 像素手术、焦点放大卡片与隐私脱敏（预览与导出共用同一 CoreGraphics 管线）
 Models/AnnotateMagnifierGeometry.swift + Services/AnnotateMagnifierRenderer.swift + Services/AnnotateCalloutCardRenderer.swift: 放大镜支持圆形/圆角与 Apple/Linear 风格圆角焦点放大卡片（calloutCard，1.8×–2.5× 缩放、同心圆角、柔和双层海拔阴影、0.5pt 高光边框、卡片外画布压暗）
 Services/AnnotateRedactionStyleRenderer.swift: 磨砂骨架屏胶囊条（skeleton，仅采样外围背景色相与亮度、不可逆销毁底层像素、绘制 UI 骨架屏胶囊条）与不可逆实心胶囊遮挡（secureRedact）
-Services/AnnotateSensitiveDataDetector.swift + Services/AnnotateSensitiveRedactionService.swift: 本机敏感信息检测（sk-/ghp_/AKIA/Bearer/JWT 密钥、大陆 11 位与国际手机号、Luhn 银行卡、18 位身份证号/SSN、邮箱、URL、IPv4），支持一键批量磨砂骨架屏脱敏（单步撤销）
+Services/AnnotateSensitiveDataDetector.swift + Services/AnnotateSensitiveRedactionService.swift + Models/AnnotateRedactionPolicy.swift: 本机敏感信息检测（sk-/ghp_/AKIA/Bearer/JWT 密钥、大陆 11 位与国际手机号、Luhn 银行卡、18 位身份证号/SSN、邮箱、URL/IPv4、基于 NLTagger 的通用中英文人名与自定义敏感词），支持设置页默认规则清单与标注栏就地临时覆盖、分类命中报数与单步撤销
 Services/AnnotateChatRedactionService.swift + Services/AnnotateChatAvatarDetector.swift + AnnotateState+ChatRedaction.swift: 微信/飞书/IM 聊天隐私一键脱敏。融合人脸检测与左右边距高对比度头像色块检测（真人、动物、二次元、几何 Logo 头像全覆盖）及锚定头像顶部的发送者昵称与群标题识别，严格排除居中时间戳与气泡正文；头像套用 .gaussian，昵称套用 .skeleton/.pixelated，单步撤销
 Services/AnnotateInPlaceTextService.swift + Services/AnnotateLocalFontIndex.swift + Services/AnnotateVisualFontMatcher.swift + Services/AnnotateTypographyAnalyzer.swift + AnnotateState+InPlaceText.swift: 原位改字（Edit Image Text）。局部 Vision OCR → 四边 Coons/调和边缘插值合成无缝净版补丁（.embeddedImage）+ 两阶段粗到精本机全量光学字体字重识别（AnnotateLocalFontIndex 枚举全量 CoreText 本机/用户已装字体并监听 kCTFontManagerRegisteredFontsChangedNotification 热重载，过滤符号/Emoji/盲文/STSongti；第一阶段按 >=75% 字形覆盖率 + 描述符特征 + 解析包围盒宽高比选出 Top 28 本机决选池，第二阶段执行极性对齐 CoreText 模板渲染与 Accelerate SIMD「以字比字」匹配），100% 无损且单步撤销
 

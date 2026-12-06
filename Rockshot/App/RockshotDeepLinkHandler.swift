@@ -31,7 +31,10 @@ struct RockshotDeepLinkHandler {
       return
     }
 
-    guard let action = RockshotDeepLinkAction(url: url) else {
+    let allowCleanShotCompat = UserDefaults.standard
+      .object(forKey: PreferencesKeys.urlSchemeCleanShotCompatEnabled) as? Bool ?? true
+
+    guard let action = RockshotDeepLinkAction(url: url, allowCleanShotCompat: allowCleanShotCompat) else {
       DiagnosticLogger.shared.log(
         .warning,
         .action,
@@ -87,9 +90,55 @@ struct RockshotDeepLinkHandler {
       screenCaptureViewModel.startRecordingFlow()
     case .recordApplication:
       screenCaptureViewModel.startApplicationRecordingFlow()
+    case .saveInstantReplay:
+      Task { @MainActor in
+        _ = await InstantReplayService.shared.saveReplay()
+      }
     case .openAnnotate:
       AnnotateManager.shared.openEmptyAnnotation()
       NSApp.activate(ignoringOtherApps: true)
+    case .openAnnotateFile(let fileURL):
+      guard isURLFilePathAllowed() else {
+        notifyFilePathBlocked()
+        return
+      }
+      AnnotateManager.shared.openAnnotation(url: fileURL)
+      NSApp.activate(ignoringOtherApps: true)
+    case .openAnnotateFromClipboard:
+      openAnnotateFromClipboard()
+    case .pinFile(let fileURL):
+      if let fileURL {
+        guard isURLFilePathAllowed() else {
+          notifyFilePathBlocked()
+          return
+        }
+        Task { @MainActor in
+          _ = await QuickAccessManager.shared.pinScreenshot(url: fileURL)
+        }
+      } else {
+        screenCaptureViewModel.capturePin()
+      }
+    case .addQuickAccessOverlay(let fileURL):
+      guard let fileURL else { return }
+      guard isURLFilePathAllowed() else {
+        notifyFilePathBlocked()
+        return
+      }
+      Task { @MainActor in
+        _ = await QuickAccessManager.shared.addScreenshot(url: fileURL)
+      }
+    case .setDesktopIconsHidden(let explicitValue):
+      let current = UserDefaults.standard.bool(forKey: PreferencesKeys.hideDesktopIcons)
+      let next = explicitValue ?? !current
+      UserDefaults.standard.set(next, forKey: PreferencesKeys.hideDesktopIcons)
+      AppToastManager.shared.show(
+        message: next ? L10n.CleanShotCompat.desktopIconsHiddenToast : L10n.CleanShotCompat.desktopIconsShownToast,
+        style: .info,
+        duration: 1.8,
+        variant: .compact
+      )
+    case .restoreRecentlyClosed:
+      restoreMostRecentCapture()
     case .openCombine(let fileURLs):
       if fileURLs.count >= 2 {
         AnnotateManager.shared.openCombineImages(urls: fileURLs)
@@ -139,6 +188,70 @@ struct RockshotDeepLinkHandler {
     }
   }
 
+  private func isURLFilePathAllowed() -> Bool {
+    UserDefaults.standard.object(forKey: PreferencesKeys.urlSchemeAllowFilePath) as? Bool ?? false
+  }
+
+  private func notifyFilePathBlocked() {
+    DiagnosticLogger.shared.log(.warning, .action, "Blocked deeplink filepath parameter by security policy")
+    AppToastManager.shared.show(
+      message: L10n.CleanShotCompat.filePathBlockedToast,
+      style: .warning,
+      duration: 3.0,
+      variant: .compact
+    )
+  }
+
+  private func openAnnotateFromClipboard() {
+    guard let image = NSPasteboard.general.readObjects(forClasses: [NSImage.self], options: nil)?.first as? NSImage,
+          let tiff = image.tiffRepresentation,
+          let rep = NSBitmapImageRep(data: tiff),
+          let png = rep.representation(using: .png, properties: [:])
+    else {
+      AppToastManager.shared.show(
+        message: L10n.CleanShotCompat.clipboardNoImageToast,
+        style: .warning,
+        duration: 2.0,
+        variant: .compact
+      )
+      return
+    }
+    let tempURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("Rockshot_Clipboard_\(UUID().uuidString.prefix(8)).png")
+    do {
+      try png.write(to: tempURL, options: .atomic)
+      AnnotateManager.shared.openAnnotation(url: tempURL)
+      NSApp.activate(ignoringOtherApps: true)
+    } catch {
+      AppToastManager.shared.show(
+        message: error.localizedDescription,
+        style: .error,
+        duration: 2.5,
+        variant: .compact
+      )
+    }
+  }
+
+  private func restoreMostRecentCapture() {
+    guard let latest = CaptureHistoryStore.shared.records.first(where: { FileManager.default.fileExists(atPath: $0.filePath) }) else {
+      AppToastManager.shared.show(
+        message: L10n.CleanShotCompat.restoreHistoryEmptyToast,
+        style: .warning,
+        duration: 2.0,
+        variant: .compact
+      )
+      return
+    }
+    let url = URL(fileURLWithPath: latest.filePath)
+    Task { @MainActor in
+      if latest.captureType == .video {
+        _ = await QuickAccessManager.shared.addVideo(url: url)
+      } else {
+        _ = await QuickAccessManager.shared.addScreenshot(url: url)
+      }
+    }
+  }
+
   /// Runs only automations that allow other apps. Files are never taken from a
   /// URL: any page could otherwise upload a local file.
   private func runAutomation(_ ref: AutomationRef, url: URL) {
@@ -171,7 +284,14 @@ enum RockshotDeepLinkAction: Equatable {
   case captureObjectCutout
   case recordScreen
   case recordApplication
+  case saveInstantReplay
   case openAnnotate
+  case openAnnotateFile(URL)
+  case openAnnotateFromClipboard
+  case pinFile(URL?)
+  case addQuickAccessOverlay(URL?)
+  case setDesktopIconsHidden(Bool?)
+  case restoreRecentlyClosed
   case openCombine([URL])
   case openSlicer(URL?)
   case openBento([URL])
@@ -188,7 +308,7 @@ enum RockshotDeepLinkAction: Equatable {
   /// `rockshot://automation/import?url=https://…` (milestone 6).
   case importAutomation(URL)
 
-  init?(url: URL) {
+  init?(url: URL, allowCleanShotCompat: Bool = true) {
     guard url.scheme?.lowercased() == "rockshot" else { return nil }
 
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -202,14 +322,26 @@ enum RockshotDeepLinkAction: Equatable {
       self = .captureFullscreen
     case "capture/area", "capture-area", "area", "screenshot/area":
       self = .captureArea
+    case "all-in-one":
+      guard allowCleanShotCompat else { return nil }
+      self = .captureArea
     case "capture/repeat-area", "repeat-area", "capture-repeat-area", "screenshot/repeat-area":
       self = .captureRepeatArea
+    case "capture-previous-area":
+      guard allowCleanShotCompat else { return nil }
+      self = .captureRepeatArea
     case "capture/delayed", "delayed-capture", "capture-delayed", "screenshot/delayed":
+      self = Self.delayedCaptureAction(from: components)
+    case "self-timer":
+      guard allowCleanShotCompat else { return nil }
       self = Self.delayedCaptureAction(from: components)
     case "capture/delayed-fullscreen", "delayed-fullscreen", "capture-delayed-fullscreen",
       "screenshot/delayed-fullscreen":
       self = .captureDelayedFullscreen
     case "capture/application", "capture/window", "application-capture", "window-capture", "screenshot/window":
+      self = .captureApplication
+    case "capture-window":
+      guard allowCleanShotCompat else { return nil }
       self = .captureApplication
     case "capture/active-window", "capture/focused-window", "active-window-capture",
       "active-window", "screenshot/active-window":
@@ -218,6 +350,9 @@ enum RockshotDeepLinkAction: Equatable {
       self = .captureAreaAnnotate
     case "capture/pin", "capture-pin", "screenshot/pin":
       self = .capturePin
+    case "pin":
+      guard allowCleanShotCompat else { return nil }
+      self = .pinFile(Self.singleFilePathURL(from: components))
     case "pin/clipboard", "pin-clipboard", "tools/pin-clipboard":
       self = .pinClipboard
     case "capture/scrolling", "scrolling-capture", "capture-scrolling", "scrolling", "screenshot/scrolling":
@@ -234,8 +369,32 @@ enum RockshotDeepLinkAction: Equatable {
       self = .recordScreen
     case "record/application", "record/window", "application-recording", "window-recording", "recording/window":
       self = .recordApplication
+    case "replay/save", "save-replay", "instant-replay":
+      self = .saveInstantReplay
     case "open/annotate", "annotate", "open-annotate":
-      self = .openAnnotate
+      if allowCleanShotCompat, let fileURL = Self.singleFilePathURL(from: components) {
+        self = .openAnnotateFile(fileURL)
+      } else {
+        self = .openAnnotate
+      }
+    case "open-from-clipboard":
+      guard allowCleanShotCompat else { return nil }
+      self = .openAnnotateFromClipboard
+    case "add-quick-access-overlay":
+      guard allowCleanShotCompat else { return nil }
+      self = .addQuickAccessOverlay(Self.singleFilePathURL(from: components))
+    case "toggle-desktop-icons":
+      guard allowCleanShotCompat else { return nil }
+      self = .setDesktopIconsHidden(nil)
+    case "hide-desktop-icons":
+      guard allowCleanShotCompat else { return nil }
+      self = .setDesktopIconsHidden(true)
+    case "show-desktop-icons":
+      guard allowCleanShotCompat else { return nil }
+      self = .setDesktopIconsHidden(false)
+    case "restore-recently-closed":
+      guard allowCleanShotCompat else { return nil }
+      self = .restoreRecentlyClosed
     case "open/combine", "combine", "combine-images", "open-combine":
       self = .openCombine(Self.combineFileURLs(from: components))
     case "open/slicer", "slicer", "slice", "open-slicer":
@@ -247,6 +406,9 @@ enum RockshotDeepLinkAction: Equatable {
     case "open/cloud-uploads", "cloud-uploads", "uploads", "open-uploads":
       self = .openCloudUploads
     case "open/history", "history", "capture-history":
+      self = .openHistory
+    case "open-history":
+      guard allowCleanShotCompat else { return nil }
       self = .openHistory
     case "open/clipboard", "clipboard", "clipboard-history":
       self = .openClipboard
@@ -270,6 +432,9 @@ enum RockshotDeepLinkAction: Equatable {
     case "automations", "automation", "workflows":
       self = .openSettings(.automations)
     case "settings", "preferences":
+      self = .openSettings(Self.preferencesTab(from: components, pathParts: pathParts))
+    case "open-settings":
+      guard allowCleanShotCompat else { return nil }
       self = .openSettings(Self.preferencesTab(from: components, pathParts: pathParts))
     case let value where value.hasPrefix("settings/"):
       self = .openSettings(Self.preferencesTab(from: components, pathParts: pathParts))
@@ -299,7 +464,14 @@ enum RockshotDeepLinkAction: Equatable {
     case .captureObjectCutout: return "captureObjectCutout"
     case .recordScreen: return "recordScreen"
     case .recordApplication: return "recordApplication"
+    case .saveInstantReplay: return "saveInstantReplay"
     case .openAnnotate: return "openAnnotate"
+    case .openAnnotateFile: return "openAnnotateFile"
+    case .openAnnotateFromClipboard: return "openAnnotateFromClipboard"
+    case .pinFile(let fileURL): return fileURL == nil ? "pinFile" : "pinFile(file)"
+    case .addQuickAccessOverlay: return "addQuickAccessOverlay"
+    case .setDesktopIconsHidden: return "setDesktopIconsHidden"
+    case .restoreRecentlyClosed: return "restoreRecentlyClosed"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openSlicer(let fileURL): return fileURL == nil ? "openSlicer" : "openSlicer(1)"
     case .openBento(let fileURLs): return "openBento(\(fileURLs.count))"
@@ -346,6 +518,19 @@ enum RockshotDeepLinkAction: Equatable {
       .value?
       .lowercased()
     return mode == "fullscreen" ? .captureDelayedFullscreen : .captureDelayed
+  }
+
+  private static func singleFilePathURL(from components: URLComponents?) -> URL? {
+    guard let raw = components?.queryItems?.first(where: {
+      let name = $0.name.lowercased()
+      return name == "filepath" || name == "file"
+    })?.value, !raw.isEmpty else {
+      return nil
+    }
+    if let url = URL(string: raw), url.isFileURL {
+      return url.standardizedFileURL
+    }
+    return URL(fileURLWithPath: (raw as NSString).expandingTildeInPath).standardizedFileURL
   }
 
   private static func combineFileURLs(from components: URLComponents?) -> [URL] {

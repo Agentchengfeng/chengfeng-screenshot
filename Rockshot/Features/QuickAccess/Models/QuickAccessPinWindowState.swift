@@ -34,8 +34,20 @@ final class QuickAccessPinWindowState: ObservableObject {
   @Published var isGhostRevealed = false
   /// 已折叠到屏幕边缘。
   @Published var isCollapsed = false
+  /// 显式开启钉图划词取字（Live Text）模式。
+  @Published var isLiveTextActive = false
+  /// 按住 ⌘ 临时进入划词取字模式，松开恢复拖图。
+  @Published var isCommandHeldForLiveText = false
+  /// 钉图表面原地快速标注模式。
+  @Published var isQuickAnnotating = false
   /// 当前显示的玻璃 HUD 胶囊。
   @Published var hud: QuickAccessPinHUD?
+
+  var isLiveTextInteractive: Bool {
+    let prefEnabled = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
+    guard prefEnabled, !isLocked, !isGhost, !isCollapsed, !isQuickAnnotating else { return false }
+    return isLiveTextActive || isCommandHeldForLiveText
+  }
   var ghostSession = QuickAccessPinGhostSession()
   var hudToken = 0
 
@@ -127,6 +139,19 @@ final class QuickAccessPinWindowState: ObservableObject {
     self.image = image
     self.thumbnail = thumbnail
     return updateSizing(baseSize: baseSize)
+  }
+
+  /// 就地快速标注提交后，直接更新当前钉图画面与缩略图并写回磁盘（若可写）。
+  func applyQuickAnnotatedImage(_ updatedImage: NSImage) {
+    image = updatedImage
+    thumbnail = updatedImage
+    isQuickAnnotating = false
+    if let tiff = updatedImage.tiffRepresentation,
+       let rep = NSBitmapImageRep(data: tiff),
+       let png = rep.representation(using: .png, properties: [:]) {
+      try? png.write(to: url, options: .atomic)
+    }
+    flashHUD(.annotated)
   }
 
   func updateSizing(baseSize: CGSize) -> CGSize {

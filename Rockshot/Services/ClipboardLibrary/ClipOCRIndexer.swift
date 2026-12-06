@@ -11,6 +11,7 @@
 //
 
 import AppKit
+import AVFoundation
 import Combine
 import ImageIO
 
@@ -76,8 +77,11 @@ final class ClipOCRIndexer {
 
   private func enqueueMissingCaptures() {
     let indexed = store.captureTexts
-    for record in captures.records where record.captureType == .screenshot && indexed[record.id] == nil {
-      enqueue(.capture(record.id))
+    let includeVideos = ClipboardLibraryPreferences.indexVideoText()
+    for record in captures.records where indexed[record.id] == nil {
+      if record.captureType == .screenshot || (includeVideos && record.captureType == .video) {
+        enqueue(.capture(record.id))
+      }
     }
   }
 
@@ -125,11 +129,98 @@ final class ClipOCRIndexer {
     case .capture(let id):
       guard let record = captures.records.first(where: { $0.id == id }), record.fileExists else { return }
       let fileURL = record.fileURL
-      guard let image = await OCRWorkQueue.run({
-        Self.decodeDownsampledCGImage(from: fileURL)
-      }) else { return }
-      store.setCaptureText(await recognize(image), for: id)
+      if record.captureType == .video {
+        guard ClipboardLibraryPreferences.indexVideoText() else { return }
+        let indexedText = await recognizeVideoText(at: fileURL)
+        store.setCaptureText(indexedText, for: id)
+      } else {
+        guard let image = await OCRWorkQueue.run({
+          Self.decodeDownsampledCGImage(from: fileURL)
+        }) else { return }
+        store.setCaptureText(await recognize(image), for: id)
+      }
     }
+  }
+
+  /// 对录屏按约 4 秒间隔抽最多 8 帧做本机 Vision OCR 去重，并合并同名 SRT/VTT 字幕全文，
+  /// 让剪贴板/历史面板可直接按画面文字与语音内容检索历史录屏。
+  private func recognizeVideoText(at videoURL: URL) async -> String {
+    var uniqueLines: [String] = []
+    var seen = Set<String>()
+
+    func appendText(_ raw: String) {
+      for line in raw.components(separatedBy: .newlines) {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { continue }
+        let key = trimmed.lowercased()
+        if seen.insert(key).inserted {
+          uniqueLines.append(trimmed)
+        }
+      }
+    }
+
+    // 1. 优先吸收已存在的同名 SRT / VTT 字幕文本（零额外算力）
+    for ext in ["srt", "vtt"] {
+      let sidecar = videoURL.deletingPathExtension().appendingPathExtension(ext)
+      if let content = try? String(contentsOf: sidecar, encoding: .utf8) {
+        appendText(Self.stripSubtitleMarkup(content))
+      }
+    }
+
+    // 2. 低功耗抽帧 OCR（最多 8 帧，长边限制 1600px）
+    let frames = await Self.sampleVideoKeyframes(at: videoURL, maxFrames: 8, intervalSeconds: 4.0)
+    for frame in frames {
+      let text = await recognize(frame)
+      if !text.isEmpty {
+        appendText(text)
+      }
+    }
+
+    return uniqueLines.joined(separator: "\n")
+  }
+
+  nonisolated static func stripSubtitleMarkup(_ raw: String) -> String {
+    raw.components(separatedBy: .newlines)
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { line in
+        guard !line.isEmpty else { return false }
+        if line == "WEBVTT" || line.contains("-->") { return false }
+        if line.allSatisfy(\.isNumber) { return false }
+        return true
+      }
+      .joined(separator: "\n")
+  }
+
+  nonisolated private static func sampleVideoKeyframes(
+    at url: URL,
+    maxFrames: Int,
+    intervalSeconds: Double
+  ) async -> [CGImage] {
+    let asset = AVURLAsset(url: url)
+    guard let duration = try? await asset.load(.duration) else { return [] }
+    let totalSeconds = duration.seconds
+    guard totalSeconds.isFinite, totalSeconds > 0.1 else { return [] }
+
+    let sampleCount = min(maxFrames, max(1, Int(ceil(totalSeconds / intervalSeconds))))
+    let step = totalSeconds / Double(sampleCount)
+    let times: [CMTime] = (0..<sampleCount).map { index in
+      let sec = min(totalSeconds * 0.95, Double(index) * step + min(0.5, totalSeconds * 0.1))
+      return CMTime(seconds: sec, preferredTimescale: 600)
+    }
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 1600, height: 1600)
+    generator.requestedTimeToleranceBefore = CMTime(seconds: 0.8, preferredTimescale: 600)
+    generator.requestedTimeToleranceAfter = CMTime(seconds: 0.8, preferredTimescale: 600)
+
+    var images: [CGImage] = []
+    for time in times {
+      if let cgImage = try? generator.copyCGImage(at: time, actualTime: nil) {
+        images.append(cgImage)
+      }
+    }
+    return images
   }
 
   nonisolated private static func decodeDownsampledCGImage(

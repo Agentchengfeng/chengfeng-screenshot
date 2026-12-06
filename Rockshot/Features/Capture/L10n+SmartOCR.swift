@@ -56,5 +56,59 @@ extension L10n {
       defaultValue: "Copy Indented Code",
       comment: "Button that copies detected code with clean indentation and without line numbers"
     )
+
+    // MARK: - Actionable Entity Prompt (Links / Email / Phone / QR)
+
+    static var entityPromptTitleSingle: String {
+      string("ocr.entity.title-single", defaultValue: "Actionable Item Detected", comment: "Entity prompt title for 1 detected item")
+    }
+    static func entityPromptTitleMultiple(_ count: Int) -> String {
+      format("ocr.entity.title-multiple", defaultValue: "%d Actionable Items Detected", comment: "Entity prompt title for multiple items", count)
+    }
+    static var entityKindLink: String {
+      string("ocr.entity.kind.link", defaultValue: "Web Links", comment: "OCR entity type: web links")
+    }
+    static var entityKindQR: String {
+      string("ocr.entity.kind.qr", defaultValue: "QR Codes", comment: "OCR entity type: QR codes")
+    }
+    static var entityKindEmail: String {
+      string("ocr.entity.kind.email", defaultValue: "Email Addresses", comment: "OCR entity type: email addresses")
+    }
+    static var entityKindPhone: String {
+      string("ocr.entity.kind.phone", defaultValue: "Phone Numbers", comment: "OCR entity type: phone numbers")
+    }
+    static var entityActionEmail: String {
+      string("ocr.entity.action.email", defaultValue: "Mail", comment: "Primary action button to compose email")
+    }
+    static var entityActionCall: String {
+      string("ocr.entity.action.call", defaultValue: "Call", comment: "Primary action button to call phone number")
+    }
+    static var entityCopiedToast: String {
+      string("ocr.entity.copied-toast", defaultValue: "Copied to Clipboard", comment: "Toast after copying an OCR entity")
+    }
+    static func entityShowMore(_ count: Int) -> String {
+      format("ocr.entity.show-more", defaultValue: "Show %d more", comment: "Expand button when more than 3 OCR entities are detected", count)
+    }
+    static var entityCollapse: String {
+      string("ocr.entity.collapse", defaultValue: "Show less", comment: "Collapse button for expanded OCR entity list")
+    }
+
+    // MARK: - Accessibility Direct Read
+
+    static var preferAXTextTitle: String {
+      string("ocr.ax-direct-read.title", defaultValue: "Prefer Direct App Text (Accessibility)", comment: "Setting row title for reading native text directly via Accessibility API")
+    }
+    static var preferAXTextDescription: String {
+      string("ocr.ax-direct-read.description", defaultValue: "Reads exact text and indentation from terminals, IDEs, and browsers. Automatically falls back to image OCR when unavailable.", comment: "Setting row description for Accessibility direct text reading")
+    }
+    static var axDirectReadCopiedToast: String {
+      string("ocr.ax-direct-read.copied-toast", defaultValue: "Copied · Direct Text", comment: "Toast suffix when OCR succeeded via native Accessibility direct read")
+    }
+    static var axPermissionGranted: String {
+      string("ocr.ax-direct-read.granted", defaultValue: "Ready", comment: "Status badge when Accessibility permission is granted")
+    }
+    static var axPermissionGrantAction: String {
+      string("ocr.ax-direct-read.grant-action", defaultValue: "Grant Access", comment: "Button to request Accessibility permission")
+    }
   }
 }

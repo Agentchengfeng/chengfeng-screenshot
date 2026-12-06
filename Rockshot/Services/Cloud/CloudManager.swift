@@ -95,18 +95,20 @@ final class CloudManager: ObservableObject {
     }
 
     let isGoogle = config.providerType == .googleDrive
+    let isWebDAV = config.providerType == .webDAV
     let usesObjectStorage = config.providerType.usesObjectStorage
+    let usesEndpointFields = usesObjectStorage || isWebDAV
     let hasNoBucket = config.providerType == .imgbb || config.providerType == .customHTTP
     let defaults = UserDefaults.standard
     defaults.set(config.providerType.rawValue, forKey: PreferencesKeys.cloudProviderType)
-    // Google Drive and custom uploaders have no expiration.
-    let finalExpireTime = isGoogle || config.providerType == .customHTTP ? CloudExpireTime.permanent : config.expireTime
+    // Google Drive, WebDAV and custom uploaders have no expiration.
+    let finalExpireTime = (isGoogle || isWebDAV || config.providerType == .customHTTP) ? CloudExpireTime.permanent : config.expireTime
     let finalBucket = hasNoBucket ? "" : config.bucket
 
     defaults.set(finalBucket, forKey: PreferencesKeys.cloudBucket)
     defaults.set(usesObjectStorage ? config.region : "", forKey: PreferencesKeys.cloudRegion)
-    defaults.set(usesObjectStorage ? (config.endpoint ?? "") : "", forKey: PreferencesKeys.cloudEndpoint)
-    defaults.set(usesObjectStorage ? (config.customDomain ?? "") : "", forKey: PreferencesKeys.cloudCustomDomain)
+    defaults.set(usesEndpointFields ? (config.endpoint ?? "") : "", forKey: PreferencesKeys.cloudEndpoint)
+    defaults.set(usesEndpointFields ? (config.customDomain ?? "") : "", forKey: PreferencesKeys.cloudCustomDomain)
     defaults.set(finalExpireTime.rawValue, forKey: PreferencesKeys.cloudExpireTime)
     defaults.set(true, forKey: PreferencesKeys.cloudConfigured)
 
@@ -118,8 +120,8 @@ final class CloudManager: ObservableObject {
       providerType: config.providerType,
       bucket: finalBucket,
       region: usesObjectStorage ? config.region : "",
-      endpoint: usesObjectStorage ? config.endpoint : nil,
-      customDomain: usesObjectStorage ? config.customDomain : nil,
+      endpoint: usesEndpointFields ? config.endpoint : nil,
+      customDomain: usesEndpointFields ? config.customDomain : nil,
       expireTime: finalExpireTime
     )
     cachedConfiguration = finalConfig
@@ -494,6 +496,8 @@ final class CloudManager: ObservableObject {
       return S3CloudProvider(config: config, accessKey: accessKey, secretKey: secretKey)
     case .cloudflareR2:
       return R2CloudProvider(config: config, accessKey: accessKey, secretKey: secretKey)
+    case .webDAV:
+      return WebDAVCloudProvider(config: config, username: accessKey, password: secretKey)
     case .googleDrive:
       let refreshToken = googleRefreshToken ?? loadGoogleRefreshToken() ?? ""
       return GoogleDriveCloudProvider(
@@ -516,7 +520,7 @@ final class CloudManager: ObservableObject {
     for providerType: CloudProviderType
   ) -> (access: CloudKeychainItem, secret: CloudKeychainItem?) {
     switch providerType {
-    case .awsS3, .cloudflareR2:
+    case .awsS3, .cloudflareR2, .webDAV:
       return (.accessKey, .secretKey)
     case .googleDrive:
       return (.googleClientId, .googleClientSecret)

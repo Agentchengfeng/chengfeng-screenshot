@@ -93,6 +93,8 @@ struct CloudConfiguration: Codable, Equatable {
     case .cloudflareR2:
       return !bucket.trimmingCharacters(in: .whitespaces).isEmpty
         && !(endpoint ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+    case .webDAV:
+      return !(endpoint ?? "").trimmingCharacters(in: .whitespaces).isEmpty
     case .googleDrive:
       // googleDrive doesn't require bucket/region/endpoint fields to be validated here,
       // and default folder name "Rockshot" is used if bucket is empty.

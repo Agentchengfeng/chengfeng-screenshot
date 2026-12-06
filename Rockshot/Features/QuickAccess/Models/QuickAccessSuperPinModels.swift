@@ -311,6 +311,8 @@ nonisolated enum QuickAccessPinKeyCommand: Equatable {
   case opacityUp
   case collapse
   case recognizeText
+  case toggleLiveText
+  case toggleQuickAnnotate
 
   /// - Parameters:
   ///   - characters: `charactersIgnoringModifiers`。
@@ -328,6 +330,8 @@ nonisolated enum QuickAccessPinKeyCommand: Equatable {
     case "]": return .opacityUp
     case "e": return .collapse
     case "o": return .recognizeText
+    case "l": return .toggleLiveText
+    case "a": return .toggleQuickAnnotate
     default: return nil
     }
   }
@@ -350,12 +354,14 @@ nonisolated enum QuickAccessPinHUD: Equatable {
   case recognizing
   case copiedText(lineCount: Int)
   case noText
+  case liveTextActive
+  case annotated
 
   /// 胶囊显示时长（秒）。识别中一直显示，直到结果替换它。
   var duration: TimeInterval? {
     switch self {
     case .recognizing: return nil
-    case .copiedText, .noText: return 1.6
+    case .copiedText, .noText, .liveTextActive, .annotated: return 1.6
     case .opacity, .zoom: return 1.1
     }
   }

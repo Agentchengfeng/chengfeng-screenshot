@@ -182,7 +182,7 @@ nonisolated enum ClipSmartIntentEngine {
       switch match.kind {
       case .accessToken, .credential, .creditCard:
         return match.confidence >= 0.9
-      case .person, .phoneNumber, .email, .url, .paymentCardExpiration, .paymentCardholderName, .face:
+      case .person, .phoneNumber, .email, .url, .paymentCardExpiration, .paymentCardholderName, .personName, .customTerm, .face:
         return match.subtype == .nationalID
       }
     }

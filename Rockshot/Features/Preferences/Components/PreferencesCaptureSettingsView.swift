@@ -10,6 +10,7 @@
  */
 
 import AVFoundation
+import ApplicationServices
 import SwiftUI
 
 /// rawValue 是跳转请求的 pane 名（例如翻译设置跳到 "ocr"）。
@@ -67,6 +68,12 @@ struct CaptureSettingsView: View {
   @AppStorage(PreferencesKeys.backgroundCutoutAutoCropEnabled) private var backgroundCutoutAutoCropEnabled = true
   @AppStorage(PreferencesKeys.ocrSuccessNotificationEnabled) private var ocrSuccessNotification = true
   @AppStorage(PreferencesKeys.ocrLinkDetectionEnabled) private var ocrLinkDetection = true
+  @AppStorage(PreferencesKeys.ocrEntityLinksEnabled) private var ocrEntityLinks = true
+  @AppStorage(PreferencesKeys.ocrEntityQRCodesEnabled) private var ocrEntityQRCodes = true
+  @AppStorage(PreferencesKeys.ocrEntityEmailsEnabled) private var ocrEntityEmails = true
+  @AppStorage(PreferencesKeys.ocrEntityPhonesEnabled) private var ocrEntityPhones = true
+  @AppStorage(PreferencesKeys.ocrPreferAccessibilityText) private var ocrPreferAccessibilityText = true
+  @State private var isAccessibilityTrusted = AXIsProcessTrusted()
   /// Starts as `.authorized` so the hint never flashes before the async check resolves.
   @State private var notificationAuthorization: SystemNotificationAuthorization = .authorized
   @AppStorage(PreferencesKeys.screenshotFileNameTemplate)
@@ -93,6 +100,12 @@ struct CaptureSettingsView: View {
   @AppStorage(PreferencesKeys.recordingHideDesktopIcons) private var recordingHideDesktopIcons = false
   @AppStorage(PreferencesKeys.recordingDimNonSelectedArea) private var recordingDimNonSelectedArea = true
   @AppStorage(PreferencesKeys.recordingShowAreaBorder) private var recordingShowAreaBorder = true
+  @AppStorage(PreferencesKeys.recordingStudioAfterCapture) private var recordingStudioAfterCapture = "open_editor"
+  @AppStorage(PreferencesKeys.replayRecordingEnabled) private var replayEnabled = false
+  @AppStorage(PreferencesKeys.replayRecordingDurationSeconds) private var replayDurationSeconds = 15
+  @AppStorage(PreferencesKeys.replayRecordingQuality) private var replayQualityRaw = InstantReplayQuality.balanced.rawValue
+  @AppStorage(PreferencesKeys.replayRecordingClearOnExcludedApp) private var replayClearOnExcludedApp = true
+  @AppStorage(PreferencesKeys.replayRecordingPauseOnBattery) private var replayPauseOnBattery = true
   @AppStorage(PreferencesKeys.recordingHoverBarVisible) private var recordingHoverBarVisible = true
   @AppStorage(PreferencesKeys.recordingShowTimeOnMenuBar) private var recordingShowTimeOnMenuBar = true
   @AppStorage(PreferencesKeys.videoEditorAutoZoomEnabled)
@@ -531,12 +544,65 @@ struct CaptureSettingsView: View {
 
           PrefSection(L10n.PreferencesCapture.ocrTextActionsSection) {
             SettingRow(
+              title: L10n.SmartOCR.preferAXTextTitle,
+              description: L10n.SmartOCR.preferAXTextDescription
+            ) {
+              HStack(spacing: 8) {
+                if ocrPreferAccessibilityText {
+                  if isAccessibilityTrusted {
+                    HStack(spacing: 4) {
+                      Circle()
+                        .fill(Color.green)
+                        .frame(width: 6, height: 6)
+                      Text(L10n.SmartOCR.axPermissionGranted)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                  } else {
+                    Button(L10n.SmartOCR.axPermissionGrantAction) {
+                      ClipPasteService.requestAccessibility()
+                      DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        isAccessibilityTrusted = AXIsProcessTrusted()
+                      }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                  }
+                }
+                Toggle("", isOn: $ocrPreferAccessibilityText)
+                  .labelsHidden()
+              }
+            }
+
+            SettingRow(
               title: L10n.PreferencesCapture.ocrLinkDetectionTitle,
               description: L10n.PreferencesCapture.ocrLinkDetectionDescription
             ) {
               Toggle("", isOn: $ocrLinkDetection)
                 .labelsHidden()
             }
+
+            if ocrLinkDetection {
+              SettingRow(title: L10n.SmartOCR.entityKindLink, description: nil) {
+                Toggle("", isOn: $ocrEntityLinks)
+                  .labelsHidden()
+              }
+              SettingRow(title: L10n.SmartOCR.entityKindQR, description: nil) {
+                Toggle("", isOn: $ocrEntityQRCodes)
+                  .labelsHidden()
+              }
+              SettingRow(title: L10n.SmartOCR.entityKindEmail, description: nil) {
+                Toggle("", isOn: $ocrEntityEmails)
+                  .labelsHidden()
+              }
+              SettingRow(title: L10n.SmartOCR.entityKindPhone, description: nil) {
+                Toggle("", isOn: $ocrEntityPhones)
+                  .labelsHidden()
+              }
+            }
+          }
+          .onAppear {
+            isAccessibilityTrusted = AXIsProcessTrusted()
           }
         }
 
@@ -692,6 +758,18 @@ struct CaptureSettingsView: View {
             }
 
             SettingRow(
+              title: L10n.InstantReplay.studioAfterCaptureTitle,
+              description: L10n.InstantReplay.studioAfterCaptureDescription
+            ) {
+              Picker("", selection: $recordingStudioAfterCapture) {
+                Text(L10n.InstantReplay.studioAfterCaptureOpenEditor).tag("open_editor")
+                Text(L10n.InstantReplay.studioAfterCaptureAutoExport).tag("auto_export")
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+            }
+
+            SettingRow(
               title: L10n.PreferencesCapture.autoCaptionsTitle,
               description: L10n.PreferencesCapture.autoCaptionsDescription
             ) {
@@ -707,6 +785,72 @@ struct CaptureSettingsView: View {
                 PreferencesNavigationState.shared.reveal(tab: .ai)
               }
               .controlSize(.regular)
+            }
+          }
+
+          PrefSection(L10n.InstantReplay.sectionTitle) {
+            SettingRow(
+              title: L10n.InstantReplay.enableTitle,
+              description: L10n.InstantReplay.enableDescription
+            ) {
+              HStack(spacing: 8) {
+                if replayEnabled {
+                  Button(L10n.InstantReplay.saveNowButton) {
+                    Task { @MainActor in
+                      _ = await InstantReplayService.shared.saveReplay()
+                    }
+                  }
+                  .buttonStyle(.bordered)
+                  .controlSize(.small)
+                }
+                Toggle("", isOn: $replayEnabled)
+                  .labelsHidden()
+              }
+            }
+
+            if replayEnabled {
+              let currentDuration = InstantReplayDuration(rawValue: replayDurationSeconds) ?? .sec15
+              let currentQuality = InstantReplayQuality(rawValue: replayQualityRaw) ?? .balanced
+
+              SettingRow(title: L10n.InstantReplay.durationTitle, description: nil) {
+                Picker("", selection: $replayDurationSeconds) {
+                  ForEach(InstantReplayDuration.allCases) { option in
+                    Text(L10n.InstantReplay.secondsLabel(option.rawValue)).tag(option.rawValue)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+              }
+
+              SettingRow(
+                title: L10n.InstantReplay.qualityTitle,
+                description: L10n.InstantReplay.memoryEstimate(currentQuality.estimatedMemoryMB(for: currentDuration))
+              ) {
+                Picker("", selection: $replayQualityRaw) {
+                  ForEach(InstantReplayQuality.allCases) { option in
+                    Text(option.displayName).tag(option.rawValue)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+              }
+
+              SettingRow(
+                title: L10n.InstantReplay.privacyClearTitle,
+                description: L10n.InstantReplay.privacyClearDescription
+              ) {
+                Toggle("", isOn: $replayClearOnExcludedApp)
+                  .labelsHidden()
+              }
+
+              SettingRow(
+                title: L10n.InstantReplay.pauseOnBatteryTitle,
+                description: L10n.InstantReplay.pauseOnBatteryDescription
+              ) {
+                Toggle("", isOn: $replayPauseOnBattery)
+                  .labelsHidden()
+              }
             }
           }
 

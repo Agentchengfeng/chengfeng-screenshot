@@ -22,6 +22,7 @@ struct QuickAccessSettingsView: View {
   @ObservedObject private var pinZoomModeStore = QuickAccessPinZoomModeStore.shared
   @AppStorage(PreferencesKeys.quickAccessPlaySounds) private var playSounds = true
   @AppStorage(PreferencesKeys.quickAccessOpenInFinderAfterSave) private var openInFinderAfterSave = true
+  @AppStorage(PreferencesKeys.quickAccessPinLiveTextEnabled) private var pinLiveTextEnabled = true
 
   @State private var positionIsLeft: Bool = false
 
@@ -46,6 +47,14 @@ struct QuickAccessSettingsView: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
+
+        SettingRow(
+          title: L10n.SuperPin.liveTextSettingTitle,
+          description: L10n.SuperPin.liveTextSettingDescription
+        ) {
+          Toggle("", isOn: $pinLiveTextEnabled)
+            .labelsHidden()
+        }
       }
 
       PrefSection(L10n.PreferencesQuickAccess.positionSection) {

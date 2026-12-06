@@ -58,6 +58,8 @@ struct QuickAccessPinChromeButton: View {
 struct QuickAccessPinToolColumn: View {
   let isRevealed: Bool
   let isGhost: Bool
+  var isLiveTextActive = false
+  var isQuickAnnotating = false
   let onCommand: (QuickAccessPinKeyCommand) -> Void
 
   var body: some View {
@@ -71,9 +73,22 @@ struct QuickAccessPinToolColumn: View {
 
       QuickAccessPinChromeButton(
         systemName: "text.viewfinder",
-        help: L10n.SuperPin.recognizeText,
-        isRevealed: isRevealed
-      ) { onCommand(.recognizeText) }
+        help: L10n.SuperPin.liveTextToggle,
+        isRevealed: isRevealed,
+        isActive: isLiveTextActive
+      ) { onCommand(.toggleLiveText) }
+      .contextMenu {
+        Button(L10n.SuperPin.recognizeText) {
+          onCommand(.recognizeText)
+        }
+      }
+
+      QuickAccessPinChromeButton(
+        systemName: "pencil.line",
+        help: L10n.SuperPin.quickAnnotateToggle,
+        isRevealed: isRevealed,
+        isActive: isQuickAnnotating
+      ) { onCommand(.toggleQuickAnnotate) }
 
       QuickAccessPinChromeButton(
         systemName: "rectangle.righthalf.inset.filled.arrow.right",
@@ -148,6 +163,10 @@ extension QuickAccessPinHUD {
       return L10n.SuperPin.copiedText
     case .noText:
       return L10n.SuperPin.noText
+    case .liveTextActive:
+      return L10n.SuperPin.liveTextActiveHUD
+    case .annotated:
+      return L10n.SuperPin.annotatedHUD
     }
   }
 
@@ -158,6 +177,8 @@ extension QuickAccessPinHUD {
     case .recognizing: return "text.viewfinder"
     case .copiedText: return "checkmark"
     case .noText: return "text.badge.xmark"
+    case .liveTextActive: return "text.cursor"
+    case .annotated: return "checkmark.circle.fill"
     }
   }
 }

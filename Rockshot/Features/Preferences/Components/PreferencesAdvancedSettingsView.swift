@@ -13,6 +13,10 @@ struct AdvancedSettingsView: View {
   @AppStorage(PreferencesKeys.diagnosticsEnabled) private var diagnosticsEnabled = true
   @AppStorage(PreferencesKeys.diagnosticsRetentionDays) private var diagnosticsRetentionDays = LogCleanupScheduler.defaultRetentionDays
   @AppStorage(PreferencesKeys.urlSchemeEnabled) private var urlSchemeEnabled = true
+  @AppStorage(PreferencesKeys.urlSchemeCleanShotCompatEnabled) private var cleanShotCompatEnabled = true
+  @AppStorage(PreferencesKeys.urlSchemeAllowFilePath) private var allowURLFilePath = false
+  @State private var isCleanShotCheatsheetExpanded = false
+  @State private var copiedCheatsheetURL: String?
 
   @State private var needsConfigAccess = RockshotConfigurationService.shared.needsUserSelectedConfigAccess
   @State private var isRestoreConfirmationPresented = false
@@ -115,6 +119,86 @@ struct AdvancedSettingsView: View {
         ) {
           Toggle("", isOn: $urlSchemeEnabled)
             .labelsHidden()
+        }
+
+        if urlSchemeEnabled {
+          SettingRow(
+            title: L10n.CleanShotCompat.compatTitle,
+            description: L10n.CleanShotCompat.compatDescription
+          ) {
+            Toggle("", isOn: $cleanShotCompatEnabled)
+              .labelsHidden()
+          }
+
+          if cleanShotCompatEnabled {
+            SettingRow(
+              title: L10n.CleanShotCompat.allowFilePathTitle,
+              description: L10n.CleanShotCompat.allowFilePathDescription
+            ) {
+              Toggle("", isOn: $allowURLFilePath)
+                .labelsHidden()
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+              Button {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                  isCleanShotCheatsheetExpanded.toggle()
+                }
+              } label: {
+                HStack(spacing: 6) {
+                  Image(systemName: isCleanShotCheatsheetExpanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                  Text(L10n.CleanShotCompat.cheatsheetToggleTitle)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                  Spacer()
+                }
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+
+              if isCleanShotCheatsheetExpanded {
+                VStack(spacing: 4) {
+                  ForEach(Self.cleanShotCheatsheetItems, id: \.url) { item in
+                    HStack(spacing: 8) {
+                      Text(item.url)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                      Spacer(minLength: 4)
+                      Text(item.note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                      Button {
+                        ClipboardHelper.copyText(item.url)
+                        copiedCheatsheetURL = item.url
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                          if copiedCheatsheetURL == item.url {
+                            copiedCheatsheetURL = nil
+                          }
+                        }
+                      } label: {
+                        Image(systemName: copiedCheatsheetURL == item.url ? "checkmark" : "doc.on.doc")
+                          .font(.system(size: 10, weight: .medium))
+                          .foregroundStyle(copiedCheatsheetURL == item.url ? .green : .secondary)
+                          .frame(width: 20, height: 20)
+                      }
+                      .buttonStyle(.plain)
+                      .tip(L10n.Common.copy)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                      RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(0.035))
+                    )
+                  }
+                }
+              }
+            }
+            .padding(.vertical, 2)
+          }
         }
       }
 
@@ -618,6 +702,24 @@ struct AdvancedSettingsView: View {
     )
   }
 
+  private struct CleanShotCheatsheetItem {
+    let url: String
+    let note: String
+  }
+
+  private static let cleanShotCheatsheetItems: [CleanShotCheatsheetItem] = [
+    .init(url: "rockshot://all-in-one", note: "Area Capture"),
+    .init(url: "rockshot://capture-previous-area", note: "Repeat Area"),
+    .init(url: "rockshot://capture-window", note: "Window Capture"),
+    .init(url: "rockshot://scrolling-capture", note: "Scrolling"),
+    .init(url: "rockshot://capture-text", note: "OCR Text"),
+    .init(url: "rockshot://record-screen", note: "Screen Record"),
+    .init(url: "rockshot://open-from-clipboard", note: "Annotate Clipboard"),
+    .init(url: "rockshot://pin", note: "Capture & Pin"),
+    .init(url: "rockshot://open-history", note: "Capture History"),
+    .init(url: "rockshot://toggle-desktop-icons", note: "Toggle Desktop Icons"),
+    .init(url: "rockshot://restore-recently-closed", note: "Restore Recent"),
+  ]
 }
 
 private struct AdvancedConfigAccessWarningRow: View {

@@ -2815,9 +2815,18 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
 
               let processingStartTime = CFAbsoluteTimeGetCurrent()
               slowNotice.start()
+              let axDirectText = AccessibilityTextReader.extractText(inAppKitRect: selectedRect)
               async let qrResultTask = self.detectQRCodes(in: image)
-              async let textOutcomeTask = self.recognizeOCRText(in: image)
-              let (qrResult, textOutcome) = await (qrResultTask, textOutcomeTask)
+              let textOutcome: OCRTextOutcome
+              let usedAccessibilityDirectRead: Bool
+              if let axDirectText {
+                textOutcome = .recognized(axDirectText)
+                usedAccessibilityDirectRead = true
+              } else {
+                textOutcome = await self.recognizeOCRText(in: image)
+                usedAccessibilityDirectRead = false
+              }
+              let qrResult = await qrResultTask
               slowNotice.stop()
               let recognizedText = textOutcome.text
               let processingDuration = CFAbsoluteTimeGetCurrent() - processingStartTime
@@ -2971,7 +2980,10 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
                     style: .success,
                     position: .bottomCenter
                   )
-                  Self.offerDetectedLinks(in: clipboardText)
+                  Self.offerDetectedEntities(
+                    in: clipboardText,
+                    qrPayloads: qrResult.detections.map(\.payload)
+                  )
                 }
                 if OCRResultNotifier.isEnabled() {
                   QuickAccessSound.complete.play()
@@ -2989,7 +3001,9 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
               if let progressToast {
                 AppToastManager.shared.update(
                   progressToast,
-                  message: L10n.Common.copiedToClipboard,
+                  message: usedAccessibilityDirectRead
+                    ? L10n.SmartOCR.axDirectReadCopiedToast
+                    : L10n.Common.copiedToClipboard,
                   style: .success,
                   duration: 2.0,
                   variant: .compact
@@ -3002,7 +3016,10 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
                 QuickAccessSound.complete.play()
               }
 
-              Self.offerDetectedLinks(in: clipboardText)
+              Self.offerDetectedEntities(
+                in: clipboardText,
+                qrPayloads: qrResult.detections.map(\.payload)
+              )
 
               // Only QR content was copied: say that the text itself was not read.
               if let failure = textOutcome.failure {
@@ -3072,13 +3089,17 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     }
   }
 
-  private static func offerDetectedLinks(in text: String) {
-    let linkDetectionEnabled = UserDefaults.standard
+  private static func offerDetectedEntities(in text: String, qrPayloads: [String] = []) {
+    let entityPromptEnabled = UserDefaults.standard
       .object(forKey: PreferencesKeys.ocrLinkDetectionEnabled) as? Bool ?? true
-    guard linkDetectionEnabled else { return }
-    let detectedLinks = OCRLinkDetector.detectWebLinks(in: text)
-    if !detectedLinks.isEmpty {
-      OCRLinkPromptManager.shared.show(links: detectedLinks)
+    guard entityPromptEnabled else { return }
+    let entities = OCRLinkDetector.detectEntities(
+      in: text,
+      qrPayloads: qrPayloads,
+      options: OCREntityDetectionOptions.load()
+    )
+    if !entities.isEmpty {
+      OCRLinkPromptManager.shared.show(entities: entities)
     }
   }
 

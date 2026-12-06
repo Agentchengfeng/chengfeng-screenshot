@@ -1953,15 +1953,60 @@ private struct QuickAutoRedactControl: View {
 
   var body: some View {
     QuickPropertiesGroup(title: L10n.AnnotateUI.autoRedact, spacing: groupSpacing) {
-      redactButton(
-        icon: state.isSensitiveRedactionScanning ? "hourglass" : "shield.lefthalf.filled",
-        tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
-        help: state.isSensitiveRedactionScanning
-          ? L10n.AnnotateUI.autoRedactionScanning
-          : L10n.SuperAnnotate.privacyShieldSkeleton
-      ) {
-        let style: BlurType = state.blurType == .secureRedact ? .secureRedact : .skeleton
-        state.autoRedactSensitiveData(preferredBlurType: style)
+      HStack(spacing: 2) {
+        redactButton(
+          icon: state.isSensitiveRedactionScanning ? "hourglass" : "shield.lefthalf.filled",
+          tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
+          help: state.isSensitiveRedactionScanning
+            ? L10n.AnnotateUI.autoRedactionScanning
+            : L10n.SuperAnnotate.privacyShieldSkeleton
+        ) {
+          let policy = AnnotateRedactionPolicy.load()
+          let style: BlurType = state.blurType == .secureRedact ? .secureRedact : policy.defaultBlurType
+          state.autoRedactSensitiveData(preferredBlurType: style, policyOverride: policy)
+        }
+
+        Menu {
+          Button {
+            var policy = AnnotateRedactionPolicy.load()
+            policy.detectPersonName = true
+            state.autoRedactSensitiveData(preferredBlurType: policy.defaultBlurType, policyOverride: policy)
+          } label: {
+            Label(L10n.SuperAnnotate.redactionScanWithNames, systemImage: "person.text.rectangle")
+          }
+
+          Button {
+            var policy = AnnotateRedactionPolicy.load()
+            policy.detectURLAndIP = true
+            state.autoRedactSensitiveData(preferredBlurType: policy.defaultBlurType, policyOverride: policy)
+          } label: {
+            Label(L10n.SuperAnnotate.redactionScanWithURLs, systemImage: "link")
+          }
+
+          Divider()
+
+          Button {
+            PreferencesWindowController.shared.show(tab: .annotate)
+            PreferencesNavigationState.shared.reveal(
+              tab: .annotate,
+              setting: L10n.SuperAnnotate.redactionRulePersonName
+            )
+          } label: {
+            Label(L10n.SuperAnnotate.redactionManageDefaults, systemImage: "slider.horizontal.3")
+          }
+        } label: {
+          Image(systemName: "chevron.down")
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundColor(.secondary)
+            .frame(width: 14, height: QuickPropertiesMetrics.chip)
+            .liquidGlassControl(isActive: false)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.4 : 1)
+        .tip(L10n.SuperAnnotate.redactionMenuTitle)
       }
 
       Button {

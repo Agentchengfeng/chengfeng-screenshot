@@ -65,6 +65,24 @@ final class QuickAccessSuperPinController {
     case .recognizeText:
       recognizeAndCopyText()
       return true
+    case .toggleLiveText:
+      let prefEnabled = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
+      if !prefEnabled {
+        recognizeAndCopyText()
+        return true
+      }
+      state.isQuickAnnotating = false
+      state.isLiveTextActive.toggle()
+      window.isMovableByWindowBackground = !state.isLiveTextInteractive && !state.isQuickAnnotating
+      if state.isLiveTextActive {
+        state.flashHUD(.liveTextActive)
+      }
+      return true
+    case .toggleQuickAnnotate:
+      state.isLiveTextActive = false
+      state.isQuickAnnotating.toggle()
+      window.isMovableByWindowBackground = !state.isLiveTextInteractive && !state.isQuickAnnotating
+      return true
     }
   }
 

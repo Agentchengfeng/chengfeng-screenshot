@@ -140,6 +140,7 @@ max_count = 1000
 retention_days = 30
 paste_on_select = true
 recognize_image_text = true
+index_video_text = true      # 后台抽帧识别录屏文字并合并同名 SRT/VTT 字幕纳入全文检索
 include_captures = true
 excluded_apps = ["1password.exe", "keepass.exe", "keepassxc.exe", "bitwarden.exe", "dashlane.exe"]
 allowed_apps = []            # app_filter_mode = "include" 时的白名单应用

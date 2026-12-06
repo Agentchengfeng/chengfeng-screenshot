@@ -380,7 +380,12 @@ extension RecordingCoordinator {
         }
       }
     }
-    await PostCaptureActionHandler.shared.handleVideoCapture(url: videoURL, skipQuickAccess: true)
+    let skipOpenEditor = UserDefaults.standard.string(forKey: PreferencesKeys.recordingStudioAfterCapture) == "auto_export"
+    await PostCaptureActionHandler.shared.handleVideoCapture(
+      url: videoURL,
+      skipQuickAccess: true,
+      skipOpenEditor: skipOpenEditor
+    )
   }
 
   func isStudioRecordingActive(for window: RecordingToolbarWindow) -> Bool {

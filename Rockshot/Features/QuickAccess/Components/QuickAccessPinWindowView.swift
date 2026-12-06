@@ -36,6 +36,18 @@ struct QuickAccessPinWindowView: View {
   var body: some View {
     ZStack {
       screenshotImage
+      if state.isQuickAnnotating {
+        QuickAccessPinAnnotateOverlay(
+          state: state,
+          onCommit: { updatedImage in
+            state.applyQuickAnnotatedImage(updatedImage)
+          },
+          onCancel: {
+            state.isQuickAnnotating = false
+          }
+        )
+        .frame(width: state.displaySize.width, height: state.displaySize.height)
+      }
       chromeLayer
     }
     .frame(width: state.displaySize.width, height: state.displaySize.height)
@@ -108,7 +120,7 @@ struct QuickAccessPinWindowView: View {
   }
 
   private var unlockedChromeIsRevealed: Bool {
-    guard !state.isLocked else { return false }
+    guard !state.isLocked, !state.isQuickAnnotating else { return false }
     // 穿透时窗口放行鼠标，控件只在按住 ⌥ 的临时交互里亮出。
     if state.isGhost { return state.isGhostRevealed }
     return wantsChrome
@@ -158,6 +170,8 @@ struct QuickAccessPinWindowView: View {
         QuickAccessPinToolColumn(
           isRevealed: unlockedChromeIsRevealed,
           isGhost: state.isGhost,
+          isLiveTextActive: state.isLiveTextActive,
+          isQuickAnnotating: state.isQuickAnnotating,
           onCommand: onSuperPinCommand
         ),
         isExcluded: unlockedChromeIsRevealed

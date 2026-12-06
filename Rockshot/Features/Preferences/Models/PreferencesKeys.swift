@@ -358,4 +358,46 @@ enum PreferencesKeys {
   nonisolated static let lastSeenAppVersion = "updates.lastSeenAppVersion"
   /// One-time bootstrap marker for enabling Sparkle silent background update downloads.
   nonisolated static let autoDownloadDefaultApplied = "defaults.defaultOn.autoDownloadApplied"
+
+  // Annotate Smart Redaction Policy
+  nonisolated static let annotateRedactionDetectCredentials = "annotate.redaction.detectCredentials"
+  nonisolated static let annotateRedactionDetectPhone = "annotate.redaction.detectPhone"
+  nonisolated static let annotateRedactionDetectEmail = "annotate.redaction.detectEmail"
+  nonisolated static let annotateRedactionDetectCardAndID = "annotate.redaction.detectCardAndID"
+  nonisolated static let annotateRedactionDetectPersonName = "annotate.redaction.detectPersonName"
+  nonisolated static let annotateRedactionDetectURLAndIP = "annotate.redaction.detectURLAndIP"
+  nonisolated static let annotateRedactionDefaultStyle = "annotate.redaction.defaultStyle"
+  nonisolated static let annotateRedactionCustomTerms = "annotate.redaction.customTerms"
+
+  // OCR Entity Prompt & Accessibility Direct Read
+  nonisolated static let ocrPreferAccessibilityText = "ocr.preferAccessibilityText"
+  nonisolated static let ocrEntityLinksEnabled = "ocr.entity.linksEnabled"
+  nonisolated static let ocrEntityQRCodesEnabled = "ocr.entity.qrCodesEnabled"
+  nonisolated static let ocrEntityEmailsEnabled = "ocr.entity.emailsEnabled"
+  nonisolated static let ocrEntityPhonesEnabled = "ocr.entity.phonesEnabled"
+
+  // CleanShot X URL Scheme Compatibility
+  nonisolated static let urlSchemeCleanShotCompatEnabled = "urlScheme.cleanShotCompatEnabled"
+  nonisolated static let urlSchemeAllowFilePath = "urlScheme.allowFilePath"
+
+  // QuickAccess Pin Live Text
+  nonisolated static let quickAccessPinLiveTextEnabled = "quickAccess.pinLiveTextEnabled"
+
+  // WebDAV Cloud Provider
+  nonisolated static let cloudWebDAVRemoteDirectory = "cloud.webdav.remoteDirectory"
+  nonisolated static let cloudWebDAVUsername = "cloud.webdav.username"
+
+  // Instant Replay (Retroactive Recording)
+  nonisolated static let replayRecordingEnabled = "recording.replay.enabled"
+  nonisolated static let replayRecordingDurationSeconds = "recording.replay.durationSeconds"
+  nonisolated static let replayRecordingQuality = "recording.replay.quality"
+  nonisolated static let replayRecordingClearOnExcludedApp = "recording.replay.clearOnExcludedApp"
+  nonisolated static let replayRecordingPauseOnBattery = "recording.replay.pauseOnBattery"
+  nonisolated static let replayRecordingShortcut = "recording.replay.shortcut"
+
+  // Studio Post-Recording Behavior
+  nonisolated static let recordingStudioAfterCapture = "recording.studio.afterCapture"
+
+  // Clipboard / History Video Text Indexing
+  nonisolated static let clipboardLibraryIndexVideoText = "clipboardLibrary.indexVideoText"
 }

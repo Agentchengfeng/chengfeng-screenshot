@@ -81,7 +81,8 @@ final class AnnotateSensitiveRedactionService {
   ///   reads e.g. Vietnamese diacritics or CJK the same way Capture Text does.
   func detectRegions(
     in image: NSImage,
-    preferredLanguageIdentifier: String? = nil
+    preferredLanguageIdentifier: String? = nil,
+    policy: AnnotateRedactionPolicy = .load()
   ) async throws -> AnnotateSensitiveRedactionResult {
     guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
       throw AnnotateSensitiveRedactionError.imageUnavailable
@@ -116,7 +117,8 @@ final class AnnotateSensitiveRedactionService {
             fromTopLeftRegions: Self.extractRegions(
               from: observations,
               imageSize: imageSize,
-              detector: detector
+              detector: detector,
+              policy: policy
             ),
             imageSize: imageSize
           )
@@ -274,7 +276,8 @@ final class AnnotateSensitiveRedactionService {
   private static func extractRegions(
     from observations: [VNRecognizedTextObservation],
     imageSize: CGSize,
-    detector: AnnotateSensitiveDataDetector
+    detector: AnnotateSensitiveDataDetector,
+    policy: AnnotateRedactionPolicy = .load()
   ) -> [AnnotateSensitiveRedactionRegion] {
     let lines = observations.compactMap { observation -> AnnotateSensitiveOCRLine? in
       guard let candidate = observation.topCandidates(1).first else { return nil }
@@ -285,12 +288,12 @@ final class AnnotateSensitiveRedactionService {
       )
     }
 
-    var regions = contextualRegions(from: lines, imageSize: imageSize)
+    var regions = policy.detectCardAndID ? contextualRegions(from: lines, imageSize: imageSize) : []
 
     for observation in observations {
       guard let candidate = observation.topCandidates(1).first else { continue }
       let text = candidate.string
-      let matches = detector.detect(in: text)
+      let matches = detector.detect(in: text, policy: policy)
       guard !matches.isEmpty else { continue }
 
       let lineRect = imageRect(fromVisionBoundingBox: observation.boundingBox, imageSize: imageSize)

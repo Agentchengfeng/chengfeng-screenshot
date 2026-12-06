@@ -38,9 +38,9 @@ struct AutomationRedactConfig: Codable, Equatable, Sendable {
       case .phoneNumber: self = .phoneNumbers
       case .url: self = .urls
       case .creditCard, .paymentCardExpiration, .paymentCardholderName: self = .paymentCards
-      case .credential, .accessToken: self = .credentials
+      case .credential, .accessToken, .customTerm: self = .credentials
       case .face: self = .faces
-      case .person: self = .people
+      case .person, .personName: self = .people
       }
     }
   }

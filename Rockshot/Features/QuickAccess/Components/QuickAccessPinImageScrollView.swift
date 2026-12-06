@@ -10,6 +10,7 @@
 
 import AppKit
 import SwiftUI
+import VisionKit
 
 struct QuickAccessPinImageViewport: NSViewRepresentable {
   @ObservedObject var state: QuickAccessPinWindowState
@@ -32,7 +33,9 @@ struct QuickAccessPinImageViewport: NSViewRepresentable {
       imageSize: state.baseSize,
       zoomMode: state.zoomMode,
       magnification: state.zoomFactor,
-      panOffset: state.panOffset
+      panOffset: state.panOffset,
+      isLiveTextInteractive: state.isLiveTextInteractive,
+      isQuickAnnotating: state.isQuickAnnotating
     )
     return scrollView
   }
@@ -45,7 +48,9 @@ struct QuickAccessPinImageViewport: NSViewRepresentable {
       imageSize: state.baseSize,
       zoomMode: state.zoomMode,
       magnification: state.zoomFactor,
-      panOffset: state.panOffset
+      panOffset: state.panOffset,
+      isLiveTextInteractive: state.isLiveTextInteractive,
+      isQuickAnnotating: state.isQuickAnnotating
     )
   }
 }
@@ -99,7 +104,7 @@ final class QuickAccessPinImageScrollView: NSScrollView {
   }
 
   override var mouseDownCanMoveWindow: Bool {
-    true
+    !imageView.isInteractiveOverlayActive
   }
 
   override func layout() {
@@ -121,7 +126,9 @@ final class QuickAccessPinImageScrollView: NSScrollView {
     imageSize: CGSize,
     zoomMode: QuickAccessPinZoomMode,
     magnification: CGFloat,
-    panOffset: CGPoint
+    panOffset: CGPoint,
+    isLiveTextInteractive: Bool = false,
+    isQuickAnnotating: Bool = false
   ) {
     requestedMagnification = magnification
     requestedPanOffset = panOffset
@@ -132,6 +139,8 @@ final class QuickAccessPinImageScrollView: NSScrollView {
       self.zoomMode = zoomMode
       configuredImageSize = imageSize
       imageView.image = image
+      imageView.isLiveTextInteractive = isLiveTextInteractive
+      imageView.isQuickAnnotating = isQuickAnnotating
       imageView.onMagnify = { [weak self] event in self?.handleMagnify(event) }
 
       if imageChanged || viewportChanged {
@@ -432,8 +441,79 @@ final class QuickAccessPinImageDocumentView: NSView {
 
   var image: NSImage? {
     didSet {
+      let changed = oldValue !== image
       pixelWidth = Self.pixelWidth(of: image)
       needsDisplay = true
+      if changed {
+        scheduleLiveTextAnalysisIfNeeded()
+      }
+    }
+  }
+
+  var isLiveTextInteractive: Bool = false {
+    didSet {
+      guard oldValue != isLiveTextInteractive else { return }
+      updateLiveTextOverlayVisibility()
+    }
+  }
+
+  var isQuickAnnotating: Bool = false
+
+  var isInteractiveOverlayActive: Bool {
+    isLiveTextInteractive || isQuickAnnotating
+  }
+
+  private var liveTextOverlay: ImageAnalysisOverlayView?
+  private var liveTextAnalysisTask: Task<Void, Never>?
+  private var analyzedImageID: ObjectIdentifier?
+
+  private func ensureLiveTextOverlay() -> ImageAnalysisOverlayView {
+    if let existing = liveTextOverlay { return existing }
+    let overlay = ImageAnalysisOverlayView(frame: bounds)
+    overlay.autoresizingMask = [.width, .height]
+    overlay.preferredInteractionTypes = [.textSelection, .dataDetectors]
+    overlay.isSupplementaryInterfaceHidden = true
+    overlay.isHidden = !isLiveTextInteractive
+    addSubview(overlay)
+    liveTextOverlay = overlay
+    return overlay
+  }
+
+  private func updateLiveTextOverlayVisibility() {
+    if isLiveTextInteractive {
+      let overlay = ensureLiveTextOverlay()
+      overlay.isHidden = false
+      scheduleLiveTextAnalysisIfNeeded()
+    } else {
+      liveTextOverlay?.isHidden = true
+    }
+  }
+
+  private func scheduleLiveTextAnalysisIfNeeded() {
+    let prefEnabled = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
+    guard prefEnabled, ImageAnalyzer.isSupported, let image else {
+      liveTextAnalysisTask?.cancel()
+      liveTextAnalysisTask = nil
+      liveTextOverlay?.analysis = nil
+      analyzedImageID = nil
+      return
+    }
+    let currentID = ObjectIdentifier(image)
+    guard analyzedImageID != currentID else { return }
+    analyzedImageID = currentID
+
+    let overlay = ensureLiveTextOverlay()
+    overlay.isHidden = !isLiveTextInteractive
+    liveTextAnalysisTask?.cancel()
+    liveTextAnalysisTask = Task { @MainActor [weak self, weak overlay] in
+      let analyzer = ImageAnalyzer()
+      let configuration = ImageAnalyzer.Configuration([.text, .machineReadableCode])
+      guard let analysis = try? await analyzer.analyze(image, orientation: .up, configuration: configuration),
+            !Task.isCancelled,
+            let self,
+            self.analyzedImageID == currentID
+      else { return }
+      overlay?.analysis = analysis
     }
   }
 
@@ -471,7 +551,7 @@ final class QuickAccessPinImageDocumentView: NSView {
   }
 
   override var mouseDownCanMoveWindow: Bool {
-    true
+    !isInteractiveOverlayActive
   }
 
   override var needsPanelToBecomeKey: Bool {

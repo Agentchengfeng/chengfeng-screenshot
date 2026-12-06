@@ -224,6 +224,8 @@ final class QuickAccessPinWindow: NSPanel {
          !pinState.isLocked,
          !pinState.isGhost,
          !pinState.isCollapsed,
+         !pinState.isLiveTextInteractive,
+         !pinState.isQuickAnnotating,
          !isOverInteractiveControl(event) {
         backgroundDrag.end()
         backgroundDragMouseDown = nil
@@ -317,6 +319,14 @@ final class QuickAccessPinWindow: NSPanel {
 
     let isInside = frame.contains(mouseLocation)
     pinState.isMouseInside = isInside
+
+    // 按住 ⌘ 临时进入划词取字（Live Text）模式，松开立即恢复背景拖拽。
+    let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    let commandLiveText = isInside && !pinState.isLocked && !pinState.isGhost && !pinState.isQuickAnnotating && flags == .command
+    if pinState.isCommandHeldForLiveText != commandLiveText {
+      pinState.isCommandHeldForLiveText = commandLiveText
+    }
+    isMovableByWindowBackground = !pinState.isLiveTextInteractive && !pinState.isQuickAnnotating
 
     // 穿透临摹：整窗放行。右上角药丸热区始终接收点击；按住 ⌥ 时整窗临时可交互，
     // 用户随时能拖动、调透明度或退出，不会被自己的钉图困住。
@@ -495,7 +505,7 @@ final class QuickAccessPinWindow: NSPanel {
     // mouse-up or a cancelled gesture can never leak into this one.
     backgroundDrag.end()
     backgroundDragMouseDown = nil
-    guard let pinState, !pinState.isLocked else { return }
+    guard let pinState, !pinState.isLocked, !pinState.isLiveTextInteractive, !pinState.isQuickAnnotating else { return }
     guard !isOverInteractiveControl(event) else { return }
 
     backgroundDragMouseDown = event
@@ -608,6 +618,17 @@ final class QuickAccessPinWindow: NSPanel {
     guard let pinState, !pinState.isLocked, !pinState.isCollapsed else { return false }
     guard isKeyWindow || frame.contains(NSEvent.mouseLocation) else { return false }
 
+    // 阶梯 Esc：快速标注 → 划词取字 → 穿透模式 → 关闭钉图。
+    if pinState.isQuickAnnotating {
+      pinState.isQuickAnnotating = false
+      isMovableByWindowBackground = !pinState.isLiveTextInteractive
+      return true
+    }
+    if pinState.isLiveTextActive {
+      pinState.isLiveTextActive = false
+      isMovableByWindowBackground = !pinState.isLiveTextInteractive
+      return true
+    }
     // 穿透中的 Esc 只退出穿透，绝不关掉一张正在临摹的钉图。
     if pinState.isGhost {
       pinState.setGhost(false)

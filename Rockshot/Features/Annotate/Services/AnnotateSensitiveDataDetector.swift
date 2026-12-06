@@ -3,14 +3,15 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 Foundation（NSDataDetector、NSRegularExpression）。
+ * [INPUT]: 依赖 Foundation（NSDataDetector、NSRegularExpression）、NaturalLanguage（NLTagger 人名识别）与 AnnotateRedactionPolicy。
  * [OUTPUT]: 提供 AnnotateSensitiveDataKind、AnnotateSensitiveTextMatch 与 AnnotateSensitiveDataDetector
- *           （检测 API Key / Bearer / JWT、大陆 11 位与国际手机号、Luhn 银行卡、身份证号/SSN、邮箱、URL 与 IPv4）。
+ *           （检测 API Key / Bearer / JWT、大陆 11 位与国际手机号、Luhn 银行卡、身份证号/SSN、邮箱、URL/IPv4、通用中英文人名与自定义敏感词）。
  * [POS]: 隐私脱敏子系统的确定性规则引擎（纯计算、零网络、线程安全），供 AnnotateSensitiveRedactionService 调用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import Foundation
+import NaturalLanguage
 
 nonisolated enum AnnotateSensitiveDataKind: String, CaseIterable, Sendable {
   case email
@@ -21,6 +22,8 @@ nonisolated enum AnnotateSensitiveDataKind: String, CaseIterable, Sendable {
   case paymentCardholderName
   case credential
   case accessToken
+  case personName
+  case customTerm
   case face
   case person
 }
@@ -113,44 +116,76 @@ nonisolated struct AnnotateSensitiveDataDetector: Sendable {
   init() {}
 
   func detect(in text: String) -> [AnnotateSensitiveTextMatch] {
+    detect(in: text, policy: .legacyAllBuiltIn)
+  }
+
+  func detect(in text: String, policy: AnnotateRedactionPolicy) -> [AnnotateSensitiveTextMatch] {
     guard !text.isEmpty else { return [] }
     let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
     var matches: [AnnotateSensitiveTextMatch] = []
 
-    appendNSDataDetectorMatches(in: text, fullRange: fullRange, to: &matches)
-    appendRegexMatches(Self.emailRegex, kind: .email, confidence: 0.94, in: text, fullRange: fullRange, to: &matches)
-    appendCreditCardMatches(in: text, fullRange: fullRange, to: &matches)
-    appendPhoneMatches(in: text, fullRange: fullRange, to: &matches)
-    appendNationalIDMatches(in: text, fullRange: fullRange, to: &matches)
-    appendIPv4Matches(in: text, fullRange: fullRange, to: &matches)
+    if policy.detectEmail || policy.detectURLAndIP || policy.detectPhone {
+      appendNSDataDetectorMatches(
+        in: text,
+        fullRange: fullRange,
+        includeEmail: policy.detectEmail,
+        includeURL: policy.detectURLAndIP,
+        includePhone: policy.detectPhone,
+        to: &matches
+      )
+    }
+    if policy.detectEmail {
+      appendRegexMatches(Self.emailRegex, kind: .email, confidence: 0.94, in: text, fullRange: fullRange, to: &matches)
+    }
+    if policy.detectCardAndID {
+      appendCreditCardMatches(in: text, fullRange: fullRange, to: &matches)
+      appendNationalIDMatches(in: text, fullRange: fullRange, to: &matches)
+    }
+    if policy.detectPhone {
+      appendPhoneMatches(in: text, fullRange: fullRange, to: &matches)
+    }
+    if policy.detectURLAndIP {
+      appendIPv4Matches(in: text, fullRange: fullRange, to: &matches)
+    }
 
-    appendCapturedRegexMatches(
-      Self.credentialValueRegex,
-      kind: .credential,
-      confidence: 0.99,
-      in: text,
-      fullRange: fullRange,
-      to: &matches
-    )
-    appendCapturedRegexMatches(
-      Self.bearerHeaderRegex,
-      kind: .accessToken,
-      confidence: 0.97,
-      in: text,
-      fullRange: fullRange,
-      to: &matches
-    )
-    appendCapturedRegexMatches(
-      Self.standaloneBearerRegex,
-      kind: .accessToken,
-      confidence: 0.97,
-      in: text,
-      fullRange: fullRange,
-      to: &matches
-    )
+    if policy.detectCredentials {
+      appendCapturedRegexMatches(
+        Self.credentialValueRegex,
+        kind: .credential,
+        confidence: 0.99,
+        in: text,
+        fullRange: fullRange,
+        to: &matches
+      )
+      appendCapturedRegexMatches(
+        Self.bearerHeaderRegex,
+        kind: .accessToken,
+        confidence: 0.97,
+        in: text,
+        fullRange: fullRange,
+        to: &matches
+      )
+      appendCapturedRegexMatches(
+        Self.standaloneBearerRegex,
+        kind: .accessToken,
+        confidence: 0.97,
+        in: text,
+        fullRange: fullRange,
+        to: &matches
+      )
 
-    for regex in Self.accessTokenRegexes {
-      appendRegexMatches(regex, kind: .accessToken, confidence: 0.98, in: text, fullRange: fullRange, to: &matches)
+      for regex in Self.accessTokenRegexes {
+        appendRegexMatches(regex, kind: .accessToken, confidence: 0.98, in: text, fullRange: fullRange, to: &matches)
+      }
+    }
+
+    if policy.detectPersonName {
+      appendPersonNameMatches(in: text, to: &matches)
+    }
+
+    let customTerms = policy.normalizedCustomTerms
+    if !customTerms.isEmpty {
+      appendCustomTermMatches(customTerms, in: text, to: &matches)
     }
 
     return matches.sorted {
@@ -164,6 +199,9 @@ nonisolated struct AnnotateSensitiveDataDetector: Sendable {
   private func appendNSDataDetectorMatches(
     in text: String,
     fullRange: NSRange,
+    includeEmail: Bool,
+    includeURL: Bool,
+    includePhone: Bool,
     to matches: inout [AnnotateSensitiveTextMatch]
   ) {
     guard let detector = Self.linkAndPhoneDetector else { return }
@@ -174,11 +212,14 @@ nonisolated struct AnnotateSensitiveDataDetector: Sendable {
       case .link:
         let substring = Self.nsSubstring(of: text, with: result.range)
         if result.url?.scheme?.lowercased() == "mailto" || substring.contains("@") {
+          guard includeEmail else { return }
           appendUnique(.init(kind: .email, range: result.range, confidence: 0.93), to: &matches)
         } else {
+          guard includeURL else { return }
           appendUnique(.init(kind: .url, range: result.range, confidence: 0.88), to: &matches)
         }
       case .phoneNumber:
+        guard includePhone else { return }
         let substring = Self.nsSubstring(of: text, with: result.range)
         let digits = substring.filter(\.isNumber)
         guard (7...15).contains(digits.count),
@@ -186,6 +227,88 @@ nonisolated struct AnnotateSensitiveDataDetector: Sendable {
         appendUnique(.init(kind: .phoneNumber, range: result.range, confidence: 0.84), to: &matches)
       default:
         break
+      }
+    }
+  }
+
+  private static let personNameStopwords: Set<String> = [
+    "apple", "google", "github", "swift", "macos", "windows", "linux", "docker", "claude",
+    "gemini", "openai", "rockshot", "cleanshot", "finder", "safari", "chrome", "xcode",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "january", "february", "march", "april", "june", "july", "august", "september",
+    "october", "november", "december",
+  ]
+
+  /// 使用本机 NaturalLanguage NLTagger 识别中英文人名，过滤明显代码/技术专有名词以控制误报。
+  private func appendPersonNameMatches(
+    in text: String,
+    to matches: inout [AnnotateSensitiveTextMatch]
+  ) {
+    let tagger = NLTagger(tagSchemes: [.nameType])
+    tagger.string = text
+    let options: NLTagger.Options = [.omitPunctuation, .omitWhitespace, .joinNames]
+    let range = text.startIndex..<text.endIndex
+
+    tagger.enumerateTags(in: range, unit: .word, scheme: .nameType, options: options) { tag, tokenRange in
+      guard tag == .personalName else { return true }
+      let candidate = String(text[tokenRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard Self.isPlausiblePersonName(candidate) else { return true }
+      let nsRange = NSRange(tokenRange, in: text)
+      guard nsRange.length > 0 else { return true }
+      // 不覆盖更高置信度的邮箱、密钥等已有命中。
+      guard !matches.contains(where: { NSIntersectionRange($0.range, nsRange).length > 0 }) else {
+        return true
+      }
+      appendUnique(.init(kind: .personName, range: nsRange, confidence: 0.78), to: &matches)
+      return true
+    }
+  }
+
+  static func isPlausiblePersonName(_ raw: String) -> Bool {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.count >= 2, trimmed.count <= 40 else { return false }
+    if trimmed.contains(where: { "_/@#:()[]{}<>=\\".contains($0) || $0.isNumber }) {
+      return false
+    }
+    if personNameStopwords.contains(trimmed.lowercased()) {
+      return false
+    }
+
+    let cjkCount = trimmed.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
+    if cjkCount > 0 {
+      return cjkCount >= 2 && cjkCount <= 4 && cjkCount == trimmed.count
+    }
+
+    let words = trimmed.split(separator: " ")
+    guard (1...3).contains(words.count) else { return false }
+    // 英文单字需首字母大写且长度 >= 3，双字/三字需每个词首字母大写且非全大写缩写。
+    for word in words {
+      guard let first = word.first, first.isUppercase, word.count >= 2 else { return false }
+      if word.allSatisfy({ $0.isUppercase }) { return false }
+    }
+    if words.count == 1, words[0].count < 3 {
+      return false
+    }
+    return true
+  }
+
+  /// 大小写不敏感匹配用户自定义的必打码敏感词。
+  private func appendCustomTermMatches(
+    _ terms: [String],
+    in text: String,
+    to matches: inout [AnnotateSensitiveTextMatch]
+  ) {
+    let nsText = text as NSString
+    let totalLength = nsText.length
+    for term in terms {
+      guard term.count >= 2 else { continue }
+      var searchLocation = 0
+      while searchLocation < totalLength {
+        let remaining = NSRange(location: searchLocation, length: totalLength - searchLocation)
+        let found = nsText.range(of: term, options: [.caseInsensitive, .diacriticInsensitive], range: remaining)
+        guard found.location != NSNotFound, found.length > 0 else { break }
+        appendUnique(.init(kind: .customTerm, range: found, confidence: 1.0), to: &matches)
+        searchLocation = found.location + found.length
       }
     }
   }

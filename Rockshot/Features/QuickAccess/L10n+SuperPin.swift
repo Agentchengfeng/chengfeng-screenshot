@@ -59,5 +59,47 @@ extension L10n {
       defaultValue: "Show pinned screenshot",
       comment: "Accessibility label of the screen-edge tab that restores a collapsed pin"
     )
+    static var liveTextToggle: String {
+      L10n.string(
+        "quick-access.super-pin.live-text-toggle",
+        defaultValue: "Select text on pin (L, or hold ⌘)",
+        comment: "Pinned screenshot tooltip: toggle Live Text selection mode"
+      )
+    }
+    static var liveTextActiveHUD: String {
+      L10n.string(
+        "quick-access.super-pin.live-text-active",
+        defaultValue: "Text selection · Esc to exit",
+        comment: "HUD shown when Live Text selection mode is enabled on a pin"
+      )
+    }
+    static var quickAnnotateToggle: String {
+      L10n.string(
+        "quick-access.super-pin.quick-annotate",
+        defaultValue: "Annotate on pin (A)",
+        comment: "Pinned screenshot tooltip: draw quick annotations directly on the pin"
+      )
+    }
+    static var annotatedHUD: String {
+      L10n.string(
+        "quick-access.super-pin.annotated-hud",
+        defaultValue: "Pin updated",
+        comment: "HUD shown after committing quick annotations onto a pin"
+      )
+    }
+    static var liveTextSettingTitle: String {
+      L10n.string(
+        "preferences-quick-access.pin-live-text-title",
+        defaultValue: "Enable Live Text on Pinned Screenshots",
+        comment: "Setting title for enabling VisionKit Live Text selection on pinned screenshots"
+      )
+    }
+    static var liveTextSettingDescription: String {
+      L10n.string(
+        "preferences-quick-access.pin-live-text-description",
+        defaultValue: "Select partial text or click links directly on pinned images (toggle with L or hold ⌘ while dragging).",
+        comment: "Setting description for Live Text on pinned screenshots"
+      )
+    }
   }
 }

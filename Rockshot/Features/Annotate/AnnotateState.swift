@@ -2791,17 +2791,23 @@ final class AnnotateState: ObservableObject {
     }
   }
 
-  func autoRedactSensitiveData(preferredBlurType: BlurType? = .skeleton) {
+  func autoRedactSensitiveData(
+    preferredBlurType: BlurType? = nil,
+    policyOverride: AnnotateRedactionPolicy? = nil
+  ) {
     let preferredLanguageIdentifier = AppLanguageManager.shared.activeOCRLanguageIdentifier
+    let activePolicy = policyOverride ?? AnnotateRedactionPolicy.load()
+    let resolvedBlurType = preferredBlurType ?? activePolicy.defaultBlurType
     runAutoRedactionScan(
       scanningMessage: L10n.AnnotateUI.autoRedactionScanning,
       noMatchesMessage: L10n.AnnotateUI.autoRedactionNoMatches,
       logName: "Sensitive redaction scan",
-      preferredBlurType: preferredBlurType
+      preferredBlurType: resolvedBlurType
     ) { image in
       try await AnnotateSensitiveRedactionService.shared.detectRegions(
         in: image,
-        preferredLanguageIdentifier: preferredLanguageIdentifier
+        preferredLanguageIdentifier: preferredLanguageIdentifier,
+        policy: activePolicy
       )
     }
   }
@@ -2857,6 +2863,11 @@ final class AnnotateState: ObservableObject {
         let insertedCount = applySensitiveRedactionRegions(result.regions, preferredBlurType: preferredBlurType)
         if insertedCount == 0 {
           updateSensitiveRedactionToast(message: noMatchesMessage, style: .warning)
+        } else if let breakdown = AnnotateRedactionPolicy.summaryBreakdown(for: result.regions.map(\.kind)) {
+          updateSensitiveRedactionToast(
+            message: L10n.SuperAnnotate.redactionCompleteBreakdown(insertedCount, breakdown),
+            style: .success
+          )
         } else {
           updateSensitiveRedactionToast(
             message: L10n.AnnotateUI.autoRedactionComplete(insertedCount),

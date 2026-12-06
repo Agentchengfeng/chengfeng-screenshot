@@ -13,6 +13,7 @@ import Foundation
 nonisolated enum CloudProviderType: String, Codable, CaseIterable {
   case awsS3 = "aws_s3"
   case cloudflareR2 = "cloudflare_r2"
+  case webDAV = "webdav"
   case googleDrive = "google_drive"
   case imgbb = "imgbb"
   case customHTTP = "custom_http"
@@ -21,6 +22,7 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
     switch self {
     case .awsS3: return L10n.CloudProvider.awsS3
     case .cloudflareR2: return L10n.CloudProvider.cloudflareR2
+    case .webDAV: return L10n.WebDAV.providerName
     case .googleDrive: return L10n.CloudProvider.googleDrive
     case .imgbb: return L10n.CloudProvider.imgbb
     case .customHTTP: return L10n.CloudProvider.customHTTP
@@ -28,11 +30,11 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
   }
 
   /// Providers that can't write bucket lifecycle rules, list usage, or name objects.
-  /// imgbb sets expiration per upload instead; Google Drive and custom uploaders have none at all.
+  /// imgbb sets expiration per upload instead; Google Drive, WebDAV and custom uploaders have none at all.
   var usesObjectStorage: Bool {
     switch self {
     case .awsS3, .cloudflareR2: return true
-    case .googleDrive, .imgbb, .customHTTP: return false
+    case .webDAV, .googleDrive, .imgbb, .customHTTP: return false
     }
   }
 
@@ -46,7 +48,7 @@ nonisolated enum CloudProviderType: String, Codable, CaseIterable {
   /// returned at upload (if any) instead, and replaced uploads are left online.
   var supportsRemoteDelete: Bool {
     switch self {
-    case .awsS3, .cloudflareR2, .googleDrive: return true
+    case .awsS3, .cloudflareR2, .webDAV, .googleDrive: return true
     case .imgbb, .customHTTP: return false
     }
   }

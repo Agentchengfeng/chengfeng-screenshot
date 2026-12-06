@@ -34,6 +34,7 @@ struct ClipboardSettingsView: View {
   @AppStorage(PreferencesKeys.clipboardLibraryRetentionDays) private var retentionDays = ClipboardLibraryPreferences.defaultRetentionDays
   @AppStorage(PreferencesKeys.clipboardLibraryPasteOnSelect) private var pasteOnSelect = true
   @AppStorage(PreferencesKeys.clipboardLibraryRecognizeImageText) private var recognizeText = true
+  @AppStorage(PreferencesKeys.clipboardLibraryIndexVideoText) private var indexVideoText = true
   @AppStorage(PreferencesKeys.clipboardLibraryIncludeCaptures) private var includeCaptures = true
 
   @State private var storageText = L10n.PreferencesGeneral.calculating
@@ -99,6 +100,14 @@ struct ClipboardSettingsView: View {
         }
         SettingRow(title: L10n.ClipboardLibrary.prefsOCR, description: L10n.ClipboardLibrary.prefsOCRHint) {
           Toggle("", isOn: $recognizeText).labelsHidden()
+        }
+        if recognizeText {
+          SettingRow(
+            title: L10n.string("clipboard-library.prefs.index-video-text", defaultValue: "Index Video Frames & Captions for Search", comment: "Toggle to OCR keyframes and index subtitles of recorded videos"),
+            description: L10n.string("clipboard-library.prefs.index-video-text-hint", defaultValue: "Samples keyframes and reuses generated captions locally so recordings appear in text search.", comment: "Description for indexing video text locally")
+          ) {
+            Toggle("", isOn: $indexVideoText).labelsHidden()
+          }
         }
         SettingRow(title: L10n.ClipboardLibrary.prefsIncludeCaptures, description: nil) {
           Toggle("", isOn: $includeCaptures).labelsHidden()

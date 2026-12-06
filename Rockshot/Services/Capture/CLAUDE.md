@@ -74,6 +74,7 @@ MouseClickHighlightService.swift: 录屏点击高亮的全局鼠标监听
 ### 子目录
 ColorPicker/: 屏幕取色器（叠加层、放大镜、实时 SCK 采样、X 切换 RGB/HEX、C 快速复制即退、点击/回车打开多格式结果窗）
 HeadlessCapture/: 无界面截图与录屏（CLI、自动化调用），目标解析与后处理
+InstantReplay/: 全版本 macOS 13+ 内存环形 GOP 回溯录制（ScreenCaptureKit + VideoToolbox H.264、密码管理器/锁屏隐私熔断、电池暂停、无重编码瞬时 MP4 导出）
 ScreenRuler/: 屏幕标尺叠加层与渲染
 ScrollingCapture/: 滚动截图（自动滚动、帧拼接匹配、HUD 与预览）
 SmartElement/: 光标下 UI 元素的智能识别

@@ -41,6 +41,7 @@ enum RockshotConfigurationExporter {
     writer.value("use_liquid_glass", defaults.object(forKey: PreferencesKeys.useLiquidGlass) as? Bool ?? true)
     writer.value("play_sounds", defaults.object(forKey: PreferencesKeys.playSounds) as? Bool ?? true)
     writer.value("url_scheme_enabled", defaults.object(forKey: PreferencesKeys.urlSchemeEnabled) as? Bool ?? true)
+    writer.value("url_scheme_cleanshot_compat", defaults.object(forKey: PreferencesKeys.urlSchemeCleanShotCompatEnabled) as? Bool ?? true)
     writer.value("cli_enabled", defaults.object(forKey: PreferencesKeys.cliEnabled) as? Bool ?? true)
     writer.value("show_menu_bar_icon", defaults.object(forKey: PreferencesKeys.showMenuBarIcon) as? Bool ?? true)
     writer.value("start_at_login", LoginItemManager.isEnabled)
@@ -99,6 +100,12 @@ enum RockshotConfigurationExporter {
 
     writer.section("capture.ocr")
     writer.value("success_notification", defaults.boolValue(PreferencesKeys.ocrSuccessNotificationEnabled, default: true))
+    writer.value("prefer_accessibility_text", defaults.boolValue(PreferencesKeys.ocrPreferAccessibilityText, default: true))
+    writer.value("entity_prompt_enabled", defaults.boolValue(PreferencesKeys.ocrLinkDetectionEnabled, default: true))
+    writer.value("entity_links", defaults.boolValue(PreferencesKeys.ocrEntityLinksEnabled, default: true))
+    writer.value("entity_qr_codes", defaults.boolValue(PreferencesKeys.ocrEntityQRCodesEnabled, default: true))
+    writer.value("entity_emails", defaults.boolValue(PreferencesKeys.ocrEntityEmailsEnabled, default: true))
+    writer.value("entity_phones", defaults.boolValue(PreferencesKeys.ocrEntityPhonesEnabled, default: true))
     writer.value("selected_model", defaults.string(forKey: PreferencesKeys.ocrSelectedModel) ?? OCRModelSelection.builtIn.persistedValue)
     writer.value("custom_models", customModelsJSON(defaults: defaults))
 
@@ -131,6 +138,7 @@ enum RockshotConfigurationExporter {
     writer.value("include_rockshot", defaults.boolValue(PreferencesKeys.recordingIncludeOwnApp, default: false))
     writer.value("show_cursor", RecordingToolbarPreferences.showCursor(defaults: defaults))
     writer.value("studio_mode", RecordingToolbarPreferences.studioRecording(defaults: defaults))
+    writer.value("studio_after_capture", defaults.string(forKey: PreferencesKeys.recordingStudioAfterCapture) ?? "open_editor")
     writer.value("dim_non_selected_area", RecordingToolbarPreferences.dimNonSelectedArea(defaults: defaults))
     writer.value("highlight_clicks", RecordingToolbarPreferences.highlightClicks(defaults: defaults))
     writer.value("show_keystrokes", RecordingToolbarPreferences.showKeystrokes(defaults: defaults))
@@ -164,6 +172,14 @@ enum RockshotConfigurationExporter {
         ?? AnnotationShortcutModifier.shift.rawValue
     )
     writer.value("hold_duration", defaults.doubleValue(PreferencesKeys.annotationShortcutHoldDuration, default: 0.3))
+
+    writer.section("recording.replay")
+    let replayConfig = InstantReplayConfiguration.load(from: defaults)
+    writer.value("enabled", replayConfig.enabled)
+    writer.value("duration_seconds", replayConfig.duration.rawValue)
+    writer.value("quality", replayConfig.quality.rawValue)
+    writer.value("clear_on_excluded_app", replayConfig.clearOnExcludedApp)
+    writer.value("pause_on_battery", replayConfig.pauseOnBattery)
   }
 
   private static func writeQuickAccess(_ writer: inout SimpleTOMLWriter, defaults: UserDefaults) {
@@ -185,6 +201,7 @@ enum RockshotConfigurationExporter {
     writer.value("swipe_sensitivity", manager.swipeSensitivity)
     writer.value("trackpad_swipe_mode", QuickAccessTrackpadSwipeModeStore.shared.mode.rawValue)
     writer.value("pin_zoom_mode", QuickAccessPinZoomModeStore.shared.mode.rawValue)
+    writer.value("pin_live_text", defaults.boolValue(PreferencesKeys.quickAccessPinLiveTextEnabled, default: true))
     writer.value("swipe_left_action", QuickAccessSwipeActionStore.shared.swipeLeftAction?.rawValue ?? "none")
     writer.value("swipe_right_action", QuickAccessSwipeActionStore.shared.swipeRightAction?.rawValue ?? "none")
     writer.value("hide_card_when_window_open", manager.hideCardWhenWindowOpen)
@@ -268,6 +285,17 @@ enum RockshotConfigurationExporter {
       defaults.string(forKey: PreferencesKeys.annotateMeasureAxis).flatMap(MeasureAxis.init(rawValue:))?.rawValue
         ?? MeasureAxis.both.rawValue
     )
+
+    writer.section("annotate.redaction")
+    let redactionPolicy = AnnotateRedactionPolicy.load(from: defaults)
+    writer.value("detect_credentials", redactionPolicy.detectCredentials)
+    writer.value("detect_phone", redactionPolicy.detectPhone)
+    writer.value("detect_email", redactionPolicy.detectEmail)
+    writer.value("detect_card_and_id", redactionPolicy.detectCardAndID)
+    writer.value("detect_person_name", redactionPolicy.detectPersonName)
+    writer.value("detect_url_and_ip", redactionPolicy.detectURLAndIP)
+    writer.value("default_style", redactionPolicy.defaultStyleRawValue)
+    writer.stringArray("custom_terms", redactionPolicy.normalizedCustomTerms)
 
     writer.section("annotate.ai")
     writer.value("global_default_provider", AgentProviderSelection(
