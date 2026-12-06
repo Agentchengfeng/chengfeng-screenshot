@@ -4,7 +4,7 @@
 //
 /**
  * [INPUT]: 依赖 Shared/Localization/L10n.swift 的 L10n.string；键前缀 "annotate." 映射至 Annotate.xcstrings。
- * [OUTPUT]: 提供 L10n.SuperAnnotate 命名空间（焦点放大卡片、磨砂骨架屏脱敏、原位改字、窗口顶栏边框本地化文案）。
+ * [OUTPUT]: 提供 L10n.SuperAnnotate 命名空间（焦点放大卡片、磨砂骨架屏脱敏、一键聊天头像昵称打码、马赛克更多样式、原位改字、窗口顶栏边框本地化文案）。
  * [POS]: Annotate 模块专属增强文案入口，避免修改共享 L10n.swift。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,26 @@ nonisolated extension L10n {
       "annotate.super.privacy-shield-skeleton",
       defaultValue: "Privacy Shield (Skeleton)",
       comment: "One-click sensitive data redaction using frosted skeleton bars"
+    )
+    static let chatRedact = L10n.string(
+      "annotate.super.chat-redact",
+      defaultValue: "Redact Chat Avatars & Names",
+      comment: "One-click IM chat avatar and sender nickname redaction action"
+    )
+    static let chatRedactScanning = L10n.string(
+      "annotate.super.chat-redact-scanning",
+      defaultValue: "Scanning chat avatars & nicknames…",
+      comment: "Progress toast while detecting chat avatars and sender nicknames"
+    )
+    static let chatRedactNoMatches = L10n.string(
+      "annotate.super.chat-redact-no-matches",
+      defaultValue: "No chat avatars or nicknames detected",
+      comment: "Warning toast when no chat avatars or nicknames are found"
+    )
+    static let moreBlurStyles = L10n.string(
+      "annotate.super.blur.more-styles",
+      defaultValue: "More Styles",
+      comment: "Overflow menu button for secondary artistic and tape blur styles"
     )
 
     static let editImageText = L10n.string(

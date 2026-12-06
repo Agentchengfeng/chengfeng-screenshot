@@ -2,10 +2,13 @@
 //  AnnotateImageTransformMenu.swift
 //  Rockshot
 //
-//  Rotate / flip actions, offered from the toolbar Image menu and the canvas context menu.
-//  Shortcuts are handled in `AnnotateWindow.performKeyEquivalent`; the menus only show the hints
-//  so users can learn them.
-//
+/**
+ * [INPUT]: 依赖 AppKit、SwiftUI、AnnotateState、ToolbarButton 与 L10n.SuperAnnotate。
+ * [OUTPUT]: 提供 AnnotateImageTransformAction、AnnotateImageTransformMenuItems、
+ *           AnnotateImageToolbarMenuButton、ClosureMenuItem、MenuAnchor 与 MenuAnchorView。
+ * [POS]: 标注工具栏「图像」菜单与画布右键菜单共用的整图动作入口（旋转翻转、原位改字、隐私盾、聊天头像昵称打码、抠图）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -131,6 +134,7 @@ struct AnnotateImageToolbarMenuButton: View {
     menu.addItem(.separator())
     menu.addItem(editImageTextItem())
     menu.addItem(privacyShieldItem())
+    menu.addItem(chatRedactItem())
     menu.addItem(.separator())
     menu.addItem(removeBackgroundItem())
 
@@ -157,7 +161,16 @@ struct AnnotateImageToolbarMenuButton: View {
       state?.autoRedactSensitiveData(preferredBlurType: .skeleton)
     }
     item.image = NSImage.glyph(state.isSensitiveRedactionScanning ? "lucide.hourglass" : "shield.lefthalf.filled")
-    item.isEnabled = state.hasImage && !state.isSensitiveRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive
+    item.isEnabled = state.hasImage && !state.isAnyAutoRedactionScanning && state.editorMode == .annotate && !state.isCropInteractionActive
+    return item
+  }
+
+  private func chatRedactItem() -> NSMenuItem {
+    let item = ClosureMenuItem(title: L10n.SuperAnnotate.chatRedact, keyEquivalent: "") { [weak state] in
+      state?.autoRedactChat()
+    }
+    item.image = NSImage.glyph(state.isChatRedactionScanning ? "lucide.hourglass" : "bubble.left.and.bubble.right")
+    item.isEnabled = state.canAutoRedactChat
     return item
   }
 

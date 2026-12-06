@@ -559,7 +559,14 @@ struct AnnotateCanvasView: View {
       } label: {
         Label(L10n.SuperAnnotate.privacyShieldSkeleton, systemImage: "shield.lefthalf.filled")
       }
-      .disabled(!state.hasImage || state.isSensitiveRedactionScanning || state.editorMode != .annotate)
+      .disabled(!state.hasImage || state.isAnyAutoRedactionScanning || state.editorMode != .annotate)
+
+      Button {
+        state.autoRedactChat()
+      } label: {
+        Label(L10n.SuperAnnotate.chatRedact, systemImage: "bubble.left.and.bubble.right")
+      }
+      .disabled(!state.canAutoRedactChat)
 
       Divider()
 

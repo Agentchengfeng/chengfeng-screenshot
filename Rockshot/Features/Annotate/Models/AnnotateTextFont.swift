@@ -5,7 +5,7 @@
 /**
  * [INPUT]: 依赖 CoreText 的 CTFontManagerRegisterFontsForURL；依赖 app bundle 里 Resources/Fonts 的 .ttf。
  * [OUTPUT]: 提供 AnnotateTextFont：文字工具的字体目录（系统字体 + 6 款内置开源字体）、registerBundledFonts()、
- *           installedFamilies()（「更多字体」：本机已装字体族）与 displayName(forStoredName:)。
+ *           resolveFont(named:size:)、installedFamilies()（「更多字体」：本机已装字体族）与 displayName(forStoredName:)。
  * [POS]: 文字字体的唯一来源。AnnotateTextLayout.font 与译文排版取字体前先注册；
  *        浮动检查器的字体菜单读 menuOptions 与 installedFamilies。fontName 存 PostScript 名，序列化与导出都用它。
  *        字体只注册到本进程（.process），不装进系统。许可证见 Resources/Fonts/FONT-LICENSES.txt。
@@ -152,9 +152,90 @@ nonisolated struct AnnotateTextFont: Identifiable, Equatable, Sendable {
     if let option = option(named: name) {
       return option.isBundled ? option.displayName() : systemTitle
     }
+    if isSystemUIFontToken(name) {
+      return systemTitle
+    }
+    if isSystemMonospacedToken(name) {
+      return "SF Mono"
+    }
     registerBundledFonts()
-    guard let family = NSFont(name: name, size: 12)?.familyName else { return name }
+    guard let font = resolveFont(named: name, size: 12),
+          let family = font.familyName,
+          !family.hasPrefix(".") else { return name }
     return NSFontManager.shared.localizedName(forFamily: family, face: nil)
+  }
+
+  /// 解析任意 PostScript 字体名（含内置 OFL 字体、系统各字重与等宽字体别名、本机已安装字体）。
+  /// 严禁回退或解析 STSongti-SC。
+  static func resolveFont(named fontName: String?, size: CGFloat) -> NSFont? {
+    let resolvedSize = max(size, 1)
+    registerBundledFonts()
+    guard let rawName = fontName?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !rawName.isEmpty,
+          !rawName.hasPrefix("STSongti") else {
+      return nil
+    }
+
+    if rawName == systemFontName {
+      return NSFont.systemFont(ofSize: resolvedSize, weight: .regular)
+    }
+
+    if let weight = systemUIWeight(for: rawName) {
+      return NSFont.systemFont(ofSize: resolvedSize, weight: weight)
+    }
+
+    if let monoWeight = systemMonospacedWeight(for: rawName) {
+      return NSFont.monospacedSystemFont(ofSize: resolvedSize, weight: monoWeight)
+    }
+
+    if rawName == "Caveat-Bold" {
+      return NSFont(name: "CaveatRoman-Bold", size: resolvedSize)
+        ?? NSFont(name: "Caveat-Regular", size: resolvedSize)
+    }
+
+    if let direct = NSFont(name: rawName, size: resolvedSize) {
+      return direct
+    }
+
+    let ctFont = CTFontCreateWithName(rawName as CFString, resolvedSize, nil)
+    let actualPS = CTFontCopyPostScriptName(ctFont) as String
+    if actualPS.caseInsensitiveCompare(rawName) == .orderedSame {
+      return ctFont as NSFont
+    }
+    return nil
+  }
+
+  private static func isSystemUIFontToken(_ name: String) -> Bool {
+    systemUIWeight(for: name) != nil || name == systemFontName
+  }
+
+  private static func isSystemMonospacedToken(_ name: String) -> Bool {
+    systemMonospacedWeight(for: name) != nil
+  }
+
+  private static func systemUIWeight(for name: String) -> NSFont.Weight? {
+    switch name {
+    case ".AppleSystemUIFontUltralight", ".SFNS-Ultralight": return .ultraLight
+    case ".AppleSystemUIFontThin", ".SFNS-Thin": return .thin
+    case ".AppleSystemUIFontLight", ".SFNS-Light": return .light
+    case ".AppleSystemUIFont", ".SFNS-Regular": return .regular
+    case ".AppleSystemUIFontMedium", ".SFNS-Medium": return .medium
+    case ".AppleSystemUIFontDemi", ".AppleSystemUIFontSemibold", ".SFNS-Semibold": return .semibold
+    case ".AppleSystemUIFontBold", ".SFNS-Bold": return .bold
+    case ".AppleSystemUIFontHeavy", ".SFNS-Heavy": return .heavy
+    case ".AppleSystemUIFontBlack", ".SFNS-Black": return .black
+    default: return nil
+    }
+  }
+
+  private static func systemMonospacedWeight(for name: String) -> NSFont.Weight? {
+    switch name {
+    case ".AppleSystemUIFontMonospaced-Regular", "SFMono-Regular": return .regular
+    case ".AppleSystemUIFontMonospaced-Medium", "SFMono-Medium": return .medium
+    case ".AppleSystemUIFontMonospaced-Semibold", "SFMono-Semibold": return .semibold
+    case ".AppleSystemUIFontMonospaced-Bold", "SFMono-Bold": return .bold
+    default: return nil
+    }
   }
 
   // ------------------------------------------------------------
