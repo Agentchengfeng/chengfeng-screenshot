@@ -69,6 +69,8 @@ final class ClipboardPanelViewModel: ObservableObject {
   @Published var pendingDeletion: [ClipFeedItem]?
   /// 等待确认的清空历史。为 true 时视图弹面板内确认框。
   @Published var isConfirmingClear = false
+  /// 等待确认的仅清理外部图片。为 true 时视图弹面板内确认框。
+  @Published var isConfirmingClearImages = false
   /// 快捷键按住/连按循环选中态（松开修饰键即复制并关闭，Esc 取消）。
   @Published var isHotkeyCycling = false
 
@@ -92,9 +94,9 @@ final class ClipboardPanelViewModel: ObservableObject {
   /// 面板请求关闭（粘贴后、Esc）。由 ClipboardPanelController 订阅。
   let closeRequests = PassthroughSubject<Void, Never>()
 
-  private let store: ClipLibraryStore
+  let store: ClipLibraryStore
   private let captures: CaptureHistoryStore
-  private let monitor: ClipboardMonitor
+  let monitor: ClipboardMonitor
   private var entries: [ClipFeedEntry] = []
   /// ⇧ 连选的起点：最近一次普通点击或 ⌘ 点击的条目。
   private var selectionAnchorID: UUID?

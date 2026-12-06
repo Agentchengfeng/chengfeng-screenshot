@@ -48,6 +48,7 @@ Rockshot/Resources/Assets.xcassets/MenubarIcon - 6×7 像素 R 模板图，字�
 
 <fusion>
 剪贴板历史与截图历史融合为同一个 feed：截图是一种 Clip。
+支持全量/轻量（仅文本与本机截图）/按需收集三档收录模式、内容类型与体积/像素门槛、总磁盘配额自动淘汰、富文本伴生位图剥离、应用级仅屏蔽图片与就地右键规则（ClipboardCapturePolicy）。
 支持连续粘贴栈 / 实时收集篮（PasteQueueManager + 浮动 Liquid Glass 胶囊，FIFO/LIFO）、斜杠智能令牌搜索（/shot /img /code /link /color /fav /today app: >1000 wide tall）与 AI 优化图（≤1568px）/ Markdown 复制。
 macOS 15.4+ 读剪贴板需「始终允许」。ClipboardMonitor 只在已始终允许时读内容，否则只轮询 changeCount，不弹询问。
 授权入口：引导第 4 步、剪贴板面板横幅、偏好设置 ▸ 剪贴板，均走 ClipboardAccess。

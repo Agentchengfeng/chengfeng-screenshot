@@ -4,9 +4,9 @@
 //
 //  [INPUT]: DatabaseManager 的 dbPool（clipRecord / captureTextIndex / captureFavorite 表）；ClipPayloadStore；
 //           ClipClassifier；ClipboardLibraryPreferences；DiagnosticLogger
-//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、同步刷新 refreshRecords、保留策略）
+//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、仅清图片 clearImageClips、同步刷新 refreshRecords、条数/天数/磁盘配额保留策略）
 //  [POS]: ClipboardLibrary 服务的唯一写入口。ClipboardMonitor 调 ingest，
-//         面板经由它改收藏/标签/删除，ClipOCRIndexer 经由它回写识别文字。
+//         面板经由它改收藏/标签/删除/清理，ClipOCRIndexer 经由它回写识别文字。
 //         与 CaptureHistoryStore 并列：同库不同表，互不写对方的表。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -34,13 +34,15 @@ final class ClipLibraryStore: ObservableObject {
   @Published private(set) var favoriteCaptureIDs: Set<UUID> = []
 
   let payloads: ClipPayloadStore
+  private let defaults: UserDefaults
   private var dbPool: DatabasePool?
   private var recordsCancellable: AnyDatabaseCancellable?
   private var textsCancellable: AnyDatabaseCancellable?
   private var favoritesCancellable: AnyDatabaseCancellable?
 
-  init(dbPool: DatabasePool? = nil, payloads: ClipPayloadStore? = nil) {
+  init(dbPool: DatabasePool? = nil, payloads: ClipPayloadStore? = nil, defaults: UserDefaults = .standard) {
     self.payloads = payloads ?? .shared
+    self.defaults = defaults
     if let dbPool {
       self.dbPool = dbPool
     } else {
@@ -157,6 +159,7 @@ final class ClipLibraryStore: ObservableObject {
       )
       try dbPool.write { db in try record.insert(db) }
       enforceMaxCount()
+      enforceStorageQuota()
       NotificationCenter.default.post(name: .clipLibraryDidIngest, object: id)
       DiagnosticLogger.shared.log(
         .debug, .clipboard, "Clip ingested",
@@ -298,13 +301,36 @@ final class ClipLibraryStore: ObservableObject {
     }
   }
 
+  /// 仅清理外部复制的图片记录及载荷，保留全部文本、链接、代码、收藏以及截图历史。
+  @discardableResult
+  func clearImageClips(keepFavorites: Bool = true) -> Int {
+    guard let dbPool else { return 0 }
+    do {
+      let removed: [UUID] = try dbPool.write { db in
+        var request = ClipRecord.filter(Column("kind") == ClipKind.image.rawValue)
+        if keepFavorites {
+          request = request.filter(Column("isFavorite") == false)
+        }
+        let ids = try request.fetchAll(db).map(\.id)
+        try request.deleteAll(db)
+        return ids
+      }
+      removed.forEach(payloads.delete)
+      refreshRecords()
+      return removed.count
+    } catch {
+      logger.error("Clip image clear failed: \(error.localizedDescription)")
+      return 0
+    }
+  }
+
   // ============================================================
   // MARK: - Retention
   // ============================================================
 
   /// 超出条数上限时删最旧的非收藏项。
   func enforceMaxCount() {
-    let limit = ClipboardLibraryPreferences.maxCount()
+    let limit = ClipboardLibraryPreferences.maxCount(defaults)
     guard let dbPool, limit > 0 else { return }
     do {
       let overflow: [UUID] = try dbPool.read { db in
@@ -318,6 +344,34 @@ final class ClipLibraryStore: ObservableObject {
       delete(ids: overflow)
     } catch {
       logger.error("Clip max-count sweep failed: \(error.localizedDescription)")
+    }
+  }
+
+  /// 超出总磁盘配额（MB）时按时间从旧到新淘汰非收藏项，防止图片载荷无限堆积。
+  func enforceStorageQuota() {
+    let limitMB = ClipboardLibraryPreferences.maxStorageMB(defaults)
+    guard let dbPool, limitMB > 0 else { return }
+    let limitBytes = Int64(limitMB) * 1024 * 1024
+    do {
+      let candidates: [ClipRecord] = try dbPool.read { db in
+        try ClipRecord
+          .filter(Column("isFavorite") == false)
+          .order(Column("createdAt").desc)
+          .fetchAll(db)
+      }
+      var accumulated: Int64 = 0
+      var overflow: [UUID] = []
+      for record in candidates {
+        let size = max(0, record.byteSize)
+        if accumulated + size > limitBytes {
+          overflow.append(record.id)
+        } else {
+          accumulated += size
+        }
+      }
+      delete(ids: overflow)
+    } catch {
+      logger.error("Clip storage-quota sweep failed: \(error.localizedDescription)")
     }
   }
 
@@ -338,7 +392,7 @@ final class ClipLibraryStore: ObservableObject {
   /// 删除超过保留天数的非收藏项，并清理孤儿目录与失效的截图文字。
   func sweep(now: Date = Date()) {
     guard let dbPool else { return }
-    let days = ClipboardLibraryPreferences.retentionDays()
+    let days = ClipboardLibraryPreferences.retentionDays(defaults)
     do {
       if days > 0 {
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
@@ -351,6 +405,7 @@ final class ClipLibraryStore: ObservableObject {
         delete(ids: expired)
       }
       enforceMaxCount()
+      enforceStorageQuota()
 
       let liveIDs = Set(try fetchRecords().map(\.id))
       payloads.removeOrphans(keeping: liveIDs)

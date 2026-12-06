@@ -127,12 +127,23 @@ max_count = 500
 
 [clipboard]                  # 新增段；macOS 尚存在 UserDefaults，迁入本段时沿用这些键
 enabled = true
+capture_mode = "all"         # "all" | "light"（仅文本与本机截图） | "collectOnly"（仅连续收集/本机截图）
+capture_text = true          # 收录文本、富文本、链接、代码、颜色
+capture_images = true        # 收录外部复制的图片（不影响本软件自身截图）
+capture_files = true         # 收录外部复制的文件与文件夹（仅存路径引用）
+max_item_mb = 15             # 单条体积上限（MB，0 表示不限）
+max_storage_mb = 500         # 剪贴板载荷总磁盘配额（MB，0 表示不限；超限按最旧非收藏项淘汰）
+ignore_small_images = false  # 忽略宽高小于 32px 的外部碎图
+strip_companion_images = true # 含可读文本且无图片文件时剥离富文本/表格伴生位图
+app_filter_mode = "exclude"  # "exclude"（黑名单） | "include"（白名单）
 max_count = 1000
 retention_days = 30
 paste_on_select = true
 recognize_image_text = true
 include_captures = true
 excluded_apps = ["1password.exe", "keepass.exe", "keepassxc.exe", "bitwarden.exe", "dashlane.exe"]
+allowed_apps = []            # app_filter_mode = "include" 时的白名单应用
+image_excluded_apps = []     # 仅跳过来自这些应用的图片，仍收录其文本与链接
 
 [shortcuts]                  # 新增段；值为平台各自的写法，另一端遇到时跳过
 area = "Ctrl+Shift+4"

@@ -2,7 +2,10 @@
 //  PreferencesKeys.swift
 //  Rockshot
 //
-//  Shared UserDefaults keys for preferences
+//  [INPUT]: Foundation
+//  [OUTPUT]: PreferencesKeys（全局统一的 UserDefaults 键名常量）
+//  [POS]: 偏好设置与各服务模块共享的键名唯一事实源，禁止在业务代码中散落手写键字面量。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import Foundation
@@ -279,10 +282,23 @@ enum PreferencesKeys {
 
   // Clipboard Library（剪贴板历史；与截图历史共用 rockshot.db）
   static let clipboardLibraryEnabled = "clipboardLibrary.enabled"
+  static let clipboardLibraryCaptureMode = "clipboardLibrary.captureMode"
+  static let clipboardLibraryCaptureText = "clipboardLibrary.captureText"
+  static let clipboardLibraryCaptureImages = "clipboardLibrary.captureImages"
+  static let clipboardLibraryCaptureFiles = "clipboardLibrary.captureFiles"
+  static let clipboardLibraryMaxItemMB = "clipboardLibrary.maxItemMB"
+  static let clipboardLibraryMaxStorageMB = "clipboardLibrary.maxStorageMB"
+  static let clipboardLibraryIgnoreSmallImages = "clipboardLibrary.ignoreSmallImages"
+  static let clipboardLibraryStripCompanionImages = "clipboardLibrary.stripCompanionImages"
+  static let clipboardLibraryAppFilterMode = "clipboardLibrary.appFilterMode"
   static let clipboardLibraryMaxCount = "clipboardLibrary.maxCount"
   static let clipboardLibraryRetentionDays = "clipboardLibrary.retentionDays"
   /// JSON `[String]`：这些 App 复制的内容永不入库（默认是密码管理器）。
   static let clipboardLibraryExcludedBundleIDs = "clipboardLibrary.excludedBundleIDs"
+  /// JSON `[String]`：白名单模式（`appFilterMode == include`）下允许收录的 App。
+  static let clipboardLibraryAllowedBundleIDs = "clipboardLibrary.allowedBundleIDs"
+  /// JSON `[String]`：仅跳过这些 App 复制的图片，仍正常收录其文本、链接与颜色。
+  static let clipboardLibraryImageExcludedBundleIDs = "clipboardLibrary.imageExcludedBundleIDs"
   /// 回车时把选中项粘贴到前台 App（需要辅助功能权限），否则只复制。
   static let clipboardLibraryPasteOnSelect = "clipboardLibrary.pasteOnSelect"
   static let clipboardLibraryRecognizeImageText = "clipboardLibrary.recognizeImageText"

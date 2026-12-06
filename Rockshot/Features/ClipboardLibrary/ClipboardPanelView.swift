@@ -2,8 +2,8 @@
 //  ClipboardPanelView.swift
 //  Rockshot
 //
-//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
-//           PasteQueueManager（连续收集开关态）；
+//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack 与 +CaptureGuard）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
+//           PasteQueueManager（连续收集开关态）；ClipboardLibraryPreferences；
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
 //  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 连续收集开关 + 工具按钮）、左侧分组分类与标签、
@@ -105,7 +105,7 @@ struct ClipboardPanelView: View {
       searchField
       sourceMenu
       if viewModel.isPaused {
-        Text(L10n.ClipboardLibrary.paused)
+        Text(monitor.remainingPauseMinutes.map(L10n.ClipboardLibrary.guardPausedMinutes) ?? L10n.ClipboardLibrary.paused)
           .font(.system(size: 11.5, weight: .semibold))
           .padding(.horizontal, 7)
           .padding(.vertical, 2)
@@ -137,11 +137,53 @@ struct ClipboardPanelView: View {
         }
       }
       Menu {
+        Menu(L10n.ClipboardLibrary.guardModeTitle) {
+          let currentMode = ClipboardLibraryPreferences.captureMode()
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.all)
+          } label: {
+            if currentMode == .all {
+              Label(L10n.ClipboardLibrary.guardModeAll, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeAll)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.light)
+          } label: {
+            if currentMode == .light {
+              Label(L10n.ClipboardLibrary.guardModeLight, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeLight)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.collectOnly)
+          } label: {
+            if currentMode == .collectOnly {
+              Label(L10n.ClipboardLibrary.guardModeCollectOnly, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeCollectOnly)
+            }
+          }
+        }
+        Button(viewModel.isPaused ? L10n.ClipboardLibrary.resume : L10n.ClipboardLibrary.guardPause30m) {
+          if viewModel.isPaused {
+            viewModel.togglePause()
+          } else {
+            viewModel.pauseFor30Minutes()
+          }
+        }
+        Button(L10n.ClipboardLibrary.guardIgnoreNext) {
+          viewModel.ignoreNextCopy()
+        }
+        Divider()
         Button(L10n.ClipboardLibrary.settings) {
           viewModel.closeRequests.send()
           PreferencesWindowController.shared.show(tab: .clipboard)
         }
         Divider()
+        Button(L10n.ClipboardLibrary.guardClearImages, role: .destructive) { viewModel.requestClearImages() }
         Button(L10n.ClipboardLibrary.clearHistory, role: .destructive) { viewModel.requestClearHistory() }
       } label: {
         Image(systemName: "gearshape.fill").font(.system(size: 13.5))
@@ -604,6 +646,14 @@ struct ClipboardPanelView: View {
         confirmTitle: L10n.ClipboardLibrary.delete,
         onConfirm: { viewModel.confirmPendingDeletion() },
         onCancel: { viewModel.pendingDeletion = nil }
+      )
+    } else if viewModel.isConfirmingClearImages {
+      ClipConfirmDialog(
+        title: L10n.ClipboardLibrary.guardClearImagesTitle,
+        message: L10n.ClipboardLibrary.guardClearImagesMessage,
+        confirmTitle: L10n.ClipboardLibrary.guardClearImagesConfirm,
+        onConfirm: { viewModel.clearCopiedImages() },
+        onCancel: { viewModel.isConfirmingClearImages = false }
       )
     } else if viewModel.isConfirmingClear {
       ClipConfirmDialog(

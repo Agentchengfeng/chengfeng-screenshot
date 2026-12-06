@@ -78,8 +78,9 @@ macOS 新增或改动核心功能时，同步更新本表。
 | ⌘1…⌘9 快速复制 | Ctrl+1…Ctrl+9 | v0.1 |
 | 图片 OCR 索引 | Windows.Media.Ocr 后台串行识别 | v0.1 |
 | 排除名单（密码管理器） | 进程名单 + 尊重 `ExcludeClipboardContentFromMonitorProcessing` 与 `CanIncludeInClipboardHistory=0` 格式 | v0.1 |
+| 准入守卫与存储瘦身（收录模式、内容三开关、体积/像素门槛、总配额、应用级仅屏蔽图片、伴生位图剥离、就地拉黑与清理图片） | 同一规则与 `config.toml` `[clipboard]` 键，Core 单测覆盖 | v0.2 |
 | 12 种文本变换 | 同一实现 | v0.1 |
-| 暂停监听 / 忽略下一次 | 托盘菜单 | v0.1 |
+| 暂停监听（含 30 分钟定时暂停） / 忽略下一次 | 托盘菜单与面板工具栏 | v0.2 |
 | macOS 15.4 剪贴板授权 | Windows 没有这项授权 | 不做 |
 | 灯箱、按住修饰键循环选中 | — | v0.2 |
 
