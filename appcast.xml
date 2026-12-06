@@ -5,6 +5,30 @@
     <link>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Version 2.6.0</title>
+      <sparkle:version>256</sparkle:version>
+      <sparkle:shortVersionString>2.6.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 15:26:54 GMT</pubDate>
+      <description><![CDATA[
+        <style>:root { color-scheme: light dark; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; padding: 8px 16px; } h3 { font-size: 14px; margin: 12px 0 6px; } ul { padding-left: 20px; margin: 4px 0; } li { margin: 3px 0; }</style>
+        <h3>核心更新（v2.6.0 · 右侧弹簧暂存架、拼图/切图原生工作室重构、钉图默认划词与奥卡姆交互瘦身）</h3><ul><li><strong>右侧磁吸画廊暂存架（Pin Shelf）</strong>：钉图贴近右缘或按 <code>E</code> 收纳至右侧统一叠卡胶囊，以 120fps 临界阻尼弹簧平滑滑出视觉画廊，支持 <code>1/2/3</code> 顺序多选、原生批量拖出到外部应用、一键合入标注画布或拼图对比。</li><li><strong>超级钉图体验全面升级</strong>：默认开启 Live Text 划词取字（点文字直选复制，点非文字区照常拖窗，按 <code>L</code> 随时开关）；新增边框美化开关（默认关、记住选择，共享标注渐变样式）；改为 GPU 同步缩放与八边手调尺寸，移除冗余穿透状态机。</li><li><strong>拼图对比 &amp; 智能切图工作室重构（<code>⌥⇧B</code>）</strong>：新增全局默认快捷键 <code>⌥⇧B</code>，统一原生浅/深色自适应顶栏与微点阵舞台，配齐版式/比例矢量示意图、可点击跳页切线导航图、空状态最近剪贴板胶片条与全功能剪贴板图片画廊，支持接收剪贴板/浏览器拖入任意图片；标注编辑器同步新增「从剪贴板添加拼接图片」。</li><li><strong>奥卡姆交互瘦身与剪贴板零悬停抖动</strong>：菜单栏一级精简为 9 项核心入口 + <code>更多工具 ▸</code>，截图历史彻底合一进剪贴板资料库，标注模糊/自动打码提纯；彻底根治剪贴板悬停「今天/昨天」置顶标题抖动并升级全兼容图片拖出。</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/joeseesun/rockshot/releases/download/v2.6.0/Rockshot-v2.6.0.dmg"
+        sparkle:edSignature="abzDyDeEG45nNqOq5bua5sZZDZ3i2bJoRu1lr4VnpOLFMfKERENLMi/73+ZaEX77GeSJjU5LfXtwA8RaSayaCA=="
+        length="90672714"
+        type="application/octet-stream"/>
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/joeseesun/rockshot/releases/download/v2.6.0/Rockshot-255-to-256.delta"
+          sparkle:deltaFrom="255"
+          length="5906242"
+          type="application/octet-stream"
+          sparkle:edSignature="3i+IYm6M5KGWzqgbCNfIX1bURg7HraJGWyZUHXtyoOObvBIY/zpN5M3pgjxGz+CBdLxRpRBZ/D6/13il2vX9CQ=="/>
+      </sparkle:deltas>
+    </item>
+    <item>
       <title>Version 2.5.0</title>
       <sparkle:version>255</sparkle:version>
       <sparkle:shortVersionString>2.5.0</sparkle:shortVersionString>
