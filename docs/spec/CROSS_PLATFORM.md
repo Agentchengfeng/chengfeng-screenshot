@@ -142,9 +142,23 @@ paste_on_select = true
 recognize_image_text = true
 index_video_text = true      # 后台抽帧识别录屏文字并合并同名 SRT/VTT 字幕纳入全文检索
 include_captures = true
+paste_queue_order = "fifo"   # Windows 独有："fifo" | "lifo"（macOS 存在偏好 pasteQueueOrder）
 excluded_apps = ["1password.exe", "keepass.exe", "keepassxc.exe", "bitwarden.exe", "dashlane.exe"]
 allowed_apps = []            # app_filter_mode = "include" 时的白名单应用
 image_excluded_apps = []     # 仅跳过来自这些应用的图片，仍收录其文本与链接
+
+[recording]                  # 前六个键与 macOS 同名
+output_mode = "video"        # "video" | "gif"
+quality = "high"             # "high" | "medium" | "low"
+fps = 30
+capture_system_audio = true
+capture_microphone = true
+show_cursor = true
+countdown_seconds = 3        # Windows 独有：开录前倒数，0 不倒数（macOS 存在偏好里）
+hide_desktop_icons = false   # Windows 独有：录制时隐藏桌面图标
+
+[annotate]
+watermark_text = ""          # Windows 独有：水印文字
 
 [shortcuts]                  # 新增段；值为平台各自的写法，另一端遇到时跳过
 area = "Ctrl+Shift+4"
