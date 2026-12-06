@@ -5,6 +5,22 @@
     <link>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Version 2.4.0</title>
+      <sparkle:version>251</sparkle:version>
+      <sparkle:shortVersionString>2.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 03:39:51 +0000</pubDate>
+      <description><![CDATA[
+        <style>:root { color-scheme: light dark; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; padding: 8px 16px; } h3 { font-size: 14px; margin: 12px 0 6px; } ul { padding-left: 20px; margin: 4px 0; } li { margin: 3px 0; }</style>
+        <h3>核心更新（v2.4.0）</h3><ul><li><strong>小白也能一次装好</strong>：DMG 画出拖拽提示；从安装盘直接打开会一键移到「应用程序」；引导里一键接管 ⌘⇧3/4/5，设置里可还原。</li><li><strong>长图切片与 Bento 拼图</strong>：小红书 3:4 等比例零断字切图，前后对比与步骤流版式。</li><li><strong>剪贴板更聪明</strong>：连续粘贴栈、实时收集篮、斜杠智能搜索、AI 优化图与 Markdown 复制。</li><li><strong>结构化 OCR 与超级钉图</strong>：表格直出 Excel/飞书，代码保留缩进；钉图穿透临摹、缩放与即时识字。</li><li><strong>标注与录屏全面升级</strong>：焦点放大卡片、一键聊天打码、原位改字；录前试音、静音提醒、一键重录；视频弹簧运镜与双语字幕。</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/joeseesun/rockshot/releases/download/v2.4.0/Rockshot-v2.4.0.dmg"
+        sparkle:edSignature="vPyIeeBeZxP2mPJ5phJ+qSh44HI7kSwFbpfcCzykEyRnWhZYNmSZoVQCSuILq9359gltvW2hM4nDe5DRqLvgBQ=="
+        length="88128836"
+        type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 2.3.0</title>
       <sparkle:version>250</sparkle:version>
       <sparkle:shortVersionString>2.3.0</sparkle:shortVersionString>
