@@ -44,11 +44,12 @@ rm -f build/Rockshot-layout-test.dmg
 echo "Generating test DMG with create-dmg..."
 create-dmg \
   --volname "Rockshot Test Layout" \
-  --background "assets/dmg-background.png" \
-  --window-size 660 400 \
+  --background "assets/dmg-background.tiff" \
+  --window-size 660 440 \
   --icon-size 120 \
-  --icon "Rockshot.app" 180 170 \
-  --app-drop-link 480 170 \
+  --text-size 12 \
+  --icon "Rockshot.app" 180 150 \
+  --app-drop-link 480 150 \
   --no-internet-enable \
   "build/Rockshot-layout-test.dmg" \
   "$TEMP_DIR/Rockshot.app"

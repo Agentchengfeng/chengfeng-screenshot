@@ -43,7 +43,7 @@ struct RockshotOnboardingInstructionPanel: View {
         .padding(.top, RockshotSpace.hero)
 
       if state.currentStep == .shortcuts {
-        RockshotOnboardingShortcutsCard()
+        RockshotOnboardingShortcutsCard(onSaved: { state.syncShortcutConflictsFromSystem() })
           .padding(.top, RockshotSpace.huge)
           .entrance(trailingIndex, appeared: hasAppeared)
       }
@@ -158,7 +158,10 @@ struct RockshotOnboardingInstructionPanel: View {
       triggerNextStage()
     } label: {
       VStack(alignment: .leading, spacing: RockshotSpace.lg) {
-        RockshotOnboardingOverline(L10n.Onboarding.demoOverline, tint: RockshotGlassInk.muted)
+        RockshotOnboardingOverline(
+          state.currentStep == .shortcuts ? L10n.RockshotSetup.takeoverOverline : L10n.Onboarding.demoOverline,
+          tint: RockshotGlassInk.muted
+        )
 
         Text(promptText)
           .font(.system(size: RockshotOnboardingType.lede - 0.5).italic())

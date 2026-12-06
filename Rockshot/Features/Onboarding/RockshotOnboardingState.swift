@@ -2,7 +2,10 @@
 //  RockshotOnboardingState.swift
 //  Rockshot
 //
-//  Observable state manager for interactive onboarding, fully compatible with macOS 13.0+.
+//  [INPUT]: SystemScreenshotShortcutManager（第 3 步读写真实系统截图快捷键）；RockshotMotionPreferences
+//  [OUTPUT]: RockshotOnboardingState（引导当前步骤、各步演示阶段、已完成挑战）
+//  [POS]: 引导窗口唯一的状态源。第 1、2 步是纯模拟；第 3 步的冲突状态直接取自系统，演示窗勾选会真改系统设置。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -74,7 +77,14 @@ final class RockshotOnboardingState: ObservableObject {
   /// stand-ins immediately instead of lingering until the page animation ends.
   @Published var isStageInFlight: Bool = false
 
-  init(restoreSavedStep: Bool = true) {
+  /// 第 3 步读写系统截图快捷键的入口。测试注入假实现，避免改动测试机的系统设置。
+  private let systemShortcuts: SystemScreenshotShortcutControlling
+
+  init(
+    restoreSavedStep: Bool = true,
+    systemShortcuts: SystemScreenshotShortcutControlling = SystemScreenshotShortcutManager.shared
+  ) {
+    self.systemShortcuts = systemShortcuts
     if restoreSavedStep,
        let savedStepRaw = UserDefaults.standard.string(forKey: PreferencesKeys.onboardingActiveStep),
        let savedStep = RockshotOnboardingStep(rawValue: savedStepRaw) {
@@ -203,10 +213,7 @@ final class RockshotOnboardingState: ObservableObject {
     case .quickAccess:
       resetStep2Flow(animated: false)
     case .shortcuts:
-      hasFullscreenConflict = true
-      hasAreaConflict = true
-      hasRecordingConflict = true
-      hasConflict = true
+      syncShortcutConflictsFromSystem()
     case .permissions:
       break
     }
@@ -369,13 +376,34 @@ final class RockshotOnboardingState: ObservableObject {
   }
 
   // MARK: - Step 3: Shortcuts & Conflict Resolution
+  // 演示窗是真实系统设置的遥控器：勾选变化先写进系统，再按系统真实状态回显。
 
+  /// 演示窗勾选变化：把每一类的期望状态写进系统，然后回读。
   func updateShortcutConflicts(fullscreenConflict: Bool, areaConflict: Bool, recordingConflict: Bool) {
+    let real = systemShortcuts.currentConflicts()
+    if fullscreenConflict != real.fullscreen { systemShortcuts.setSystemShortcutsEnabled(fullscreenConflict, for: .fullscreen) }
+    if areaConflict != real.area { systemShortcuts.setSystemShortcutsEnabled(areaConflict, for: .area) }
+    if recordingConflict != real.recording { systemShortcuts.setSystemShortcutsEnabled(recordingConflict, for: .recording) }
+    syncShortcutConflictsFromSystem()
+  }
+
+  /// 一键解决：真正关掉撞键的系统快捷键。私有接口不可用或仍有冲突时，打开系统设置让用户手动取消勾选。
+  func resolveShortcutConflicts() {
+    let resolved = systemShortcuts.takeOverConflictingSystemShortcuts()
+    syncShortcutConflictsFromSystem()
+    if !resolved {
+      systemShortcuts.openSystemScreenshotSettings()
+    }
+  }
+
+  /// 进入第 3 步、app 回到前台、改完快捷键时调用：让演示窗与挑战状态等于系统真实状态。
+  func syncShortcutConflictsFromSystem() {
+    let real = systemShortcuts.currentConflicts()
     withAnimation(RockshotMotionPreferences.shared.spec(.settle).animation) {
-      hasFullscreenConflict = fullscreenConflict
-      hasAreaConflict = areaConflict
-      hasRecordingConflict = recordingConflict
-      hasConflict = fullscreenConflict || areaConflict || recordingConflict
+      hasFullscreenConflict = real.fullscreen
+      hasAreaConflict = real.area
+      hasRecordingConflict = real.recording
+      hasConflict = real.any
       if !hasConflict {
         completeChallenge(.checkShortcuts)
       } else {
@@ -383,9 +411,5 @@ final class RockshotOnboardingState: ObservableObject {
         completedSteps.remove(.shortcuts)
       }
     }
-  }
-
-  func resolveShortcutConflicts() {
-    updateShortcutConflicts(fullscreenConflict: false, areaConflict: false, recordingConflict: false)
   }
 }
