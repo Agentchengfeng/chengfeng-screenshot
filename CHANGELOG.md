@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.1] - 2026-12-05
+
+### Added
+- 支持 Intel Mac：安装包改为 universal（Apple 芯片 + Intel 合一），同一个 DMG 两种 Mac 都能装，自动更新也只走一条通道。
+
+### Changed
+- 新增本机发版脚本 `scripts/release-local.sh`：归档 universal 包、由内向外签名、打 DMG、公证并装订。
+
 ## [2.4.0] - 2026-12-05
 
 ### Added

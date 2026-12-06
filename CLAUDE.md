@@ -28,9 +28,10 @@ docs/ - 设计与研究文档；docs/spec/ 是与 Windows 版（joeseesun/rocksh
 Rockshot.xcodeproj - 文件系统同步组，新文件自动入项目；*.md 须加入 membershipExceptions，否则会被拷进 app
 Rockshot/Resources/Localization/manifest.json - xcstrings 分片清单，新增分片必须登记
 scripts/build_and_run.sh - 已停用，转调 install_local.sh；不再启动 Debug 版
-scripts/install_local.sh - 构建签名版，替换 /Applications/Rockshot.app 并重启，旧版备份到 .build/app-backups/
+scripts/install_local.sh - 构建签名版，替换 /Applications/Rockshot.app 并重启，旧版备份到 .build/app-backups/。只编本机架构，不得用于发版
+scripts/release-local.sh - 本机发版唯一入口：universal（arm64 + x86_64）归档、由内向外 Developer ID 签名、DMG、公证装订；产物在 .build/release-local/。CI 无签名密钥
 scripts/import-lucide-glyphs.py - 界面图标唯一导入入口，生成 Assets.xcassets/Glyphs/lucide.*；代码经 Shared/Styles/Glyph.swift 解析。Lucide 许可见 THIRD_PARTY_NOTICES.md
-scripts/dmg/render-background.swift - DMG 窗口背景唯一来源（中英文拖拽提示 + 三步安装路径），产出 assets/dmg-background{,@2x}.png 与发布用 .tiff；画布与 create-dmg 的窗口 660×440、图标 (180,150)/(480,150) 绑定，四处调用点须同步
+scripts/dmg/render-background.swift - DMG 窗口背景唯一来源（中英文拖拽提示 + 三步安装路径），产出 assets/dmg-background{,@2x}.png 与发布用 .tiff；画布与 create-dmg 的窗口 660×440、图标 (180,150)/(480,150) 绑定，五处调用点（含 release-local.sh）须同步
 assets/brand/rockshot-icon-1024.png - 品牌图标源（海军蓝像素 R）；AppIcon.appiconset 由它缩放生成
 Rockshot/Resources/Sounds/ - 截图快门音效 shutter-*.wav，由 Shared/Services/ScreenshotSound.swift 读取。文件须先处理成单声道 48 kHz、开头无静音、峰值 -6 dBFS；来源与许可见 THIRD_PARTY_NOTICES.md
 Rockshot/Resources/Fonts/ - 标注文字工具的 6 款内置 OFL 字体，由 Features/Annotate/Models/AnnotateTextFont.swift 注册到本进程。许可见 FONT-LICENSES.txt 与 THIRD_PARTY_NOTICES.md
