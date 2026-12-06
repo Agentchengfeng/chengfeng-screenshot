@@ -207,6 +207,7 @@ enum PreferencesKeys {
   static let recordingCameraShape = "recording.cameraShape"
   static let recordingCameraSize = "recording.cameraSize"
   static let recordingCameraMirrored = "recording.cameraMirrored"
+  static let recordingCameraPosition = "recording.cameraPosition"
   static let recordingShortcut = "recordingShortcut"
   static let recordingLastAreaRect = "recording.lastAreaRect"
   static let recordingRememberLastArea = "recording.rememberLastArea"

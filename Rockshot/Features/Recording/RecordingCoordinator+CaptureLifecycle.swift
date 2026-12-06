@@ -297,6 +297,8 @@ extension RecordingCoordinator {
 
       guard let url else {
         AutomationRunner.shared.abandon(routing: routing)
+        let failureMessage = recorder.lastStopFailureMessage ?? L10n.Recording.failedTitle
+        showNonBlockingToast(failureMessage, style: .error)
         return
       }
 
@@ -468,6 +470,7 @@ extension RecordingCoordinator {
     for overlay in regionOverlayWindows {
       overlay.orderOut(nil)
     }
+    cleanupCameraOverlay()
     toolbarWindow?.orderOut(nil)
 
     let captureManager = ScreenCaptureManager.shared
