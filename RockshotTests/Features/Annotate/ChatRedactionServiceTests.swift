@@ -317,4 +317,29 @@ final class ChatRedactionServiceTests: XCTestCase {
       )
     }
   }
+
+  func testInFlightChatRedactionScan_isCancelledWhenReplacingOrResettingSourceImage() throws {
+    let fixture = try makeSyntheticWeChatGroupChat()
+    let state = makeState()
+    state.loadImage(fixture.image)
+
+    // Start an async chat redaction scan, then immediately replace the source image (as inline area resize does).
+    state.autoRedactChat()
+    XCTAssertTrue(state.isChatRedactionScanning)
+    XCTAssertNotNil(state.chatRedactionRuntime.operationID)
+
+    state.replaceSourceImagePreservingAnnotations(fixture.image)
+    XCTAssertFalse(state.isChatRedactionScanning, "Replacing source image must cancel in-flight chat redaction scan")
+    XCTAssertNil(state.chatRedactionRuntime.operationID)
+    XCTAssertNil(state.chatRedactionRuntime.task)
+
+    // Also verify full base-image reset (`loadImage`) cancels in-flight chat redaction scan.
+    state.autoRedactChat()
+    XCTAssertTrue(state.isChatRedactionScanning)
+
+    state.loadImage(fixture.image)
+    XCTAssertFalse(state.isChatRedactionScanning, "Loading a new base image must cancel in-flight chat redaction scan")
+    XCTAssertNil(state.chatRedactionRuntime.operationID)
+    XCTAssertNil(state.chatRedactionRuntime.task)
+  }
 }

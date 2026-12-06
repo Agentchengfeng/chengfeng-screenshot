@@ -2387,6 +2387,7 @@ final class AnnotateState: ObservableObject {
   func replaceSourceImagePreservingAnnotations(_ image: NSImage, annotationOffset: CGPoint = .zero) {
     // An auto-redact scan in flight was computed against the old image's coordinates.
     cancelSensitiveRedactionScan()
+    cancelChatRedactionScan()
     sourceImage = image
     if annotationOffset != .zero {
       translateAnnotations(dx: annotationOffset.x, dy: annotationOffset.y)
@@ -2659,6 +2660,7 @@ final class AnnotateState: ObservableObject {
     resetBackgroundCutoutState(markUnsaved: false)
     resetImageAdjustmentsForNewImage()
     cancelSensitiveRedactionScan()
+    cancelChatRedactionScan()
     cancelAutoTranslate()
     endTranslateAreaSelection()
     cancelInPlaceTextSurgery()

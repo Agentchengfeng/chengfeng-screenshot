@@ -2,8 +2,12 @@
 //  AnnotateWindowController.swift
 //  Rockshot
 //
-//  Controller managing annotation window lifecycle
-//
+/**
+ * [INPUT]: 依赖 AppKit、Combine、SwiftUI、AnnotateState、AnnotateWindow 与 AnnotateExporter。
+ * [OUTPUT]: 提供 AnnotateWindowController、AnnotateDragCompletionAction 与 AnnotateDragRestorePresentation。
+ * [POS]: 标注编辑器主窗口生命周期管理层，负责开窗布局、快捷键派发、保存导出与关窗时异步任务清理。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Combine
@@ -692,6 +696,8 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
   private func forceClose(perfInterval: Any? = nil) {
     // A provider (process, network) must not outlive its window.
     state.agent.stop()
+    state.cancelChatRedactionScan()
+    state.cancelInPlaceTextSurgery()
     state.hasUnsavedChanges = false
     guard let window = self.window else {
       PerfSignpost.endInterval(perfInterval)
