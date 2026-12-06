@@ -1225,6 +1225,78 @@
         }
       }
     },
+    "command-line.path-hint": {
+      "comment": "Popover hint for putting ~/.local/bin on PATH; %@ is the shell line, keep it verbatim",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If Terminal can’t find rockshot, add this line to ~/.zshrc: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果终端找不到 rockshot，把这一行加到 ~/.zshrc：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果終端機找不到 rockshot，把這一行加到 ~/.zshrc：%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルで rockshot が見つからない場合は、~/.zshrc に次の行を追加してください：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널에서 rockshot를 찾지 못하면 ~/.zshrc에 다음 줄을 추가하세요: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn das Terminal rockshot nicht findet, füge diese Zeile zu ~/.zshrc hinzu: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si Terminal no encuentra rockshot, añade esta línea a ~/.zshrc: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si le Terminal ne trouve pas rockshot, ajoutez cette ligne à ~/.zshrc : %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если Терминал не находит rockshot, добавьте эту строку в ~/.zshrc: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nếu Terminal không tìm thấy rockshot, hãy thêm dòng này vào ~/.zshrc: %@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אם הטרמינל לא מוצא את rockshot, הוסף את השורה הזו ל־~/.zshrc: %@"
+          }
+        }
+      }
+    },
     "command-line.prompt-allow-once": {
       "comment": "Alert button: allow this app to use the rockshot command for this run only",
       "extractionState": "manual",

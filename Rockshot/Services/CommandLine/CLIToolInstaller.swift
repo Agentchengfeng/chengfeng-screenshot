@@ -2,20 +2,21 @@
 //  CLIToolInstaller.swift
 //  Rockshot
 //
-//  Links the embedded `rockshot` tool (Contents/Helpers/rockshot) onto PATH at
-//  /usr/local/bin/rockshot (/usr/local/bin/rockshot-debug for Debug builds),
-//  asking for an administrator password only when that directory is not
-//  writable. Only ever creates or removes a symlink, and never replaces a
-//  file, another tool's link, or a Debug link with a release one. A Homebrew
-//  cask install leaves the link to Homebrew, so `brew reinstall` never meets a
-//  link it did not make.
+//  [INPUT]: Contents/Helpers/rockshot；RockshotConfigurationPaths.userHomeDirectory；CommandName
+//  [OUTPUT]: CLIToolInstaller（链接状态、install / uninstall、旧位置识别）
+//  [POS]: 把内嵌的 rockshot 链到 ~/.local/bin/rockshot（Debug 为 rockshot-debug）。
+//         用户目录，不要管理员密码，所以首次启动可以默认安装（RockshotDefaultOnFeatures）。
+//         旧版装在 /usr/local/bin 的链接仍算已安装；卸载时一并移除（那里不可写才弹密码）。
+//         只建或删符号链接：不替换文件、别的工具的链接，也不用正式版顶掉 Debug 链接。
+//         Homebrew cask 安装时链接归 Homebrew，`brew reinstall` 不会撞上它没建过的链接。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import Foundation
 import RockshotCLIProtocol
 
 enum CLIToolInstaller {
-  enum State: Equatable {
+  nonisolated enum State: Equatable, Sendable {
     case notInstalled
     /// The link points at this app's helper.
     case installed
@@ -62,7 +63,15 @@ enum CLIToolInstaller {
   /// Debug builds (`ai.qiaomu.rockshot.debug`) link `rockshot-debug`, so a
   /// development copy and the installed app can both stay on PATH.
   static let isDebugBuild = CommandName.isDebugBundleID(Bundle.main.bundleIdentifier)
-  static let linkPath = "/usr/local/bin/" + CommandName.forAppBundleID(Bundle.main.bundleIdentifier)
+  static let commandName = CommandName.forAppBundleID(Bundle.main.bundleIdentifier)
+  /// `~/.local/bin` 是 XDG 用户可执行目录，Claude Code、uv、pipx 都装在这里，多数 shell 已在 PATH 中。
+  static let linkDirectory = RockshotConfigurationPaths.userHomeDirectory
+    .appendingPathComponent(".local/bin", isDirectory: true).path
+  static let linkPath = (linkDirectory as NSString).appendingPathComponent(commandName)
+  /// 2.4.1 及以前的位置，要管理员密码。只识别与卸载，不再往这里装。
+  static let legacyLinkPath = "/usr/local/bin/" + commandName
+  /// 终端找不到命令时，加到 ~/.zshrc 的一行。
+  static let pathExportLine = #"export PATH="$HOME/.local/bin:$PATH""#
   static let homebrewUpgradeCommand = "brew reinstall --cask rockshot"
 
   static func helperURL(appBundleURL: URL = Bundle.main.bundleURL) -> URL {
@@ -135,11 +144,37 @@ enum CLIToolInstaller {
     return linkState
   }
 
+  /// 新位置没有链接、旧位置有指向本 app 的链接时，按已安装算。
+  nonisolated static func state(
+    helperPath: String,
+    caskInstalled: Bool,
+    linkPath: String,
+    legacyLinkPath: String,
+    homebrewLinkPaths: [String] = homebrewLinkPaths
+  ) -> State {
+    let current = state(
+      helperPath: helperPath,
+      caskInstalled: caskInstalled,
+      linkPath: linkPath,
+      homebrewLinkPaths: homebrewLinkPaths
+    )
+    guard current == .notInstalled,
+          state(linkPath: legacyLinkPath, helperPath: helperPath) == .installed else { return current }
+    return .installed
+  }
+
   static func currentState() -> State {
     state(
       helperPath: helperURL().path,
-      caskInstalled: isCaskInstalled(appBundleURL: Bundle.main.bundleURL)
+      caskInstalled: isCaskInstalled(appBundleURL: Bundle.main.bundleURL),
+      linkPath: linkPath,
+      legacyLinkPath: legacyLinkPath
     )
+  }
+
+  /// 真正装着链接的路径（新位置优先），给设置页显示。
+  static var installedLinkPath: String {
+    state(linkPath: linkPath, helperPath: helperURL().path) == .installed ? linkPath : legacyLinkPath
   }
 
   static func install() async throws {
@@ -159,21 +194,26 @@ enum CLIToolInstaller {
       break
     }
 
-    let directory = (linkPath as NSString).deletingLastPathComponent
+    let directory = linkDirectory
     let command = "mkdir -p \(shellQuoted(directory)) && ln -sfn \(shellQuoted(helper)) \(shellQuoted(linkPath))"
-    try await run(command, asAdministrator: !FileManager.default.isWritableFile(atPath: directory))
+    // ~/.local/bin 不存在时由 mkdir -p 建出，不需要管理员。
+    let needsAdministrator = FileManager.default.fileExists(atPath: directory)
+      && !FileManager.default.isWritableFile(atPath: directory)
+    try await run(command, asAdministrator: needsAdministrator)
     DiagnosticLogger.shared.log(.info, .cli, "rockshot command linked", context: ["link": linkPath])
   }
 
-  /// Removes the link only if it points at this app's helper.
+  /// Removes the links (new and legacy location) that point at this app's helper.
   static func uninstall() async throws {
-    guard currentState() == .installed else { return }
-    let directory = (linkPath as NSString).deletingLastPathComponent
-    try await run(
-      "rm -f \(shellQuoted(linkPath))",
-      asAdministrator: !FileManager.default.isWritableFile(atPath: directory)
-    )
-    DiagnosticLogger.shared.log(.info, .cli, "rockshot command unlinked", context: ["link": linkPath])
+    let helper = helperURL().path
+    for path in [linkPath, legacyLinkPath] where state(linkPath: path, helperPath: helper) == .installed {
+      let directory = (path as NSString).deletingLastPathComponent
+      try await run(
+        "rm -f \(shellQuoted(path))",
+        asAdministrator: !FileManager.default.isWritableFile(atPath: directory)
+      )
+      DiagnosticLogger.shared.log(.info, .cli, "rockshot command unlinked", context: ["link": path])
+    }
   }
 
   /// Single-quotes for /bin/sh, so app paths with spaces ("Rockshot Debug.app") survive.
