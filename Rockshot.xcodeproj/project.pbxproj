@@ -68,6 +68,7 @@
 				Resources/Localization/Generated/README.md,
 				Resources/Localization/README.md,
 				Services/AppIdentity/CLAUDE.md,
+				Services/Capture/CLAUDE.md,
 				Services/ClipboardLibrary/CLAUDE.md,
 				Services/Shortcuts/CLAUDE.md,
 			);

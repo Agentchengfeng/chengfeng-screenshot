@@ -15,7 +15,7 @@ Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公
 <directory>
 Rockshot/App/ - 启动、AppCoordinator、菜单栏（含切片与拼图直达入口）、deep link 路由（含 rockshot://open/slicer 与 open/bento）
 Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, Composer, History, Onboarding, Preferences, QuickAccess, Recording, VideoEditor 等）
-Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）
+Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, History, Shortcuts, Configuration, Migration 等）；截图像素来源、叠加层与光标排除规则见 Rockshot/Services/Capture/CLAUDE.md
 Rockshot/Shared/ - 共享组件与 L10n 字符串入口
 Rockshot/Resources/ - Info.plist、Localization/*.xcstrings 与 manifest.json
 RockshotTests/ - XCTest，目录镜像 Rockshot/

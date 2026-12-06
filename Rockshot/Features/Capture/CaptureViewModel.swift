@@ -2,7 +2,10 @@
 //  CaptureViewModel.swift
 //  Rockshot
 //
-//  ViewModel for screen capture operations
+//  [INPUT]: ScreenCaptureManager、WindowListDisplaySnapshot、AreaSelectionController、CaptureChromeWindowRegistry、PostCaptureActionHandler
+//  [OUTPUT]: ImageFormatOption、VideoFormatOption、ScreenCaptureViewModel
+//  [POS]: Features/Capture 的总编排器，协调区域/窗口/全屏/冻结/OCR/滚动截图与录屏入口，松手即时抓取无叠加层与无软件光标快照
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
@@ -1625,6 +1628,9 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
   /// SCStream, no recording indicator). The area-selection overlay never bakes in: the
   /// snapshot leaves out `CaptureChromeWindowRegistry` windows by ID — the same
   /// mechanism frozen-mode lazy snapshots rely on while overlays are visible.
+  /// The system cursor never bakes in either: `WindowListDisplaySnapshot` drops
+  /// cursor-level windows, which is where a software cursor (enlarged pointer, shake to
+  /// locate) lives at the instant of mouse-up.
   ///
   /// Own-app exclusion does NOT disqualify the fast path here: live sessions hide own
   /// normal windows for their whole duration (`hideVisibleNormalWindowsIfNeeded`), so at
