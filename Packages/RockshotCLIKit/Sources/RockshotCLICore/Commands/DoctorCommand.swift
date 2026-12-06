@@ -142,7 +142,8 @@ enum Doctor {
   }
 
   static let homebrewHint = "Rockshot came from Homebrew, which links rockshot: run `brew reinstall --cask rockshot`"
-  static let homebrewCaskroomPaths = ["/opt/homebrew/Caskroom/rockshot", "/usr/local/Caskroom/rockshot"]
+  /// 成峰截图没有 Homebrew cask：默认不认任何 Caskroom，免得装了原版 rockshot cask 时误报。
+  static let homebrewCaskroomPaths: [String] = []
 
   /// Whether this binary is inside the cask's `Rockshot.app` (not a Debug or
   /// renamed copy), so Homebrew should link it rather than `ln -s` by hand.

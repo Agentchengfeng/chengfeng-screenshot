@@ -34,7 +34,7 @@ final class DoctorTests: XCTestCase {
     let helper = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
     let bin = directory.appendingPathComponent("bin", isDirectory: true)
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-    try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("rockshot"), withDestinationURL: helper)
+    try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("cfshot"), withDestinationURL: helper)
 
     let check = Doctor.pathCheck(path: "/nonexistent:\(bin.path)", executable: helper)
 
@@ -43,7 +43,7 @@ final class DoctorTests: XCTestCase {
 
   func testPathFlagsAnotherCopyWithoutFailingTheRun() throws {
     let helper = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
-    let other = try makeExecutable("bin/rockshot")
+    let other = try makeExecutable("bin/cfshot")
 
     let check = Doctor.pathCheck(path: other.deletingLastPathComponent().path, executable: helper)
 
@@ -67,7 +67,7 @@ final class DoctorTests: XCTestCase {
 
   func testCaskInstallDetection() throws {
     let caskroom = directory.appendingPathComponent("Caskroom/rockshot")
-    let helper = URL(fileURLWithPath: "/Applications/Rockshot.app/Contents/Helpers/cfshot")
+    let helper = URL(fileURLWithPath: "/Applications/成峰截图.app/Contents/Helpers/cfshot")
     let debugHelper = URL(fileURLWithPath: "/tmp/Rockshot Debug.app/Contents/Helpers/cfshot")
 
     XCTAssertFalse(Doctor.isCaskInstall(executable: helper, caskroomPaths: [caskroom.path]))
@@ -81,7 +81,7 @@ final class DoctorTests: XCTestCase {
   func testInstallHintQuotesThisBinary() {
     XCTAssertEqual(
       Doctor.installHint(for: URL(fileURLWithPath: "/tmp/Rockshot's.app/Contents/Helpers/cfshot")),
-      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/cfshot' ~/.local/bin/rockshot"
+      "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot'\\''s.app/Contents/Helpers/cfshot' ~/.local/bin/cfshot"
     )
     XCTAssertEqual(
       Doctor.installHint(
@@ -89,7 +89,7 @@ final class DoctorTests: XCTestCase {
         commandName: CommandName.debug
       ),
       "mkdir -p ~/.local/bin && ln -sfn '/tmp/Rockshot Debug.app/Contents/Helpers/cfshot' "
-        + "~/.local/bin/rockshot-debug"
+        + "~/.local/bin/cfshot-debug"
     )
   }
 
@@ -110,9 +110,9 @@ final class DoctorTests: XCTestCase {
     let release = try makeApp("Rockshot.app", bundleID: "com.chengfeng.screenshot")
     let debug = try makeApp("Rockshot Debug.app", bundleID: "com.chengfeng.screenshot.debug")
 
-    XCTAssertEqual(Doctor.commandName(for: release), "rockshot")
-    XCTAssertEqual(Doctor.commandName(for: debug), "rockshot-debug")
-    XCTAssertEqual(Doctor.commandName(for: nil), "rockshot", "swift run rockshot-dev")
+    XCTAssertEqual(Doctor.commandName(for: release), "cfshot")
+    XCTAssertEqual(Doctor.commandName(for: debug), "cfshot-debug")
+    XCTAssertEqual(Doctor.commandName(for: nil), "cfshot", "swift run rockshot-dev")
   }
 
   func testDebugPathCheckIgnoresTheReleaseLink() throws {
@@ -120,14 +120,14 @@ final class DoctorTests: XCTestCase {
     let release = try makeExecutable("Rockshot.app/Contents/Helpers/cfshot")
     let bin = directory.appendingPathComponent("bin", isDirectory: true)
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-    try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("rockshot"), withDestinationURL: release)
+    try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("cfshot"), withDestinationURL: release)
 
     let missing = Doctor.pathCheck(path: bin.path, executable: debug, commandName: CommandName.debug)
     XCTAssertFalse(missing.ok)
-    XCTAssertEqual(missing.detail, "rockshot-debug is not on PATH")
+    XCTAssertEqual(missing.detail, "cfshot-debug is not on PATH")
 
     try FileManager.default.createSymbolicLink(
-      at: bin.appendingPathComponent("rockshot-debug"),
+      at: bin.appendingPathComponent("cfshot-debug"),
       withDestinationURL: debug
     )
     XCTAssertTrue(Doctor.pathCheck(path: bin.path, executable: debug, commandName: CommandName.debug).ok)

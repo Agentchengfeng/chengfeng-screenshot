@@ -33,7 +33,7 @@ final class AppLocatorTests: XCTestCase {
       options: 0
     )
     try plist.write(to: app.appendingPathComponent("Contents/Info.plist"))
-    FileManager.default.createFile(atPath: helpers.appendingPathComponent("rockshot").path, contents: Data())
+    FileManager.default.createFile(atPath: helpers.appendingPathComponent("cfshot").path, contents: Data())
     return app
   }
 
