@@ -2,8 +2,12 @@
 //  RecordingConfigurationTests.swift
 //  RockshotTests
 //
-//  Tests for screen-recording toolbar and overlay configuration defaults.
-//
+/**
+ * [INPUT]: Depends on XCTest and @testable import Rockshot (RecordingToolbarPreferences, RecordingCameraOverlayPlacement, MouseHighlightConfiguration).
+ * [OUTPUT]: Verifies recording toolbar default preferences (including default-on Mic & Studio mode), placement clamping, and overlay settings.
+ * [POS]: Unit test suite in RockshotTests/Features/Recording.
+ * [PROTOCOL]: Update this header on change, then check GEMINI.md
+ */
 
 import AppKit
 @testable import Rockshot
@@ -23,7 +27,10 @@ final class RecordingConfigurationTests: XCTestCase {
     XCTAssertEqual(RecordingToolbarPreferences.selectedQuality(defaults: defaults), .high)
     XCTAssertEqual(RecordingToolbarPreferences.selectedMaxResolution(defaults: defaults), .auto)
     XCTAssertTrue(RecordingToolbarPreferences.captureAudio(defaults: defaults))
-    XCTAssertFalse(RecordingToolbarPreferences.captureMicrophone(defaults: defaults))
+    XCTAssertTrue(RecordingToolbarPreferences.captureMicrophone(defaults: defaults))
+    XCTAssertTrue(RecordingToolbarPreferences.studioRecording(defaults: defaults))
+    XCTAssertEqual(RecordingToolbarPreferences.countdownSeconds(defaults: defaults), 3)
+    XCTAssertFalse(RecordingToolbarPreferences.hideDesktopIcons(defaults: defaults))
     XCTAssertEqual(
       RecordingToolbarPreferences.microphoneDeviceID(defaults: defaults),
       RecordingMicrophoneDevice.systemDefaultID
