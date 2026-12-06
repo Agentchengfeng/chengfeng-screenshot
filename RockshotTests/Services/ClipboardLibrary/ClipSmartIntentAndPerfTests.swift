@@ -105,7 +105,7 @@ final class ClipSmartIntentAndPerfTests: XCTestCase {
     let captureID = UUID()
     try db.dbPool.write { conn in
       try conn.execute(
-        sql: "INSERT INTO captureOCR (captureID, text, indexedAt) VALUES (?, ?, ?)",
+        sql: "INSERT INTO captureTextIndex (captureID, text, indexedAt) VALUES (?, ?, ?)",
         arguments: [captureID, "External CLI OCR text", Date()]
       )
       try conn.execute(
