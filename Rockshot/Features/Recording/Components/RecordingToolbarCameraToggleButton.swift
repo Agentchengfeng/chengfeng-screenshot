@@ -197,22 +197,26 @@ struct RecordingToolbarCameraToggleButton: View {
     state.captureCamera = false
     state.cameraPermissionDenied = false
     UserDefaults.standard.set(false, forKey: PreferencesKeys.recordingCaptureCamera)
+    state.onCameraConfigurationChanged?()
   }
 
   private func selectShape(_ shape: RecordingCameraShape) {
     state.cameraShape = shape
     UserDefaults.standard.set(shape.rawValue, forKey: PreferencesKeys.recordingCameraShape)
+    state.onCameraConfigurationChanged?()
   }
 
   private func selectSize(_ size: RecordingCameraSize) {
     state.cameraSize = size
     UserDefaults.standard.set(size.rawValue, forKey: PreferencesKeys.recordingCameraSize)
+    state.onCameraConfigurationChanged?()
   }
 
   private func toggleMirrored() {
     let newMirrored = !state.cameraMirrored
     state.cameraMirrored = newMirrored
     UserDefaults.standard.set(newMirrored, forKey: PreferencesKeys.recordingCameraMirrored)
+    state.onCameraConfigurationChanged?()
   }
 
   private func selectCameraDevice(_ device: RecordingCameraDevice) {
@@ -245,6 +249,7 @@ struct RecordingToolbarCameraToggleButton: View {
     state.captureCamera = true
     UserDefaults.standard.set(device.id, forKey: PreferencesKeys.recordingCameraDeviceID)
     UserDefaults.standard.set(true, forKey: PreferencesKeys.recordingCaptureCamera)
+    state.onCameraConfigurationChanged?()
   }
 
   private func openCameraSettings() {

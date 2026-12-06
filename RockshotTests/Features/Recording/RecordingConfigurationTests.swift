@@ -314,6 +314,100 @@ final class RecordingConfigurationTests: XCTestCase {
     XCTAssertTrue(RecordingCameraSettingsProvider.storedMirrored(defaults: defaults))
   }
 
+  func testRecordingCameraOverlayPlacement_repositionedFrame_preservesSnapPointAcrossResize() {
+    let oldRect = CGRect(x: 100, y: 200, width: 1000, height: 700)
+    let newRect = CGRect(x: 240, y: 120, width: 640, height: 420)
+    let oldSize = RecordingCameraSize.medium.clampedSize(for: .circle, in: oldRect)
+    let topLeftOrigin = RecordingCameraOverlayPlacement.targetOrigin(
+      for: .topLeft,
+      recordingRect: oldRect,
+      overlaySize: oldSize,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+    let currentFrame = CGRect(origin: topLeftOrigin, size: oldSize)
+
+    let repositioned = RecordingCameraOverlayPlacement.repositionedFrame(
+      currentFrame: currentFrame,
+      from: oldRect,
+      to: newRect,
+      shape: .circle,
+      sizePreset: .medium,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+
+    let expectedSize = RecordingCameraSize.medium.clampedSize(for: .circle, in: newRect)
+    let expectedOrigin = RecordingCameraOverlayPlacement.targetOrigin(
+      for: .topLeft,
+      recordingRect: newRect,
+      overlaySize: expectedSize,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+    XCTAssertEqual(repositioned.size.width, expectedSize.width, accuracy: 0.001)
+    XCTAssertEqual(repositioned.size.height, expectedSize.height, accuracy: 0.001)
+    XCTAssertEqual(repositioned.origin.x, expectedOrigin.x, accuracy: 0.001)
+    XCTAssertEqual(repositioned.origin.y, expectedOrigin.y, accuracy: 0.001)
+  }
+
+  func testRecordingCameraOverlayPlacement_repositionedFrame_preservesRelativePositionWhenUnsnapped() {
+    let oldRect = CGRect(x: 0, y: 0, width: 1000, height: 800)
+    let newRect = CGRect(x: 200, y: 100, width: 800, height: 600)
+    let oldSize = RecordingCameraSize.small.clampedSize(for: .square, in: oldRect)
+    let oldBounds = RecordingCameraOverlayPlacement.originBounds(
+      in: oldRect,
+      overlaySize: oldSize,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+    let freeOrigin = CGPoint(
+      x: oldBounds.minX + oldBounds.width * 0.25,
+      y: oldBounds.minY + oldBounds.height * 0.75
+    )
+
+    let repositioned = RecordingCameraOverlayPlacement.repositionedFrame(
+      currentFrame: CGRect(origin: freeOrigin, size: oldSize),
+      from: oldRect,
+      to: newRect,
+      shape: .square,
+      sizePreset: .small,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+
+    let newBounds = RecordingCameraOverlayPlacement.originBounds(
+      in: newRect,
+      overlaySize: repositioned.size,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+    XCTAssertEqual(repositioned.origin.x, newBounds.minX + newBounds.width * 0.25, accuracy: 0.5)
+    XCTAssertEqual(repositioned.origin.y, newBounds.minY + newBounds.height * 0.75, accuracy: 0.5)
+  }
+
+  func testRecordingCameraSettingsProvider_persistsAndRestoresPosition() {
+    XCTAssertNil(RecordingCameraSettingsProvider.storedPosition(defaults: defaults))
+
+    let snapPosition = RecordingCameraOverlayPosition.snap(.bottomLeft)
+    RecordingCameraSettingsProvider.savePosition(snapPosition, defaults: defaults)
+    XCTAssertEqual(RecordingCameraSettingsProvider.storedPosition(defaults: defaults), snapPosition)
+
+    let rect = CGRect(x: 100, y: 100, width: 1200, height: 800)
+    let restoredFrame = RecordingCameraOverlayWindow.overlayFrame(
+      in: rect,
+      shape: .rectangle,
+      size: .medium,
+      savedPosition: RecordingCameraSettingsProvider.storedPosition(defaults: defaults)
+    )
+    let expectedBottomLeft = RecordingCameraOverlayPlacement.targetOrigin(
+      for: .bottomLeft,
+      recordingRect: rect,
+      overlaySize: restoredFrame.size,
+      edgeInset: RecordingCameraOverlayWindow.edgeInset
+    )
+    XCTAssertEqual(restoredFrame.origin.x, expectedBottomLeft.x, accuracy: 0.001)
+    XCTAssertEqual(restoredFrame.origin.y, expectedBottomLeft.y, accuracy: 0.001)
+
+    let relativePosition = RecordingCameraOverlayPosition.relative(x: 0.3, y: 0.6)
+    RecordingCameraSettingsProvider.savePosition(relativePosition, defaults: defaults)
+    XCTAssertEqual(RecordingCameraSettingsProvider.storedPosition(defaults: defaults), relativePosition)
+  }
+
   func testMouseHighlightConfiguration_defaults() {
     let config = MouseHighlightConfiguration(defaults: defaults)
 

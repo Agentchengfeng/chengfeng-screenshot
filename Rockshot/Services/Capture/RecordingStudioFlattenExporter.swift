@@ -88,11 +88,27 @@ nonisolated enum RecordingStudioFlattenExporter {
     guard reader.canAdd(videoOutput) else { throw FlattenError.cannotRead("video output") }
     reader.add(videoOutput)
 
-    let codec = sourceCodec(formatDescriptions.first)
-    let videoInput = AVAssetWriterInput(
+    var codec = sourceCodec(formatDescriptions.first)
+    #if arch(arm64)
+      if codec == .h264,
+         RecordingVideoEncodingSettings.exceedsH264HardwareLimits(
+           width: Int(naturalSize.width.rounded()),
+           height: Int(naturalSize.height.rounded())
+         ) {
+        codec = .hevc
+      }
+    #endif
+    var videoInput = AVAssetWriterInput(
       mediaType: .video,
       outputSettings: videoSettings(codec: codec, size: naturalSize, sourceDataRate: dataRate, fps: fps)
     )
+    if !writer.canAdd(videoInput), codec == .hevc {
+      codec = .h264
+      videoInput = AVAssetWriterInput(
+        mediaType: .video,
+        outputSettings: videoSettings(codec: codec, size: naturalSize, sourceDataRate: dataRate, fps: fps)
+      )
+    }
     videoInput.expectsMediaDataInRealTime = false
     guard writer.canAdd(videoInput) else { throw FlattenError.cannotWrite("video input") }
     writer.add(videoInput)
@@ -237,7 +253,9 @@ nonisolated enum RecordingStudioFlattenExporter {
               while input.isReadyForMoreMediaData, !finished {
                 guard let buffer = output.copyNextSampleBuffer() else {
                   finished = true
-                  input.markAsFinished()
+                  if writer.status == .writing {
+                    input.markAsFinished()
+                  }
                   continuation.resume()
                   return
                 }
@@ -250,7 +268,9 @@ nonisolated enum RecordingStudioFlattenExporter {
                     writer.cancelWriting()
                   }
                   finished = true
-                  input.markAsFinished()
+                  if writer.status == .writing {
+                    input.markAsFinished()
+                  }
                   continuation.resume()
                   return
                 }

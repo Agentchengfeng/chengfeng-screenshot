@@ -254,7 +254,8 @@ nonisolated final class RecordingSession: @unchecked Sendable {
 
     guard let writer = writer,
           let videoInput = videoInput,
-          let adaptor = adaptor else { return }
+          let adaptor = adaptor,
+          writer.status == .writing else { return }
 
     // Lazy start session at first video timestamp.
     // This avoids rewriting every audio sample (large per-buffer allocations).
@@ -386,12 +387,29 @@ nonisolated final class RecordingSession: @unchecked Sendable {
     }
   }
   
-  /// Mark inputs as finished
+  /// Mark inputs as finished (only valid while the writer is still `.writing`;
+  /// calling `markAsFinished()` on a `.failed`/`.cancelled` writer throws an
+  /// uncatchable Objective-C `NSInternalInconsistencyException`).
   func finishInputs() {
     lock.withLock {
+      guard let writer = _assetWriter, writer.status == .writing else { return }
       _videoInput?.markAsFinished()
       _audioInput?.markAsFinished()
       _microphoneInput?.markAsFinished()
+    }
+  }
+
+  /// Returns a human-readable failure reason if the underlying writer failed.
+  func writerFailureDescription() -> String? {
+    lock.withLock {
+      guard let writer = _assetWriter else { return nil }
+      if let error = writer.error {
+        return error.localizedDescription
+      }
+      if writer.status == .failed {
+        return "AVAssetWriter failed"
+      }
+      return nil
     }
   }
   

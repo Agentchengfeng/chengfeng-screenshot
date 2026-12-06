@@ -5,8 +5,9 @@
 //  Unit tests for RecordingSession thread-safe state management.
 //
 
-import XCTest
+import AVFoundation
 import CoreMedia
+import XCTest
 @testable import Rockshot
 
 final class RecordingSessionTests: XCTestCase {
@@ -77,5 +78,39 @@ final class RecordingSessionTests: XCTestCase {
     session.pause(atHostTime: CMTime(seconds: 20, preferredTimescale: 600))
     let offset = session.resume(atHostTime: CMTime(seconds: 21, preferredTimescale: 600))
     XCTAssertEqual(offset.seconds, 1, accuracy: 0.001)
+  }
+
+  func testFinishInputs_whenWriterIsNotWriting_doesNotThrowObjectiveCException() throws {
+    let outputURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("recording-session-test-\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: outputURL) }
+
+    let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
+    let videoInput = AVAssetWriterInput(
+      mediaType: .video,
+      outputSettings: RecordingVideoEncodingSettings.makeVideoSettings(
+        width: 640,
+        height: 360,
+        fps: 30,
+        quality: .medium,
+        codec: .h264,
+        bitrate: 2_000_000
+      )
+    )
+    writer.add(videoInput)
+
+    session.assetWriter = writer
+    session.videoInput = videoInput
+
+    // Writer is in `.unknown` status: calling `markAsFinished()` directly would throw
+    // `NSInternalInconsistencyException` and terminate the process.
+    XCTAssertEqual(writer.status, .unknown)
+    session.finishInputs()
+
+    // Writer transitioned to `.cancelled`: `finishInputs()` must remain a safe no-op.
+    XCTAssertTrue(writer.startWriting())
+    writer.cancelWriting()
+    XCTAssertEqual(writer.status, .cancelled)
+    session.finishInputs()
   }
 }

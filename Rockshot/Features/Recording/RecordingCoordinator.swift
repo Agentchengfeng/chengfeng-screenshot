@@ -394,6 +394,7 @@ final class RecordingCoordinator: ObservableObject {
 
     syncDesktopWallpaperShield(enabled: toolbar.state.hideDesktopIcons)
     showRegionOverlay(for: rect, interactionEnabled: captureMode != .application)
+    syncPreRecordCameraOverlay()
     setupEscapeMonitors()
   }
 
@@ -424,6 +425,9 @@ final class RecordingCoordinator: ObservableObject {
     }
     toolbar.state.onCancelArmedDiscard = { [weak self] in
       self?.clearArmedDiscardConfirmation()
+    }
+    toolbar.state.onCameraConfigurationChanged = { [weak self] in
+      self?.syncPreRecordCameraOverlay()
     }
   }
 
@@ -505,6 +509,7 @@ final class RecordingCoordinator: ObservableObject {
       }
       toolbarWindow?.updateAnchorRect(rect)
     }
+    cameraOverlayWindow?.updateRecordingRect(rect)
   }
 
   func updateOverlayHighlightsOnly(_ rect: CGRect) {
@@ -513,6 +518,7 @@ final class RecordingCoordinator: ObservableObject {
       overlay.updateHighlightRect(rect)
     }
     toolbarWindow?.updateAnchorRect(rect)
+    cameraOverlayWindow?.updateRecordingRect(rect)
   }
 
   func finalizeDragOrResize() {
@@ -521,6 +527,7 @@ final class RecordingCoordinator: ObservableObject {
       saveLastAreaRect(rect)
     }
     toolbarWindow?.updateAnchorRect(rect)
+    cameraOverlayWindow?.updateRecordingRect(rect)
   }
 
   private func handleSelectionResult(
@@ -585,6 +592,9 @@ final class RecordingCoordinator: ObservableObject {
       return
     }
 
+    // Hide the live camera preview while crosshair / window reselection is active.
+    cleanupCameraOverlay()
+
     AreaSelectionController.shared.startSelection(
       mode: .recording,
       backdrops: [:],
@@ -616,6 +626,7 @@ final class RecordingCoordinator: ObservableObject {
     toolbarWindow?.onAnnotateButtonOffsetChanged = nil
     toolbarWindow?.state.onHideDesktopIconsChanged = nil
     toolbarWindow?.state.onCancelArmedDiscard = nil
+    toolbarWindow?.state.onCameraConfigurationChanged = nil
     toolbarWindow?.close()
     toolbarWindow = nil
   }

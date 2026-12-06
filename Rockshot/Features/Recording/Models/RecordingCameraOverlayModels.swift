@@ -164,4 +164,19 @@ enum RecordingCameraSettingsProvider {
   static func storedMirrored(defaults: UserDefaults = .standard) -> Bool {
     defaults.bool(forKey: PreferencesKeys.recordingCameraMirrored)
   }
+
+  static func storedPosition(defaults: UserDefaults = .standard) -> RecordingCameraOverlayPosition? {
+    guard let data = defaults.data(forKey: PreferencesKeys.recordingCameraPosition) else {
+      return nil
+    }
+    return try? JSONDecoder().decode(RecordingCameraOverlayPosition.self, from: data)
+  }
+
+  static func savePosition(
+    _ position: RecordingCameraOverlayPosition,
+    defaults: UserDefaults = .standard
+  ) {
+    guard let data = try? JSONEncoder().encode(position) else { return }
+    defaults.set(data, forKey: PreferencesKeys.recordingCameraPosition)
+  }
 }

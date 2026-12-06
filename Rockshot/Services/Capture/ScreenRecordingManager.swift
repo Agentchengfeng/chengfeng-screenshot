@@ -130,6 +130,29 @@ enum RecordingVideoEncodingSettings {
     #endif
   }
 
+  /// Hardware H.264 encoders fail above 4096px or H.264 Level 5.2 (36,864 macroblocks).
+  static func exceedsH264HardwareLimits(width: Int, height: Int) -> Bool {
+    let macroblocks = ((width + 15) / 16) * ((height + 15) / 16)
+    return width > 4096 || height > 4096 || macroblocks > 36_864
+  }
+
+  /// Resolves the actual codec for a given output size, automatically upgrading H.264 to
+  /// HEVC on Apple Silicon when native resolution exceeds H.264 hardware encoder limits.
+  static func resolvedCodec(
+    format: VideoFormat,
+    quality: VideoQuality,
+    width: Int,
+    height: Int
+  ) -> AVVideoCodecType {
+    let preferred = preferredCodec(format: format, quality: quality)
+    #if arch(arm64)
+      if preferred == .h264 && exceedsH264HardwareLimits(width: width, height: height) {
+        return .hevc
+      }
+    #endif
+    return preferred
+  }
+
   static func calculatedBitrate(
     width: Int,
     height: Int,
@@ -611,7 +634,9 @@ enum RecordingAudioCompatibilityExporter {
       func finishInput() {
         if !didFinish {
           didFinish = true
-          input.markAsFinished()
+          if writer.status == .writing {
+            input.markAsFinished()
+          }
           group.leave()
         }
       }
@@ -693,6 +718,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
   @Published private(set) var state: RecordingState = .idle
   @Published private(set) var elapsedSeconds: Int = 0
+  private(set) var lastStopFailureMessage: String?
   @Published private(set) var error: RecordingError?
 
   var formattedDuration: String {
@@ -846,6 +872,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
     state = .preparing
     error = nil
+    lastStopFailureMessage = nil
     session.sessionStarted = false
 
     DiagnosticLogger.shared.log(.info, .recording, "Recording prepare started", context: [
@@ -1340,6 +1367,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
     await session.finishWriting()
 
+    let writerFailureMessage = session.writerFailureDescription()
     let videoWriteStats = session.videoWriteStats()
 
     let mouseSamples = mouseTracker?.stop() ?? []
@@ -1403,8 +1431,11 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
       }
       DiagnosticLogger.shared.log(.info, .recording, "Recording stopped: \(url.lastPathComponent) (\(elapsedSeconds)s)")
     } else {
+      lastStopFailureMessage = writerFailureMessage
       deleteStoredRecordingAudioSourceIfUnused(editorAudioSourceURL)
-      DiagnosticLogger.shared.log(.error, .recording, "Recording stopped without output URL")
+      DiagnosticLogger.shared.log(.error, .recording, "Recording stopped without output URL", context: [
+        "writerError": writerFailureMessage ?? "none",
+      ])
     }
 
     // Reset state
@@ -1797,7 +1828,13 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     session.assetWriter = writer
     session.configureExpectedVideoDimensions(width: width, height: height)
 
-    var selectedCodec = preferredVideoCodec()
+    var selectedCodec = resolvedVideoCodec(width: width, height: height)
+    if selectedCodec == .hevc, preferredVideoCodec() == .h264 {
+      DiagnosticLogger.shared.log(.info, .recording, "Upgrading video codec to HEVC for native resolution above H.264 limits", context: [
+        "outputSize": "\(width)x\(height)",
+        "format": videoFormat.rawValue,
+      ])
+    }
     var selectedBitrate = calculatedVideoBitrate(width: width, height: height, codec: selectedCodec)
     var videoSettings = makeVideoSettings(
       width: width,
@@ -1884,6 +1921,15 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
   private func preferredVideoCodec() -> AVVideoCodecType {
     RecordingVideoEncodingSettings.preferredCodec(format: videoFormat, quality: videoQuality)
+  }
+
+  private func resolvedVideoCodec(width: Int, height: Int) -> AVVideoCodecType {
+    RecordingVideoEncodingSettings.resolvedCodec(
+      format: videoFormat,
+      quality: videoQuality,
+      width: width,
+      height: height
+    )
   }
 
   private func calculatedVideoBitrate(width: Int, height: Int, codec: AVVideoCodecType) -> Int {

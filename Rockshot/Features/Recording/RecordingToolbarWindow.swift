@@ -262,6 +262,7 @@ final class RecordingToolbarState: ObservableObject {
   var onCaptureModeChanged: ((RecordingCaptureMode) -> Void)?
   var onHideDesktopIconsChanged: ((Bool) -> Void)?
   var onCancelArmedDiscard: (() -> Void)?
+  var onCameraConfigurationChanged: (() -> Void)?
 
   var shouldShowMicFallbackBanner: Bool {
     outputMode != .gif && captureMicrophone && micFallbackReason != nil
