@@ -397,6 +397,18 @@ enum RockshotConfigurationImporter {
     collectDouble(&reader, "recording", "video_editor_zoom_transition_duration", range: 0.15...0.75, mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.videoEditorZoomTransitionDuration)
     }
+    collectBool(&reader, "recording", "video_editor_auto_zoom", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.videoEditorAutoZoomEnabled)
+    }
+    collectEnumString(&reader, "recording", "video_editor_auto_zoom_style", allowed: SmartAutoZoomStyle.allCases.map(\.rawValue), mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.videoEditorAutoZoomStyle)
+    }
+    collectBool(&reader, "recording", "video_editor_auto_captions", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.videoEditorAutoCaptionsEnabled)
+    }
+    collectString(&reader, "recording", "video_editor_caption_recognizer", mutations: &mutations) {
+      defaults.set(CaptionRecognizerSelection(persistedValue: $0).persistedValue, forKey: PreferencesKeys.videoEditorCaptionRecognizer)
+    }
     collectString(&reader, "recording", "video_editor_caption_language", mutations: &mutations) {
       let value = $0.trimmingCharacters(in: .whitespaces)
       if value.isEmpty {
@@ -650,9 +662,18 @@ enum RockshotConfigurationImporter {
     collectEnumString(&reader, "annotate", "measure_axis", allowed: MeasureAxis.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateMeasureAxis)
     }
+    collectString(&reader, "annotate", "ai", "global_default_provider", mutations: &mutations) {
+      defaults.set(AgentProviderSelection(persistedValue: $0).persistedValue, forKey: PreferencesKeys.aiGlobalDefaultProvider)
+    }
     collectString(&reader, "annotate", "ai", "provider", mutations: &mutations) {
       // Unknown or malformed values read as automatic, like a removed endpoint.
       defaults.set(AgentProviderSelection(persistedValue: $0).persistedValue, forKey: PreferencesKeys.annotateAgentProvider)
+    }
+    collectBool(&reader, "annotate", "ai", "asr_align_words", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.asrAlignWordsEnabled)
+    }
+    collectBool(&reader, "annotate", "ai", "asr_mirror_first", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.asrMirrorFirstEnabled)
     }
     collectBool(&reader, "annotate", "ai", "send_image", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateAgentSendImage)

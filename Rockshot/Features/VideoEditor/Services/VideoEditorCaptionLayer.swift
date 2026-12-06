@@ -30,7 +30,8 @@ nonisolated struct VideoEditorCaptionLayer: VideoEditorStudioLayer, @unchecked S
     let rate = sequenceMap.rate(atSequence: sequenceMap.toSequence(context.outputTime))
     guard let segment = resolver.segment(atSource: sourceTime, rate: rate) else { return image }
     let videoRect = context.videoRect
-    guard let entry = cache.entry(text: segment.text, settings: resolver.settings, videoSize: videoRect.size) else {
+    let rendered = segment.renderedText(for: resolver.settings.displayMode)
+    guard let entry = cache.entry(text: rendered, settings: resolver.settings, videoSize: videoRect.size) else {
       return image
     }
     // Layout frames are top-left within the video rect; Core Image is bottom-up.

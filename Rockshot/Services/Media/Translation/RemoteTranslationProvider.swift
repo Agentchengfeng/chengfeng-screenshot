@@ -38,14 +38,21 @@ struct TranslationPromptCompleter {
 
   static func engine(_ engine: RemoteTranslationEngine, endpointTimeout: TimeInterval) -> TranslationPromptCompleter {
     switch engine {
-    case .endpoint(let model): .endpoint(model, timeout: endpointTimeout)
-    case .agentCLI(let kind): .agentCLI(kind)
+    case .freeGoogle:
+      return TranslationPromptCompleter { prompt in prompt }
+    case .freeBilibili:
+      return .endpoint(BilibiliIndexTranslator.freeModel, timeout: endpointTimeout)
+    case .endpoint(let model):
+      return .endpoint(model, timeout: endpointTimeout)
+    case .agentCLI(let kind):
+      return .agentCLI(kind)
     }
   }
 }
 
 struct RemoteTranslationProvider {
   private let completer: TranslationPromptCompleter
+  private let directEngine: RemoteTranslationEngine?
 
   init(
     model: CustomOCRModel,
@@ -54,17 +61,26 @@ struct RemoteTranslationProvider {
     timeout: TimeInterval = 60
   ) {
     completer = .endpoint(model, keychainStore: keychainStore, session: session, timeout: timeout)
+    directEngine = nil
   }
 
   init(engine: RemoteTranslationEngine) {
     completer = .engine(engine, endpointTimeout: 60)
+    directEngine = engine
   }
 
   init(completer: TranslationPromptCompleter) {
     self.completer = completer
+    directEngine = nil
   }
 
   func translate(_ text: String, to target: TranslationLanguage) async throws -> String {
+    if directEngine == .freeGoogle {
+      let translated = try await FreeWebTranslator.translateSingle(text, targetLanguage: target.identifier)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !translated.isEmpty else { throw RemoteOCRError.invalidResponse }
+      return translated
+    }
     let content = try await completer.complete(Self.prompt(text: text, target: target))
     let translated = content.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !translated.isEmpty else {

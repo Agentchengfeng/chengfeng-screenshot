@@ -152,36 +152,42 @@ struct RockshotOnboardingCompletionCard: View {
   /// three ragged lines, which turned the summary into a wall of cards. Half that many columns
   /// gives each one a single clean line of prose.
   private var capabilitiesGrid: some View {
-    VStack(spacing: RockshotSpace.lg) {
+    let km = KeyboardShortcutManager.shared
+    let areaKey = km.shortcut(for: .area)?.displayString ?? "⇧⌘4"
+    let recordKey = km.shortcut(for: .recording)?.displayString ?? "⇧⌘5"
+    let ocrKey = km.shortcut(for: .ocr)?.displayString ?? "⇧⌘2"
+    let clipKey = km.shortcut(for: .clipboard)?.displayString ?? "⇧⌘V"
+
+    return VStack(spacing: RockshotSpace.lg) {
       HStack(spacing: RockshotSpace.lg) {
         CapabilityCard(
           icon: "camera.viewfinder",
-          shortcut: "⇧⌘4",
+          shortcut: areaKey,
           title: L10n.Onboarding.completionAreaCaptureTitle,
           detail: L10n.Onboarding.completionAreaCaptureDetail
         )
 
         CapabilityCard(
           icon: "record.circle",
-          shortcut: "⇧⌘5",
+          shortcut: recordKey,
           title: L10n.Onboarding.completionScreenRecordingTitle,
-          detail: L10n.Onboarding.completionScreenRecordingDetail
+          detail: L10n.RockshotSetup.completionSmartVideoDetail
         )
       }
 
       HStack(spacing: RockshotSpace.lg) {
         CapabilityCard(
-          icon: "text.viewfinder",
-          shortcut: "⇧⌘2",
-          title: L10n.Onboarding.completionOcrTitle,
-          detail: L10n.Onboarding.completionOcrDetail
+          icon: "doc.on.clipboard",
+          shortcut: clipKey,
+          title: L10n.RockshotSetup.completionClipboardHubTitle,
+          detail: L10n.RockshotSetup.completionClipboardHubDetail
         )
 
         CapabilityCard(
-          icon: "menubar.rectangle",
-          shortcut: "⌘,",
-          title: L10n.Onboarding.completionMenubarHubTitle,
-          detail: L10n.Onboarding.completionMenubarHubDetail
+          icon: "text.viewfinder",
+          shortcut: ocrKey,
+          title: L10n.Onboarding.completionOcrTitle,
+          detail: L10n.Onboarding.completionOcrDetail
         )
       }
     }

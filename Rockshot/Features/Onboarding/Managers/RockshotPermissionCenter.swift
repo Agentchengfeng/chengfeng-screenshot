@@ -12,6 +12,7 @@
 
 import AppKit
 import ApplicationServices
+import AVFoundation
 import Combine
 
 // ============================================================
@@ -22,6 +23,7 @@ enum RockshotPermissionKind: String, CaseIterable, Identifiable {
   case screenRecording
   case clipboard
   case accessibility
+  case microphone
   case notifications
 
   enum Importance { case required, recommended, optional }
@@ -32,7 +34,7 @@ enum RockshotPermissionKind: String, CaseIterable, Identifiable {
     switch self {
     case .screenRecording, .clipboard: return .required
     case .accessibility: return .recommended
-    case .notifications: return .optional
+    case .microphone, .notifications: return .optional
     }
   }
 
@@ -44,6 +46,7 @@ enum RockshotPermissionKind: String, CaseIterable, Identifiable {
     case .screenRecording: return "rectangle.dashed.badge.record"
     case .clipboard: return "doc.on.clipboard"
     case .accessibility: return "cursorarrow.click.2"
+    case .microphone: return "mic.fill"
     case .notifications: return "bell.badge"
     }
   }
@@ -53,6 +56,7 @@ enum RockshotPermissionKind: String, CaseIterable, Identifiable {
     case .screenRecording: return L10n.RockshotSetup.nameScreen
     case .clipboard: return L10n.RockshotSetup.nameClipboard
     case .accessibility: return L10n.RockshotSetup.nameAccessibility
+    case .microphone: return L10n.Onboarding.microphone
     case .notifications: return L10n.RockshotSetup.nameNotifications
     }
   }
@@ -65,6 +69,8 @@ enum RockshotPermissionKind: String, CaseIterable, Identifiable {
       return ClipboardAccess.settingsURL
     case .accessibility:
       return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    case .microphone:
+      return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     case .notifications:
       return URL(string: "x-apple.systempreferences:com.apple.preference.notifications")
     }
@@ -126,6 +132,10 @@ final class RockshotPermissionCenter: ObservableObject {
     kinds.filter { $0.importance == .required }.allSatisfy { granted.contains($0) }
   }
 
+  var grantedCount: Int {
+    kinds.filter { granted.contains($0) }.count
+  }
+
   // ------------------------------------------------------------
   // MARK: Lifecycle
   // ------------------------------------------------------------
@@ -170,6 +180,12 @@ final class RockshotPermissionCenter: ObservableObject {
     case .ask, .notDetermined: break
     }
     if AXIsProcessTrusted() { nowGranted.insert(.accessibility) }
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized: nowGranted.insert(.microphone)
+    case .denied, .restricted: nowDenied.insert(.microphone)
+    case .notDetermined: break
+    @unknown default: break
+    }
     switch notificationAuth {
     case .authorized: nowGranted.insert(.notifications)
     case .denied: nowDenied.insert(.notifications)
@@ -212,6 +228,8 @@ final class RockshotPermissionCenter: ObservableObject {
       case (.accessibility, .pending):
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         if !AXIsProcessTrustedWithOptions(options) { openSettings(for: kind) }
+      case (.microphone, .pending):
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
       case (.notifications, .pending):
         _ = await SystemNotificationService.shared.requestAuthorization()
       default:
@@ -219,8 +237,8 @@ final class RockshotPermissionCenter: ObservableObject {
       }
       await refresh()
       guard !granted.contains(kind) else { return }
-      // 通知的系统弹窗就地给出结果，不必等系统设置。
-      if kind == .notifications, status(kind) == .pending { return }
+      // 麦克风与通知的系统弹窗就地给出结果，不必等系统设置。
+      if (kind == .notifications || kind == .microphone), status(kind) != .off { return }
       waiting.insert(kind)
       if kind.supportsDragGuide { RockshotPermissionDragGuide.shared.start(for: kind) }
     }

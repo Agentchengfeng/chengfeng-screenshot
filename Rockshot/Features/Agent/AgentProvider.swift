@@ -193,14 +193,17 @@ final class AgentSession {
 nonisolated enum AgentProviderSelection: Equatable {
   /// Apple Intelligence when ready; never an off-device provider.
   case automatic
+  /// Follows `PreferencesKeys.aiGlobalDefaultProvider` set in Settings › AI.
+  case followGlobalDefault
   case appleIntelligence
   /// A custom endpoint from the shared OCR/Translate endpoint list.
   case endpoint(UUID)
-  /// An agent CLI on this Mac (Claude Code, Codex, OpenCode).
+  /// An agent CLI on this Mac (Claude Code, Codex, Antigravity, Gemini CLI, Qwen Code, Kimi Code, OpenCode).
   case cli(AnnotateAgentCLIKind)
 
   init(persistedValue: String?) {
     switch persistedValue {
+    case "global": self = .followGlobalDefault
     case "apple": self = .appleIntelligence
     case let value? where value.hasPrefix("cli:"):
       if let kind = AnnotateAgentCLIKind(rawValue: String(value.dropFirst("cli:".count))) {
@@ -221,6 +224,7 @@ nonisolated enum AgentProviderSelection: Equatable {
   var persistedValue: String {
     switch self {
     case .automatic: "automatic"
+    case .followGlobalDefault: "global"
     case .appleIntelligence: "apple"
     case .endpoint(let id): "endpoint:\(id.uuidString)"
     case .cli(let kind): "cli:\(kind.rawValue)"
@@ -263,8 +267,16 @@ enum AgentProviderResolver {
       return mock
     }
     #endif
+    let rawSelection = selection(defaults: defaults)
+    let effectiveSelection: AgentProviderSelection = {
+      guard rawSelection == .followGlobalDefault else { return rawSelection }
+      let globalRaw = defaults.string(forKey: PreferencesKeys.aiGlobalDefaultProvider)
+      let global = AgentProviderSelection(persistedValue: globalRaw)
+      return global == .followGlobalDefault ? .automatic : global
+    }()
+
     let provider: AgentProvider?
-    switch selection(defaults: defaults) {
+    switch effectiveSelection {
     case .endpoint(let id):
       // A removed endpoint falls back to automatic rather than leaving the prompt dead.
       if let model = (endpoints ?? CustomOCRModelStore.shared.models).first(where: { $0.id == id }) {
@@ -275,7 +287,7 @@ enum AgentProviderResolver {
     case .cli(let kind):
       // Not installed is reported by the run itself, with what to do about it.
       provider = AgentCLIProvider(kind: kind, defaults: defaults)
-    case .automatic, .appleIntelligence:
+    case .automatic, .followGlobalDefault, .appleIntelligence:
       provider = onDevice()
     }
     if let provider { return provider }

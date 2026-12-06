@@ -53,6 +53,14 @@ private struct VideoEditorCaptionSegmentRow: View {
         .onChange(of: isFocused) { focused in
           if !focused { commit() }
         }
+      if let translated = segment.translatedText?.trimmingCharacters(in: .whitespacesAndNewlines),
+         !translated.isEmpty,
+         state.captions.settings.displayMode != .original {
+        Text(verbatim: translated)
+          .font(.system(size: 11))
+          .foregroundColor(SidebarColors.labelSecondary)
+          .padding(.horizontal, 4)
+      }
     }
     .onAppear { draft = segment.text }
     .onChange(of: segment.text) { draft = $0 }

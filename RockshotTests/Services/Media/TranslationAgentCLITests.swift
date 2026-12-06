@@ -19,16 +19,30 @@ final class TranslationAgentCLITests: XCTestCase {
 
   func testSelectionRoundTripsEveryEngine() {
     let id = UUID()
-    let selections: [TranslationEngineSelection] = [.builtIn, .custom(id), .agentCLI(.claudeCode), .agentCLI(.codex), .agentCLI(.openCode)]
+    let selections: [TranslationEngineSelection] = [
+      .builtIn,
+      .followGlobalDefault,
+      .freeGoogle,
+      .freeBilibili,
+      .custom(id),
+      .agentCLI(.claudeCode),
+      .agentCLI(.codex),
+      .agentCLI(.antigravity),
+      .agentCLI(.gemini),
+      .agentCLI(.qwen),
+      .agentCLI(.kimi),
+      .agentCLI(.openCode),
+    ]
     for selection in selections {
       XCTAssertEqual(TranslationEngineSelection(persistedValue: selection.persistedValue), selection)
     }
     XCTAssertEqual(TranslationEngineSelection.agentCLI(.claudeCode).persistedValue, "cli:claude")
+    XCTAssertEqual(TranslationEngineSelection.agentCLI(.antigravity).persistedValue, "cli:antigravity")
     XCTAssertEqual(TranslationEngineSelection.custom(id).persistedValue, "custom:\(id.uuidString)")
   }
 
   func testUnknownSelectionReadsAsBuiltIn() {
-    XCTAssertEqual(TranslationEngineSelection(persistedValue: "cli:gemini"), .builtIn)
+    XCTAssertEqual(TranslationEngineSelection(persistedValue: "cli:nonexistent"), .builtIn)
     XCTAssertEqual(TranslationEngineSelection(persistedValue: "custom:not-a-uuid"), .builtIn)
     XCTAssertEqual(TranslationEngineSelection(persistedValue: ""), .builtIn)
   }

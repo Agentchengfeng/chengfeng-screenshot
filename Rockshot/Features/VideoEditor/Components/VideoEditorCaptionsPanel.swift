@@ -12,7 +12,13 @@ import UniformTypeIdentifiers
 
 struct VideoEditorCaptionsPanel: View {
   @ObservedObject var state: VideoEditorState
+  @AppStorage(PreferencesKeys.videoEditorCaptionRecognizer)
+  private var recognizerSelection = CaptionRecognizerSelection.automatic.persistedValue
+  @ObservedObject private var localASR = LocalASRModelManager.shared
+  @ObservedObject private var cloudASR = CloudASRConfigurationStore.shared
+  @ObservedObject private var endpointStore = CustomOCRModelStore.shared
   @State private var dragStart: VideoEditorCaptions?
+  @State private var isTranslatingCaptions = false
 
   /// Languages SFSpeech knows, sorted by name in the current language.
   private static let languages: [(id: String, name: String)] = SFSpeechRecognizer.supportedLocales()
@@ -26,6 +32,8 @@ struct VideoEditorCaptionsPanel: View {
         if state.canGenerateCaptions {
           generateSection
           if !state.captions.isEmpty {
+            Divider()
+            translationSection
             Divider()
             styleSection
             Divider()
@@ -48,6 +56,27 @@ struct VideoEditorCaptionsPanel: View {
   @ViewBuilder
   private var generateSection: some View {
     if state.captions.isEmpty { note(L10n.VideoEditor.captionsHint) }
+
+    VStack(alignment: .leading, spacing: Spacing.xs) {
+      HStack {
+        label(L10n.VideoEditor.captionRecognizerTitle)
+        Spacer()
+        Button(L10n.VideoEditor.captionOpenModelSettings) {
+          PreferencesWindowController.shared.show(tab: .ai)
+        }
+        .buttonStyle(.link)
+        .font(.system(size: 11))
+      }
+      CaptionRecognizerMenuPicker(
+        selection: $recognizerSelection,
+        localModels: localASR.models,
+        cloudStore: cloudASR,
+        endpoints: endpointStore.models
+      )
+      .controlSize(.small)
+    }
+    .onAppear { localASR.refreshIfNeeded() }
+
     VStack(alignment: .leading, spacing: Spacing.xs) {
       label(L10n.VideoEditor.captionsLanguage)
       Picker("", selection: languageBinding) {
@@ -59,12 +88,82 @@ struct VideoEditorCaptionsPanel: View {
       .labelsHidden()
       .controlSize(.small)
     }
-    Button(state.captions.isEmpty ? L10n.VideoEditor.captionsGenerate : L10n.VideoEditor.captionsRegenerate) {
-      state.generateCaptions()
+
+    if let progress = state.backgroundCaptionProgress {
+      HStack(spacing: Spacing.xs) {
+        ProgressView(value: max(0.02, progress))
+          .controlSize(.small)
+        Text("\(Int((progress * 100).rounded()))%")
+          .font(Typography.labelSmall.monospacedDigit())
+          .foregroundColor(SidebarColors.labelSecondary)
+        Button(L10n.Common.cancel) {
+          state.cancelCaptionGeneration()
+        }
+        .controlSize(.mini)
+      }
+    } else {
+      Button(state.captions.isEmpty ? L10n.VideoEditor.captionsGenerate : L10n.VideoEditor.captionsRegenerate) {
+        state.generateCaptions(inBackground: true)
+      }
+      .controlSize(.small)
+      .disabled(state.isGeneratingCaptions || state.isExporting)
     }
-    .controlSize(.small)
-    .disabled(state.isGeneratingCaptions || state.isExporting)
+
     if let notice = state.captionNotice { note(notice) }
+  }
+
+  @ViewBuilder
+  private var translationSection: some View {
+    let hasTranslation = state.captions.segments.contains { !($0.translatedText ?? "").isEmpty }
+    VStack(alignment: .leading, spacing: Spacing.xs) {
+      label(L10n.VideoEditor.captionTranslationSection)
+
+      if hasTranslation {
+        Picker("", selection: binding(\.displayMode)) {
+          ForEach(CaptionDisplayMode.allCases, id: \.self) { mode in
+            Text(mode.title).tag(mode)
+          }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .controlSize(.small)
+      }
+
+      HStack(spacing: Spacing.xs) {
+        Picker("", selection: translationTargetBinding) {
+          ForEach(TranslationLanguage.all) { lang in
+            Text(lang.displayName).tag(lang.identifier)
+          }
+        }
+        .labelsHidden()
+        .controlSize(.small)
+
+        Button(
+          isTranslatingCaptions
+            ? L10n.VideoEditor.captionTranslating
+            : (hasTranslation ? L10n.VideoEditor.captionRetranslateButton : L10n.VideoEditor.captionTranslateButton)
+        ) {
+          isTranslatingCaptions = true
+          Task {
+            await state.translateAllCaptions()
+            isTranslatingCaptions = false
+          }
+        }
+        .controlSize(.small)
+        .disabled(isTranslatingCaptions || state.isGeneratingCaptions)
+      }
+    }
+  }
+
+  private var translationTargetBinding: Binding<String> {
+    Binding(
+      get: { state.resolvedCaptionTranslationLanguage().identifier },
+      set: { newID in
+        var settings = state.captions.settings
+        settings.translationLanguageIdentifier = newID
+        state.setCaptionSettings(settings)
+      }
+    )
   }
 
   @ViewBuilder

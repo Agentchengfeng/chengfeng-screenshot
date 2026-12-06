@@ -87,9 +87,10 @@ Analysis runs off the main actor, is cached by file + mtime, and is stored in **
 | Provider | Selection value | Where it runs | Notes |
 | --- | --- | --- | --- |
 | Automatic | `automatic` | Apple Intelligence when ready | Never falls back to an off-device provider |
+| Follow Global Default | `global` | Follows `ai.globalDefaultProvider` set in Settings → AI | Shared routing across Assistant, Translation, Captions, and Vision OCR |
 | Apple Intelligence | `apple` | On device (macOS 26, FoundationModels) | 4K context: compact scene, 5 coarse tools (`draw`, `blur_sensitive`, `edit`, `canvas`, `find_text`); text-only scene |
-| Custom endpoint | `endpoint:<uuid>` | OpenAI-compatible server from the shared OCR/Translate list | Tools mode (17-tool catalog) or plan mode (`{"ops", "reply"}` JSON) when the model has no function calling; screenshot as `image_url` when it accepts images |
-| Agent CLI | `cli:claude` · `cli:codex` · `cli:opencode` | Claude Code / Codex / OpenCode on this Mac, headless | Rockshot gives it one MCP server, `rockshot mcp`, bound to the run by a token |
+| Custom endpoint | `endpoint:<uuid>` | OpenAI-compatible server from the shared OCR/Translate list (17 built-in presets in `AIProviderPresetCatalog` + live `/v1/models` fetch) | Tools mode (17-tool catalog) or plan mode (`{"ops", "reply"}` JSON) when the model has no function calling; screenshot as `image_url` when it accepts images |
+| Agent CLI | `cli:claude` · `cli:codex` · `cli:antigravity` · `cli:gemini` · `cli:qwen` · `cli:kimi` · `cli:opencode` | Claude Code / Codex / Antigravity (`agy`) / Gemini CLI / Qwen Code / Kimi Code / OpenCode on this Mac, headless | Rockshot gives it `rockshot mcp` bound to the run by a token (or read-only plan/text mode for translation) |
 
 `AnnotateAgentProviderResolver` resolves the stored selection (`annotateAgent.provider`); a removed endpoint reads as Automatic. Changing provider (dock menu or Settings) starts a new conversation.
 

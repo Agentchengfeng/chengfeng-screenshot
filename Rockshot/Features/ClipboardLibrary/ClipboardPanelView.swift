@@ -353,7 +353,14 @@ struct ClipboardPanelView: View {
       copy: { viewModel.copy(item) },
       favorite: { viewModel.toggleFavorite(item) },
       delete: { viewModel.requestDelete(item) },
-      enlarge: { viewModel.openLightbox(item) }
+      enlarge: {
+        if ClipVisualStyle.isVideo(item) {
+          viewModel.focusedID = item.id
+          viewModel.previewItem = (viewModel.previewItem?.id == item.id) ? nil : item
+        } else {
+          viewModel.openLightbox(item)
+        }
+      }
     )
   }
 

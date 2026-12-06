@@ -43,7 +43,8 @@ Components/PreferencesSidebarView.swift: 左栏，单色图标 + 文字，↑↓
 Components/PreferencesAboutSettingsView.swift: 关于页：版本与在线更新、更新选项、公众号与赞赏二维码（Assets: AboutWechatQR、AboutRewardQR）、链接、隐私说明。
 Components/PreferencesIconTile.swift: 深色图标块与配色，供快捷键、云上传、自动化卡片标题使用。
 Components/PreferencesPageHero.swift: PreferencesExpandableCardHeader（快捷键块的可展开卡片标题）。
-Components/Preferences*SettingsView.swift: 各设置块内容，每个文件一个块。
+Components/Preferences*SettingsView.swift: 各设置块内容，每个文件一个块（其中 PreferencesPermissionsSettingsView 与引导页共用 RockshotPermissionCenter，分核心必需与智能增强两组并实时轮询开关状态；PreferencesCaptureSettingsView 录屏分栏含智能自动缩放与后台自动字幕开关）。
+Components/PreferencesAIModelHubSections.swift: Subcast/Capwise 风格统一 AI 模型中枢（各功能模型分配矩阵、本机 Qwen3-ASR 0.6B / Forced-Aligner / Whisper 零拷贝扫描与断点下载、7 家云端语音识别配置与测速、17 家主流大模型服务商预设库与 /v1/models 拉取）。
 Components/其余文件: 各块的子组件与弹窗（快速访问预览卡、云凭据导入导出、自定义 OCR 模型、上传器编辑等）。
 Components/CustomUploader/: 自定义 HTTP 上传器的列表与编辑弹窗。
 

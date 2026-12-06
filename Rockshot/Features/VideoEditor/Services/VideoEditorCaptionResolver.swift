@@ -25,7 +25,7 @@ nonisolated struct VideoEditorCaptionResolver: Sendable {
   init(captions: VideoEditorCaptions) {
     segments = captions.segments.sorted { $0.start < $1.start }
     settings = captions.settings
-    visible = segments.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    visible = segments.filter { !$0.renderedText(for: captions.settings.displayMode).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var running = -TimeInterval.infinity
     maxEndThrough = visible.map { segment in
       running = max(running, segment.end)
@@ -60,10 +60,12 @@ nonisolated struct VideoEditorCaptionResolver: Sendable {
   static func outputCues(
     segments: [CaptionSegment],
     playbackPlacements: [TimelineSequence.Placement],
-    sequenceMap: TimelineSequenceMap
+    sequenceMap: TimelineSequenceMap,
+    displayMode: CaptionDisplayMode = .original
   ) -> [VideoEditorSubtitleCue] {
     var cues: [VideoEditorSubtitleCue] = []
     for segment in segments.sorted(by: { $0.start < $1.start }) {
+      let rendered = segment.renderedText(for: displayMode)
       for placement in playbackPlacements where placement.clip.isPrimary {
         let start = max(segment.start, placement.sourceAxisStart)
         let end = min(segment.end, placement.sourceAxisEnd)
@@ -72,10 +74,10 @@ nonisolated struct VideoEditorCaptionResolver: Sendable {
         let outEnd = sequenceMap.toOutput(placement.sequenceTime(atSource: end))
         guard outEnd - outStart > 0.01 else { continue }
         // Reordered clips can bring pieces back to back: merge them into one cue.
-        if let last = cues.last, last.text == segment.text, abs(last.end - outStart) < 0.002 {
+        if let last = cues.last, last.text == rendered, abs(last.end - outStart) < 0.002 {
           cues[cues.count - 1].end = outEnd
         } else {
-          cues.append(VideoEditorSubtitleCue(start: outStart, end: outEnd, text: segment.text))
+          cues.append(VideoEditorSubtitleCue(start: outStart, end: outEnd, text: rendered))
         }
       }
     }

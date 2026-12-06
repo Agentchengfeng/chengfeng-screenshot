@@ -151,6 +151,14 @@ enum RecordingToolbarPreferences {
   static func showTimeOnMenuBar(defaults: UserDefaults = .standard) -> Bool {
     defaults.object(forKey: PreferencesKeys.recordingShowTimeOnMenuBar) as? Bool ?? true
   }
+
+  static func autoZoomEnabled(defaults: UserDefaults = .standard) -> Bool {
+    VideoEditorAutoPreparationPreferences.isAutoZoomEnabled(defaults: defaults)
+  }
+
+  static func autoCaptionsEnabled(defaults: UserDefaults = .standard) -> Bool {
+    VideoEditorAutoPreparationPreferences.isAutoCaptionsEnabled(defaults: defaults)
+  }
 }
 
 enum RecordingToolbarPlacement {
@@ -205,6 +213,8 @@ final class RecordingToolbarState: ObservableObject {
   @Published var highlightClicks: Bool
   @Published var showKeystrokes: Bool
   @Published var dimNonSelectedArea: Bool
+  @Published var autoZoomEnabled: Bool
+  @Published var autoCaptionsEnabled: Bool
   @Published var isPreparingToRecord: Bool = false
 
   var onCaptureModeChanged: ((RecordingCaptureMode) -> Void)?
@@ -229,6 +239,8 @@ final class RecordingToolbarState: ObservableObject {
     self.highlightClicks = RecordingToolbarPreferences.highlightClicks()
     self.showKeystrokes = RecordingToolbarPreferences.showKeystrokes()
     self.dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea()
+    self.autoZoomEnabled = RecordingToolbarPreferences.autoZoomEnabled()
+    self.autoCaptionsEnabled = RecordingToolbarPreferences.autoCaptionsEnabled()
   }
 }
 

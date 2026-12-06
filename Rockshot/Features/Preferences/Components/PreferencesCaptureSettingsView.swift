@@ -88,6 +88,12 @@ struct CaptureSettingsView: View {
   @AppStorage(PreferencesKeys.recordingShowAreaBorder) private var recordingShowAreaBorder = true
   @AppStorage(PreferencesKeys.recordingHoverBarVisible) private var recordingHoverBarVisible = true
   @AppStorage(PreferencesKeys.recordingShowTimeOnMenuBar) private var recordingShowTimeOnMenuBar = true
+  @AppStorage(PreferencesKeys.videoEditorAutoZoomEnabled)
+  private var videoEditorAutoZoomEnabled = VideoEditorAutoPreparationPreferences.defaultAutoZoomEnabled
+  @AppStorage(PreferencesKeys.videoEditorAutoZoomStyle)
+  private var videoEditorAutoZoomStyle = VideoEditorAutoPreparationPreferences.defaultAutoZoomStyle.rawValue
+  @AppStorage(PreferencesKeys.videoEditorAutoCaptionsEnabled)
+  private var videoEditorAutoCaptionsEnabled = VideoEditorAutoPreparationPreferences.defaultAutoCaptionsEnabled
 
   // Mouse Highlight settings
   @AppStorage(PreferencesKeys.mouseHighlightSize) private var mouseHighlightSize: Double = 50
@@ -628,6 +634,49 @@ struct CaptureSettingsView: View {
             ) {
               Toggle("", isOn: $rememberLastArea)
                 .labelsHidden()
+            }
+          }
+
+          PrefSection(L10n.PreferencesCapture.smartEditingSection) {
+            SettingRow(
+              title: L10n.PreferencesCapture.autoZoomTitle,
+              description: L10n.PreferencesCapture.autoZoomDescription
+            ) {
+              Toggle("", isOn: $videoEditorAutoZoomEnabled)
+                .labelsHidden()
+            }
+
+            if videoEditorAutoZoomEnabled {
+              SettingRow(
+                title: L10n.PreferencesCapture.autoZoomStyleTitle,
+                description: L10n.PreferencesCapture.autoZoomStyleDescription
+              ) {
+                Picker("", selection: $videoEditorAutoZoomStyle) {
+                  ForEach(SmartAutoZoomStyle.allCases, id: \.rawValue) { style in
+                    Text(style.displayName).tag(style.rawValue)
+                  }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+              }
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.autoCaptionsTitle,
+              description: L10n.PreferencesCapture.autoCaptionsDescription
+            ) {
+              Toggle("", isOn: $videoEditorAutoCaptionsEnabled)
+                .labelsHidden()
+            }
+
+            SettingRow(
+              title: L10n.PreferencesCapture.configureSpeechModelsButton,
+              description: L10n.PreferencesCapture.configureSpeechModelsDescription
+            ) {
+              Button(L10n.PreferencesCapture.configureSpeechModelsButton) {
+                PreferencesNavigationState.shared.reveal(tab: .ai)
+              }
+              .controlSize(.regular)
             }
           }
 

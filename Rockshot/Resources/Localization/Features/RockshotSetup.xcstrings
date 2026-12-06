@@ -97,6 +97,23 @@
         }
       }
     },
+    "rockshot-setup.accessibility.smart-body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powers Smart Auto-Zoom click tracking, global shortcuts, and Return-to-paste in Clipboard."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驱动录屏「智能自动缩放」点击追踪、全局快捷键与剪贴板回车直粘。"
+          }
+        }
+      }
+    },
     "rockshot-setup.accessibility.title": {
       "comment": "Stage title",
       "extractionState": "manual",
@@ -237,6 +254,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "剪貼板歷史已暫停：需要允許讀取剪貼板。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.checklist.essential-ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essentials Ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心已就绪"
           }
         }
       }
@@ -433,6 +467,57 @@
         }
       }
     },
+    "rockshot-setup.completion.clipboard-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search text, images, colors, and play copied videos inline."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒搜文本、图片与色值，复制的视频可直接缩略图预览与内联播放。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.completion.clipboard-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant Clipboard & Video Shelf"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灵动剪贴板与视频秒播"
+          }
+        }
+      }
+    },
+    "rockshot-setup.completion.smart-video-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 FPS recording with automatic Smart Zoom and Qwen3 captions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 帧高清录屏，自动生成智能点击缩放与 Qwen3 双语字幕。"
+          }
+        }
+      }
+    },
     "rockshot-setup.guide.accessibility-body": {
       "comment": "Drag guide body",
       "extractionState": "manual",
@@ -501,6 +586,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "把 Rockshot 拖進列表"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Microphone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许麦克风"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures your voice in screen recordings and generates Qwen3 subtitles automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在录屏中同步收录麦克风讲解，并由本机 Qwen3 自动识别时间轴字幕。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.done-body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiceover and automatic captions are ready whenever you record."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时可录制旁白讲解并自动生成字幕。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.done-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone is ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风已就绪"
+          }
+        }
+      }
+    },
+    "rockshot-setup.microphone.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record voiceover & auto-captions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制讲解人声与自动生成字幕"
           }
         }
       }
@@ -741,6 +911,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "已永遠允許"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-action-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Screen Recording and Clipboard Access so captures and clipboard history work seamlessly."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启「屏幕录制」与「剪贴板访问」后，截图录屏与无感剪贴历史即可完整运行。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-action-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish granting essential permissions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请完成核心权限授权"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-ready-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status updates live in real time whenever you change switches in macOS System Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限状态会实时同步更新，你在「系统设置」中切换开关无需手动刷新。"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.banner-ready-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Core permissions are active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心权限已全部就绪"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.essential-section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essential Permissions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心必需权限"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.grant-now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去开启…"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.recommended-section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Features & Optional"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能增强与可选权限"
+          }
+        }
+      }
+    },
+    "rockshot-setup.prefs.screen-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required for area screenshots, scrolling capture, OCR, and 60 FPS screen recording."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于区域/窗口截图、长截图拼接、OCR 识字与 60 帧高清录屏。"
           }
         }
       }
@@ -1125,6 +1431,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待你在系統設定中打開"
+          }
+        }
+      }
+    },
+    "rockshot-setup.waiting.auto-advance-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening live — advances automatically once switched on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在实时检测——打开开关后将自动进入下一步"
           }
         }
       }

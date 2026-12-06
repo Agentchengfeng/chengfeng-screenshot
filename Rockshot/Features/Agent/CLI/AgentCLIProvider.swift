@@ -139,6 +139,11 @@ final class AgentCLIProvider: AgentProvider {
       let invocation = AnnotateAgentCLIAdapter.invocation(for: kind, input)
       for (name, contents) in invocation.files {
         let url = directory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(),
+          withIntermediateDirectories: true,
+          attributes: [.posixPermissions: 0o700]
+        )
         try Self.writePrivate(Data(contents.utf8), to: url)
         runFiles.append(url)
       }
@@ -266,8 +271,16 @@ final class AgentCLIProvider: AgentProvider {
     }
     let reader = Task.detached(priority: .userInitiated) { () -> Outcome in
       var outcome = Outcome()
+      var rawLines: [String] = []
       for await line in process.lines {
+        rawLines.append(line)
         for event in AnnotateAgentCLIAdapter.events(in: line, kind: kind) {
+          outcome.apply(event)
+        }
+      }
+      if kind == .kimi || (outcome.reply == nil && outcome.failure == nil) {
+        let joined = rawLines.joined(separator: "\n")
+        for event in AnnotateAgentCLIAdapter.events(inFullOutput: joined, kind: kind) {
           outcome.apply(event)
         }
       }

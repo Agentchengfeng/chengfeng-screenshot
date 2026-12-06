@@ -104,18 +104,22 @@ struct ClipContentPreview: View {
     case .image:
       ClipImageThumbnail(item: item)
     case .file:
-      HStack(alignment: .top, spacing: 8) {
-        if let url = record.fileURLs.first {
-          Image(nsImage: ClipThumbnailCache.shared.fileIcon(for: url))
-            .resizable()
-            .frame(width: 36, height: 36)
+      if ClipVisualStyle.isVideo(item) {
+        ClipImageThumbnail(item: item)
+      } else {
+        HStack(alignment: .top, spacing: 8) {
+          if let url = record.fileURLs.first {
+            Image(nsImage: ClipThumbnailCache.shared.fileIcon(for: url))
+              .resizable()
+              .frame(width: 36, height: 36)
+          }
+          Text(record.title)
+            .font(.system(size: 13.5, weight: .medium))
+            .lineLimit(lineLimit)
+          Spacer(minLength: 0)
         }
-        Text(record.title)
-          .font(.system(size: 13.5, weight: .medium))
-          .lineLimit(lineLimit)
-        Spacer(minLength: 0)
+        .frame(maxHeight: .infinity, alignment: .top)
       }
-      .frame(maxHeight: .infinity, alignment: .top)
     case .code:
       Text(record.title)
         .font(.system(size: 12.5, design: .monospaced))
@@ -158,6 +162,7 @@ struct ClipImageThumbnail: View {
 
   @State private var asyncThumbnail: NSImage?
   @State private var asyncBackdrop: NSImage?
+  @State private var asyncDurationText: String?
 
   /// 整图显示时宽度至少占框宽的比例，低于它就改为顶部铺满。
   static let minimumFitWidthFraction: CGFloat = 0.55
@@ -191,11 +196,34 @@ struct ClipImageThumbnail: View {
             .foregroundStyle(.secondary)
         }
       }
+      .overlay(alignment: .bottomLeading) {
+        if ClipVisualStyle.isVideo(item), inset >= 4 {
+          let durationText = ClipThumbnailCache.shared.videoDuration(for: item).map(ClipVisualStyle.formatDuration)
+            ?? asyncDurationText
+          HStack(spacing: 3) {
+            Image(systemName: "play.fill")
+              .font(.system(size: 8, weight: .bold))
+            if let durationText {
+              Text(durationText)
+                .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+            }
+          }
+          .foregroundStyle(.white)
+          .padding(.horizontal, 6)
+          .padding(.vertical, 2.5)
+          .background(Capsule(style: .continuous).fill(Color.black.opacity(0.62)))
+          .padding(6)
+          .allowsHitTesting(false)
+        }
+      }
       .task(id: item.id) {
-        guard currentThumb == nil else { return }
+        guard currentThumb == nil || (ClipVisualStyle.isVideo(item) && ClipThumbnailCache.shared.videoDuration(for: item) == nil) else {
+          return
+        }
         let loaded = await ClipThumbnailCache.shared.loadThumbnailIfNeeded(for: item)
         asyncThumbnail = loaded.thumbnail
         asyncBackdrop = loaded.backdrop
+        asyncDurationText = ClipThumbnailCache.shared.videoDuration(for: item).map(ClipVisualStyle.formatDuration)
       }
       .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(
@@ -322,12 +350,12 @@ struct ClipCardView: View {
       .opacity(showsActionButtons ? 1 : 0)
       .allowsHitTesting(showsActionButtons)
 
-      if ClipVisualStyle.isImage(item) {
+      if ClipVisualStyle.isVisualMedia(item) {
         VStack(spacing: 0) {
           Spacer(minLength: 0)
           HStack(spacing: 0) {
             Spacer(minLength: 0)
-            enlargeButton
+            mediaActionButton
           }
         }
         .padding(.bottom, 45)
@@ -375,18 +403,19 @@ struct ClipCardView: View {
     return isFocused || isSelected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.06)
   }
 
-  private var enlargeButton: some View {
-    Button(action: actions.enlarge) {
-      Image(systemName: "arrow.up.left.and.arrow.down.right")
+  private var mediaActionButton: some View {
+    let isVideo = ClipVisualStyle.isVideo(item)
+    return Button(action: actions.enlarge) {
+      Image(systemName: isVideo ? "play.fill" : "arrow.up.left.and.arrow.down.right")
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.white)
-        .frame(width: 24, height: 24)
-        .background(Circle().fill(Color.black.opacity(0.55)))
+        .frame(width: 26, height: 26)
+        .background(Circle().fill(Color.black.opacity(0.62)))
         .contentShape(Circle())
     }
     .buttonStyle(ClipPressStyle())
-    .tip(L10n.ClipboardLibrary.viewLarge)
-    .accessibilityLabel(L10n.ClipboardLibrary.viewLarge)
+    .tip(isVideo ? L10n.ClipboardLibrary.preview : L10n.ClipboardLibrary.viewLarge)
+    .accessibilityLabel(isVideo ? L10n.ClipboardLibrary.preview : L10n.ClipboardLibrary.viewLarge)
   }
 
   /// 左：来源 App（悬停或多选时让位给左上角复选框）+ 类型名。右：时间（悬停时让位给右上角按钮）。
@@ -446,11 +475,11 @@ struct ClipCardView: View {
     }
   }
 
-  /// 图片显示尺寸与大小；其他类型显示标签。
+  /// 图片与视频显示时长/尺寸与大小；其他类型显示标签。
   private var footer: some View {
     HStack(spacing: 6) {
-      if ClipVisualStyle.isImage(item) {
-        Text(ClipVisualStyle.imageCaption(of: item))
+      if ClipVisualStyle.isVisualMedia(item) {
+        Text(ClipVisualStyle.mediaCaption(of: item))
           .font(.system(size: 11.5).monospacedDigit())
           .foregroundStyle(.secondary)
           .lineLimit(1)

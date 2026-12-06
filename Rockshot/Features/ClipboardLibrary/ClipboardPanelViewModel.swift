@@ -642,7 +642,7 @@ final class ClipboardPanelViewModel: ObservableObject {
     case .capture:
       return true
     case .clip(let record):
-      return record.kind == .image
+      return record.kind == .image || ClipVisualStyle.isVideo(item)
     }
   }
 
@@ -658,8 +658,10 @@ final class ClipboardPanelViewModel: ObservableObject {
       ) else { return }
       closeRequests.send()
       AnnotateManager.shared.openAnnotation(url: url)
-    default:
-      break
+    case .clip:
+      guard let videoURL = ClipVisualStyle.videoURL(of: item) else { return }
+      closeRequests.send()
+      VideoEditorManager.shared.openEditor(for: videoURL)
     }
   }
 

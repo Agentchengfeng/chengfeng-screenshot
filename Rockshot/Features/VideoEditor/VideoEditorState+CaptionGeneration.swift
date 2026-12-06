@@ -1,42 +1,81 @@
-//
-//  VideoEditorState+CaptionGeneration.swift
-//  Rockshot
-//
-//  Generating captions from speech: transcript service → segmenter, with progress and
-//  cancel in the editor's progress overlay. Shared with the agent's generate_captions.
-//
+/**
+ * [INPUT]: depends on VideoEditorTranscriptService, VideoEditorCaptionSegmenter, and VideoEditorState
+ * [OUTPUT]: provides modal and non-blocking background caption generation + cancellation on VideoEditorState
+ * [POS]: speech-to-caption orchestration extension of VideoEditorState, shared by UI panel, auto-open pipeline, and AI agent
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
 
 import AVFoundation
 import Foundation
 
 extension VideoEditorState {
+  typealias CaptionTranscribeClosure = @Sendable (
+    _ asset: AVAsset,
+    _ roles: [VideoEditorAudioTrackRole],
+    _ locale: Locale,
+    _ options: VideoEditorCaptionSegmenterOptions,
+    _ progress: (@Sendable (TranscriptProgress) -> Void)?
+  ) async throws -> (segments: [CaptionSegment], unrecognized: Int)
+
   // MARK: - Generate
 
-  /// Transcribes the primary recording and replaces the captions (one undo step).
-  /// Progress and cancel go through the editor's progress overlay.
-  func generateCaptions() {
+  /// Transcribes the primary recording and replaces captions (one undo step).
+  /// - Parameters:
+  ///   - inBackground: When true, keeps playback and timeline editing live instead of showing the modal export overlay.
+  ///   - automatic: When true, skips overwriting user-added captions and stays silent on empty/no-speech audio.
+  ///   - transcriber: Injectable transcription closure for deterministic unit tests.
+  func generateCaptions(
+    inBackground: Bool = false,
+    automatic: Bool = false,
+    transcriber: CaptionTranscribeClosure? = nil
+  ) {
     guard canGenerateCaptions, captionTask == nil, !isExporting else { return }
-    pause()
     captionNotice = nil
-    setCaptionProgress(.transcribing(fraction: 0))
-    isExporting = true
+    if inBackground {
+      setBackgroundCaptionProgress(0)
+    } else {
+      pause()
+      setCaptionProgress(.transcribing(fraction: 0))
+      isExporting = true
+    }
 
     let asset = asset
     let roles = audioTrackRoles
     let locale = captionLocale
     let options = captions.settings.segmenterOptions
+    let runTranscriber = transcriber ?? { asset, roles, locale, options, progress in
+      try await Self.transcribeCaptions(asset: asset, roles: roles, locale: locale, options: options, progress: progress)
+    }
+
     captionTask = Task { @MainActor [weak self] in
       do {
-        let result = try await Self.transcribeCaptions(asset: asset, roles: roles, locale: locale, options: options) { progress in
-          Task { @MainActor [weak self] in self?.setCaptionProgress(progress) }
+        let result = try await runTranscriber(asset, roles, locale, options) { progress in
+          Task { @MainActor [weak self] in
+            guard let self else { return }
+            if inBackground {
+              let value: Double = switch progress {
+              case .downloadingModel(let fraction): fraction * 0.3
+              case .transcribing(let fraction): fraction
+              }
+              self.setBackgroundCaptionProgress(value)
+            } else {
+              self.setCaptionProgress(progress)
+            }
+          }
         }
         try Task.checkCancellation()
-        self?.finishCaptionGeneration(result: result)
+        self?.finishCaptionGeneration(result: result, inBackground: inBackground, automatic: automatic)
       } catch is CancellationError {
-        self?.endCaptionGeneration()
+        self?.endCaptionGeneration(inBackground: inBackground)
       } catch {
-        self?.captionNotice = Self.captionErrorMessage(error, locale: locale)
-        self?.endCaptionGeneration()
+        if !automatic {
+          self?.captionNotice = Self.captionErrorMessage(error, locale: locale)
+        } else {
+          DiagnosticLogger.shared.log(.info, .editor, "Automatic caption recognition skipped on error", context: [
+            "error": error.localizedDescription,
+          ])
+        }
+        self?.endCaptionGeneration(inBackground: inBackground)
       }
     }
   }
@@ -44,7 +83,8 @@ extension VideoEditorState {
   func cancelCaptionGeneration() {
     guard let task = captionTask else { return }
     task.cancel()
-    endCaptionGeneration()
+    Task { await VideoEditorTranscriptService.shared.cancel() }
+    endCaptionGeneration(inBackground: backgroundCaptionProgress != nil)
   }
 
   /// Speech → caption segments (source time) plus how many stretches failed.
@@ -55,7 +95,7 @@ extension VideoEditorState {
     options: VideoEditorCaptionSegmenterOptions,
     progress: (@Sendable (TranscriptProgress) -> Void)? = nil
   ) async throws -> (segments: [CaptionSegment], unrecognized: Int) {
-    let result = try await VideoEditorTranscriptService.shared.transcribe(
+    let result = try await VideoEditorTranscriptService.shared.transcribeWithSelectedRecognizer(
       asset: asset, roles: roles, locale: locale, progress: progress
     )
     return (VideoEditorCaptionSegmenter.segment(result.words, options: options), result.unrecognizedSpans.count)
@@ -69,23 +109,47 @@ extension VideoEditorState {
     setCaptions(value)
   }
 
-  private func finishCaptionGeneration(result: (segments: [CaptionSegment], unrecognized: Int)) {
+  private func finishCaptionGeneration(
+    result: (segments: [CaptionSegment], unrecognized: Int),
+    inBackground: Bool,
+    automatic: Bool
+  ) {
     guard captionTask != nil else { return }
     let segments = result.segments
+    if automatic, !captions.isEmpty {
+      // Never clobber captions the user authored while background recognition ran.
+      endCaptionGeneration(inBackground: inBackground)
+      return
+    }
     if segments.isEmpty {
-      captionNotice = L10n.VideoEditor.captionsNoSpeech
+      if !automatic {
+        captionNotice = L10n.VideoEditor.captionsNoSpeech
+      }
     } else {
       applyGeneratedCaptions(segments)
       if result.unrecognized > 0 {
         captionNotice = L10n.VideoEditor.captionsPartial(result.unrecognized)
       }
     }
-    endCaptionGeneration()
+    endCaptionGeneration(inBackground: inBackground)
   }
 
-  private func endCaptionGeneration() {
+  private func endCaptionGeneration(inBackground: Bool) {
     captionTask = nil
-    if progressOperation.isCaptionWork { isExporting = false }
+    if backgroundCaptionProgress != nil {
+      backgroundCaptionProgress = nil
+    }
+    if !inBackground, progressOperation.isCaptionWork {
+      isExporting = false
+    }
+  }
+
+  private func setBackgroundCaptionProgress(_ fraction: Double) {
+    guard captionTask != nil || backgroundCaptionProgress != nil else { return }
+    let quantized = (min(max(fraction, 0), 1) * 100).rounded(.down) / 100
+    if backgroundCaptionProgress != quantized {
+      backgroundCaptionProgress = quantized
+    }
   }
 
   private func setCaptionProgress(_ progress: TranscriptProgress) {
@@ -119,6 +183,8 @@ extension VideoEditorState {
     case .unsupported:
       let name = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
       return L10n.VideoEditor.captionsErrorUnsupported(name)
+    case .failed(let detail) where !detail.isEmpty:
+      return detail
     default:
       return L10n.VideoEditor.captionsErrorFailed
     }

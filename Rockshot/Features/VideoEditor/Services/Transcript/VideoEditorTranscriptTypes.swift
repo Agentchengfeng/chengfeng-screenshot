@@ -31,7 +31,47 @@ nonisolated struct TranscriptResult: Equatable, Sendable {
 nonisolated enum TranscriptEngineID: String, Sendable, Codable {
   case speechAnalyzer
   case sfSpeech
+  case localASR
+  case cloudASR
   case remote
+}
+
+nonisolated enum CaptionRecognizerSelection: Equatable, Hashable, Sendable {
+  case automatic
+  case appleSpeech
+  case localModel(String)
+  case cloudProvider(String)
+  case customEndpoint(UUID)
+
+  init(persistedValue: String?) {
+    guard let raw = persistedValue?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+      self = .automatic
+      return
+    }
+    if raw == "auto" {
+      self = .automatic
+    } else if raw == "apple" {
+      self = .appleSpeech
+    } else if raw.hasPrefix("local:") {
+      self = .localModel(String(raw.dropFirst("local:".count)))
+    } else if raw.hasPrefix("cloud:") {
+      self = .cloudProvider(String(raw.dropFirst("cloud:".count)))
+    } else if raw.hasPrefix("endpoint:"), let uuid = UUID(uuidString: String(raw.dropFirst("endpoint:".count))) {
+      self = .customEndpoint(uuid)
+    } else {
+      self = .automatic
+    }
+  }
+
+  var persistedValue: String {
+    switch self {
+    case .automatic: "auto"
+    case .appleSpeech: "apple"
+    case .localModel(let id): "local:\(id)"
+    case .cloudProvider(let id): "cloud:\(id)"
+    case .customEndpoint(let uuid): "endpoint:\(uuid.uuidString)"
+    }
+  }
 }
 
 nonisolated enum TranscriptEngineAvailability: Equatable, Sendable {

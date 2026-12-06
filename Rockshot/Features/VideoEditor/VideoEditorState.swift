@@ -736,13 +736,16 @@ final class VideoEditorState: ObservableObject {
   @Published private(set) var motionBlurSettings = VideoEditorMotionBlurSettings.disabled
   private(set) var initialMotionBlurSettings = VideoEditorMotionBlurSettings.disabled
   /// Smart Auto-Zoom generation style, confirmation state, notice & in-flight task.
-  @Published var smartAutoZoomStyle: SmartAutoZoomStyle = .balanced
+  @Published var smartAutoZoomStyle: SmartAutoZoomStyle = VideoEditorAutoPreparationPreferences.autoZoomStyle()
   @Published private(set) var isGeneratingSmartAutoZoom: Bool = false
   @Published var showSmartAutoZoomConfirmation: Bool = false
   @Published private(set) var smartAutoZoomNotice: String?
   private(set) var pendingSmartAutoZoomStyle: SmartAutoZoomStyle?
   private var smartAutoZoomTask: Task<Void, Never>?
   private var smartAutoZoomNoticeTask: Task<Void, Never>?
+  /// Non-nil (0...1) while automatic/background caption recognition is running without locking the editor.
+  @Published internal(set) var backgroundCaptionProgress: Double?
+  internal(set) var didRunInitialAutoPreparation = false
 
   /// True when the timeline contains any user-authored zoom (manual or regular auto zoom).
   var hasUserZoomSegments: Bool {
@@ -900,6 +903,7 @@ final class VideoEditorState: ObservableObject {
   private var isPerformanceWorkClosed = false
   private let restoredSessionData: VideoEditorSessionData?
   private var didRestoreSession = false
+  var hasRestoredSessionSnapshot: Bool { restoredSessionData != nil }
 
   // MARK: - Computed Properties
 
@@ -3596,6 +3600,7 @@ final class VideoEditorState: ObservableObject {
     guard !isGIF, !isPerformanceWorkClosed, recordingMetadata != nil else { return }
     let chosenStyle = style ?? smartAutoZoomStyle
     smartAutoZoomStyle = chosenStyle
+    VideoEditorAutoPreparationPreferences.setAutoZoomStyle(chosenStyle)
     smartAutoZoomNotice = nil
 
     if hasUserZoomSegments {
@@ -3624,14 +3629,19 @@ final class VideoEditorState: ObservableObject {
   /// recorded cursor/click telemetry and lightweight video-frame outcome analysis.
   func generateSmartAutoZoom(
     style: SmartAutoZoomStyle? = nil,
-    policy: SmartAutoZoomMergePolicy = .fillGaps
+    policy: SmartAutoZoomMergePolicy = .fillGaps,
+    automatic: Bool = false
   ) {
     guard !isGIF, !isPerformanceWorkClosed, let metadata = recordingMetadata else { return }
     let chosenStyle = style ?? smartAutoZoomStyle
-    smartAutoZoomStyle = chosenStyle
+    if smartAutoZoomStyle != chosenStyle {
+      smartAutoZoomStyle = chosenStyle
+    }
     smartAutoZoomTask?.cancel()
     smartAutoZoomNoticeTask?.cancel()
-    smartAutoZoomNotice = nil
+    if !automatic {
+      smartAutoZoomNotice = nil
+    }
     isGeneratingSmartAutoZoom = true
 
     let primaryAsset = asset
@@ -3669,11 +3679,14 @@ final class VideoEditorState: ObservableObject {
         timelineDuration: liveDuration
       )
 
-      // Empty plan must never wipe existing zooms.
+      // Empty plan must never wipe existing zooms; automatic open stays quiet on eventless recordings.
       guard !mappedSegments.isEmpty else {
-        self.presentSmartAutoZoomNotice(L10n.VideoEditor.smartAutoZoomNoActionsDetected)
+        if !automatic {
+          self.presentSmartAutoZoomNotice(L10n.VideoEditor.smartAutoZoomNoActionsDetected)
+        }
         DiagnosticLogger.shared.log(.info, .editor, "Smart Auto-Zoom found no actions", context: [
           "style": chosenStyle.rawValue,
+          "automatic": "\(automatic)",
           "layoutChangedDuringAnalysis": "\(layoutChangedDuringAnalysis)",
         ])
         return
@@ -3686,13 +3699,17 @@ final class VideoEditorState: ObservableObject {
         policy: policy
       )
       guard mergedZooms != oldZooms else {
-        self.presentSmartAutoZoomNotice(L10n.VideoEditor.smartAutoZoomNoActionsDetected)
+        if !automatic {
+          self.presentSmartAutoZoomNotice(L10n.VideoEditor.smartAutoZoomNoActionsDetected)
+        }
         return
       }
 
       self.zoomSegments = mergedZooms
-      let newlyAddedSmart = mergedZooms.first { $0.isSmartAutoZoom }
-      self.selectedZoomId = newlyAddedSmart?.id ?? mergedZooms.first?.id
+      if !automatic || self.selectedZoomId == nil {
+        let newlyAddedSmart = mergedZooms.first { $0.isSmartAutoZoom }
+        self.selectedZoomId = newlyAddedSmart?.id ?? mergedZooms.first?.id
+      }
       let autoEnabledBlur = oldZooms.isEmpty
         && !mergedZooms.isEmpty
         && !self.motionBlurSettings.isEnabled

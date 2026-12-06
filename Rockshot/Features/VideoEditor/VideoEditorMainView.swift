@@ -193,6 +193,9 @@ struct VideoEditorMainView: View {
     .ignoresSafeArea(.all, edges: .top)
     .task {
       await state.loadMetadata()
+      if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+        state.runInitialAutoPreparationIfNeeded()
+      }
       await state.extractFrames()
     }
   }

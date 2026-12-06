@@ -1087,7 +1087,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
 
       let tracker = RecordingMouseTracker(recordingRect: captureGeometry.globalCaptureRect, fps: fps)
       mouseTracker = tracker
-      cursorTracker = isStudioRecording ? RecordingCursorAppearanceTracker(mouseTracker: tracker) : nil
+      cursorTracker = RecordingCursorAppearanceTracker(mouseTracker: tracker, trackAppearance: isStudioRecording)
       DiagnosticLogger.shared.log(.info, .recording, "Recording prepare completed", context: [
         "file": outputURL?.lastPathComponent ?? "nil",
         "outputSize": "\(captureGeometry.outputWidth)x\(captureGeometry.outputHeight)",
@@ -1303,6 +1303,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     let videoWriteStats = session.videoWriteStats()
 
     let mouseSamples = mouseTracker?.stop() ?? []
+    let wasStudioRecording = isStudioRecording
     let cursorCapture = stopCursorCapture()
     let cameraSource = await finishStudioCamera(writerURL: outputURL)
     let writerURL = outputURL
@@ -1331,7 +1332,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
             audioSourceTrackRoles: audioSourceTrackRoles,
             audioSourceTracks: audioSourceTracks,
             cursorCapture: cursorCapture,
-            isCursorBaked: cursorCapture == nil,
+            isCursorBaked: !wasStudioRecording || cursorCapture == nil,
             cameraSource: cameraSource
           )
           try RecordingMetadataStore.save(metadata, for: url)
@@ -1421,11 +1422,14 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
   }
 
-  /// Studio recording: stops cursor capture and stores its images as a sidecar.
-  /// `nil` for non-Studio recordings; never fails the recording itself.
+  /// Stops cursor/click capture. Studio recordings store cursor PNGs as a sidecar;
+  /// standard recordings keep lightweight click telemetry only (`nil` when no clicks occurred).
   private func stopCursorCapture() -> RecordingCursorCapture? {
-    guard isStudioRecording, let cursorTracker else { return nil }
+    guard let cursorTracker else { return nil }
     var capture = cursorTracker.stop()
+    guard isStudioRecording else {
+      return capture.clicks.isEmpty ? nil : capture
+    }
     guard cursorTracker.hasImages else { return capture }
     let stagingURL = FileManager.default.temporaryDirectory
       .appendingPathComponent("rockshot-cursor-\(UUID().uuidString)", isDirectory: true)

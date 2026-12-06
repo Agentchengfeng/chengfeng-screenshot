@@ -11,9 +11,10 @@ RockshotOnboardingState.swift: 当前步骤、已完成挑战，驱动左栏清�
 RockshotOnboardingView.swift / RockshotOnboardingWindowController.swift: 引导窗口与根视图；finish() 在屏幕录制需要时重启 app
 Components/RockshotOnboardingInstructionPanel.swift: 左栏叙述与挑战清单；第 3 步嵌入快捷键卡片
 Components/RockshotOnboardingShortcutsCard.swift: 区域/全屏/录屏/剪贴板 4 个快捷键，复用 ShortcutRecorderView 与 ShortcutValidationService，与偏好设置同一条保存路径
-Components/RockshotOnboardingPermissionsView.swift: 第 4 步。左清单 + 右单一舞台卡片，只渲染 RockshotPermissionCenter 的状态
+Components/RockshotOnboardingPermissionsView.swift: 第 4 步。左清单（含核心就绪徽章）+ 右单一舞台卡片（含纯 SwiftUI 矢量能力微缩插画与系统设置开关实时引导图，兼容外层 drawingGroup 120fps 合成），只渲染 RockshotPermissionCenter 的状态
+Components/RockshotOnboardingCompletionCard.swift: 完成页。实时读取用户配置的区域截图、录屏、剪贴板与 OCR 快捷键，点击开始后执行图标飞入菜单栏动效
 Components/RockshotPermissionDragGuide.swift: 系统设置停在屏幕录制/辅助功能页时，浮在其下方的拖拽授权浮窗，可把 Rockshot.app 拖进列表
-Managers/RockshotPermissionCenter.swift: 权限状态机。四项权限（屏幕录制、剪贴板必需；辅助功能推荐；通知可选），1.5s 轮询，授权落地 1.1s 后自动前进
+Managers/RockshotPermissionCenter.swift: 权限状态机（引导第 4 步与偏好设置 ▸ 权限页共用）。五项权限（屏幕录制、剪贴板必需；辅助功能推荐；麦克风、通知可选），1.5s 轮询，授权落地 1.1s 后自动前进
 Components/Onboarding*.swift: 上游旧版分步引导组件（语言、诊断、配置访问等），由 OnboardingFlowView 使用
 DesignSystem/: 玻璃风令牌（RockshotSpace、RockshotGlassInk、RockshotOnboardingType）、键帽、动效
 Mockups/: 引导内演示用的模拟截图与标注窗口

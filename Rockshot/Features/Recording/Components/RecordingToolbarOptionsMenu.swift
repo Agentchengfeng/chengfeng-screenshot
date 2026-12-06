@@ -199,6 +199,34 @@ private struct ToolbarOptionsPopoverContent: View {
           )
         )
       }
+
+      if state.outputMode != .gif {
+        Divider()
+
+        SettingsSection(title: L10n.RecordingToolbar.smartPrepSection, icon: "viewfinder") {
+          RightAlignedToggleRow(
+            title: L10n.RecordingToolbar.autoZoom,
+            isOn: Binding(
+              get: { state.autoZoomEnabled },
+              set: { newValue in
+                state.autoZoomEnabled = newValue
+                VideoEditorAutoPreparationPreferences.setAutoZoomEnabled(newValue)
+              }
+            )
+          )
+
+          RightAlignedToggleRow(
+            title: L10n.RecordingToolbar.autoCaptions,
+            isOn: Binding(
+              get: { state.autoCaptionsEnabled },
+              set: { newValue in
+                state.autoCaptionsEnabled = newValue
+                VideoEditorAutoPreparationPreferences.setAutoCaptionsEnabled(newValue)
+              }
+            )
+          )
+        }
+      }
     }
     .padding(12)
     .frame(width: 280)

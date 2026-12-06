@@ -129,6 +129,10 @@ struct TranslateSettingsView: View {
           tint: .orange
         )
       }
+    case .followGlobalDefault:
+      TranslateEngineNote(systemImage: "cpu", text: L10n.AnnotateAI.hubGlobalDefaultDescription)
+    case .freeGoogle, .freeBilibili:
+      TranslateEngineNote(systemImage: "globe", text: L10n.Translate.useEndpointCaption)
     case .custom:
       TranslateEngineNote(systemImage: "network", text: L10n.Translate.useEndpointCaption)
     case .agentCLI(let kind):
@@ -169,6 +173,33 @@ private struct TranslateEngineGallery<Configuration: View>: View {
             isSelected: selection == .builtIn,
             isDimmed: !TranslationEngineResolver.systemSupportsAppleTranslation
           ) { onSelect(.builtIn) }
+
+          TranslateEngineTile(
+            icon: .symbol("globe"),
+            title: L10n.Translate.settingsFreeGoogleTitle,
+            subtitle: L10n.Translate.settingsFreeGoogleSubtitle,
+            badge: "network",
+            isSelected: selection == .freeGoogle,
+            isDimmed: false
+          ) { onSelect(.freeGoogle) }
+
+          TranslateEngineTile(
+            icon: .symbol("captions.bubble"),
+            title: L10n.Translate.settingsFreeBilibiliTitle,
+            subtitle: L10n.Translate.settingsFreeBilibiliSubtitle,
+            badge: "network",
+            isSelected: selection == .freeBilibili,
+            isDimmed: false
+          ) { onSelect(.freeBilibili) }
+
+          TranslateEngineTile(
+            icon: .symbol("cpu"),
+            title: L10n.Translate.settingsFollowGlobalTitle,
+            subtitle: L10n.Translate.settingsFollowGlobalSubtitle,
+            badge: "cpu",
+            isSelected: selection == .followGlobalDefault,
+            isDimmed: false
+          ) { onSelect(.followGlobalDefault) }
         }
       }
 
@@ -443,12 +474,18 @@ private struct TranslateEngineTile: View {
         .font(.system(size: 14, weight: .medium))
         .foregroundStyle(.primary)
     case .logo(let name):
-      Image(name)
-        .resizable()
-        .interpolation(.high)
-        .aspectRatio(contentMode: .fit)
-        .frame(width: 16, height: 16)
-        .foregroundStyle(.primary)
+      if NSImage(named: name) != nil {
+        Image(name)
+          .resizable()
+          .interpolation(.high)
+          .aspectRatio(contentMode: .fit)
+          .frame(width: 16, height: 16)
+          .foregroundStyle(.primary)
+      } else {
+        Image(systemName: "terminal")
+          .font(.system(size: 14, weight: .medium))
+          .foregroundStyle(.primary)
+      }
     }
   }
 }

@@ -22,6 +22,10 @@ nonisolated struct VideoEditorCaptionSettings: Codable, Hashable, Sendable {
   var isEnabled: Bool = true
   /// Speech language (`Locale.identifier`); `nil` = app language, then system locale.
   var languageIdentifier: String?
+  /// Which text layers are rendered on video and exported to SRT/VTT (`original`, `bilingual`, `translation`).
+  var displayMode: CaptionDisplayMode = .original
+  /// Target language identifier for 1-click bilingual subtitle translation (`nil` = auto zh-Hans / en).
+  var translationLanguageIdentifier: String?
   /// Font size as a fraction of the video height.
   var fontSize: CGFloat = 0.045
   var isBold: Bool = true
@@ -50,7 +54,8 @@ nonisolated struct VideoEditorCaptionSettings: Codable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case isEnabled, languageIdentifier, fontSize, isBold, textColor, backgroundOpacity
+    case isEnabled, languageIdentifier, displayMode, translationLanguageIdentifier
+    case fontSize, isBold, textColor, backgroundOpacity
     case position, margin, maxCharsPerLine, maxLines, hideDuringFastSpeed
   }
 
@@ -61,6 +66,8 @@ nonisolated struct VideoEditorCaptionSettings: Codable, Hashable, Sendable {
     let d = VideoEditorCaptionSettings.default
     isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? d.isEnabled
     languageIdentifier = try c.decodeIfPresent(String.self, forKey: .languageIdentifier)
+    displayMode = try c.decodeIfPresent(CaptionDisplayMode.self, forKey: .displayMode) ?? d.displayMode
+    translationLanguageIdentifier = try c.decodeIfPresent(String.self, forKey: .translationLanguageIdentifier)
     fontSize = try c.decodeIfPresent(CGFloat.self, forKey: .fontSize) ?? d.fontSize
     isBold = try c.decodeIfPresent(Bool.self, forKey: .isBold) ?? d.isBold
     textColor = try c.decodeIfPresent(VideoEditorRGBAColor.self, forKey: .textColor) ?? d.textColor

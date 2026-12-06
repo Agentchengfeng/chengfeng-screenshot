@@ -108,6 +108,10 @@ enum RockshotConfigurationDefaultDocument {
     writer.value("highlight_clicks", false)
     writer.value("show_keystrokes", false)
     writer.value("video_editor_zoom_transition_duration", 0.4)
+    writer.value("video_editor_auto_zoom", VideoEditorAutoPreparationPreferences.defaultAutoZoomEnabled)
+    writer.value("video_editor_auto_zoom_style", VideoEditorAutoPreparationPreferences.defaultAutoZoomStyle.rawValue)
+    writer.value("video_editor_auto_captions", VideoEditorAutoPreparationPreferences.defaultAutoCaptionsEnabled)
+    writer.value("video_editor_caption_recognizer", CaptionRecognizerSelection.automatic.persistedValue)
     writer.value("video_editor_caption_language", "")
 
     writer.section("recording.mouse_highlight")
@@ -204,7 +208,10 @@ enum RockshotConfigurationDefaultDocument {
     writer.value("measure_axis", MeasureAxis.both.rawValue)
 
     writer.section("annotate.ai")
+    writer.value("global_default_provider", AgentProviderSelection.automatic.persistedValue)
     writer.value("provider", AgentProviderSelection.automatic.persistedValue)
+    writer.value("asr_align_words", true)
+    writer.value("asr_mirror_first", true)
     writer.value("send_image", true)
     writer.value("cli_timeout", AnnotateAgentAISettings.defaultCLITimeout)
     for kind in AnnotateAgentCLIKind.allCases {

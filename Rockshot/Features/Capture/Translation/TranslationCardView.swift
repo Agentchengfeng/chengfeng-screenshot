@@ -263,6 +263,10 @@ struct TranslationCardView: View {
     switch model.route {
     case .apple:
       note(L10n.Translate.engineAppleFooter, systemImage: "lock")
+    case .remote(.freeGoogle), .remote(.freeBilibili):
+      if case .remote(let engine) = model.route {
+        note(L10n.Translate.engineRemoteFooter(engine.displayName), systemImage: "globe")
+      }
     case .remote(.endpoint(let endpoint)):
       note(L10n.Translate.engineRemoteFooter(endpoint.name), systemImage: "network")
     case .remote(.agentCLI(let kind)):

@@ -130,12 +130,78 @@ extension VideoEditorState {
     let cues = VideoEditorCaptionResolver.outputCues(
       segments: captions.segments,
       playbackPlacements: playbackPlacements,
-      sequenceMap: sequenceMap
+      sequenceMap: sequenceMap,
+      displayMode: captions.settings.displayMode
     )
     let limit = captions.settings.maxCharsPerLine
     return vtt
       ? VideoEditorSubtitleWriter.vtt(cues, maxCharsPerLine: limit)
       : VideoEditorSubtitleWriter.srt(cues, maxCharsPerLine: limit)
+  }
+
+  /// Resolves default target language for 1-click subtitle translation (`en` when captions are Chinese, else `zh-Hans`).
+  func resolvedCaptionTranslationLanguage() -> TranslationLanguage {
+    if let stored = captions.settings.translationLanguageIdentifier,
+       let lang = TranslationLanguage.all.first(where: { $0.identifier == stored }) {
+      return lang
+    }
+    if let global = UserDefaults.standard.string(forKey: PreferencesKeys.translateTargetLanguage),
+       !global.isEmpty,
+       let lang = TranslationLanguage.all.first(where: { $0.identifier == global }) {
+      return lang
+    }
+    let sample = captions.segments.prefix(6).map(\.text).joined()
+    let hasCJK = sample.contains(where: VideoEditorCaptionSegmenter.isCJK)
+    let fallbackID = hasCJK ? "en" : "zh-Hans"
+    return TranslationLanguage.all.first(where: { $0.identifier == fallbackID }) ?? TranslationLanguage.all[0]
+  }
+
+  /// Translates all caption segments in 1 click using the selected translation engine (or Free Web Translate fallback)
+  /// and switches `displayMode` to `.bilingual` with a single undo step.
+  func translateAllCaptions(targetOverride: TranslationLanguage? = nil) async {
+    guard !captions.segments.isEmpty else { return }
+    let target = targetOverride ?? resolvedCaptionTranslationLanguage()
+    let texts = captions.segments.map(\.text)
+    var route = TranslationEngineResolver().resolve()
+    if case .unavailable = route {
+      route = .remote(.freeGoogle)
+    }
+
+    captionNotice = nil
+    do {
+      let output: BlockTranslationOutput
+      do {
+        output = try await captionTranslator.translate(
+          texts,
+          sourceLanguage: captions.settings.languageIdentifier,
+          target: target,
+          route: route
+        )
+      } catch {
+        // If Apple Translation lacks offline language packs on this Mac, fall back cleanly to Free Web Translate.
+        if case .apple = route {
+          output = try await RemoteBlockTranslator(engine: .freeGoogle).translate(texts, to: target)
+        } else {
+          throw error
+        }
+      }
+
+      var updated = captions
+      for index in updated.segments.indices where output.texts.indices.contains(index) {
+        if let translated = output.texts[index]?.trimmingCharacters(in: .whitespacesAndNewlines), !translated.isEmpty {
+          updated.segments[index].translatedText = translated
+        }
+      }
+      updated.settings.translationLanguageIdentifier = target.identifier
+      if updated.settings.displayMode == .original {
+        updated.settings.displayMode = .bilingual
+      }
+      setCaptions(updated, recordUndo: true)
+    } catch is CancellationError {
+      return
+    } catch {
+      captionNotice = error.localizedDescription
+    }
   }
 }
 

@@ -28,7 +28,7 @@ struct VideoEditorCaptionOverlayView: View {
     let time = CMTimeGetSeconds(playbackState.currentTime)
     if let segment = state.captionSegment(atSequence: time),
        let entry = cache.entry(
-         text: segment.text,
+         text: segment.renderedText(for: state.captions.settings.displayMode),
          settings: state.captions.settings,
          videoSize: videoRect.size,
          scale: max(displayScale, 1)

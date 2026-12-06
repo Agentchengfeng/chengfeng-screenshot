@@ -1,280 +1,243 @@
 //
-//  PermissionsSettingsView.swift
+//  PreferencesPermissionsSettingsView.swift
 //  Rockshot
 //
-//  Permissions status tab showing system permission states and settings links
-//
+/**
+ * [INPUT]: depends on RockshotPermissionCenter, AppIdentityManager, KeyboardShortcutManager, PrefForm/PrefSection, and L10n.RockshotSetup / L10n.Onboarding
+ * [OUTPUT]: provides PermissionsSettingsView (Settings › General › Permissions)
+ * [POS]: live-updating permissions dashboard inside Features/Preferences/Components; shares RockshotPermissionCenter with Onboarding Step 4 so essential vs recommended permissions, drag-to-grant helpers, and live status polling behave identically
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
 
 import AppKit
-import AVFoundation
 import SwiftUI
 
 struct PermissionsSettingsView: View {
-  @ObservedObject private var screenCaptureManager = ScreenCaptureManager.shared
+  @StateObject private var center = RockshotPermissionCenter()
   @ObservedObject private var identityManager = AppIdentityManager.shared
-  @State private var microphoneGranted = false
-  @State private var accessibilityGranted = false
-  @State private var saveFolderGranted = false
-  @State private var isChecking = false
-  @State private var hasAppeared = false
-
-  private let fileAccessManager = SandboxFileAccessManager.shared
-
-  // System Settings URLs
-  private let screenRecordingURL =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-  private let microphoneURL =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-  private let accessibilityURL =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-  private let filesAndFoldersURL =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
 
   var body: some View {
     PrefForm {
-      PrefSection(L10n.Preferences.permissionsTab) {
-        Text(L10n.PreferencesPermissions.intro)
-          .font(.caption)
-          .foregroundColor(.secondary)
+      statusSummaryBanner
 
-        permissionRow(
-          icon: "rectangle.inset.filled.and.person.filled",
-          name: L10n.Onboarding.screenRecording,
-          description: screenRecordingDescription,
-          statusLabel: screenRecordingStatusLabel,
-          statusIcon: screenRecordingStatusIcon,
-          statusColor: screenRecordingStatusColor,
-          isRequired: true,
-          settingsURL: screenRecordingURL
-        )
+      PrefSection(L10n.RockshotSetup.prefsEssentialSection) {
+        ForEach(center.kinds.filter { $0.importance == .required }) { kind in
+          PermissionSettingsRow(kind: kind, center: center)
+        }
+      }
 
-        permissionRow(
-          icon: "folder.fill",
-          name: L10n.Onboarding.saveFolder,
-          description: L10n.Onboarding.requiredForCaptures,
-          statusLabel: saveFolderGranted ? L10n.PermissionRow.granted : L10n.Common.notGranted,
-          statusIcon: saveFolderGranted ? "checkmark.circle.fill" : "xmark.circle.fill",
-          statusColor: saveFolderGranted ? .green : .orange,
-          isRequired: true,
-          settingsURL: filesAndFoldersURL
-        )
+      PrefSection(L10n.RockshotSetup.prefsRecommendedSection) {
+        ForEach(center.kinds.filter { $0.importance != .required }) { kind in
+          PermissionSettingsRow(kind: kind, center: center)
+        }
+      }
 
-        permissionRow(
-          icon: "mic.fill",
-          name: L10n.Onboarding.microphone,
-          description: L10n.Onboarding.optionalForVoiceRecording,
-          statusLabel: microphoneGranted ? L10n.PermissionRow.granted : L10n.Common.notGranted,
-          statusIcon: microphoneGranted ? "checkmark.circle.fill" : "xmark.circle.fill",
-          statusColor: microphoneGranted ? .green : .orange,
-          isRequired: false,
-          settingsURL: microphoneURL
-        )
-
-        permissionRow(
-          icon: "hand.raised.fill",
-          name: L10n.Onboarding.accessibility,
-          description: L10n.Onboarding.optionalForGlobalShortcuts,
-          statusLabel: accessibilityGranted ? L10n.PermissionRow.granted : L10n.Common.notGranted,
-          statusIcon: accessibilityGranted ? "checkmark.circle.fill" : "xmark.circle.fill",
-          statusColor: accessibilityGranted ? .green : .orange,
-          isRequired: false,
-          settingsURL: accessibilityURL
-        )
-
-        if !identityManager.health.isHealthy {
+      if !identityManager.health.isHealthy {
+        PrefSection(L10n.Onboarding.buildIdentityNeedsAttention) {
           VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.Onboarding.buildIdentityNeedsAttention)
-              .font(.caption)
-              .fontWeight(.semibold)
-              .foregroundColor(.orange)
-
             ForEach(identityManager.health.issues, id: \.self) { issue in
-              Text("• \(issue.description)")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            }
-          }
-          .padding(.vertical, 4)
-        }
-
-        HStack {
-          Spacer()
-          Button {
-            checkAllPermissions()
-          } label: {
-            HStack(spacing: 4) {
-              if isChecking {
-                ProgressView()
-                  .controlSize(.small)
-              } else {
-                Image(systemName: "arrow.clockwise")
+              HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                  .foregroundStyle(.orange)
+                  .font(.system(size: 11))
+                  .padding(.top, 2)
+                Text(issue.description)
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
               }
-              Text(L10n.Onboarding.refreshStatus)
             }
           }
-          .controlSize(.regular)
-          .disabled(isChecking)
+          .padding(.vertical, 2)
         }
-        .padding(.top, 4)
       }
     }
     .onAppear {
-      hasAppeared = true
-      checkAllPermissions()
+      identityManager.refresh(force: true)
+      center.start()
     }
     .onDisappear {
-      hasAppeared = false
+      center.stop()
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-      guard hasAppeared else { return }
-      checkAllPermissions()
+      identityManager.refresh(force: true)
+      Task { await center.refresh() }
     }
   }
 
-  // MARK: - Permission Row Component
+  private var statusSummaryBanner: some View {
+    let allReady = center.requiredGranted
+    return PrefSection {
+      HStack(spacing: 12) {
+        ZStack {
+          Circle()
+            .fill((allReady ? Color.green : Color.orange).opacity(0.14))
+            .frame(width: 38, height: 38)
+          Image(systemName: allReady ? "checkmark.shield.fill" : "lock.shield.fill")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(allReady ? .green : .orange)
+        }
 
-  @ViewBuilder
-  private func permissionRow(
-    icon: String,
-    name: String,
-    description: String,
-    statusLabel: String,
-    statusIcon: String,
-    statusColor: Color,
-    isRequired: Bool,
-    settingsURL: String
-  ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(allReady ? L10n.RockshotSetup.prefsBannerReadyTitle : L10n.RockshotSetup.prefsBannerActionTitle)
+            .font(.system(size: 13.5, weight: .semibold))
+          Text(allReady ? L10n.RockshotSetup.prefsBannerReadySubtitle : L10n.RockshotSetup.prefsBannerActionSubtitle)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        Spacer(minLength: 8)
+
+        Text("\(center.grantedCount) / \(center.kinds.count)")
+          .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+          .foregroundStyle(allReady ? .green : .secondary)
+          .padding(.horizontal, 9)
+          .padding(.vertical, 4)
+          .background(
+            Capsule(style: .continuous)
+              .fill((allReady ? Color.green : Color.primary).opacity(0.10))
+          )
+      }
+      .padding(.vertical, 4)
+    }
+  }
+}
+
+private struct PermissionSettingsRow: View {
+  let kind: RockshotPermissionKind
+  @ObservedObject var center: RockshotPermissionCenter
+
+  private var status: RockshotPermissionStatus { center.status(kind) }
+  private var isGranted: Bool { status == .granted }
+
+  var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: icon)
-        .font(.title2)
-        .foregroundColor(.secondary)
-        .frame(width: 28)
+      ZStack {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill((isGranted ? Color.green : Color.accentColor).opacity(0.12))
+          .frame(width: 32, height: 32)
+        Image(systemName: kind.symbol)
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(isGranted ? Color.green : Color.accentColor)
+      }
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          Text(name)
+          Text(kind.name)
             .fontWeight(.medium)
-          if isRequired {
-            Text(L10n.PermissionRow.required)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
+          importanceBadge
         }
-        Text(description)
+        Text(detailDescription)
           .font(.caption)
-          .foregroundColor(.secondary)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
 
-      Spacer()
+      Spacer(minLength: 8)
 
-      // Quiet tinted pill: status stays scannable without outweighing the row title.
-      HStack(spacing: 4) {
-        Image(systemName: statusIcon)
-          .font(.system(size: 10, weight: .semibold))
-        Text(statusLabel)
-          .font(.system(size: 11, weight: .medium))
-      }
-      .foregroundStyle(statusColor)
-      .lineLimit(1)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 3)
-      .background(Capsule(style: .continuous).fill(statusColor.opacity(0.14)))
+      statusPill
 
-      Button(L10n.Common.openSettings) {
-        openSystemSettings(settingsURL)
-      }
-      .controlSize(.small)
-    }
-  }
-
-  // MARK: - Permission Checking
-
-  private func checkAllPermissions() {
-    isChecking = true
-
-    checkMicrophonePermission()
-    checkAccessibilityPermission()
-    checkSaveFolderPermission()
-
-    Task {
-      await checkScreenRecordingPermission()
-      await MainActor.run {
-        isChecking = false
+      if !isGranted {
+        Button(actionButtonTitle) {
+          center.act(kind)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+      } else if let url = kind.settingsURL {
+        Button(L10n.Common.openSettings) {
+          NSWorkspace.shared.open(url)
+        }
+        .controlSize(.small)
       }
     }
+    .padding(.vertical, 3)
   }
 
-  private func checkScreenRecordingPermission() async {
-    AppIdentityManager.shared.refresh(force: true)
-    await screenCaptureManager.checkPermission()
-  }
-
-  private func checkMicrophonePermission() {
-    let status = AVCaptureDevice.authorizationStatus(for: .audio)
-    microphoneGranted = (status == .authorized)
-  }
-
-  private func checkAccessibilityPermission() {
-    accessibilityGranted = AXIsProcessTrusted()
-  }
-
-  private func checkSaveFolderPermission() {
-    fileAccessManager.ensureExportLocationInitialized()
-    saveFolderGranted = fileAccessManager.hasPersistedExportPermission
-  }
-
-  private var screenRecordingDescription: String {
-    switch screenCaptureManager.permissionStatus {
-    case .granted:
-      return L10n.Onboarding.requiredForCaptures
-    case .notGranted:
-      return L10n.Onboarding.requiredForCaptures
-    case .grantedButUnavailableDueToAppIdentity:
-      return L10n.Onboarding.screenRecordingIdentityBlocked
+  @ViewBuilder
+  private var importanceBadge: some View {
+    switch kind.importance {
+    case .required:
+      Text(L10n.RockshotSetup.statusRequired)
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 1.5)
+        .background(Capsule(style: .continuous).fill(Color.orange.opacity(0.12)))
+    case .recommended:
+      Text(L10n.RockshotSetup.statusRecommended)
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(Color.accentColor)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 1.5)
+        .background(Capsule(style: .continuous).fill(Color.accentColor.opacity(0.12)))
+    case .optional:
+      Text(L10n.RockshotSetup.statusOptional)
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(.secondary)
     }
   }
 
-  private var screenRecordingStatusLabel: String {
-    switch screenCaptureManager.permissionStatus {
-    case .granted:
-      return L10n.PermissionRow.granted
-    case .notGranted:
-      return L10n.Common.notGranted
-    case .grantedButUnavailableDueToAppIdentity:
-      return L10n.Onboarding.unavailable
+  private var statusPill: some View {
+    let color: Color = isGranted ? .green : (status == .waiting ? .accentColor : .orange)
+    let icon = isGranted ? "checkmark.circle.fill" : (status == .waiting ? "clock.fill" : "circle.dotted")
+    let label: String = {
+      if kind == .screenRecording && isGranted && center.screenNeedsRelaunch {
+        return L10n.RockshotSetup.statusAllowed
+      }
+      switch status {
+      case .granted:
+        return kind == .clipboard ? L10n.RockshotSetup.prefsAccessAllowed : L10n.PermissionRow.granted
+      case .waiting:
+        return L10n.RockshotSetup.statusWaiting
+      case .off:
+        return L10n.Common.notGranted
+      case .pending, .skipped:
+        return L10n.Common.notGranted
+      }
+    }()
+
+    return HStack(spacing: 4) {
+      Image(systemName: icon)
+        .font(.system(size: 10, weight: .semibold))
+      Text(label)
+        .font(.system(size: 11, weight: .medium))
+    }
+    .foregroundStyle(color)
+    .lineLimit(1)
+    .padding(.horizontal, 8)
+    .padding(.vertical, 3)
+    .background(Capsule(style: .continuous).fill(color.opacity(0.13)))
+  }
+
+  private var actionButtonTitle: String {
+    switch status {
+    case .waiting, .off:
+      return L10n.Common.openSettings
+    default:
+      return L10n.RockshotSetup.grantNowButton
     }
   }
 
-  private var screenRecordingStatusIcon: String {
-    switch screenCaptureManager.permissionStatus {
-    case .granted:
-      return "checkmark.circle.fill"
-    case .notGranted:
-      return "xmark.circle.fill"
-    case .grantedButUnavailableDueToAppIdentity:
-      return "exclamationmark.triangle.fill"
+  private var detailDescription: String {
+    if kind == .screenRecording && center.screenNeedsRelaunch {
+      return L10n.RockshotSetup.screenRelaunchBody
     }
-  }
-
-  private var screenRecordingStatusColor: Color {
-    switch screenCaptureManager.permissionStatus {
-    case .granted:
-      return .green
-    case .notGranted, .grantedButUnavailableDueToAppIdentity:
-      return .orange
-    }
-  }
-
-  // MARK: - System Settings Navigation
-
-  private func openSystemSettings(_ urlString: String) {
-    if let url = URL(string: urlString) {
-      NSWorkspace.shared.open(url)
+    switch kind {
+    case .screenRecording:
+      return L10n.RockshotSetup.prefsScreenDetail
+    case .clipboard:
+      return L10n.RockshotSetup.clipboardBody
+    case .accessibility:
+      return L10n.RockshotSetup.accessibilitySmartBody
+    case .microphone:
+      return L10n.RockshotSetup.microphoneBody
+    case .notifications:
+      return L10n.RockshotSetup.notificationsBody
     }
   }
 }
 
 #Preview {
   PermissionsSettingsView()
-    .frame(width: 600, height: 400)
+    .frame(width: 640, height: 520)
 }

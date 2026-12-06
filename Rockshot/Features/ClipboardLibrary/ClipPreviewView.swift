@@ -99,40 +99,42 @@ struct ClipPreviewView: View {
 
   @ViewBuilder
   private var content: some View {
-    switch item {
-    case .capture(let record, _, _):
-      if record.captureType == .video, record.fileExists {
-        ClipInlineVideoPreview(url: record.fileURL)
-      } else if let image = NSImage(contentsOf: record.fileURL) {
-        fittedImage(image)
-      }
-    case .clip(let record):
-      switch record.kind {
-      case .image:
-        if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id, fallbackFileURL: record.fileURLs.first) {
+    if let videoURL = ClipVisualStyle.videoURL(of: item) {
+      ClipInlineVideoPreview(url: videoURL)
+    } else {
+      switch item {
+      case .capture(let record, _, _):
+        if let image = NSImage(contentsOf: record.fileURL) {
           fittedImage(image)
         }
-      case .color:
-        colorDetail(record.title)
-      case .file:
-        VStack(alignment: .leading, spacing: 8) {
-          ForEach(record.fileURLs, id: \.self) { url in
-            HStack(spacing: 10) {
-              Image(nsImage: ClipThumbnailCache.shared.fileIcon(for: url)).resizable().frame(width: 32, height: 32)
-              VStack(alignment: .leading, spacing: 2) {
-                Text(url.lastPathComponent).font(.system(size: 13.5, weight: .medium))
-                Text(url.deletingLastPathComponent().path).font(.system(size: 12.5)).foregroundStyle(.secondary)
+      case .clip(let record):
+        switch record.kind {
+        case .image:
+          if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id, fallbackFileURL: record.fileURLs.first) {
+            fittedImage(image)
+          }
+        case .color:
+          colorDetail(record.title)
+        case .file:
+          VStack(alignment: .leading, spacing: 8) {
+            ForEach(record.fileURLs, id: \.self) { url in
+              HStack(spacing: 10) {
+                Image(nsImage: ClipThumbnailCache.shared.fileIcon(for: url)).resizable().frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(url.lastPathComponent).font(.system(size: 13.5, weight: .medium))
+                  Text(url.deletingLastPathComponent().path).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                }
               }
             }
           }
+        case .code, .text, .richText, .link:
+          Text(record.plainText ?? record.title)
+            .font(.system(size: 13.5, design: record.kind == .code ? .monospaced : .default))
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
         }
-      case .code, .text, .richText, .link:
-        Text(record.plainText ?? record.title)
-          .font(.system(size: 13.5, design: record.kind == .code ? .monospaced : .default))
-          .textSelection(.enabled)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(12)
-          .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
       }
     }
   }
@@ -170,11 +172,15 @@ struct ClipPreviewView: View {
   }
 
   private var footer: some View {
-    HStack {
+    HStack(spacing: 8) {
       Text(L10n.ClipboardLibrary.hintBar)
         .font(.system(size: 11.5))
         .foregroundStyle(.tertiary)
+        .lineLimit(1)
       Spacer()
+      if viewModel.canOpenInEditor(item) {
+        Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
+      }
       Button(L10n.ClipboardLibrary.copy) { viewModel.copy(item) }
       Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
         .keyboardShortcut(.defaultAction)
@@ -192,19 +198,28 @@ private struct ClipInlineVideoPreview: View {
       if let player {
         VideoPlayer(player: player)
       } else {
-        Color.black.opacity(0.15)
+        Color.black.opacity(0.18)
       }
     }
-    .frame(maxWidth: .infinity, minHeight: 240, maxHeight: 320)
+    .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 360)
     .clipShape(Radius.rect(Radius.card))
     .onAppear {
-      if player == nil {
-        player = AVPlayer(url: url)
-      }
+      loadAndPlay(url)
+    }
+    .onChange(of: url) { newURL in
+      loadAndPlay(newURL)
     }
     .onDisappear {
       player?.pause()
+      player = nil
     }
+  }
+
+  private func loadAndPlay(_ targetURL: URL) {
+    player?.pause()
+    let next = AVPlayer(url: targetURL)
+    player = next
+    next.play()
   }
 }
 

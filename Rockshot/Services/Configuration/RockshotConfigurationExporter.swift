@@ -135,6 +135,13 @@ enum RockshotConfigurationExporter {
     writer.value("highlight_clicks", RecordingToolbarPreferences.highlightClicks(defaults: defaults))
     writer.value("show_keystrokes", RecordingToolbarPreferences.showKeystrokes(defaults: defaults))
     writer.value("video_editor_zoom_transition_duration", defaults.doubleValue(PreferencesKeys.videoEditorZoomTransitionDuration, default: 0.4))
+    writer.value("video_editor_auto_zoom", VideoEditorAutoPreparationPreferences.isAutoZoomEnabled(defaults: defaults))
+    writer.value("video_editor_auto_zoom_style", VideoEditorAutoPreparationPreferences.autoZoomStyle(defaults: defaults).rawValue)
+    writer.value("video_editor_auto_captions", VideoEditorAutoPreparationPreferences.isAutoCaptionsEnabled(defaults: defaults))
+    writer.value(
+      "video_editor_caption_recognizer",
+      CaptionRecognizerSelection(persistedValue: defaults.string(forKey: PreferencesKeys.videoEditorCaptionRecognizer)).persistedValue
+    )
     writer.value("video_editor_caption_language", defaults.string(forKey: PreferencesKeys.videoEditorCaptionLanguage) ?? "")
 
     writer.section("recording.mouse_highlight")
@@ -263,9 +270,14 @@ enum RockshotConfigurationExporter {
     )
 
     writer.section("annotate.ai")
+    writer.value("global_default_provider", AgentProviderSelection(
+      persistedValue: defaults.string(forKey: PreferencesKeys.aiGlobalDefaultProvider)
+    ).persistedValue)
     writer.value("provider", AgentProviderSelection(
       persistedValue: defaults.string(forKey: PreferencesKeys.annotateAgentProvider)
     ).persistedValue)
+    writer.value("asr_align_words", defaults.boolValue(PreferencesKeys.asrAlignWordsEnabled, default: true))
+    writer.value("asr_mirror_first", defaults.boolValue(PreferencesKeys.asrMirrorFirstEnabled, default: true))
     writer.value("send_image", defaults.boolValue(PreferencesKeys.annotateAgentSendImage, default: true))
     writer.value("cli_timeout", AnnotateAgentAISettings.cliTimeout(defaults: defaults))
     for kind in AnnotateAgentCLIKind.allCases {

@@ -347,6 +347,8 @@ Two layouts, picked in Settings → AI → Video Editor: **Sidebar** (default), 
 | `Rockshot/Features/VideoEditor/Components/VideoEditorAIPanelView.swift` | AI assistant right sidebar: transcript, edit steps, quick actions, composer |
 | `Rockshot/Features/VideoEditor/Components/VideoEditorAIDockView.swift` | AI floating dock layout: orb, prompt row, quick-action chips, result pill |
 | `Rockshot/Features/VideoEditor/Services/VideoEditorShortcutManager.swift` | Configurable editor action shortcuts (AI prompt) and reserved editor combos |
+| `Rockshot/Features/VideoEditor/VideoEditorState+AutoPreparation.swift`, `Models/VideoEditorAutoPreparationPreferences.swift` | Post-recording automatic Smart Auto-Zoom (`videoEditor.autoZoom.enabled`, default `true`) and non-blocking background caption generation (`videoEditor.autoCaptions.enabled`, default `true`) |
+| `Rockshot/Services/Media/ASR/LocalASRModelManager.swift`, `Qwen3ASREngine.swift`, `CloudASRService.swift` | Local Qwen3-ASR 0.6B + Qwen3-Forced-Aligner 0.6B + Whisper zero-copy model scanner, resumable downloader, CrispASR / llama-server runner, and 7 Cloud ASR providers |
 | `Rockshot/Services/Capture/RecordingMetadata.swift` | Metadata consumed by Follow Mouse and multitrack audio |
 
 ## Related docs

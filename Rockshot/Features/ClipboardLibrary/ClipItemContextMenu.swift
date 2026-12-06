@@ -24,6 +24,11 @@ struct ClipItemContextMenu: View {
     Button(L10n.ClipboardLibrary.paste) { viewModel.activate(item) }
     if ClipVisualStyle.isImage(item) {
       Button(L10n.ClipboardLibrary.viewLarge) { viewModel.openLightbox(item) }
+    } else if ClipVisualStyle.isVideo(item) {
+      Button(L10n.ClipboardLibrary.preview) {
+        viewModel.focusedID = item.id
+        viewModel.previewItem = item
+      }
     }
     Button(L10n.ClipboardLibrary.pastePlain) { viewModel.activate(item, plainText: true) }
     Divider()
@@ -54,7 +59,7 @@ struct ClipItemContextMenu: View {
     }
     if case .clip(let record) = item {
       Button(L10n.ClipboardLibrary.editTags) { viewModel.tagEditorItem = item }
-      if record.kind == .image {
+      if record.kind == .image || ClipVisualStyle.isVideo(item) {
         Button(L10n.ClipboardLibrary.openInEditor) { viewModel.openInEditor(item) }
       }
       if record.kind == .link {
