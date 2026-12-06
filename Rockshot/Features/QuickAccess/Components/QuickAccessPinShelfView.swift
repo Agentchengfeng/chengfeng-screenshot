@@ -1,9 +1,10 @@
 /**
- * [INPUT]: 依赖 QuickAccessPinShelfModels（状态与条目）、LiquidGlassTokens / liquidGlassChrome、
- *          L10n.SuperPin 文案与 AppKit NSDraggingSource 多文件拖拽桥。
- * [OUTPUT]: 提供 QuickAccessPinShelfView（右侧收起态堆叠胶囊 + 展开态多选抽屉）与
- *           PinShelfDragSourceNSView（原生多图 NSDraggingSession 拖出到 X / 微信 / 画布）。
- * [POS]: 右侧边钉图收纳栈的界面与拖拽源层。QuickAccessPinShelfController 把它挂进无边框浮窗并承接动作回调。
+ * [INPUT]: 依赖 QuickAccessPinShelfModels（状态与条目）、ThemeManager、L10n.SuperPin 文案
+ *          与 AppKit NSDraggingSource 多文件拖拽桥。
+ * [OUTPUT]: 提供 QuickAccessPinShelfView（物理弹簧滑出式右侧磁吸叠卡胶囊 + 视觉画廊多选抽屉）
+ *           与 PinShelfDragSourceNSView（原生多图 NSDraggingSession 拖出到 X / 微信 / 画布 / 拼图）。
+ * [POS]: 右侧边钉图收纳栈的界面与拖拽源层。固定透明包络内以临界阻尼物理弹簧从右屏边缘
+ *        丝滑滑出/收回；画廊卡片优先展示清晰画面预览、带顺序编号徽章且严守零悬停抖动原则。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,11 +12,12 @@ import AppKit
 import SwiftUI
 
 // ============================================================================
-// MARK: - 根视图：收起堆叠胶囊 / 展开抽屉
+// MARK: - 根视图：固定包络内物理弹簧滑出
 // ============================================================================
 
 struct QuickAccessPinShelfView: View {
   @ObservedObject var store: QuickAccessPinShelfStore
+  @ObservedObject private var themeManager = ThemeManager.shared
 
   let onExpandDrawer: () -> Void
   let onRestoreItem: (UUID) -> Void
@@ -27,72 +29,103 @@ struct QuickAccessPinShelfView: View {
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  /// 临界阻尼弹簧：物理感扎实、顺滑贴边、无冗余回弹抖动。
+  private var shelfSpring: Animation {
+    .spring(response: 0.34, dampingFraction: 0.86, blendDuration: 0)
+  }
+
+  private var collapsedSize: CGSize {
+    QuickAccessPinShelfLayout.collapsedSize(itemCount: store.count)
+  }
+
+  private var expandedHeight: CGFloat {
+    store.expandedHeight
+  }
+
   var body: some View {
-    Group {
-      if store.isExpanded {
-        expandedDrawer
-      } else {
-        collapsedDeck
-      }
+    ZStack(alignment: .trailing) {
+      Color.clear
+        .allowsHitTesting(false)
+
+      // 收起态磁吸叠卡：展开时平滑退入右屏边缘
+      collapsedDock
+        .frame(width: collapsedSize.width, height: collapsedSize.height)
+        .offset(x: store.isExpanded ? collapsedSize.width + 12 : 0)
+        .opacity(store.isExpanded ? 0 : 1)
+        .allowsHitTesting(!store.isExpanded)
+
+      // 展开态画廊抽屉：从右屏边缘物理滑出，留 12pt 呼吸感边距
+      expandedDrawer
+        .frame(width: QuickAccessPinShelfLayout.expandedWidth, height: expandedHeight)
+        .padding(.trailing, QuickAccessPinShelfLayout.expandedRightInset)
+        .offset(x: store.isExpanded ? 0 : QuickAccessPinShelfLayout.expandedWidth + QuickAccessPinShelfLayout.expandedRightInset + 18)
+        .opacity(store.isExpanded ? 1 : 0)
+        .scaleEffect(store.isExpanded ? 1 : 0.96, anchor: .trailing)
+        .allowsHitTesting(store.isExpanded)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    .preferredColorScheme(themeManager.systemAppearance)
     .environment(\.usesNonActivatingHoverTracking, true)
-    .animation(reduceMotion ? nil : LiquidGlassTokens.hoverSpring, value: store.isExpanded)
+    .animation(reduceMotion ? .easeOut(duration: 0.16) : shelfSpring, value: store.isExpanded)
   }
 
   // ==========================================================================
-  // MARK: - 收起态：右侧错层叠卡胶囊
+  // MARK: - 收起态：右侧磁吸精致叠卡胶囊
   // ==========================================================================
 
-  private var collapsedDeck: some View {
+  private var collapsedDock: some View {
     let previewItems = Array(store.items.prefix(3))
-    return Button(action: onExpandDrawer) {
-      VStack(spacing: 5) {
-        ZStack {
-          ForEach(Array(previewItems.enumerated().reversed()), id: \.element.id) { index, item in
-            let offsetY = CGFloat(index) * 5
-            let offsetX = CGFloat(index) * 1.5
-            let angle = index == 0 ? 0.0 : (index == 1 ? -4.5 : 4.5)
-            Image(nsImage: item.thumbnail)
-              .resizable()
-              .aspectRatio(contentMode: .fill)
-              .frame(width: 28, height: 34)
-              .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                  .strokeBorder(Color.white.opacity(0.65), lineWidth: 1)
-              )
-              .shadow(color: Color.black.opacity(0.22), radius: 3, x: 0, y: 1.5)
-              .rotationEffect(.degrees(angle))
-              .offset(x: offsetX, y: offsetY)
-          }
-        }
-        .frame(width: 34, height: 46)
+    let shape = LeftRoundedTabShape(radius: 16)
 
-        HStack(spacing: 2) {
-          Image(systemName: "chevron.left")
-            .font(.system(size: 8, weight: .bold))
-            .opacity(0.7)
+    return Button(action: onExpandDrawer) {
+      HStack(spacing: 3) {
+        // 极细磁吸握把线，隐喻「从边缘拉出」
+        Capsule(style: .continuous)
+          .fill(Color.primary.opacity(0.22))
+          .frame(width: 2.5, height: 18)
+
+        VStack(spacing: 6) {
+          ZStack {
+            ForEach(Array(previewItems.enumerated().reversed()), id: \.element.id) { index, item in
+              let scale: CGFloat = index == 0 ? 1.0 : (index == 1 ? 0.92 : 0.84)
+              let offsetY: CGFloat = CGFloat(index) * -5.5
+              let offsetX: CGFloat = index == 0 ? 0 : (index == 1 ? -2.5 : 2.5)
+              let angle: Double = index == 0 ? 0 : (index == 1 ? -5.0 : 5.0)
+              Image(nsImage: item.thumbnail)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 34, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                  RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color.white.opacity(index == 0 ? 0.85 : 0.55), lineWidth: 1.2)
+                )
+                .shadow(color: Color.black.opacity(0.20), radius: 3, x: 0, y: 1.5)
+                .scaleEffect(scale)
+                .rotationEffect(.degrees(angle))
+                .offset(x: offsetX, y: offsetY)
+            }
+          }
+          .frame(width: 38, height: 50, alignment: .bottom)
+
           Text("\(store.count)")
-            .font(.system(size: 11, weight: .bold))
-            .monospacedDigit()
+            .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+            .foregroundStyle(.primary.opacity(0.85))
+            .padding(.horizontal, 7)
+            .frame(height: 17)
+            .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.08)))
         }
-        .foregroundStyle(LiquidGlassTokens.inkOverlay)
       }
-      .padding(.vertical, 8)
-      .padding(.leading, 7)
-      .padding(.trailing, 5)
+      .padding(.leading, 5)
+      .padding(.trailing, 6)
+      .padding(.vertical, 9)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(
-        LeftRoundedTabShape(radius: 14)
-          .fill(.ultraThinMaterial)
-      )
-      .overlay(
-        LeftRoundedTabShape(radius: 14)
-          .strokeBorder(Color.white.opacity(0.32), lineWidth: 1)
-      )
-      .clipShape(LeftRoundedTabShape(radius: 14))
-      .shadow(color: Color.black.opacity(0.24), radius: 10, x: -2, y: 3)
-      .contentShape(LeftRoundedTabShape(radius: 14))
+      .background(shape.fill(.ultraThinMaterial))
+      .background(shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.32)))
+      .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
+      .clipShape(shape)
+      .shadow(color: Color.black.opacity(0.22), radius: 12, x: -3, y: 4)
+      .contentShape(shape)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(L10n.SuperPin.shelfExpandAccessibility(store.count))
@@ -100,24 +133,27 @@ struct QuickAccessPinShelfView: View {
   }
 
   // ==========================================================================
-  // MARK: - 展开态：多选 + 批量拖出 + 合入画布抽屉
+  // MARK: - 展开态：视觉画廊暂存抽屉
   // ==========================================================================
 
   private var expandedDrawer: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
     let targets = store.actionTargetItems
     let canBento = CombineImagesLayout.composerImageCountRange.contains(targets.count)
 
     return VStack(spacing: 0) {
       headerBar
-      Divider().opacity(0.18)
+      Rectangle()
+        .fill(Color.primary.opacity(0.08))
+        .frame(height: 0.5)
 
       ScrollView(.vertical, showsIndicators: false) {
-        LazyVStack(spacing: 8) {
+        LazyVStack(spacing: 10) {
           ForEach(store.items) { item in
-            PinShelfCardRow(
+            PinShelfGalleryCard(
               item: item,
-              isSelected: store.selectedIDs.contains(item.id),
+              selectionNumber: store.selectionNumber(for: item.id),
+              isAnySelected: !store.selectedIDs.isEmpty,
               dragItemsProvider: { store.dragItems(startingFrom: item.id) },
               onPrepareDragURLs: onPrepareDragURLs,
               onDragStateChanged: { store.isDraggingOut = $0 },
@@ -128,23 +164,26 @@ struct QuickAccessPinShelfView: View {
           }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
       }
 
-      Divider().opacity(0.18)
+      Rectangle()
+        .fill(Color.primary.opacity(0.08))
+        .frame(height: 0.5)
       footerBar(targets: targets, canBento: canBento)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(shape.fill(.regularMaterial))
-    .overlay(shape.strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+    .background(shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.45)))
+    .overlay(shape.strokeBorder(Color.primary.opacity(0.13), lineWidth: 0.75))
     .clipShape(shape)
-    .shadow(color: Color.black.opacity(0.28), radius: 18, x: -2, y: 6)
+    .shadow(color: Color.black.opacity(0.24), radius: 20, x: -4, y: 8)
   }
 
   private var headerBar: some View {
     HStack(spacing: 6) {
       Image(systemName: "square.stack.3d.up.fill")
-        .font(.system(size: 11, weight: .semibold))
+        .font(.system(size: 11.5, weight: .semibold))
         .foregroundStyle(Color.accentColor)
 
       Text(
@@ -153,7 +192,7 @@ struct QuickAccessPinShelfView: View {
           : L10n.SuperPin.shelfHeaderSelected(store.selectedIDs.count, store.count)
       )
       .font(.system(size: 12, weight: .semibold))
-      .foregroundStyle(LiquidGlassTokens.inkBody)
+      .foregroundStyle(.primary.opacity(0.9))
       .lineLimit(1)
 
       Spacer(minLength: 4)
@@ -182,8 +221,8 @@ struct QuickAccessPinShelfView: View {
         action: onRestoreAll
       )
     }
-    .padding(.horizontal, 10)
-    .frame(height: 40)
+    .padding(.horizontal, 12)
+    .frame(height: 42)
   }
 
   private func footerBar(targets: [QuickAccessPinShelfItem], canBento: Bool) -> some View {
@@ -199,38 +238,23 @@ struct QuickAccessPinShelfView: View {
       Spacer(minLength: 4)
 
       if canBento {
-        Button {
+        PinShelfFooterPill(
+          icon: "rectangle.grid.2x2",
+          title: "拼图",
+          isProminent: false
+        ) {
           onOpenInBento(targets)
-        } label: {
-          Image(systemName: "square.grid.2x2")
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(LiquidGlassTokens.inkBody)
-            .frame(width: 28, height: 28)
-            .liquidGlassControl(isActive: false, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
         .tip(L10n.SuperPin.shelfOpenBento)
       }
 
-      Button {
+      PinShelfFooterPill(
+        icon: targets.count > 1 ? "rectangle.on.rectangle" : "pencil",
+        title: targets.count > 1 ? L10n.SuperPin.shelfCombineCanvas : L10n.SuperPin.shelfEditSingle,
+        isProminent: true
+      ) {
         onOpenInCanvas(targets)
-      } label: {
-        HStack(spacing: 4) {
-          Image(systemName: targets.count > 1 ? "rectangle.on.rectangle" : "pencil")
-            .font(.system(size: 11, weight: .semibold))
-          Text(targets.count > 1 ? L10n.SuperPin.shelfCombineCanvas : L10n.SuperPin.shelfEditSingle)
-            .font(.system(size: 11, weight: .semibold))
-            .lineLimit(1)
-        }
-        .foregroundStyle(LiquidGlassTokens.inkOnAccent)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color.accentColor)
-        )
       }
-      .buttonStyle(.plain)
       .disabled(targets.isEmpty)
       .tip(targets.count > 1 ? L10n.SuperPin.shelfCombineCanvasHelp : L10n.SuperPin.shelfEditSingle)
     }
@@ -240,12 +264,13 @@ struct QuickAccessPinShelfView: View {
 }
 
 // ============================================================================
-// MARK: - 单张收纳卡片行
+// MARK: - 视觉画廊单卡（大图预览 + 序号勾选 + 零悬停抖动）
 // ============================================================================
 
-private struct PinShelfCardRow: View {
+private struct PinShelfGalleryCard: View {
   let item: QuickAccessPinShelfItem
-  let isSelected: Bool
+  let selectionNumber: Int?
+  let isAnySelected: Bool
   let dragItemsProvider: () -> [QuickAccessPinShelfItem]
   let onPrepareDragURLs: ([QuickAccessPinShelfItem]) -> [URL]
   let onDragStateChanged: (Bool) -> Void
@@ -255,99 +280,202 @@ private struct PinShelfCardRow: View {
 
   @State private var isHovering = false
 
+  private var isSelected: Bool { selectionNumber != nil }
+  private var showsSelectRing: Bool { isSelected || isAnySelected || isHovering }
+
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
     ZStack {
-      HStack(spacing: 8) {
-        Button {
-          onToggleSelect(NSEvent.modifierFlags.contains(.shift))
-        } label: {
-          Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.65))
-            .frame(width: 20, height: 20)
+      // 底层：模糊氛围衬底 + 清晰整图预览
+      Color.clear
+        .overlay {
+          Image(nsImage: item.thumbnail)
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+            .blur(radius: 14)
+            .scaleEffect(1.15)
+            .opacity(0.45)
         }
-        .buttonStyle(.plain)
-
-        Image(nsImage: item.thumbnail)
-          .resizable()
-          .aspectRatio(contentMode: .fill)
-          .frame(width: 52, height: 52)
-          .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-          .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-              .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.75)
-          )
-
-        VStack(alignment: .leading, spacing: 3) {
-          Text(item.url.deletingPathExtension().lastPathComponent)
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(LiquidGlassTokens.inkBody)
-            .lineLimit(1)
-            .truncationMode(.middle)
-
-          HStack(spacing: 5) {
-            if !item.pixelDimensionsText.isEmpty {
-              Text(item.pixelDimensionsText)
-                .font(.system(size: 10, weight: .regular))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-            }
-            if item.isBeautifyEnabled {
-              Image(systemName: "photo.artframe")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-            }
-          }
+        .overlay {
+          Color(nsColor: .controlBackgroundColor).opacity(0.42)
         }
-
-        Spacer(minLength: 4)
-
-        if isHovering {
-          HStack(spacing: 4) {
-            PinShelfIconButton(
-              systemName: "arrow.up.left.square",
-              help: L10n.SuperPin.shelfRestoreSingle,
-              action: onRestore
-            )
-            PinShelfIconButton(
-              systemName: "xmark",
-              help: L10n.PreferencesQuickAccess.unpinAction,
-              action: onClose
-            )
-          }
+        .overlay {
+          Image(nsImage: item.thumbnail)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .shadow(color: .black.opacity(0.24), radius: 6, y: 2)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
-      }
-      .padding(.horizontal, 8)
-      .frame(height: 68)
-      .background(
-        shape.fill(
-          isSelected
-            ? Color.accentColor.opacity(0.14)
-            : (isHovering ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03))
-        )
-      )
-      .overlay(
-        shape.strokeBorder(
-          isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08),
-          lineWidth: isSelected ? 1.25 : 0.75
-        )
-      )
-      .clipShape(shape)
+        .clipShape(shape)
 
-      // 覆盖中间缩略图+信息区，不遮挡左侧勾选与右侧按钮：
-      // 单击选、双击还原、拖动 >= 4pt 发起多图原生拖拽。
+      // 拖拽与点击交互层（自动避开顶部左右操作按钮热区，不劫持还原/关闭/勾选点击）
       PinShelfDragBridge(
         dragItemsProvider: dragItemsProvider,
         onPrepareDragURLs: onPrepareDragURLs,
         onDragStateChanged: onDragStateChanged,
         onSingleClick: onToggleSelect,
-        onDoubleClick: onRestore
+        onDoubleClick: onRestore,
+        excludesTopOverlayCorners: true
       )
-      .padding(.leading, 30)
-      .padding(.trailing, isHovering ? 58 : 8)
+
+      // 固定四角的微件浮层（全部常驻占位，只改 opacity，杜绝任何布局抖动）
+      VStack {
+        HStack {
+          // 左上角：序号选择徽章
+          Button {
+            onToggleSelect(NSEvent.modifierFlags.contains(.shift))
+          } label: {
+            ZStack {
+              if let selectionNumber {
+                Circle()
+                  .fill(Color.accentColor)
+                  .frame(width: 21, height: 21)
+                Text("\(selectionNumber)")
+                  .font(.system(size: 11, weight: .bold).monospacedDigit())
+                  .foregroundStyle(.white)
+              } else {
+                Circle()
+                  .fill(Color.black.opacity(0.42))
+                  .frame(width: 21, height: 21)
+                Circle()
+                  .strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5)
+                  .frame(width: 21, height: 21)
+              }
+            }
+            .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+          }
+          .buttonStyle(.plain)
+          .opacity(showsSelectRing ? 1 : 0)
+          .allowsHitTesting(showsSelectRing)
+
+          Spacer()
+
+          // 右上角：放回桌面 + 关闭
+          HStack(spacing: 5) {
+            PinShelfOverlayCircleButton(
+              systemName: "arrow.up.left",
+              help: L10n.SuperPin.shelfRestoreSingle,
+              action: onRestore
+            )
+            PinShelfOverlayCircleButton(
+              systemName: "xmark",
+              help: L10n.PreferencesQuickAccess.unpinAction,
+              isDestructive: true,
+              action: onClose
+            )
+          }
+          .opacity(isHovering ? 1 : 0)
+          .allowsHitTesting(isHovering)
+        }
+
+        Spacer()
+
+        // 底部：像素尺寸与边框美化状态微胶囊
+        HStack(spacing: 4) {
+          if !item.pixelDimensionsText.isEmpty || item.isBeautifyEnabled {
+            HStack(spacing: 4) {
+              if !item.pixelDimensionsText.isEmpty {
+                Text(item.pixelDimensionsText)
+                  .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+              }
+              if item.isBeautifyEnabled {
+                Image(systemName: "photo.artframe")
+                  .font(.system(size: 9, weight: .semibold))
+              }
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.horizontal, 7)
+            .frame(height: 18)
+            .background(Capsule(style: .continuous).fill(Color.black.opacity(0.52)))
+          }
+          Spacer()
+        }
+        .allowsHitTesting(false)
+      }
+      .padding(7)
     }
-    .frame(height: 68)
+    .frame(height: 106)
+    .overlay(
+      shape.strokeBorder(
+        isSelected
+          ? Color.accentColor
+          : Color.primary.opacity(isHovering ? 0.22 : 0.10),
+        lineWidth: isSelected ? 2 : 0.75
+      )
+    )
+    .clipShape(shape)
+    .animation(.easeOut(duration: 0.12), value: isHovering)
+    .animation(.easeOut(duration: 0.12), value: isSelected)
+    .onHover { isHovering = $0 }
+  }
+}
+
+private struct PinShelfOverlayCircleButton: View {
+  let systemName: String
+  let help: String
+  var isDestructive = false
+  let action: () -> Void
+
+  @State private var isHovering = false
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: systemName)
+        .font(.system(size: 9.5, weight: .bold))
+        .foregroundStyle(.white)
+        .frame(width: 22, height: 22)
+        .background(
+          Circle().fill(
+            isHovering
+              ? (isDestructive ? Color.red.opacity(0.88) : Color.black.opacity(0.78))
+              : Color.black.opacity(0.56)
+          )
+        )
+        .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
+    }
+    .buttonStyle(.plain)
+    .onHover { isHovering = $0 }
+    .tip(help)
+  }
+}
+
+private struct PinShelfFooterPill: View {
+  let icon: String
+  let title: String
+  let isProminent: Bool
+  let action: () -> Void
+
+  @State private var isHovering = false
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 4) {
+        Image(systemName: icon)
+          .font(.system(size: 10.5, weight: .semibold))
+        Text(title)
+          .font(.system(size: 11, weight: .semibold))
+          .lineLimit(1)
+      }
+      .foregroundStyle(isProminent ? .white : .primary.opacity(isHovering ? 1 : 0.85))
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(
+        Capsule(style: .continuous).fill(
+          isProminent
+            ? (isHovering ? Color.accentColor.opacity(0.9) : Color.accentColor)
+            : Color.primary.opacity(isHovering ? 0.11 : 0.06)
+        )
+      )
+      .overlay(
+        Capsule(style: .continuous)
+          .strokeBorder(isProminent ? Color.clear : Color.primary.opacity(0.10), lineWidth: 0.75)
+      )
+    }
+    .buttonStyle(.plain)
     .onHover { isHovering = $0 }
   }
 }
@@ -365,23 +493,23 @@ private struct PinShelfBatchDragHandle: View {
   @State private var isHovering = false
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    let shape = Capsule(style: .continuous)
     ZStack {
-      HStack(spacing: 5) {
+      HStack(spacing: 4) {
         Image(systemName: "hand.draw")
-          .font(.system(size: 11, weight: .semibold))
+          .font(.system(size: 10.5, weight: .semibold))
         Text(L10n.SuperPin.shelfDragOutCount(count))
           .font(.system(size: 11, weight: .semibold))
           .monospacedDigit()
           .lineLimit(1)
       }
-      .foregroundStyle(LiquidGlassTokens.inkBody)
-      .padding(.horizontal, 9)
+      .foregroundStyle(.primary.opacity(isHovering ? 1 : 0.82))
+      .padding(.horizontal, 10)
       .frame(height: 28)
       .background(
-        shape.fill(isHovering ? Color.primary.opacity(0.12) : Color.primary.opacity(0.06))
+        shape.fill(Color.primary.opacity(isHovering ? 0.12 : 0.06))
       )
-      .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75))
+      .overlay(shape.strokeBorder(Color.primary.opacity(0.11), lineWidth: 0.75))
 
       PinShelfDragBridge(
         dragItemsProvider: itemsProvider,
@@ -412,7 +540,7 @@ private struct PinShelfIconButton: View {
     Button(action: action) {
       Image(systemName: systemName)
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(isActive ? Color.accentColor : LiquidGlassTokens.inkBody.opacity(isHovering ? 1 : 0.75))
+        .foregroundStyle(isActive ? Color.accentColor : Color.primary.opacity(isHovering ? 0.95 : 0.65))
         .frame(width: 24, height: 24)
         .background(
           RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -465,6 +593,7 @@ private struct PinShelfDragBridge: NSViewRepresentable {
   let onDragStateChanged: (Bool) -> Void
   let onSingleClick: ((_ shift: Bool) -> Void)?
   let onDoubleClick: (() -> Void)?
+  var excludesTopOverlayCorners: Bool = false
 
   func makeNSView(context _: Context) -> PinShelfDragSourceNSView {
     let view = PinShelfDragSourceNSView()
@@ -482,6 +611,7 @@ private struct PinShelfDragBridge: NSViewRepresentable {
     view.onDragStateChanged = onDragStateChanged
     view.onSingleClick = onSingleClick
     view.onDoubleClick = onDoubleClick
+    view.excludesTopOverlayCorners = excludesTopOverlayCorners
   }
 }
 
@@ -491,12 +621,28 @@ final class PinShelfDragSourceNSView: NSView, NSDraggingSource {
   var onDragStateChanged: ((Bool) -> Void)?
   var onSingleClick: ((_ shift: Bool) -> Void)?
   var onDoubleClick: (() -> Void)?
+  var excludesTopOverlayCorners: Bool = false
 
   private var mouseDownEvent: NSEvent?
   private var mouseDownPoint: NSPoint = .zero
   private var didStartDrag = false
 
   override var acceptsFirstResponder: Bool { false }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let local = convert(point, from: superview)
+    guard bounds.contains(local) else { return nil }
+    if excludesTopOverlayCorners {
+      // AppKit 坐标原点在左下角，顶部角标/操作按钮区域位于 bounds.maxY - 34 ... bounds.maxY。
+      let topBandMinY = bounds.maxY - 34
+      if local.y >= topBandMinY {
+        if local.x <= 34 || local.x >= bounds.maxX - 64 {
+          return nil
+        }
+      }
+    }
+    return self
+  }
 
   override func resetCursorRects() {
     addCursorRect(bounds, cursor: onSingleClick == nil ? .openHand : .pointingHand)
@@ -552,7 +698,7 @@ final class PinShelfDragSourceNSView: NSView, NSDraggingSource {
 
     onDragStateChanged?(true)
     let localPoint = convert(event.locationInWindow, from: nil)
-    let previewSize = NSSize(width: 96, height: 72)
+    let previewSize = NSSize(width: 104, height: 74)
 
     var draggingItems: [NSDraggingItem] = []
     for (index, pair) in zip(items, urls).enumerated() {
@@ -591,9 +737,9 @@ final class PinShelfDragSourceNSView: NSView, NSDraggingSource {
       in: rect.insetBy(dx: 2, dy: 2),
       from: .zero,
       operation: .sourceOver,
-      fraction: 0.94
+      fraction: 0.96
     )
-    NSColor.white.withAlphaComponent(0.75).setStroke()
+    NSColor.white.withAlphaComponent(0.8).setStroke()
     clip.lineWidth = 1.5
     clip.stroke()
 

@@ -23,9 +23,10 @@ Bento/BentoComposerEngine.swift: 纯几何布局计算 layout(...) 与 CoreGraph
 共享基础设施与界面（Shared/ + UI/）
 Shared/ComposerDrawing.swift: 共用 CoreGraphics 卡片圆角阴影、磨砂胶囊与内置思源黑体（NotoSansSC-Bold）角标文字绘制（nonisolated）
 Shared/ComposerImageIO.swift: CGImage 解码、像素尺寸探测、PNG 编码与零填充序号批量写盘（nonisolated）
-UI/ComposerMainView.swift: 工作室根布局（顶部模式切换分段、左侧实时画布预览、右侧 320pt Liquid Glass 参数栏、全窗口拖拽放图）与空状态组件
-UI/ComposerSlicerView.swift: 长图切片预览（切线叠加预览、分页缩略条）与右侧参数栏（比例、切线搜索带、背景框、页码角标、批量导出）
-UI/ComposerBentoView.swift: Bento / 前后对比预览、图片顺序管理条与右侧参数栏（6 种版式、画布比例、间距、中英角标预设与自定义文案）
-UI/ComposerControls.swift: 工作室专用 Liquid Glass 分组容器、滑杆、比例胶囊与拖放文件加载器
+UI/ComposerMainView.swift: 工作室根布局（浅/深色自适应原生顶栏、微点阵画布舞台、右侧 304pt 分组检查器、全窗口全格式图片拖入与剪贴板选图弹窗）与空状态组件
+UI/ComposerClipboardPicker.swift: 剪贴板与截图历史图片数据源（ComposerClipboardImageSource）、空状态内联快选胶片条（ComposerClipboardFilmstrip）与全功能画廊多选弹层（ComposerClipboardPickerSheet）
+UI/ComposerSlicerView.swift: 长图切片舞台（可点击跳转的切线导航图、分页画廊横排与单页悬停快拷）与右侧检查器（带比例示意卡的页面比例、切线搜索带、背景画框）
+UI/ComposerBentoView.swift: Bento / 前后对比舞台与右侧检查器（带矢量示意图的 6 种版式、图片槽位排序、中英角标预设、画布比例与背景设置）
+UI/ComposerControls.swift: 原生自适应工作室检查器卡片、零悬停抖动选项芯片与胶囊按钮、微点阵舞台背景与全格式拖放加载器（fileURL + 内存图像数据）
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

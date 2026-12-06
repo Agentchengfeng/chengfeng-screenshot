@@ -66,7 +66,7 @@ final class ComposerWindowController: NSObject, NSWindowDelegate {
     }
 
     let window = ComposerWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
+      contentRect: NSRect(x: 0, y: 0, width: 1160, height: 760),
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered,
       defer: false
@@ -76,7 +76,7 @@ final class ComposerWindowController: NSObject, NSWindowDelegate {
     window.titleVisibility = .hidden
     window.isMovableByWindowBackground = false
     window.isReleasedWhenClosed = false
-    window.appearance = NSAppearance(named: .darkAqua)
+    window.backgroundColor = NSColor.windowBackgroundColor
     window.minSize = NSSize(width: 920, height: 620)
     window.delegate = self
     window.contentView = NSHostingView(rootView: ComposerMainView(state: state))

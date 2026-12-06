@@ -379,7 +379,7 @@ struct ClipCardView: View {
 
       // 所有类型同高：网格一行的卡片必须齐平。
       ClipContentPreview(item: item)
-        .frame(height: 104)
+        .frame(height: 106)
         .overlay(alignment: .bottomLeading) {
           if let ocrSnippet = ClipSmartIntentEngine.ocrMatchSnippet(for: item, highlightWords: highlightWords) {
             ClipOCRMatchBadge(snippet: ocrSnippet)
@@ -396,20 +396,22 @@ struct ClipCardView: View {
     )
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(borderColor, lineWidth: isFocused || isSelected || isJustCopied ? 1.5 : 1)
+        .strokeBorder(borderColor, lineWidth: isFocused || isSelected || isJustCopied ? 1.5 : 0.75)
     )
-    .animation(.easeOut(duration: 0.18), value: isJustCopied)
+    .shadow(color: .black.opacity(isSelected || isFocused ? 0.12 : 0.05), radius: 4, y: 1)
+    .animation(.easeOut(duration: 0.16), value: isJustCopied)
   }
 
   private var backgroundColor: Color {
-    if isSelected { return Color.accentColor.opacity(0.22) }
-    if isFocused { return Color.accentColor.opacity(0.14) }
-    return Color.primary.opacity(isHovering ? 0.075 : 0.05)
+    if isSelected { return Color.accentColor.opacity(0.18) }
+    if isFocused { return Color.accentColor.opacity(0.11) }
+    return Color(nsColor: .controlBackgroundColor).opacity(isHovering ? 0.86 : 0.62)
   }
 
   private var borderColor: Color {
     if isJustCopied { return Color.green.opacity(0.85) }
-    return isFocused || isSelected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.06)
+    if isFocused || isSelected { return Color.accentColor.opacity(0.88) }
+    return Color.primary.opacity(isHovering ? 0.16 : 0.08)
   }
 
   private var mediaActionButton: some View {
@@ -628,17 +630,42 @@ enum ClipDragProvider {
   static func provider(for item: ClipFeedItem) -> NSItemProvider {
     switch item {
     case .capture(let record, _, _):
-      return NSItemProvider(contentsOf: record.fileURL) ?? NSItemProvider()
+      return fileProvider(for: record.fileURL, suggestedName: record.fileURL.lastPathComponent)
     case .clip(let record):
       if let url = record.fileURLs.first, FileManager.default.fileExists(atPath: url.path) {
-        return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        return fileProvider(for: url, suggestedName: url.lastPathComponent)
       }
-      if record.kind == .image,
-         let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id),
-         let tiff = image.tiffRepresentation {
-        return NSItemProvider(item: tiff as NSData, typeIdentifier: UTType.tiff.identifier)
+      if record.kind == .image {
+        // 先物化为本地 PNG 文件并同时注册 fileURL + PNG 数据，确保拖入拼图/切图/画布/Finder/浏览器均无缝接收。
+        if let materializedURL = ClipLibraryStore.shared.payloads.materializeEditorImageURL(
+          id: record.id,
+          fallbackFileURL: record.fileURLs.first
+        ) {
+          return fileProvider(for: materializedURL, suggestedName: materializedURL.lastPathComponent)
+        }
+        if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id),
+           let tiff = image.tiffRepresentation {
+          return NSItemProvider(item: tiff as NSData, typeIdentifier: UTType.tiff.identifier)
+        }
       }
       return NSItemProvider(object: (record.plainText ?? record.title) as NSString)
     }
+  }
+
+  /// 同时暴露 `UTType.fileURL` 与具体文件内容（如 PNG），兼容 SwiftUI `.onDrop(of: [.fileURL])` 与外部应用接收器。
+  private static func fileProvider(for url: URL, suggestedName: String) -> NSItemProvider {
+    let provider = NSItemProvider(object: url as NSURL)
+    provider.suggestedName = suggestedName
+    if let contentType = UTType(filenameExtension: url.pathExtension), contentType.conforms(to: .image) {
+      provider.registerFileRepresentation(
+        forTypeIdentifier: contentType.identifier,
+        fileOptions: [],
+        visibility: .all
+      ) { completion in
+        completion(url, false, nil)
+        return nil
+      }
+    }
+    return provider
   }
 }

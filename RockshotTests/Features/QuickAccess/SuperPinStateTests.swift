@@ -314,7 +314,18 @@ final class SuperPinStateTests: XCTestCase {
     XCTAssertEqual(expanded.maxX, screen.maxX - QuickAccessPinShelfLayout.expandedRightInset)
     XCTAssertEqual(expanded.width, QuickAccessPinShelfLayout.expandedWidth)
 
-    // Store 多选、区间连选与批量拖出目标解析。
+    // 固定透明包络画布应同时覆盖收起态与展开态，确保弹簧滑出时不改窗口尺寸。
+    let envelope = QuickAccessPinShelfLayout.envelopeFrame(
+      itemCount: 3,
+      anchorY: 450,
+      screenFrame: screen,
+      visibleFrame: visible
+    )
+    XCTAssertEqual(envelope.maxX, screen.maxX)
+    XCTAssertTrue(envelope.contains(collapsed))
+    XCTAssertTrue(envelope.contains(expanded))
+
+    // Store 多选、顺序编号、区间连选与批量拖出目标解析。
     let store = QuickAccessPinShelfStore()
     let img = NSImage(size: CGSize(width: 100, height: 80))
     let a = QuickAccessPinShelfItem(id: UUID(), url: URL(fileURLWithPath: "/tmp/a.png"), displayImage: img, cleanImage: img, thumbnail: img, isBeautifyEnabled: false, tuckedAt: Date())
@@ -328,9 +339,12 @@ final class SuperPinStateTests: XCTestCase {
     XCTAssertEqual(store.actionTargetItems.count, 3)
     XCTAssertEqual(store.dragItems(startingFrom: b.id).map(\.id), [b.id])
 
-    // 勾选 c 和 a 后，从 c 拖出应打包全部已选（2 张）。
+    // 勾选 c 和 a 后，保留精确点击顺序（1=c, 2=a），从 c 拖出应按序打包全部已选（2 张）。
     store.handleSelection(id: c.id)
     store.handleSelection(id: a.id)
+    XCTAssertEqual(store.selectionNumber(for: c.id), 1)
+    XCTAssertEqual(store.selectionNumber(for: a.id), 2)
+    XCTAssertNil(store.selectionNumber(for: b.id))
     XCTAssertEqual(store.actionTargetItems.map(\.id), [c.id, a.id])
     XCTAssertEqual(store.dragItems(startingFrom: c.id).map(\.id), [c.id, a.id])
     // 拖未勾选的 b，仍只拖 b。

@@ -10,6 +10,7 @@
  */
 
 import CoreGraphics
+import UniformTypeIdentifiers
 import XCTest
 @testable import Rockshot
 
@@ -85,5 +86,35 @@ final class ComposerTests: XCTestCase {
     XCTAssertEqual(SliceConfiguration(searchBand: 5).searchBand, 0.45)
     XCTAssertEqual(SliceConfiguration(searchBand: -1).searchBand, 0)
     XCTAssertEqual(SliceConfiguration().searchBand, 0.18)
+  }
+
+  // MARK: - Drop loader (fileURL + inline clipboard image data)
+
+  func testDropLoaderAcceptsBothFileURLAndInlineImageData() throws {
+    let context = try XCTUnwrap(ComposerDrawing.makeContext(width: 12, height: 10))
+    let cgImage = try XCTUnwrap(context.makeImage())
+    let png = try XCTUnwrap(ComposerImageIO.pngData(from: cgImage))
+
+    let tempFile = FileManager.default.temporaryDirectory
+      .appendingPathComponent("composer-drop-file-\(UUID().uuidString).png")
+    try png.write(to: tempFile, options: .atomic)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let fileProvider = NSItemProvider(object: tempFile as NSURL)
+    let inlineProvider = NSItemProvider(item: png as NSData, typeIdentifier: UTType.png.identifier)
+
+    let exp = expectation(description: "drop loader resolves both file and inline image")
+    var resolved: [URL] = []
+    ComposerDropLoader.imageURLs(from: [fileProvider, inlineProvider]) { urls in
+      resolved = urls
+      exp.fulfill()
+    }
+    wait(for: [exp], timeout: 3.0)
+
+    XCTAssertEqual(resolved.count, 2)
+    XCTAssertEqual(resolved[0].standardizedFileURL, tempFile.standardizedFileURL)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: resolved[1].path))
+    XCTAssertEqual(ComposerImageIO.pixelSize(of: resolved[1]), CGSize(width: 12, height: 10))
+    try? FileManager.default.removeItem(at: resolved[1])
   }
 }

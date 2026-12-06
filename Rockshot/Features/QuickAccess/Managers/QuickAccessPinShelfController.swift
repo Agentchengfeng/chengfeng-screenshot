@@ -2,8 +2,8 @@
  * [INPUT]: 依赖 QuickAccessPinShelfModels、QuickAccessPinShelfView、AnnotateManager、
  *          ComposerWindowController、AnnotateExporter 与 TempCaptureManager。
  * [OUTPUT]: 提供 QuickAccessPinShelfController.shared（右侧边统一堆叠收纳浮窗总管）。
- * [POS]: 替代分散在屏幕三边的单条折叠面板。负责管理右侧收纳面板的显隐、悬停展开/收回、
- *        临时多图文件生成，以及与钉图恢复、Annotate 多图画布和 Bento 拼图工作室的桥接。
+ * [POS]: 右侧磁吸画廊暂存架窗口控制器。透明 NSPanel 保持固定包络画布，展开/收起完全由
+ *        SwiftUI 临界阻尼弹簧平滑滑出与收回，并带防误触进入延迟与离开迟滞，杜绝窗口突变闪烁。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,20 @@ final class QuickAccessPinShelfWindow: NSPanel {
   override var canBecomeMain: Bool { false }
 }
 
+/// 透明包络容器的宿主视图：首击即响应，并将透明留白区的命中事件透传给下层应用窗口。
+private final class QuickAccessPinShelfHostingView<Content: View>: NSHostingView<Content> {
+  var visibleLocalHitRect: (() -> CGRect)?
+
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    if let rect = visibleLocalHitRect?(), !rect.contains(point) {
+      return nil
+    }
+    return super.hitTest(point)
+  }
+}
+
 @MainActor
 final class QuickAccessPinShelfController {
   static let shared = QuickAccessPinShelfController()
@@ -58,6 +72,7 @@ final class QuickAccessPinShelfController {
 
   private var localHoverMonitor: Any?
   private var globalHoverMonitor: Any?
+  private var expandIntentTimer: Timer?
   private var collapseTimer: Timer?
   private var cancellables: Set<AnyCancellable> = []
 
@@ -65,7 +80,7 @@ final class QuickAccessPinShelfController {
     store.$items
       .receive(on: RunLoop.main)
       .sink { [weak self] _ in
-        self?.syncPanelGeometry(animated: true)
+        self?.syncEnvelopeGeometry()
       }
       .store(in: &cancellables)
   }
@@ -88,7 +103,7 @@ final class QuickAccessPinShelfController {
     callbacksByID[item.id] = Callbacks(onRestore: onRestore, onClose: onClose)
     store.upsert(item)
     ensurePanelVisible()
-    syncPanelGeometry(animated: true)
+    syncEnvelopeGeometry()
     installHoverMonitors()
   }
 
@@ -103,24 +118,24 @@ final class QuickAccessPinShelfController {
     if store.isEmpty {
       teardownPanel()
     } else {
-      syncPanelGeometry(animated: true)
+      syncEnvelopeGeometry()
     }
   }
 
   func expandDrawer() {
     guard !store.isEmpty else { return }
+    cancelExpandIntentTimer()
     cancelCollapseTimer()
     guard !store.isExpanded else { return }
     store.isExpanded = true
-    syncPanelGeometry(animated: true)
     panel?.orderFrontRegardless()
   }
 
   func collapseDrawer() {
+    cancelExpandIntentTimer()
     cancelCollapseTimer()
     guard store.isExpanded, !store.isPinnedOpen, !store.isDraggingOut else { return }
     store.isExpanded = false
-    syncPanelGeometry(animated: true)
   }
 
   func restoreItem(id: UUID) {
@@ -129,7 +144,7 @@ final class QuickAccessPinShelfController {
     if store.isEmpty {
       teardownPanel()
     } else {
-      syncPanelGeometry(animated: true)
+      syncEnvelopeGeometry()
     }
     callbacks?.onRestore()
   }
@@ -150,7 +165,7 @@ final class QuickAccessPinShelfController {
     if store.isEmpty {
       teardownPanel()
     } else {
-      syncPanelGeometry(animated: true)
+      syncEnvelopeGeometry()
     }
     callbacks?.onClose()
   }
@@ -222,7 +237,7 @@ final class QuickAccessPinShelfController {
   }
 
   // ==========================================================================
-  // MARK: - 浮窗与悬停调度
+  // MARK: - 固定包络透明浮窗与物理悬停调度
   // ==========================================================================
 
   private func currentScreen() -> NSScreen {
@@ -238,9 +253,12 @@ final class QuickAccessPinShelfController {
       return
     }
     let screen = currentScreen()
-    let frame = QuickAccessPinShelfLayout.panelFrame(
+    store.expandedHeight = QuickAccessPinShelfLayout.expandedSize(
       itemCount: store.count,
-      isExpanded: store.isExpanded,
+      visibleHeight: screen.visibleFrame.height
+    ).height
+    let frame = QuickAccessPinShelfLayout.envelopeFrame(
+      itemCount: store.count,
       anchorY: anchorY,
       screenFrame: screen.frame,
       visibleFrame: screen.visibleFrame
@@ -256,7 +274,16 @@ final class QuickAccessPinShelfController {
       onOpenInBento: { [weak self] items in self?.openInBento(items: items) },
       onPrepareDragURLs: { [weak self] items in self?.prepareDragURLs(for: items) ?? [] }
     )
-    let hosting = QuickAccessEdgePeekHostingView(rootView: rootView)
+    let hosting = QuickAccessPinShelfHostingView(rootView: rootView)
+    hosting.visibleLocalHitRect = { [weak self, weak window] in
+      guard let self, let window else { return .zero }
+      let screenRect = self.visibleShelfRect(isExpanded: self.store.isExpanded)
+      let localOrigin = CGPoint(
+        x: screenRect.minX - window.frame.minX,
+        y: screenRect.minY - window.frame.minY
+      )
+      return CGRect(origin: localOrigin, size: screenRect.size)
+    }
     hosting.sizingOptions = []
     hosting.frame = NSRect(origin: .zero, size: frame.size)
     hosting.autoresizingMask = [.width, .height]
@@ -265,48 +292,91 @@ final class QuickAccessPinShelfController {
     panel = window
   }
 
-  private func syncPanelGeometry(animated: Bool) {
+  /// 仅在条目数变化时更新透明包络画布；展开与收起不改窗口尺寸，彻底消除跳闪。
+  private func syncEnvelopeGeometry() {
     guard let panel, !store.isEmpty else { return }
     let screen = currentScreen()
-    let nextFrame = QuickAccessPinShelfLayout.panelFrame(
+    store.expandedHeight = QuickAccessPinShelfLayout.expandedSize(
       itemCount: store.count,
-      isExpanded: store.isExpanded,
+      visibleHeight: screen.visibleFrame.height
+    ).height
+    let nextFrame = QuickAccessPinShelfLayout.envelopeFrame(
+      itemCount: store.count,
       anchorY: anchorY,
       screenFrame: screen.frame,
       visibleFrame: screen.visibleFrame
     )
     guard panel.frame != nextFrame else { return }
-    // 直接落地新尺寸，避免 AppKit 逐帧重分配面板表面同时叠加 SwiftUI 布局过渡造成卡顿。
     panel.setFrame(nextFrame, display: true)
   }
 
+  private func visibleShelfRect(isExpanded: Bool) -> CGRect {
+    let screen = currentScreen()
+    return QuickAccessPinShelfLayout.panelFrame(
+      itemCount: store.count,
+      isExpanded: isExpanded,
+      anchorY: anchorY,
+      screenFrame: screen.frame,
+      visibleFrame: screen.visibleFrame
+    )
+  }
+
   private func handlePointerMove(at mouseLocation: NSPoint) {
-    guard let panel, !store.isEmpty else { return }
+    guard panel != nil, !store.isEmpty else { return }
     if store.isDraggingOut || store.isPinnedOpen {
       cancelCollapseTimer()
       return
     }
     if store.isExpanded {
-      let stayRect = panel.frame.insetBy(
+      let activeRect = visibleShelfRect(isExpanded: true)
+      let stayRect = activeRect.insetBy(
         dx: -QuickAccessPinShelfLayout.hoverExitHysteresis,
         dy: -QuickAccessPinShelfLayout.hoverExitHysteresis
       )
-      if stayRect.contains(mouseLocation) {
+      // 同时覆盖右侧贴边通道，避免滑向屏幕最右缘时抖动收回。
+      let screenMaxX = currentScreen().frame.maxX
+      let expandedZone = CGRect(
+        x: stayRect.minX,
+        y: stayRect.minY,
+        width: max(stayRect.width, screenMaxX - stayRect.minX + 4),
+        height: stayRect.height
+      )
+      if expandedZone.contains(mouseLocation) {
         cancelCollapseTimer()
       } else {
         scheduleCollapseIfNeeded()
       }
     } else {
-      let enterRect = panel.frame.insetBy(dx: -4, dy: -4)
-      if enterRect.contains(mouseLocation) {
-        expandDrawer()
+      let collapsedRect = visibleShelfRect(isExpanded: false).insetBy(dx: -4, dy: -4)
+      if collapsedRect.contains(mouseLocation) {
+        scheduleExpandIntentIfNeeded()
+      } else {
+        cancelExpandIntentTimer()
       }
     }
   }
 
+  /// 轻柔的 75ms 悬停意图确认，避免路过右缘滚动条时误触弹出。
+  private func scheduleExpandIntentIfNeeded() {
+    guard expandIntentTimer == nil else { return }
+    let timer = Timer(timeInterval: 0.075, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.expandIntentTimer = nil
+        self?.expandDrawer()
+      }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    expandIntentTimer = timer
+  }
+
+  private func cancelExpandIntentTimer() {
+    expandIntentTimer?.invalidate()
+    expandIntentTimer = nil
+  }
+
   private func scheduleCollapseIfNeeded() {
     guard collapseTimer == nil else { return }
-    let timer = Timer(timeInterval: 0.28, repeats: false) { [weak self] _ in
+    let timer = Timer(timeInterval: 0.26, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
         self?.collapseTimer = nil
         self?.collapseDrawer()
@@ -349,6 +419,7 @@ final class QuickAccessPinShelfController {
   }
 
   private func teardownPanel() {
+    cancelExpandIntentTimer()
     cancelCollapseTimer()
     removeHoverMonitors()
     panel?.close()
