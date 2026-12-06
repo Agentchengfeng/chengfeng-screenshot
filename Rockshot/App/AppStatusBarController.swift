@@ -545,11 +545,15 @@ final class AppStatusBarController: ObservableObject {
     // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
     // items filtered out, separators only between non-empty groups.
     for group in MenuBarItemGroup.allCases {
-      let groupItems = menuBarCustomizationStore.orderedVisibleItems(for: group)
+      let visibleKinds = menuBarCustomizationStore.orderedVisibleItems(for: group)
         .filter { $0 != .automations || !AutomationStore.shared.automations(for: .menuBar).isEmpty }
-        .map { makeMenuItem(for: $0, viewModel: viewModel, shortcutManager: shortcutManager) }
-      guard !groupItems.isEmpty else { continue }
-      groupItems.forEach { menu?.addItem($0) }
+      guard !visibleKinds.isEmpty else { continue }
+      for kind in visibleKinds {
+        menu?.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
+        if kind == .openClipboard, ClipboardLibraryPreferences.isEnabled() {
+          menu?.addItem(makeClipboardGuardMenuItem())
+        }
+      }
       menu?.addItem(NSMenuItem.separator())
     }
 

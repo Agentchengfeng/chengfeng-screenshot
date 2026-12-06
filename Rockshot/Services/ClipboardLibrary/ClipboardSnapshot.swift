@@ -2,10 +2,10 @@
 //  ClipboardSnapshot.swift
 //  Rockshot
 //
-//  [INPUT]: AppKit 的 NSPasteboard / NSWorkspace；CryptoKit 的 SHA256
+//  [INPUT]: AppKit 的 NSPasteboard / NSWorkspace；ImageIO；CryptoKit 的 SHA256
 //  [OUTPUT]: ClipboardSnapshot（一次剪贴的全部表示）与 ClipboardSnapshotReader
 //  [POS]: ClipboardLibrary 服务的读取层。ClipboardMonitor 在 changeCount 变化后调用 reader，
-//         把快照交给 ClipLibraryStore。快照保留每个 item 的每种表示，保证再次复制保真。
+//         在同项已有压缩图或指向本机可读图片文件时跳过未压缩 TIFF 与 Finder 文件图标，再交给 ClipboardCapturePolicy 与 ClipLibraryStore。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -83,12 +83,28 @@ enum ClipboardSnapshotReader {
     NSPasteboard.PasteboardType.URL.rawValue,
   ]
 
-  /// 读不得的类型：文件承诺会阻塞读取方，动态类型无法回写。
+  /// 已压缩图像表示：同 item 已含任意一种时，未压缩的 TIFF 纯属几十 MB 冗余副本，采集阶段直接略过。
+  private static let compressedImageTypes: Set<String> = [
+    NSPasteboard.PasteboardType.png.rawValue,
+    UTType.jpeg.identifier, UTType.heic.identifier, UTType.webP.identifier, UTType.gif.identifier,
+  ]
+
+  /// 读不得的类型：文件承诺会阻塞读取方，动态类型无法回写，Finder 文件图标（icns）纯属冗余载荷。
   private static func isSkippable(_ type: String) -> Bool {
     type.hasPrefix("dyn.")
       || type.hasPrefix("com.apple.pasteboard.promised")
       || type == "com.apple.NSFilePromiseItemMetaData"
       || type == "NSPromiseContentsPboardType"
+      || type == "com.apple.icns"
+  }
+
+  /// 判断文件 URL 是否为本机可读且能解出真实像素的图片文件（排除微信容器内读不到的临时路径）。
+  private static func isReadableLocalImageFile(_ url: URL) -> Bool {
+    guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
+          FileManager.default.isReadableFile(atPath: url.path),
+          let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+    else { return false }
+    return CGImageSourceGetCount(source) > 0
   }
 
   /// 不参与去重哈希的类型：来源标记每次都不同。
@@ -103,11 +119,24 @@ enum ClipboardSnapshotReader {
   ) -> ClipboardSnapshot? {
     guard let pasteboardItems = pasteboard.pasteboardItems, !pasteboardItems.isEmpty else { return nil }
 
+    let fileURLs = (pasteboard.readObjects(
+      forClasses: [NSURL.self],
+      options: [.urlReadingFileURLsOnly: true]
+    ) as? [URL]) ?? []
+    let hasReadableLocalImageFiles = !fileURLs.isEmpty && fileURLs.allSatisfy(isReadableLocalImageFile)
+    let tiffRaw = NSPasteboard.PasteboardType.tiff.rawValue
+
     var items: [[ClipRepresentation]] = []
     var total = 0
     for pbItem in pasteboardItems {
+      let rawTypes = Set(pbItem.types.map(\.rawValue))
+      let hasCompressedImage = !rawTypes.isDisjoint(with: compressedImageTypes)
       var reps: [ClipRepresentation] = []
       for type in pbItem.types where !isSkippable(type.rawValue) {
+        // 同条已有压缩图像（PNG/JPEG/HEIC/WebP/GIF），或已是可读本地图片文件（Finder 会塞 512×512 文件图标 TIFF）时跳过未压缩 TIFF。
+        if type.rawValue == tiffRaw, hasCompressedImage || hasReadableLocalImageFiles {
+          continue
+        }
         guard let data = pbItem.data(forType: type) else { continue }
         let essential = essentialTypes.contains(type.rawValue)
         if !essential, data.count > maxRepresentationBytes { continue }
@@ -124,10 +153,6 @@ enum ClipboardSnapshotReader {
     }
 
     let allTypes = Set(items.flatMap { $0.map(\.type) })
-    let fileURLs = (pasteboard.readObjects(
-      forClasses: [NSURL.self],
-      options: [.urlReadingFileURLsOnly: true]
-    ) as? [URL]) ?? []
     let plainText = pasteboard.string(forType: .string)
     let hasImageData = !allTypes.isDisjoint(with: imageTypes)
 
