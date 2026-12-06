@@ -27,6 +27,7 @@ enum MenuBarItemKind: String, CaseIterable {
   // Capture
   case captureArea
   case captureAreaAnnotate
+  case capturePin
   case captureApplication
   case captureFullscreen
   case captureActiveWindow
@@ -51,6 +52,7 @@ enum MenuBarItemKind: String, CaseIterable {
   case composeBento
   case pickColor
   case measureScreen
+  case pinClipboard
   case editVideo
   case cloudUploads
   case openHistory
@@ -62,13 +64,13 @@ enum MenuBarItemKind: String, CaseIterable {
 
   var group: MenuBarItemGroup? {
     switch self {
-    case .captureArea, .captureAreaAnnotate, .captureApplication, .captureFullscreen,
+    case .captureArea, .captureAreaAnnotate, .capturePin, .captureApplication, .captureFullscreen,
          .captureActiveWindow, .scrollingCapture, .captureOCR, .captureTranslate, .captureSmartElement,
          .captureObjectCutout, .captureDelayed, .captureDelayedFullscreen, .automations:
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .sliceLongImage, .composeBento, .pickColor, .measureScreen, .editVideo, .cloudUploads, .openHistory, .openClipboard, .shortcutList:
+    case .openAnnotate, .combineImages, .sliceLongImage, .composeBento, .pickColor, .measureScreen, .pinClipboard, .editVideo, .cloudUploads, .openHistory, .openClipboard, .shortcutList:
       return .tools
     case .checkForUpdates:
       return nil
@@ -86,6 +88,7 @@ enum MenuBarItemKind: String, CaseIterable {
     switch self {
     case .captureArea: return L10n.Actions.captureArea
     case .captureAreaAnnotate: return L10n.Actions.captureAreaAnnotate
+    case .capturePin: return L10n.Actions.capturePin
     case .captureApplication: return L10n.PreferencesShortcuts.applicationCaptureTitle
     case .captureFullscreen: return L10n.Actions.captureFullscreen
     case .captureActiveWindow: return L10n.Actions.captureActiveWindow
@@ -105,6 +108,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .composeBento: return L10n.Composer.openBento
     case .pickColor: return L10n.Actions.pickColor
     case .measureScreen: return L10n.Actions.measureScreen
+    case .pinClipboard: return L10n.Actions.pinClipboard
     case .editVideo: return L10n.Menu.editVideo
     case .cloudUploads: return L10n.Actions.cloudUploads
     case .openHistory: return L10n.Actions.openHistory
@@ -119,6 +123,7 @@ enum MenuBarItemKind: String, CaseIterable {
     switch self {
     case .captureArea: return "crop"
     case .captureAreaAnnotate: return "pencil.and.scribble"
+    case .capturePin: return "pin"
     case .captureApplication: return "macwindow"
     case .captureFullscreen: return "rectangle.dashed"
     case .captureActiveWindow: return "macwindow.on.rectangle"
@@ -138,6 +143,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .composeBento: return "square.grid.2x2"
     case .pickColor: return "eyedropper"
     case .measureScreen: return "ruler"
+    case .pinClipboard: return "pin.square"
     case .editVideo: return "film"
     case .cloudUploads: return "icloud.and.arrow.up"
     case .openHistory: return "clock.arrow.circlepath"

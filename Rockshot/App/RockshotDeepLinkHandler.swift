@@ -69,6 +69,10 @@ struct RockshotDeepLinkHandler {
       screenCaptureViewModel.captureActiveWindow()
     case .captureAreaAnnotate:
       screenCaptureViewModel.captureAreaAnnotate()
+    case .capturePin:
+      screenCaptureViewModel.capturePin()
+    case .pinClipboard:
+      screenCaptureViewModel.pinClipboard()
     case .captureScrolling:
       screenCaptureViewModel.captureScrolling()
     case .captureOCR:
@@ -158,6 +162,8 @@ enum RockshotDeepLinkAction: Equatable {
   case captureApplication
   case captureActiveWindow
   case captureAreaAnnotate
+  case capturePin
+  case pinClipboard
   case captureScrolling
   case captureOCR
   case captureTranslate
@@ -210,6 +216,10 @@ enum RockshotDeepLinkAction: Equatable {
       self = .captureActiveWindow
     case "capture/area-annotate", "capture-area-annotate", "area-annotate", "screenshot/area-annotate":
       self = .captureAreaAnnotate
+    case "capture/pin", "capture-pin", "screenshot/pin":
+      self = .capturePin
+    case "pin/clipboard", "pin-clipboard", "tools/pin-clipboard":
+      self = .pinClipboard
     case "capture/scrolling", "scrolling-capture", "capture-scrolling", "scrolling", "screenshot/scrolling":
       self = .captureScrolling
     case "capture/ocr", "capture/text", "capture-text", "ocr", "text":
@@ -280,6 +290,8 @@ enum RockshotDeepLinkAction: Equatable {
     case .captureApplication: return "captureApplication"
     case .captureActiveWindow: return "captureActiveWindow"
     case .captureAreaAnnotate: return "captureAreaAnnotate"
+    case .capturePin: return "capturePin"
+    case .pinClipboard: return "pinClipboard"
     case .captureScrolling: return "captureScrolling"
     case .captureOCR: return "captureOCR"
     case .captureTranslate: return "captureTranslate"

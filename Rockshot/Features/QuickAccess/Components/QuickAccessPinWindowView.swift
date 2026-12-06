@@ -39,6 +39,7 @@ struct QuickAccessPinWindowView: View {
       chromeLayer
     }
     .frame(width: state.displaySize.width, height: state.displaySize.height)
+    .environment(\.usesNonActivatingHoverTracking, true)
     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

@@ -674,7 +674,7 @@ struct AnnotateBottomBarView: View {
         }
 
         isCloudUploading = false
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
 
         // Update QuickAccess thumbnail and mark as saved
         state.markAsSaved()

@@ -254,6 +254,14 @@ final class AreaSelectionController: NSObject {
   /// stored area-screenshot rect. Opt-in per session so OCR/cutout selections
   /// (which share `.screenshot` mode) are unaffected.
   private var allowsRepeatAreaCompletion = false
+  private var pinToScreenRequestedForSession = false
+
+  /// Consumes and resets whether the user pressed `⌘T` / `T` during the most recent screenshot area selection.
+  func consumePinToScreenRequest() -> Bool {
+    let requested = pinToScreenRequestedForSession
+    pinToScreenRequestedForSession = false
+    return requested
+  }
 
   // MARK: - Initialization
 
@@ -833,6 +841,42 @@ final class AreaSelectionController: NSObject {
     }
 
     scheduleSessionPresentationWatchdog()
+    seedInvisibleBackdropsForMagnifierIfNeeded()
+  }
+
+  /// Live area-capture sessions (`screenshot.freezeArea == false`) start with `selectionBackdrops`
+  /// empty so on-screen windows stay live. Without an invisible pixel snapshot, however,
+  /// `AreaSelectionMagnifier` has no `backdropImage` to sample or zoom and hides itself.
+  /// Capturing an off-main CoreGraphics snapshot (`isVisible: false`) gives instant Retina
+  /// magnifier & `C`/`X` color picking in live mode without freezing the screen visually.
+  private func seedInvisibleBackdropsForMagnifierIfNeeded() {
+    guard selectionMode == .screenshot, selectionBackdrops.isEmpty else { return }
+    let sessionID = selectionSessionID
+    let excludedWindowIDs = CaptureChromeWindowRegistry.shared.screenshotExcludedWindowIDs()
+    for screen in NSScreen.screens {
+      guard let displayID = screen.displayID else { continue }
+      let captureRect = CGDisplayBounds(displayID)
+      let backingScale = screen.backingScaleFactor
+      Task { [weak self] in
+        let backdrop = await Task.detached { () -> AreaSelectionBackdrop? in
+          guard let cgImage = WindowListDisplaySnapshot.captureOnScreenWindows(
+            bounds: captureRect,
+            imageOption: .bestResolution,
+            excluding: excludedWindowIDs
+          ) else { return nil }
+          return AreaSelectionBackdrop(
+            displayID: displayID,
+            image: cgImage,
+            scaleFactor: backingScale,
+            isVisible: false
+          )
+        }.value
+        guard let self, self.isPresenting, self.selectionSessionID == sessionID,
+              self.selectionBackdrops[displayID] == nil,
+              let backdrop else { return }
+        self.applyBackdrop(backdrop, for: displayID, animated: false)
+      }
+    }
   }
 
   /// Bounded presentation watchdog: checks once after `initialPresentationCheckDelay`, then every 0.5s
@@ -1133,6 +1177,15 @@ final class AreaSelectionController: NSObject {
       return completeWithLastAreaSelection()
     }
 
+    if selectionMode == .screenshot, isPinSelectionEvent(event) {
+      pinToScreenRequestedForSession = true
+      if let hoveredWindow = activeWindow?.overlayView.currentHoveredWindowTargetForQuickPin,
+         let win = activeWindow {
+        completeSelection(windowTarget: hoveredWindow, from: win)
+      }
+      return true
+    }
+
     guard isApplicationToggleEvent(event) else { return false }
     switchInteractionMode(with: .applicationToggle)
     return true
@@ -1151,6 +1204,13 @@ final class AreaSelectionController: NSObject {
   /// selections (same `.screenshot` mode) keep their default Return behavior.
   private func isRepeatAreaEvent(_ event: NSEvent) -> Bool {
     event.keyCode == 36 && allowsRepeatAreaCompletion // Return key
+  }
+
+  /// `⌘T` or plain `T` during screenshot selection marks the capture to pin directly onto the desktop.
+  private func isPinSelectionEvent(_ event: NSEvent) -> Bool {
+    guard event.type == .keyDown, event.keyCode == 17 else { return false } // kVK_ANSI_T
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    return flags.isEmpty || flags == [.command]
   }
 
   private func completeWithLastAreaSelection() -> Bool {
@@ -1543,6 +1603,7 @@ final class AreaSelectionController: NSObject {
 
   /// Cancel the current selection
   func cancelSelection() {
+    pinToScreenRequestedForSession = false
     QuickAccessManager.shared.resumeAfterCapture()
     DiagnosticLogger.shared.log(.info, .capture, "Area selection cancelled", context: ["mode": "\(selectionMode)"])
     clearManualSelectionTracking(render: false)
@@ -2028,7 +2089,22 @@ final class AreaSelectionController: NSObject {
     let pointerWindow = lastLivePassthroughPointerLocation
       .flatMap { window(containing: appKitScreenPoint(fromQuartzGlobalPoint: $0)) }
       ?? window(containing: NSEvent.mouseLocation)
-    if pointerWindow?.overlayView.copyMagnifierColorIfActive(for: event) == true {
+    if pointerWindow?.overlayView.toggleMagnifierColorFormatIfActive(for: event) == true {
+      return true
+    }
+    if let overlay = pointerWindow?.overlayView, overlay.copyMagnifierColorIfActive(for: event) {
+      if !overlay.hasActiveSelectionForColorQuickExit {
+        let copied = overlay.lastSampledFormattedColor ?? ""
+        AppToastManager.shared.show(
+          message: copied.isEmpty
+            ? L10n.ScreenCapture.magnifierColorCopiedFeedback
+            : "\(L10n.ScreenCapture.magnifierColorCopiedFeedback) \(copied)",
+          style: .success,
+          duration: 1.5,
+          variant: .compact
+        )
+        cancelSelection()
+      }
       return true
     }
     if handleSessionKeyEvent(event) {
@@ -2486,7 +2562,22 @@ extension AreaSelectionController: AreaSelectionWindowDelegate {
 
   func areaSelectionWindow(_ window: AreaSelectionWindow, didReceiveKeyEvent event: NSEvent) -> Bool {
     guard window.displayID == keyboardOwnerDisplayID else { return false }
+    if window.overlayView.toggleMagnifierColorFormatIfActive(for: event) {
+      return true
+    }
     if window.overlayView.copyMagnifierColorIfActive(for: event) {
+      if !window.overlayView.hasActiveSelectionForColorQuickExit {
+        let copied = window.overlayView.lastSampledFormattedColor ?? ""
+        AppToastManager.shared.show(
+          message: copied.isEmpty
+            ? L10n.ScreenCapture.magnifierColorCopiedFeedback
+            : "\(L10n.ScreenCapture.magnifierColorCopiedFeedback) \(copied)",
+          style: .success,
+          duration: 1.5,
+          variant: .compact
+        )
+        cancelSelection()
+      }
       return true
     }
     return handleSessionKeyEvent(event)
@@ -3607,11 +3698,12 @@ final class AreaSelectionOverlayView: NSView {
   /// path, which must not reset these on every reapplication.
   func resetMagnifierZoomForNewSession() {
     let showsMagnifierByDefault = UserDefaults.standard
-      .object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool ?? false
+      .object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool ?? true
     magnifier.resetZoom(showByDefault: showsMagnifierByDefault)
     magnifier.showsColorPanel = UserDefaults.standard
       .object(forKey: PreferencesKeys.screenshotShowMagnifierColorPanel) as? Bool ?? true
     magnifier.size = MagnifierSizeOption.current()
+    magnifier.colorFormat = ColorPickerPreferences().copyFormat == .rgb ? .rgb : .hex
     // Coordinates live in the panel, not the separate `updateCoordinateIndicator` bubble, once
     // the magnifier is active — see the comment there. Same behavior as screenshot-and-annotate.
     magnifier.showsCoordinatesInPanel = true
@@ -3747,6 +3839,11 @@ final class AreaSelectionOverlayView: NSView {
 
     var testMagnifierLastHexColor: String? {
       magnifier.lastHexColor
+    }
+
+    var testMagnifierColorFormat: MagnifierColorFormat {
+      get { magnifier.colorFormat }
+      set { magnifier.colorFormat = newValue }
     }
 
     @discardableResult
@@ -4030,6 +4127,26 @@ final class AreaSelectionOverlayView: NSView {
   /// key (no modifiers) was pressed while the magnifier is active. Returns false — and leaves
   /// the event unhandled — for any other key or when the magnifier is inactive, so normal
   /// typing (e.g. future shortcuts sharing this key) is never swallowed.
+  var hasActiveSelectionForColorQuickExit: Bool {
+    isManualSelectionInProgress || isSelecting
+  }
+
+  var lastSampledFormattedColor: String? {
+    magnifier.currentFormattedColor
+  }
+
+  var currentHoveredWindowTargetForQuickPin: WindowCaptureTarget? {
+    hoveredWindowCandidate?.target
+  }
+
+  func toggleMagnifierColorFormatIfActive(for event: NSEvent) -> Bool {
+    guard event.keyCode == 7 else { return false } // kVK_ANSI_X
+    guard event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
+    guard magnifier.toggleColorFormat() else { return false }
+    ColorPickerPreferences().copyFormat = magnifier.colorFormat == .rgb ? .rgb : .hex
+    return true
+  }
+
   func copyMagnifierColorIfActive(for event: NSEvent) -> Bool {
     guard event.keyCode == 8 else { return false } // kVK_ANSI_C
     guard event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return false }

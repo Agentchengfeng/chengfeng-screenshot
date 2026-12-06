@@ -7,9 +7,10 @@
 
 成员清单
 RockshotOnboardingStep.swift: 4 步定义与每步挑战；权限步挑战 = 屏幕录制 + 辅助功能
-RockshotOnboardingState.swift: 当前步骤、已完成挑战，驱动左栏清单。第 3 步冲突状态取自系统真实值（SystemScreenshotShortcutManager），演示窗勾选与“一键解决”真改系统设置；不可用时打开系统设置
-RockshotOnboardingView.swift / RockshotOnboardingWindowController.swift: 引导窗口与根视图；finish() 在屏幕录制需要时重启 app
-Components/RockshotOnboardingInstructionPanel.swift: 左栏叙述与挑战清单；第 3 步嵌入快捷键卡片
+RockshotOnboardingState.swift: 当前步骤、已完成挑战、左栏挑战点击与窗口内快捷键驱动（⇧⌘4/⇧⌘5/⌘S/⌘E/Space）。第 3 步冲突状态取自系统真实值（SystemScreenshotShortcutManager），演示窗勾选与“一键解决”真改系统设置；不可用时打开系统设置
+RockshotOnboardingView.swift / RockshotOnboardingWindowController.swift: 引导窗口与根视图；支持引导页内切换语言即时刷新全部文案（L10n.overrideLocaleIdentifier），拦截全局热键闭环演练；finish() 在屏幕录制需要时重启 app
+Components/RockshotOnboardingInstructionPanel.swift: 左栏叙述与可点击演练挑战清单；第 3 步嵌入快捷键卡片
+Managers/OnboardingLocalizationController.swift: 引导流程语言切换控制器，联动 AppLanguageManager 与 L10n.overrideLocaleIdentifier 实现免重启即时语言切换
 Components/RockshotOnboardingShortcutsCard.swift: 区域/全屏/录屏/剪贴板 4 个快捷键，复用 ShortcutRecorderView 与 ShortcutValidationService，与偏好设置同一条保存路径；保存后回调让第 3 步重新核对冲突
 Components/RockshotOnboardingPermissionsView.swift: 第 4 步。左清单（含核心就绪徽章）+ 右单一舞台卡片（含纯 SwiftUI 矢量能力微缩插画与系统设置开关实时引导图，兼容外层 drawingGroup 120fps 合成），只渲染 RockshotPermissionCenter 的状态
 Components/RockshotOnboardingCompletionCard.swift: 完成页。实时读取用户配置的区域截图、录屏、剪贴板与 OCR 快捷键，点击开始后执行图标飞入菜单栏动效

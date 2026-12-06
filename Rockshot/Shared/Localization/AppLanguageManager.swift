@@ -2,12 +2,20 @@
 //  AppLanguageManager.swift
 //  Rockshot
 //
-//  Manages the app-specific language override stored in AppleLanguages.
-//
+/**
+ * [INPUT]: 依赖 Foundation `Bundle`、`UserDefaults`（`AppleLanguages` 与全局域偏好语言）及 `L10n.overrideLocaleIdentifier`。
+ * [OUTPUT]: 对外提供 `AppLanguageOption` 与 `AppLanguageManager`，管理应用级语言选择、持久化与即时运行时覆写。
+ * [POS]: `Rockshot/Shared/Localization` 的语言状态中心，供引导页、偏好设置、OCR 与翻译模块读取有效语言。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Combine
 import Foundation
+
+extension Notification.Name {
+  static let appLanguageDidChange = Notification.Name("RockshotAppLanguageDidChange")
+}
 
 struct AppLanguageOption: Identifiable, Hashable {
   let identifier: String
@@ -57,12 +65,24 @@ final class AppLanguageManager: ObservableObject {
     let activeLanguageIdentifier = Self.currentOverrideIdentifier()
     self.activeLanguageIdentifier = activeLanguageIdentifier
     selectedLanguageIdentifier = activeLanguageIdentifier
+    if !activeLanguageIdentifier.isEmpty {
+      L10n.overrideLocaleIdentifier = Self.effectiveIdentifier(
+        for: activeLanguageIdentifier,
+        systemResolvedIdentifier: Self.resolvedSystemIdentifier(availableOptions: availableOptions)
+      )
+    }
   }
 
   func selectLanguage(_ identifier: String) {
-    guard selectedLanguageIdentifier != identifier else { return }
+    let resolved = effectiveIdentifier(for: identifier)
+    L10n.overrideLocaleIdentifier = resolved
+    guard selectedLanguageIdentifier != identifier else {
+      NotificationCenter.default.post(name: .appLanguageDidChange, object: resolved)
+      return
+    }
     selectedLanguageIdentifier = identifier
     Self.persistOverride(identifier)
+    NotificationCenter.default.post(name: .appLanguageDidChange, object: resolved)
   }
 
   var systemResolvedIdentifier: String {
@@ -174,9 +194,11 @@ final class AppLanguageManager: ObservableObject {
 
   private static func resolvedSystemIdentifier(availableOptions: [AppLanguageOption]) -> String {
     let availableIdentifiers = availableOptions.map(\.identifier)
+    let globalLanguages = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[appleLanguagesKey] as? [String]
+    let preferredSource = (globalLanguages?.isEmpty == false) ? globalLanguages! : Locale.preferredLanguages
     let preferredIdentifiers = Bundle.preferredLocalizations(
       from: availableIdentifiers,
-      forPreferences: Locale.preferredLanguages
+      forPreferences: preferredSource
     )
 
     if let preferredIdentifier = preferredIdentifiers.first,

@@ -12,7 +12,7 @@ import Foundation
 
 @MainActor
 enum RockshotRecommendedDefaults {
-  static let currentProfileVersion = 1
+  static let currentProfileVersion = 3
 
   static func recommendedValues() -> [String: Any] {
     [
@@ -28,6 +28,7 @@ enum RockshotRecommendedDefaults {
 
       // Capture & Recording
       PreferencesKeys.screenshotAutoDetectWindowUnderCursor: true,
+      PreferencesKeys.screenshotShowMagnifierByDefault: true,
       PreferencesKeys.recordingGIFQuality: GIFQualityPreset.wechat.rawValue,
       PreferencesKeys.recordingRememberLastArea: true,
       PreferencesKeys.recordingShowCursor: true,
@@ -82,6 +83,15 @@ enum RockshotRecommendedDefaults {
 
     if userDefaults.object(forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor) == nil {
       userDefaults.set(true, forKey: PreferencesKeys.screenshotAutoDetectWindowUnderCursor)
+    }
+
+    // Profile v3: enable Snipaste-style magnifier + color picker by default once for existing installs
+    // that inherited the old factory `false` default.
+    if appliedVersion < 3 {
+      if userDefaults.object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool != true {
+        userDefaults.set(true, forKey: PreferencesKeys.screenshotShowMagnifierByDefault)
+        didMigrate = true
+      }
     }
 
     if userDefaults.string(forKey: PreferencesKeys.recordingGIFQuality) == nil {

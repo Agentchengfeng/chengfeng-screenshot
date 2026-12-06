@@ -4,10 +4,10 @@
 //
 //
 /**
- * [INPUT]: 依赖 GlyphView 解析图标；依赖 LiquidGlass 的 liquidGlassChrome 与 controlHoverFill。
+ * [INPUT]: 依赖 GlyphView 解析图标；依赖 LiquidGlass 的 liquidGlassChrome 与 controlHoverFill；依赖 TooltipView 的 alwaysHover。
  * [OUTPUT]: 提供 ToolbarButton、BottomBarButton、ToolbarDivider。
- * [POS]: 编辑器与视频编辑器工具栏的共用按钮。玻璃只标记选中工具；悬停只给平涂底色，
- *        否则悬停玻璃会在 GlassEffectContainer 里与选中工具的玻璃融合再分离，看起来在闪。
+ * [POS]: 编辑器、选区即时标注与视频编辑器工具栏的共用按钮。玻璃只标记选中工具；悬停通过 alwaysHover
+ *        在激活与非激活悬浮面板下均提供即时高对比平涂反馈。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -94,7 +94,7 @@ struct ToolbarButton: View {
         }
     }
     .buttonStyle(.plain)
-    .onHover { hovering in
+    .alwaysHover { hovering in
       // Disabling a hovered button never delivers an exit event, so clear it explicitly.
       // Hover shows a flat fill, not glass: see `controlHoverFill`.
       withAnimation(LiquidGlassTokens.hoverFade) { isHovering = isEnabled && hovering }
@@ -156,7 +156,7 @@ struct BottomBarButton: View {
         )
     }
     .buttonStyle(.plain)
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(LiquidGlassTokens.hoverFade) { isHovering = isEnabled && hovering }
     }
     .tip(tooltip)

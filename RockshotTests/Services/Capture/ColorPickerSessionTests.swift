@@ -206,6 +206,65 @@ final class ColorPickerSessionTests: XCTestCase {
     XCTAssertTrue(toasts.isEmpty)
   }
 
+  func testController_xTogglesRGBAndHexAndCQuickCopiesWithoutResultWindow() async throws {
+    try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
+    var copied: [String] = []
+    var toasts: [(String, AppToastStyle)] = []
+    var results: [(ColorPickerColor, ColorPickerFormat)] = []
+    let preferences = ColorPickerPreferences(defaults: UserDefaultsFactory.make())
+    preferences.copyFormat = .hex
+    let controller = makeController(
+      capture: FakeCapture(image: ColorPickerTestImages.splitImage),
+      copied: { copied.append($0) },
+      toasts: { toasts.append(($0, $1)) },
+      results: { results.append(($0, $1)) },
+      preferences: preferences
+    )
+
+    controller.start()
+    try await waitUntil { controller.testStreamingDisplayID != nil }
+    let window = try XCTUnwrap(controller.testWindows.first { $0.displayID == controller.testStreamingDisplayID })
+    try await waitUntil { window.overlayView.currentPixel != nil }
+    window.overlayView.testPointerMoved(to: CGPoint(x: 10, y: window.overlayView.bounds.height - 10))
+    controller.colorPickerOverlayViewDidReceivePointer(window.overlayView)
+    XCTAssertEqual(window.overlayView.testLoupe.hexTextLayer?.string as? String, "#FF0000")
+
+    let xEvent = try XCTUnwrap(NSEvent.keyEvent(
+      with: .keyDown,
+      location: .zero,
+      modifierFlags: [],
+      timestamp: 0,
+      windowNumber: window.windowNumber,
+      context: nil,
+      characters: "x",
+      charactersIgnoringModifiers: "x",
+      isARepeat: false,
+      keyCode: 7 // kVK_ANSI_X
+    ))
+    XCTAssertTrue(controller.testHandleKeyDown(xEvent))
+    XCTAssertEqual(preferences.copyFormat, .rgb)
+    XCTAssertEqual(window.overlayView.testLoupe.hexTextLayer?.string as? String, "rgb(255, 0, 0)")
+
+    let cEvent = try XCTUnwrap(NSEvent.keyEvent(
+      with: .keyDown,
+      location: .zero,
+      modifierFlags: [],
+      timestamp: 0,
+      windowNumber: window.windowNumber,
+      context: nil,
+      characters: "c",
+      charactersIgnoringModifiers: "c",
+      isARepeat: false,
+      keyCode: 8 // kVK_ANSI_C
+    ))
+    XCTAssertTrue(controller.testHandleKeyDown(cEvent))
+    XCTAssertFalse(controller.isActive)
+    XCTAssertEqual(copied, ["rgb(255, 0, 0)"])
+    XCTAssertTrue(results.isEmpty, "Snipaste-style C quick-copy should exit cleanly without opening ResultWindow")
+    XCTAssertEqual(toasts.count, 1)
+    XCTAssertTrue(toasts[0].0.contains("rgb(255, 0, 0)"))
+  }
+
   func testController_cancelCopiesNothing() async throws {
     try skipIfRunningInCI("Requires onscreen overlay windows and a live main run loop")
     var copied: [String] = []

@@ -38,8 +38,8 @@ final class AppCoordinator {
       context: ["previousCrash": didCrash ? "true" : "false"]
     )
     LegacyLicenseCleanupService.shared.runIfNeeded()
-    // 预载截图音效，第一次截图的快门声不迟到。
-    ScreenshotSound.warmUp()
+    // 预载截图快门与复制/保存微交互音效，首次点击零延迟。
+    SoundManager.warmUp()
     // The default after-capture automations own the matrix from here on: load
     // (or migrate) them before anything, a config import included, writes it.
     _ = AutomationStore.shared

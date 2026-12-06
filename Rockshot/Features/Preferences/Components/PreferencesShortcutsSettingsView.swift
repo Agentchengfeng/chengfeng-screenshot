@@ -20,6 +20,8 @@ struct ShortcutsSettingsView: View {
   @State private var delayedCaptureShortcut: ShortcutConfig?
   @State private var delayedFullscreenShortcut: ShortcutConfig?
   @State private var areaAnnotateShortcut: ShortcutConfig?
+  @State private var capturePinShortcut: ShortcutConfig?
+  @State private var pinClipboardShortcut: ShortcutConfig?
   @State private var activeWindowShortcut: ShortcutConfig?
   @State private var areaApplicationCaptureShortcut: CaptureOverlayShortcut?
   @State private var recordingApplicationCaptureShortcut: CaptureOverlayShortcut?
@@ -84,6 +86,8 @@ struct ShortcutsSettingsView: View {
     _delayedCaptureShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .delayedCapture))
     _delayedFullscreenShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .delayedFullscreen))
     _areaAnnotateShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .areaAnnotate))
+    _capturePinShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .capturePin))
+    _pinClipboardShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .pinClipboard))
     _activeWindowShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .activeWindow))
     _areaApplicationCaptureShortcut = State(
       initialValue: CaptureOverlayShortcutSettings.applicationCaptureShortcut
@@ -405,6 +409,8 @@ struct ShortcutsSettingsView: View {
     case .delayedCapture: delayedCaptureShortcut = config
     case .delayedFullscreen: delayedFullscreenShortcut = config
     case .areaAnnotate: areaAnnotateShortcut = config
+    case .capturePin: capturePinShortcut = config
+    case .pinClipboard: pinClipboardShortcut = config
     case .activeWindow: activeWindowShortcut = config
     case .scrollingCapture: scrollingCaptureShortcut = config
     case .objectCutout: objectCutoutShortcut = config
@@ -504,6 +510,17 @@ struct ShortcutsSettingsView: View {
       validationIssue: globalValidationIssues[.areaAnnotate],
       onSwap: swapAction(for: .global(.areaAnnotate)),
       onShortcutChanged: { handleGlobalShortcutChange($0, for: .areaAnnotate) }
+    )
+
+    ShortcutRecorderView(
+      label: L10n.Actions.capturePin,
+      description: L10n.PreferencesShortcuts.capturePinDescription,
+      shortcut: $capturePinShortcut,
+      defaultShortcut: .defaultCapturePin,
+      isEnabled: globalEnabledBinding(for: .capturePin),
+      validationIssue: globalValidationIssues[.capturePin],
+      onSwap: swapAction(for: .global(.capturePin)),
+      onShortcutChanged: { handleGlobalShortcutChange($0, for: .capturePin) }
     )
 
     ShortcutRecorderView(
@@ -701,6 +718,17 @@ struct ShortcutsSettingsView: View {
       validationIssue: globalValidationIssues[.measureScreen],
       onSwap: swapAction(for: .global(.measureScreen)),
       onShortcutChanged: { handleGlobalShortcutChange($0, for: .measureScreen) }
+    )
+
+    ShortcutRecorderView(
+      label: L10n.Actions.pinClipboard,
+      description: L10n.PreferencesShortcuts.pinClipboardDescription,
+      shortcut: $pinClipboardShortcut,
+      defaultShortcut: nil,
+      isEnabled: globalEnabledBinding(for: .pinClipboard),
+      validationIssue: globalValidationIssues[.pinClipboard],
+      onSwap: swapAction(for: .global(.pinClipboard)),
+      onShortcutChanged: { handleGlobalShortcutChange($0, for: .pinClipboard) }
     )
 
     ShortcutRecorderView(
@@ -936,6 +964,7 @@ struct ShortcutsSettingsView: View {
     delayedCaptureShortcut = nil
     delayedFullscreenShortcut = nil
     areaAnnotateShortcut = .defaultAreaAnnotate
+    capturePinShortcut = .defaultCapturePin
     activeWindowShortcut = nil
     areaApplicationCaptureShortcut = CaptureOverlayShortcutSettings.defaultApplicationCaptureShortcut
     scrollingCaptureShortcut = .defaultScrollingCapture
@@ -945,7 +974,7 @@ struct ShortcutsSettingsView: View {
     smartElementShortcut = nil
 
     let captureKinds: [GlobalShortcutKind] = [
-      .fullscreen, .area, .repeatArea, .delayedCapture, .delayedFullscreen, .areaAnnotate, .activeWindow, .scrollingCapture, .objectCutout, .ocr,
+      .fullscreen, .area, .repeatArea, .delayedCapture, .delayedFullscreen, .areaAnnotate, .capturePin, .activeWindow, .scrollingCapture, .objectCutout, .ocr,
       .translate, .smartElement,
     ]
     for kind in captureKinds {
@@ -961,6 +990,7 @@ struct ShortcutsSettingsView: View {
     manager.setDelayedCaptureShortcut(nil)
     manager.setDelayedFullscreenShortcut(nil)
     manager.setAreaAnnotateShortcut(.defaultAreaAnnotate)
+    manager.setCapturePinShortcut(.defaultCapturePin)
     manager.setActiveWindowShortcut(nil)
     manager.setScrollingCaptureShortcut(.defaultScrollingCapture)
     manager.setObjectCutoutShortcut(.defaultObjectCutout)
@@ -1022,8 +1052,9 @@ struct ShortcutsSettingsView: View {
     shortcutListShortcut = nil
     pickColorShortcut = nil
     measureScreenShortcut = nil
+    pinClipboardShortcut = nil
 
-    let toolsKinds: [GlobalShortcutKind] = [.annotate, .videoEditor, .cloudUploads, .shortcutList, .pickColor, .measureScreen]
+    let toolsKinds: [GlobalShortcutKind] = [.annotate, .videoEditor, .cloudUploads, .shortcutList, .pickColor, .measureScreen, .pinClipboard]
     for kind in toolsKinds {
       globalShortcutEnabled[kind] = true
       manager.setShortcutEnabled(true, for: kind)
@@ -1036,6 +1067,7 @@ struct ShortcutsSettingsView: View {
     manager.setShortcutListShortcut(nil)
     manager.setPickColorShortcut(nil)
     manager.setMeasureScreenShortcut(nil)
+    manager.setPinClipboardShortcut(nil)
 
     if refresh {
       manager.refreshShortcutRegistration()
@@ -1352,6 +1384,12 @@ struct ShortcutsSettingsView: View {
       case .areaAnnotate:
         areaAnnotateShortcut = config
         manager.setAreaAnnotateShortcut(config)
+      case .capturePin:
+        capturePinShortcut = config
+        manager.setCapturePinShortcut(config)
+      case .pinClipboard:
+        pinClipboardShortcut = config
+        manager.setPinClipboardShortcut(config)
       case .activeWindow:
         activeWindowShortcut = config
         manager.setActiveWindowShortcut(config)
