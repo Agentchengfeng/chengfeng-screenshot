@@ -39,16 +39,27 @@ struct ClipboardSnapshot {
     Int64(items.reduce(0) { $0 + $1.reduce(0) { $0 + $1.data.count } })
   }
 
+  private static let hexDigits = Array("0123456789abcdef".utf8)
+
   /// 对类型与字节一起做哈希：同样的文字从不同 App 复制会去重为一条。
   var contentHash: String {
     var hasher = SHA256()
     for item in items {
+      let hasPNG = item.contains { $0.type == NSPasteboard.PasteboardType.png.rawValue }
       for rep in item.sorted(by: { $0.type < $1.type }) where ClipboardSnapshotReader.hashRelevant(rep.type) {
+        if hasPNG && rep.type == NSPasteboard.PasteboardType.tiff.rawValue { continue }
         hasher.update(data: Data(rep.type.utf8))
         hasher.update(data: rep.data)
       }
     }
-    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    let digest = hasher.finalize()
+    var out = [UInt8]()
+    out.reserveCapacity(64)
+    for byte in digest {
+      out.append(Self.hexDigits[Int(byte >> 4)])
+      out.append(Self.hexDigits[Int(byte & 0x0F)])
+    }
+    return String(decoding: out, as: UTF8.self)
   }
 }
 
@@ -106,8 +117,13 @@ enum ClipboardSnapshotReader {
     var items: [[ClipRepresentation]] = []
     var total = 0
     for pbItem in pasteboardItems {
+      let itemTypes = pbItem.types
+      let itemHasPNG = itemTypes.contains(.png)
       var reps: [ClipRepresentation] = []
-      for type in pbItem.types where !isSkippable(type.rawValue) {
+      for type in itemTypes where !isSkippable(type.rawValue) {
+        // When lossless PNG is present on the same item, skip the redundant uncompressed TIFF
+        // representation (typically 10-40 MB for a single Retina screenshot).
+        if itemHasPNG && type == .tiff { continue }
         guard let data = pbItem.data(forType: type) else { continue }
         let essential = essentialTypes.contains(type.rawValue)
         if !essential, data.count > maxRepresentationBytes { continue }
@@ -124,25 +140,38 @@ enum ClipboardSnapshotReader {
     }
 
     let allTypes = Set(items.flatMap { $0.map(\.type) })
-    let fileURLs = (pasteboard.readObjects(
-      forClasses: [NSURL.self],
-      options: [.urlReadingFileURLsOnly: true]
-    ) as? [URL]) ?? []
-    let plainText = pasteboard.string(forType: .string)
+    let fileURLs: [URL]
+    if allTypes.contains(NSPasteboard.PasteboardType.fileURL.rawValue) {
+      fileURLs = (pasteboard.readObjects(
+        forClasses: [NSURL.self],
+        options: [.urlReadingFileURLsOnly: true]
+      ) as? [URL]) ?? []
+    } else {
+      fileURLs = []
+    }
+    let stringType = NSPasteboard.PasteboardType.string.rawValue
+    let plainText = items.first?.first(where: { $0.type == stringType }).flatMap { String(data: $0.data, encoding: .utf8) }
+      ?? (allTypes.contains(stringType) ? pasteboard.string(forType: .string) : nil)
     let hasImageData = !allTypes.isDisjoint(with: imageTypes)
 
     var imageSize: CGSize?
     if let firstFile = fileURLs.first,
        UTType(filenameExtension: firstFile.pathExtension)?.conforms(to: .image) == true,
-       let source = CGImageSourceCreateWithURL(firstFile as CFURL, nil),
+       let source = CGImageSourceCreateWithURL(firstFile as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
        let width = props[kCGImagePropertyPixelWidth] as? CGFloat,
        let height = props[kCGImagePropertyPixelHeight] as? CGFloat {
       imageSize = CGSize(width: width, height: height)
     } else if hasImageData,
-       let rep = items.first?.first(where: { imageTypes.contains($0.type) }),
-       let image = NSBitmapImageRep(data: rep.data) {
-      imageSize = CGSize(width: image.pixelsWide, height: image.pixelsHigh)
+       let rep = items.first?.first(where: { imageTypes.contains($0.type) }) {
+      if let source = CGImageSourceCreateWithData(rep.data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+         let width = props[kCGImagePropertyPixelWidth] as? CGFloat,
+         let height = props[kCGImagePropertyPixelHeight] as? CGFloat {
+        imageSize = CGSize(width: width, height: height)
+      } else if let image = NSBitmapImageRep(data: rep.data) {
+        imageSize = CGSize(width: image.pixelsWide, height: image.pixelsHigh)
+      }
     }
 
     return ClipboardSnapshot(

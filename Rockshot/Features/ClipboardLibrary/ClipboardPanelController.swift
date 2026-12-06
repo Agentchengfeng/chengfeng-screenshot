@@ -89,6 +89,7 @@ final class ClipboardPanelController {
   private var cancellables: Set<AnyCancellable> = []
   private var hotkeySession: ClipboardHotkeyCycleState?
   private var hotkeyRepeatTask: Task<Void, Never>?
+  private var idleReclaimTask: Task<Void, Never>?
   private var hotkeyLocalMonitor: Any?
   private var hotkeyGlobalMonitor: Any?
 
@@ -136,18 +137,22 @@ final class ClipboardPanelController {
   }
 
   func show() {
+    idleReclaimTask?.cancel()
+    idleReclaimTask = nil
     NotificationCenter.default.post(name: .clipboardPanelWillShow, object: nil)
     let panel = panel ?? makePanel()
     panel.updateWindowLevel(isPinned: viewModel.isPinned)
-    // 每次唤出都从“全部”和空搜索开始，并同步已在外删除的文件与左侧计数。
+    // 每次唤出都从“全部”和空搜索开始；先把窗口零延迟弹出，再异步对账外删文件。
     viewModel.category = .all
     viewModel.clearFilters()
     viewModel.clearSelection()
-    viewModel.reconcileDeletedFiles()
     panel.setFrame(ClipboardPanelGeometry.frame(saved: savedFrame, visible: mouseScreenVisibleFrame), display: true)
     panel.orderFrontRegardless()
     panel.makeKeyAndOrderFront(nil)
     NotificationCenter.default.post(name: .clipboardPanelDidShow, object: panel)
+    Task { @MainActor [weak self] in
+      self?.viewModel.reconcileDeletedFiles()
+    }
     DiagnosticLogger.shared.log(.debug, .clipboard, "Clipboard panel shown")
   }
 
@@ -161,6 +166,29 @@ final class ClipboardPanelController {
     viewModel.isConfirmingClear = false
     viewModel.clearSelection()
     panel?.orderOut(nil)
+    scheduleIdleResourceReclaim()
+  }
+
+  /// 面板隐藏后回收宿主的 SwiftUI 视图树与毛玻璃图层显存（保留 ViewModel 轻量状态以便毫秒级重开）。
+  func reclaimIdleResourcesIfHidden(aggressive: Bool) {
+    guard !isVisible, !viewModel.isPinned else { return }
+    idleReclaimTask?.cancel()
+    idleReclaimTask = nil
+    cancellables.removeAll()
+    panel?.contentView = nil
+    panel?.close()
+    panel = nil
+    ClipThumbnailCache.shared.trimMemory(aggressive: aggressive)
+  }
+
+  private func scheduleIdleResourceReclaim() {
+    guard !DatabaseManager.isRunningUnderXCTest else { return }
+    idleReclaimTask?.cancel()
+    idleReclaimTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 20_000_000_000)
+      guard let self, !Task.isCancelled else { return }
+      self.reclaimIdleResourcesIfHidden(aggressive: false)
+    }
   }
 
   // MARK: - Hold/Repeat Hotkey Cycling
@@ -535,6 +563,14 @@ final class ClipboardPanel: NSPanel {
       vm.moveFocus(.right, extend: flags == .shift); return true
 
     case kVK_Return, kVK_ANSI_KeypadEnter:
+      if flags == .command, viewModel?.quickCalculation != nil {
+        _ = vm.activateQuickCalculation()
+        return true
+      }
+      if vm.flatItems.isEmpty, vm.quickCalculation != nil {
+        _ = vm.activateQuickCalculation()
+        return true
+      }
       vm.activate(vm.previewItem, plainText: flags.contains(.option)); return true
 
     case kVK_Escape:
@@ -601,6 +637,25 @@ final class ClipboardPanel: NSPanel {
     case kVK_ANSI_M where flags == [.command, .shift]:
       guard let item = vm.focusedItem, ClipItemContextMenu.offersMarkdown(item) else { return false }
       vm.copyMarkdown(item); return true
+
+    case kVK_ANSI_O where flags == [.command, .shift]:
+      guard let item = vm.focusedItem, ClipVisualStyle.isImage(item) else { return false }
+      vm.extractAndCopyImageText(item); return true
+
+    case kVK_ANSI_U where flags == [.command, .shift]:
+      return vm.copyCleanURL()
+
+    case kVK_ANSI_D where flags == [.command, .shift]:
+      return vm.copyMaskedSecrets()
+
+    case kVK_ANSI_J where flags == [.command, .shift]:
+      return vm.copyFormattedJSON()
+
+    case kVK_ANSI_K where flags == [.command, .shift]:
+      return vm.openInSlicer()
+
+    case kVK_ANSI_B where flags == .command:
+      return vm.openSelectionInBento()
 
     case kVK_Delete where flags == .command, kVK_ForwardDelete where flags == .command:
       vm.requestDelete(); return true

@@ -8,16 +8,16 @@
 
 成员清单
 ClipRecord.swift: ClipKind 七类与 GRDB 记录 clipRecord；标签以 ",a,b," 存储，ClipTagNormalizer 统一小写连字符
-ClipboardSnapshot.swift: 一次剪贴板内容的全部表示与 SHA256 contentHash；Reader 跳过 dyn. 与 promise 类型，图片文件优先读真实图像像素尺寸（避开 Finder 文件图标），单表示 32MB、单次 64MB 上限
+ClipboardSnapshot.swift: 一次剪贴板内容的全部表示与 SHA256 contentHash；Reader 跳过 dyn./promise 与含无损 PNG 时的冗余未压缩 TIFF，图片尺寸走 ImageIO 头信息零像素解码，单表示 32MB、单次 64MB 上限
 ClipClassifier.swift: 分类顺序 文件/图片 → 链接 → 代码打分 → 颜色 → 富文本 → 纯文本；IDE/终端来源代码分 +3；含 ClipColorParser 与 ClipTitleBuilder
 ClipPayloadStore.swift: 磁盘层，manifest.json + .bin + 480px thumb.png/thumb.jpg；缩略图来源逐个试：图片文件 → 剪贴板图像表示（非 TIFF 优先、跨全部 item），文件解不出时回退字节（微信给临时文件 URL + TIFF，文件常读不出）；ensureThumbnail 为旧条目在后台补缩略图；imageRepresentationURLs 按非 TIFF 优先返回图片文件清单；materializeEditorImageURL 为复制图片物化标注源文件；write(id:to:) 回写表示并在含 PNG 时略过冗余 TIFF 避免黑角
-ClipLibraryStore.swift: MainActor 单例，ValueObservation 驱动 @Published records/captureTexts/favoriteCaptureIDs；delete/clearAll 后同步 refreshRecords() 立即刷新侧栏计数；按 hash 去重并刷新 createdAt；维护截图收藏表 captureFavorite（联动 CaptureHistoryStore 清理保护）与识别文本清理 clearCaptureText
+ClipLibraryStore.swift: MainActor 单例，首载全表后按 syncedWriterChangesCount 维护 O(1) 内存态与 markUsed 轻量通知（外部/并发写库自动原子重刷全表与 captureOCR/captureFavorite）；提供 ingestAsync 后台入库与 WAL 被动检查点；维护截图收藏表 captureFavorite 与识别文本清理 clearCaptureText
 ClipboardMonitor.swift: 0.5s 轮询 changeCount；仅在 readAccess == .allowed 或本进程刚写入时读内容；按 RockshotPasteboardWrites.shouldSkipClipboardLibrary 跳过面板回写及已入截图历史的写入，跳过 nspasteboard.org 隐私类型、非自写的排除名单应用；支持暂停与忽略下一次
 ClipboardAccess.swift: macOS 15.4+ 剪贴板隐私的唯一出口；读 accessBehavior 不触发询问；首次点按读一次触发系统询问，其余打开「粘贴」隐私设置。引导、面板横幅、偏好设置共用
 ClipboardLibraryPreferences.swift: 默认值注册与类型化读取；排除名单 JSON 存储，内置主流密码管理器
 ClipFeedItem.swift: .clip 与 .capture（含收藏态）两种条目的统一视图；ClipFeedCategory 侧栏分类与四个分组，memberships(of:) 将截图同时归入图片/视频媒体分类；视频、音频文件归媒体，不计入「全部文件」
 ClipFileFamily.swift: 文件细分（视频、音频、PDF、文档、表格、演示、网页、压缩包、其他）。先查扩展名表，再查 UTType；多文件全同族才取该族。读取侧计算，不入库，改规则无需迁移
-ClipSearchQuery.swift: 解析 #tag type: from: is:fav 与普通词；大小写与变音不敏感，所有词须全部命中；matches 接受预折叠全文。界面不提示语法，筛选靠侧栏与来源菜单
+ClipSearchQuery.swift: 解析 #tag type: from: is:fav 与普通词；按词长高选择性优先排序，ASCII/CJK 走 ARM64 NEON memchr 单遍扫描；matches 接受预折叠全文。界面不提示语法，筛选靠侧栏与来源菜单
 ClipTextTransform.swift: 12 种文本变换（大小写、蛇形、驼峰、JSON、Base64、URL 编解码）
 ClipPasteService.swift: 复制与粘贴；GIF 与视频统一走 copyMediaFile 保真动图；粘贴 = 写剪贴板 + CGEvent ⌘V，提供 canPostKeystrokes/postCommandV/requestAccessibility 供粘贴栈复用
 ClipOCRIndexer.swift: 串行队列，只用本机 Vision，为图片 Clip 与截图建文字索引；监听 captureHistoryFileDidChange 在截图打码/重存后清空旧索引并重新识别
@@ -27,5 +27,6 @@ ClipAIExport.swift: AI 导出与 ClipPasteService 扩展；ClipAIImageDownscaler
 AISendService.swift: 自动探测本机已装桌面 AI 应用（Claude、ChatGPT、Antigravity、Cursor、Cherry Studio、Windsurf、豆包），将截图压缩至 ≤1568px 写入剪贴板并激活目标应用自动粘贴（无辅助功能时弹轻提示），同时支持复制终端 Agent `@路径`
 PasteQueueManager.swift: 连续粘贴栈状态机（FIFO/LIFO、入队去重、上膛与 ⌘V 消费、无辅助功能退回复制、跳过/清空/收尾、连续收集订阅新剪贴与截图）
 PasteQueueKeyMonitor.swift: PasteQueueKeyObserving 的系统实现；仅在 AXIsProcessTrusted() 时安装全局 ⌘V 监听（不拦截、不主动弹窗）
+ClipSmartIntent.swift: 零网络本地意图引擎（ClipSmartIntentEngine），识别追踪链接净化、高置信 API Key/凭证脱敏、Unix 秒/毫秒时间戳、离线 JWT Payload、JSON 美化/压缩、OCR 命中片段提取与无异常安全算式求值
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

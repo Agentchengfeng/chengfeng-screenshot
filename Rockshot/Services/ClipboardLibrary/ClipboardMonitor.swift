@@ -82,7 +82,7 @@ final class ClipboardMonitor: ObservableObject {
     lastChangeCount = pasteboard.changeCount
     refreshReadAccess()
     let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.poll() }
+      MainActor.assumeIsolated { self?.poll(asyncLargePayloads: true) }
     }
     timer.tolerance = Self.pollInterval * 0.4
     RunLoop.main.add(timer, forMode: .common)
@@ -112,7 +112,7 @@ final class ClipboardMonitor: ObservableObject {
     if access != readAccess { readAccess = access }
   }
 
-  func poll() {
+  func poll(asyncLargePayloads: Bool = false) {
     let count = pasteboard.changeCount
     guard count != lastChangeCount else { return }
     lastChangeCount = count
@@ -145,6 +145,10 @@ final class ClipboardMonitor: ObservableObject {
     let isSelf = frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier
     let sourceApp: NSRunningApplication? = isRockshotWrite ? .current : (isSelf ? nil : frontmost)
     guard let snapshot = ClipboardSnapshotReader.read(from: pasteboard, sourceApp: sourceApp) else { return }
-    store.ingest(snapshot)
+    if asyncLargePayloads && (snapshot.hasImageData || snapshot.totalBytes > 65_536) {
+      store.ingestAsync(snapshot)
+    } else {
+      store.ingest(snapshot)
+    }
   }
 }

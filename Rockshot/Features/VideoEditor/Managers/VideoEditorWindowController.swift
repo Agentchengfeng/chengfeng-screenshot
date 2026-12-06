@@ -126,13 +126,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   private static func createWindow() -> VideoEditorWindow {
-    let screen = NSScreen.main ?? NSScreen.screens.first!
+    let screenFrame = (NSScreen.main ?? NSScreen.screens.first)?.frame
+      ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     let windowWidth: CGFloat = 1200
     let windowHeight: CGFloat = 800
 
     let origin = NSPoint(
-      x: (screen.frame.width - windowWidth) / 2,
-      y: (screen.frame.height - windowHeight) / 2
+      x: screenFrame.minX + (screenFrame.width - windowWidth) / 2,
+      y: screenFrame.minY + (screenFrame.height - windowHeight) / 2
     )
 
     return VideoEditorWindow(

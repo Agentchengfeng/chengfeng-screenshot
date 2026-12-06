@@ -77,8 +77,8 @@ final class AppStatusBarController: ObservableObject {
     buildMenu()
     observeRecordingState()
 
-    // Pre-allocate area selection windows for instant activation (<150ms)
-    AreaSelectionController.shared.prepareWindowPool()
+    // AreaSelectionController lazily prepares deferred windows on first session (<0.5ms),
+    // avoiding 50+ MB of idle full-screen Retina WindowServer backing stores at cold launch.
     DiagnosticLogger.shared.log(
       .info,
       .ui,

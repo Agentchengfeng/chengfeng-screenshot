@@ -15,11 +15,11 @@ Sparkle feed: github.com/joeseesun/rockshot releases 的 appcast.xml，EdDSA 公
 <directory>
 Rockshot/App/ - 启动、AppCoordinator、菜单栏（含切片与拼图直达入口）、deep link 路由（含 rockshot://open/slicer 与 open/bento）
 Rockshot/Features/ - 界面模块（Annotate, Capture, ClipboardLibrary, Composer, History, Onboarding, Preferences, QuickAccess, Recording, Updates, VideoEditor 等）
-Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, CommandLine, History, Shortcuts, Configuration, Migration, Updates 等）；截图像素来源与光标排除见 Services/Capture/CLAUDE.md，CLI 与默认开启项见 Services/CommandLine/CLAUDE.md 与 Services/Configuration/CLAUDE.md
+Rockshot/Services/ - 无界面服务（Capture/ScrollingCapture, Media/OCR, ClipboardLibrary, CommandLine, Diagnostics/MemoryPressureCoordinator, History, Shortcuts, Configuration, Migration, Updates 等）；截图像素来源与光标排除见 Services/Capture/CLAUDE.md，CLI 与默认开启项见 Services/CommandLine/CLAUDE.md 与 Services/Configuration/CLAUDE.md
 Rockshot/Shared/ - 共享组件与 L10n 字符串入口
 Rockshot/Resources/ - Info.plist、Localization/*.xcstrings 与 manifest.json
 RockshotTests/ - XCTest，目录镜像 Rockshot/
-RockshotCLI/ + Packages/RockshotCLIKit/ - 命令行工具 rockshot（内嵌于 Contents/Helpers/rockshot，首次启动免密软链至 ~/.local/bin/rockshot）
+RockshotCLI/ + Packages/RockshotCLIKit/ - 命令行工具 rockshot（内嵌于 Contents/Helpers/rockshot，首次启动免密软链至 ~/.local/bin/rockshot；同时承载 --internal-vision-ocr-daemon 短生命周期 Vision OCR 隔离工作进程，带 15s IPC 超时兜底与 25s 空闲自动退出归还约 135MB Espresso 权重内存）
 scripts/ - 构建、运行、发布脚本
 docs/ - 设计与研究文档；docs/spec/ 是与 Windows 版（joeseesun/rockshot-windows）共用的跨平台约定与功能对照表
 </directory>

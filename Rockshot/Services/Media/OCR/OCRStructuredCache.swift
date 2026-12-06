@@ -38,6 +38,16 @@ nonisolated final class OCRStructuredCache: @unchecked Sendable {
     if entries.count > Self.capacity { entries.removeFirst(entries.count - Self.capacity) }
   }
 
+  func purgeExpired(forceAll: Bool = false, now: Date = Date()) {
+    lock.lock()
+    defer { lock.unlock() }
+    if forceAll {
+      entries.removeAll()
+    } else {
+      entries.removeAll { now.timeIntervalSince($0.recordedAt) > Self.lifetime }
+    }
+  }
+
   /// Analyzes the lines recorded for `text`. Without a record (custom OCR endpoint), only the
   /// text itself is inspected. Returns nil for prose.
   func content(forClipboardText text: String, now: Date = Date()) -> OCRStructuredContent? {

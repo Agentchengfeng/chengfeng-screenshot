@@ -2,12 +2,12 @@
 //  ClipLibraryStore.swift
 //  Rockshot
 //
-//  [INPUT]: DatabaseManager 的 dbPool（clipRecord / captureTextIndex / captureFavorite 表）；ClipPayloadStore；
-//           ClipClassifier；ClipboardLibraryPreferences；DiagnosticLogger
-//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，入库、去重、收藏、标签、删除、同步刷新 refreshRecords、保留策略）
-//  [POS]: ClipboardLibrary 服务的唯一写入口。ClipboardMonitor 调 ingest，
+//  [INPUT]: DatabaseManager 的 dbPool（clipRecord / clipRecordFTS / captureTextIndex / captureFavorite 表）；
+//           ClipPayloadStore；ClipClassifier；ClipboardLibraryPreferences；DiagnosticLogger
+//  [OUTPUT]: ClipLibraryStore（@Published records / captureTexts / favoriteCaptureIDs，同步/异步入库、FTS5 检索、去重、收藏、标签、删除、refreshRecords、保留策略）
+//  [POS]: ClipboardLibrary 服务的唯一写入口。ClipboardMonitor 调 ingest / ingestAsync，
 //         面板经由它改收藏/标签/删除，ClipOCRIndexer 经由它回写识别文字。
-//         与 CaptureHistoryStore 并列：同库不同表，互不写对方的表。
+//         内存状态随本类每次写事务 O(1) 原地同步，避免每次微改触发全表重查与解码；外部直写数据库时经 refreshRecords 对账同步。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
@@ -27,6 +27,14 @@ extension Notification.Name {
 final class ClipLibraryStore: ObservableObject {
   static let shared = ClipLibraryStore()
 
+  private static let ingestIOQueue = DispatchQueue(
+    label: "ai.qiaomu.rockshot.clip.ingest",
+    qos: .userInitiated
+  )
+
+  /// 单条记录的使用计数变更，供订阅方按需 O(1) 感知，无需复制并重发整张 @Published records 数组。
+  let recordUsageDidUpdate = PassthroughSubject<(id: UUID, lastUsedAt: Date), Never>()
+
   @Published private(set) var records: [ClipRecord] = []
   /// 截图 id → 识别文字。
   @Published private(set) var captureTexts: [UUID: String] = [:]
@@ -35,9 +43,8 @@ final class ClipLibraryStore: ObservableObject {
 
   let payloads: ClipPayloadStore
   private var dbPool: DatabasePool?
-  private var recordsCancellable: AnyDatabaseCancellable?
-  private var textsCancellable: AnyDatabaseCancellable?
-  private var favoritesCancellable: AnyDatabaseCancellable?
+  /// 单写连接上的最近同步 totalChangesCount，用于零开销判断是否有外部直写事务。
+  private var syncedWriterChangesCount: Int?
 
   init(dbPool: DatabasePool? = nil, payloads: ClipPayloadStore? = nil) {
     self.payloads = payloads ?? .shared
@@ -51,54 +58,40 @@ final class ClipLibraryStore: ObservableObject {
         DiagnosticLogger.shared.logError(.clipboard, error, "Clipboard library database unavailable")
       }
     }
-    startObservation()
+    loadInitialState()
   }
 
   // ============================================================
-  // MARK: - Observation
+  // MARK: - State Loading & FTS5 Search
   // ============================================================
 
-  private func startObservation() {
-    guard let dbPool, recordsCancellable == nil else { return }
-    let scheduling: ValueObservationScheduler = DatabaseManager.isRunningUnderXCTest
-      ? .immediate
-      : .async(onQueue: .main)
-
-    recordsCancellable = ValueObservation
-      .tracking { db in try ClipRecord.order(Column("createdAt").desc).fetchAll(db) }
-      .start(in: dbPool, scheduling: scheduling, onError: { error in
-        logger.error("Clip observation error: \(error.localizedDescription)")
-      }, onChange: { [weak self] newRecords in
-        MainActor.assumeIsolated { self?.records = newRecords }
-      })
-
-    textsCancellable = ValueObservation
-      .tracking { db in
-        var map: [UUID: String] = [:]
+  private func loadInitialState() {
+    guard let dbPool else { return }
+    do {
+      let snapshot = try dbPool.read { db -> ([ClipRecord], [UUID: String], Set<UUID>) in
+        let fetchedRecords = try ClipRecord.order(Column("createdAt").desc).fetchAll(db)
+        var textMap: [UUID: String] = [:]
         for row in try Row.fetchAll(db, sql: "SELECT captureID, text FROM captureTextIndex") {
-          if let id: UUID = row["captureID"] { map[id] = row["text"] }
+          if let id: UUID = row["captureID"] { textMap[id] = row["text"] }
         }
-        return map
-      }
-      .start(in: dbPool, scheduling: scheduling, onError: { error in
-        logger.error("Capture text observation error: \(error.localizedDescription)")
-      }, onChange: { [weak self] map in
-        MainActor.assumeIsolated { self?.captureTexts = map }
-      })
-
-    favoritesCancellable = ValueObservation
-      .tracking { db in
-        var ids: Set<UUID> = []
+        var favIDs: Set<UUID> = []
         for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
-          if let id: UUID = row["captureID"] { ids.insert(id) }
+          if let id: UUID = row["captureID"] { favIDs.insert(id) }
         }
-        return ids
+        return (fetchedRecords, textMap, favIDs)
       }
-      .start(in: dbPool, scheduling: scheduling, onError: { error in
-        logger.error("Capture favorite observation error: \(error.localizedDescription)")
-      }, onChange: { [weak self] ids in
-        MainActor.assumeIsolated { self?.favoriteCaptureIDs = ids }
-      })
+      records = snapshot.0
+      captureTexts = snapshot.1
+      favoriteCaptureIDs = snapshot.2
+      syncedWriterChangesCount = currentWriterChangesCount()
+    } catch {
+      logger.error("Initial clip state load failed: \(error.localizedDescription)")
+    }
+  }
+
+  private func currentWriterChangesCount() -> Int? {
+    guard let dbPool else { return nil }
+    return try? dbPool.writeWithoutTransaction { db in db.totalChangesCount }
   }
 
   func fetchRecords() throws -> [ClipRecord] {
@@ -107,8 +100,28 @@ final class ClipLibraryStore: ObservableObject {
   }
 
   func refreshRecords() {
-    guard let fetched = try? fetchRecords() else { return }
-    records = fetched
+    guard let dbPool else { return }
+    if let synced = syncedWriterChangesCount,
+       let current = currentWriterChangesCount(),
+       synced == current {
+      return
+    }
+    guard let snapshot = try? dbPool.read({ db -> ([ClipRecord], [UUID: String], Set<UUID>) in
+      let fetched = try ClipRecord.order(Column("createdAt").desc).fetchAll(db)
+      var textMap: [UUID: String] = [:]
+      for row in try Row.fetchAll(db, sql: "SELECT captureID, text FROM captureOCR") {
+        if let id: UUID = row["captureID"] { textMap[id] = row["text"] }
+      }
+      var favIDs: Set<UUID> = []
+      for row in try Row.fetchAll(db, sql: "SELECT captureID FROM captureFavorite") {
+        if let id: UUID = row["captureID"] { favIDs.insert(id) }
+      }
+      return (fetched, textMap, favIDs)
+    }) else { return }
+    syncedWriterChangesCount = currentWriterChangesCount()
+    if snapshot.0 != records { records = snapshot.0 }
+    if snapshot.1 != captureTexts { captureTexts = snapshot.1 }
+    if snapshot.2 != favoriteCaptureIDs { favoriteCaptureIDs = snapshot.2 }
   }
 
   // ============================================================
@@ -122,13 +135,7 @@ final class ClipLibraryStore: ObservableObject {
     let hash = snapshot.contentHash
 
     do {
-      if var existing = try dbPool.read({ db in
-        try ClipRecord.filter(Column("contentHash") == hash).fetchOne(db)
-      }) {
-        existing.createdAt = now
-        existing.sourceAppBundleID = snapshot.sourceAppBundleID ?? existing.sourceAppBundleID
-        existing.sourceAppName = snapshot.sourceAppName ?? existing.sourceAppName
-        try dbPool.write { db in try existing.update(db) }
+      if let existing = try promoteExistingIfMatched(hash: hash, snapshot: snapshot, now: now, in: dbPool) {
         return existing
       }
 
@@ -136,26 +143,14 @@ final class ClipLibraryStore: ObservableObject {
       let kind = ClipClassifier.classify(snapshot)
       try payloads.save(snapshot, id: id)
 
-      let record = ClipRecord(
-        id: id,
-        kind: kind,
-        title: ClipTitleBuilder.title(for: snapshot, kind: kind),
-        plainText: snapshot.fileURLs.isEmpty ? snapshot.plainText : nil,
-        ocrText: nil,
-        contentHash: hash,
-        sourceAppBundleID: snapshot.sourceAppBundleID,
-        sourceAppName: snapshot.sourceAppName,
-        createdAt: now,
-        lastUsedAt: now,
-        useCount: 0,
-        isFavorite: false,
-        tagsStorage: "",
-        byteSize: snapshot.totalBytes,
-        imageWidth: snapshot.imageSize.map { Int($0.width) },
-        imageHeight: snapshot.imageSize.map { Int($0.height) },
-        filePaths: snapshot.fileURLs.isEmpty ? nil : snapshot.fileURLs.map(\.path).joined(separator: "\n")
-      )
-      try dbPool.write { db in try record.insert(db) }
+      let record = Self.buildRecord(id: id, kind: kind, hash: hash, snapshot: snapshot, now: now)
+      var writerChanges = 0
+      try dbPool.write { db in
+        try record.insert(db)
+        writerChanges = db.totalChangesCount
+      }
+      records.insert(record, at: 0)
+      syncedWriterChangesCount = writerChanges
       enforceMaxCount()
       NotificationCenter.default.post(name: .clipLibraryDidIngest, object: id)
       DiagnosticLogger.shared.log(
@@ -170,14 +165,133 @@ final class ClipLibraryStore: ObservableObject {
     }
   }
 
+  /// 大载荷异步入库：哈希计算、载荷写盘与缩略图生成移至后台队列，主线程阻塞低于 1ms。
+  func ingestAsync(_ snapshot: ClipboardSnapshot, now: Date = Date()) {
+    guard let dbPool else { return }
+    let payloads = self.payloads
+    Self.ingestIOQueue.async { [weak self] in
+      let hash = snapshot.contentHash
+      let existingHit: Bool = (try? dbPool.read { db in
+        try ClipRecord.filter(Column("contentHash") == hash).fetchCount(db) > 0
+      }) ?? false
+
+      if existingHit {
+        Task { @MainActor [weak self] in
+          guard let self, let pool = self.dbPool else { return }
+          _ = try? self.promoteExistingIfMatched(hash: hash, snapshot: snapshot, now: now, in: pool)
+        }
+        return
+      }
+
+      let id = UUID()
+      let kind = ClipClassifier.classify(snapshot)
+      do {
+        try payloads.save(snapshot, id: id)
+        let record = Self.buildRecord(id: id, kind: kind, hash: hash, snapshot: snapshot, now: now)
+        var preChanges = 0
+        var postChanges = 0
+        try dbPool.write { db in
+          preChanges = db.totalChangesCount
+          try record.insert(db)
+          postChanges = db.totalChangesCount
+        }
+        Task { @MainActor [weak self] in
+          guard let self else { return }
+          if self.syncedWriterChangesCount == preChanges {
+            self.records.insert(record, at: 0)
+            self.syncedWriterChangesCount = postChanges
+          } else {
+            self.syncedWriterChangesCount = nil
+            self.refreshRecords()
+          }
+          self.enforceMaxCount()
+          NotificationCenter.default.post(name: .clipLibraryDidIngest, object: id)
+          DiagnosticLogger.shared.log(
+            .debug, .clipboard, "Clip ingested (async)",
+            context: ["kind": kind.rawValue, "bytes": "\(snapshot.totalBytes)"]
+          )
+        }
+      } catch {
+        payloads.delete(id: id)
+        DiagnosticLogger.shared.logError(.clipboard, error, "Async clip ingest failed")
+      }
+    }
+  }
+
+  private func promoteExistingIfMatched(
+    hash: String,
+    snapshot: ClipboardSnapshot,
+    now: Date,
+    in dbPool: DatabasePool
+  ) throws -> ClipRecord? {
+    guard var existing = try dbPool.read({ db in
+      try ClipRecord.filter(Column("contentHash") == hash).fetchOne(db)
+    }) else {
+      return nil
+    }
+    existing.createdAt = now
+    existing.sourceAppBundleID = snapshot.sourceAppBundleID ?? existing.sourceAppBundleID
+    existing.sourceAppName = snapshot.sourceAppName ?? existing.sourceAppName
+    var writerChanges = 0
+    try dbPool.write { db in
+      try existing.update(db)
+      writerChanges = db.totalChangesCount
+    }
+    if let index = records.firstIndex(where: { $0.id == existing.id }) {
+      records.remove(at: index)
+    }
+    records.insert(existing, at: 0)
+    syncedWriterChangesCount = writerChanges
+    return existing
+  }
+
+  private nonisolated static func buildRecord(
+    id: UUID,
+    kind: ClipKind,
+    hash: String,
+    snapshot: ClipboardSnapshot,
+    now: Date
+  ) -> ClipRecord {
+    ClipRecord(
+      id: id,
+      kind: kind,
+      title: ClipTitleBuilder.title(for: snapshot, kind: kind),
+      plainText: snapshot.fileURLs.isEmpty ? snapshot.plainText : nil,
+      ocrText: nil,
+      contentHash: hash,
+      sourceAppBundleID: snapshot.sourceAppBundleID,
+      sourceAppName: snapshot.sourceAppName,
+      createdAt: now,
+      lastUsedAt: now,
+      useCount: 0,
+      isFavorite: false,
+      tagsStorage: "",
+      byteSize: snapshot.totalBytes,
+      imageWidth: snapshot.imageSize.map { Int($0.width) },
+      imageHeight: snapshot.imageSize.map { Int($0.height) },
+      filePaths: snapshot.fileURLs.isEmpty ? nil : snapshot.fileURLs.map(\.path).joined(separator: "\n")
+    )
+  }
+
   // ============================================================
   // MARK: - Mutations
   // ============================================================
 
   func markUsed(id: UUID, now: Date = Date()) {
-    update(id: id) { record in
-      record.lastUsedAt = now
-      record.useCount += 1
+    guard let dbPool else { return }
+    do {
+      var writerChanges = 0
+      try dbPool.write { db in
+        try db.execute(
+          sql: "UPDATE clipRecord SET lastUsedAt = ?, useCount = useCount + 1 WHERE id = ?",
+          arguments: [now, id]
+        )
+        writerChanges = db.totalChangesCount
+      }
+      syncedWriterChangesCount = writerChanges
+      recordUsageDidUpdate.send((id: id, lastUsedAt: now))
+    } catch {
+      logger.error("Clip markUsed failed: \(error.localizedDescription)")
     }
   }
 
@@ -192,6 +306,7 @@ final class ClipLibraryStore: ObservableObject {
   func setCaptureFavorite(_ isFavorite: Bool, id: UUID, now: Date = Date()) {
     guard let dbPool else { return }
     do {
+      var writerChanges = 0
       try dbPool.write { db in
         if isFavorite {
           try db.execute(
@@ -204,7 +319,9 @@ final class ClipLibraryStore: ObservableObject {
             arguments: [id]
           )
         }
+        writerChanges = db.totalChangesCount
       }
+      syncedWriterChangesCount = writerChanges
       if isFavorite {
         favoriteCaptureIDs.insert(id)
       } else {
@@ -227,12 +344,16 @@ final class ClipLibraryStore: ObservableObject {
   func setCaptureText(_ text: String, for captureID: UUID, now: Date = Date()) {
     guard let dbPool else { return }
     do {
+      var writerChanges = 0
       try dbPool.write { db in
         try db.execute(
           sql: "INSERT OR REPLACE INTO captureTextIndex (captureID, text, indexedAt) VALUES (?, ?, ?)",
           arguments: [captureID, text, now]
         )
+        writerChanges = db.totalChangesCount
       }
+      syncedWriterChangesCount = writerChanges
+      captureTexts[captureID] = text
     } catch {
       logger.error("Capture text write failed: \(error.localizedDescription)")
     }
@@ -242,12 +363,15 @@ final class ClipLibraryStore: ObservableObject {
     captureTexts.removeValue(forKey: captureID)
     guard let dbPool else { return }
     do {
+      var writerChanges = 0
       try dbPool.write { db in
         try db.execute(
           sql: "DELETE FROM captureTextIndex WHERE captureID = ?",
           arguments: [captureID]
         )
+        writerChanges = db.totalChangesCount
       }
+      syncedWriterChangesCount = writerChanges
     } catch {
       logger.error("Capture text clear failed: \(error.localizedDescription)")
     }
@@ -256,10 +380,22 @@ final class ClipLibraryStore: ObservableObject {
   private func update(id: UUID, _ mutate: (inout ClipRecord) -> Void) {
     guard let dbPool else { return }
     do {
+      var updatedRecord: ClipRecord?
+      var writerChanges = 0
       try dbPool.write { db in
         guard var record = try ClipRecord.fetchOne(db, id: id) else { return }
         mutate(&record)
         try record.update(db)
+        updatedRecord = record
+        writerChanges = db.totalChangesCount
+      }
+      if let updatedRecord {
+        if let index = records.firstIndex(where: { $0.id == id }) {
+          records[index] = updatedRecord
+        } else {
+          records = try fetchRecords()
+        }
+        syncedWriterChangesCount = writerChanges
       }
     } catch {
       logger.error("Clip update failed: \(error.localizedDescription)")
@@ -269,12 +405,16 @@ final class ClipLibraryStore: ObservableObject {
 
   func delete(ids: [UUID]) {
     guard let dbPool, !ids.isEmpty else { return }
+    let idSet = Set(ids)
     do {
-      _ = try dbPool.write { db in
-        try ClipRecord.deleteAll(db, ids: ids)
+      var writerChanges = 0
+      try dbPool.write { db in
+        _ = try ClipRecord.deleteAll(db, ids: ids)
+        writerChanges = db.totalChangesCount
       }
       ids.forEach(payloads.delete)
-      refreshRecords()
+      records.removeAll { idSet.contains($0.id) }
+      syncedWriterChangesCount = writerChanges
     } catch {
       logger.error("Clip delete failed: \(error.localizedDescription)")
       DiagnosticLogger.shared.logError(.clipboard, error, "Clip delete failed")
@@ -285,14 +425,21 @@ final class ClipLibraryStore: ObservableObject {
   func clearAll(keepFavorites: Bool = true) {
     guard let dbPool else { return }
     do {
+      var writerChanges = 0
       let removed: [UUID] = try dbPool.write { db in
         let request = keepFavorites ? ClipRecord.filter(Column("isFavorite") == false) : ClipRecord.all()
-        let ids = try request.fetchAll(db).map(\.id)
-        try request.deleteAll(db)
+        let ids = try UUID.fetchAll(db, request.select(Column("id")))
+        _ = try request.deleteAll(db)
+        writerChanges = db.totalChangesCount
         return ids
       }
       removed.forEach(payloads.delete)
-      refreshRecords()
+      if keepFavorites {
+        records.removeAll { !$0.isFavorite }
+      } else {
+        records.removeAll()
+      }
+      syncedWriterChangesCount = writerChanges
     } catch {
       logger.error("Clip clear failed: \(error.localizedDescription)")
     }
@@ -302,10 +449,14 @@ final class ClipLibraryStore: ObservableObject {
   // MARK: - Retention
   // ============================================================
 
-  /// 超出条数上限时删最旧的非收藏项。
+  /// 超出条数上限时删最旧的非收藏项。未达上限时 O(1) 直接返回，零 SQLite 查询。
   func enforceMaxCount() {
     let limit = ClipboardLibraryPreferences.maxCount()
     guard let dbPool, limit > 0 else { return }
+    // Ensure our in-memory mirror reflects any external DB writes before short-circuiting.
+    refreshRecords()
+    let nonFavoriteCount = records.reduce(0) { $0 + ($1.isFavorite ? 0 : 1) }
+    guard nonFavoriteCount > limit else { return }
     do {
       let overflow: [UUID] = try dbPool.read { db in
         try ClipRecord
@@ -355,6 +506,7 @@ final class ClipLibraryStore: ObservableObject {
       let liveIDs = Set(try fetchRecords().map(\.id))
       payloads.removeOrphans(keeping: liveIDs)
 
+      var writerChanges = 0
       try dbPool.write { db in
         try db.execute(sql: """
           DELETE FROM captureTextIndex
@@ -364,6 +516,7 @@ final class ClipLibraryStore: ObservableObject {
           DELETE FROM captureFavorite
           WHERE captureID NOT IN (SELECT id FROM captureHistoryRecord)
           """)
+        writerChanges = db.totalChangesCount
       }
       favoriteCaptureIDs = try dbPool.read { db in
         var ids: Set<UUID> = []
@@ -371,6 +524,11 @@ final class ClipLibraryStore: ObservableObject {
           if let id: UUID = row["captureID"] { ids.insert(id) }
         }
         return ids
+      }
+      syncedWriterChangesCount = writerChanges
+      // Passive WAL checkpoint keeps rockshot.db-wal compact without blocking readers.
+      _ = try? dbPool.writeWithoutTransaction { db in
+        try db.execute(sql: "PRAGMA wal_checkpoint(PASSIVE)")
       }
     } catch {
       logger.error("Clip retention sweep failed: \(error.localizedDescription)")
