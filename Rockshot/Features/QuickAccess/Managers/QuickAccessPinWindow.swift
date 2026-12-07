@@ -8,6 +8,7 @@
  */
 
 import AppKit
+import Combine
 
 /// Per-gesture decision logic for pin-window background dragging.
 ///
@@ -164,21 +165,32 @@ final class QuickAccessPinWindow: NSPanel {
   var onEscapeRequested: (() -> Void)?
   /// 超级钉图键盘命令。返回 true 表示已处理，事件不再下发。
   var onSuperPinCommand: ((QuickAccessPinKeyCommand) -> Bool)?
+  /// 标准 macOS 快捷键动作（⌘C 复制图像、⌘S 另存为、⌘E 在标注编辑器中打开）。
+  var onCopyImage: (() -> Void)?
+  var onSaveImage: (() -> Void)?
+  var onOpenInAnnotate: (() -> Void)?
   /// 一次合格的背景拖拽刚按下。边缘磁吸从这里开始跟踪本次手势。
   var onBackgroundDragBegan: (() -> Void)?
+  /// 用户拖动钉图四边/四角时回调目标等比窗口框。
+  var onManualResize: ((NSRect) -> Void)?
 
   /// While a flight runs, the window is a transparent frame around content that is being scaled along
   /// its path. It must not take the mouse, become key, or light hover chrome from a cursor that is
   /// nowhere near where the pin will end up.
   var isInFlight = false
 
+  private struct ManualResizeSession {
+    let edge: QuickAccessPinResizeEdge
+    let initialFrame: NSRect
+    let startScreenPoint: NSPoint
+    let widthRange: ClosedRange<CGFloat>
+  }
+
   private weak var pinState: QuickAccessPinWindowState?
   private var localMouseMonitor: Any?
   private var globalMouseMonitor: Any?
   private var localKeyMonitor: Any?
   private var globalKeyMonitor: Any?
-  private var localFlagsMonitor: Any?
-  private var globalFlagsMonitor: Any?
 
   // Native-first background drag ownership: the manual path in
   // `PinWindowDragDecider` only takes over when the native path does not
@@ -186,6 +198,10 @@ final class QuickAccessPinWindow: NSPanel {
   private var backgroundDrag = PinWindowDragDecider()
   // `performDrag(with:)` expects the gesture's original mouse-down.
   private var backgroundDragMouseDown: NSEvent?
+  private var manualResizeSession: ManualResizeSession?
+  private var hoveredResizeEdge: QuickAccessPinResizeEdge?
+  private var isShowingHandCursor = false
+  private var isSpaceHeldForDrag = false
 
   init(contentRect: NSRect, state: QuickAccessPinWindowState) {
     pinState = state
@@ -203,11 +219,95 @@ final class QuickAccessPinWindow: NSPanel {
   override var canBecomeMain: Bool { false }
 
   override func keyDown(with event: NSEvent) {
-    if handleEscapeIfNeeded(event) || handleSuperPinKey(event, isGlobal: false) {
+    if handleSpaceDragKey(event, isDown: true) {
+      return
+    }
+    if handleEscapeIfNeeded(event)
+      || handleQuickAnnotateKey(event)
+      || handleSuperPinKey(event, isGlobal: false) {
       return
     }
 
     super.keyDown(with: event)
+  }
+
+  override func keyUp(with event: NSEvent) {
+    if handleSpaceDragKey(event, isDown: false) {
+      return
+    }
+    super.keyUp(with: event)
+  }
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard event.type == .keyDown else {
+      return super.performKeyEquivalent(with: event)
+    }
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else {
+      return super.performKeyEquivalent(with: event)
+    }
+
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+
+    if pinState.isQuickAnnotating {
+      // ⌘Z — Undo stroke during quick annotation
+      if event.keyCode == 6 && flags == .command {
+        pinState.quickAnnotateUndoRequested.send()
+        return true
+      }
+      // Return / Enter — Commit quick annotations
+      if (event.keyCode == 36 || event.keyCode == 76) && flags.isEmpty {
+        pinState.quickAnnotateCommitRequested.send()
+        return true
+      }
+    }
+
+    // ⌘C — Copy pin image (defer to Live Text when text is selected)
+    if event.keyCode == 8 && flags == .command {
+      if let docView = findPinImageDocumentView(), docView.hasActiveLiveTextSelection {
+        return super.performKeyEquivalent(with: event)
+      }
+      onCopyImage?()
+      return true
+    }
+
+    // ⌘S — Save / Export pin image
+    if event.keyCode == 1 && flags == .command {
+      onSaveImage?()
+      return true
+    }
+
+    // ⌘W — Close pin window
+    if event.keyCode == 13 && flags == .command {
+      onEscapeRequested?()
+      return true
+    }
+
+    // ⌘= / ⌘+ — Zoom in
+    if (event.keyCode == 24 || event.charactersIgnoringModifiers == "+" || event.charactersIgnoringModifiers == "=")
+      && (flags == .command || flags == [.command, .shift]) {
+      pinState.updateZoomFactor(pinState.zoomFactor * 1.25)
+      return true
+    }
+
+    // ⌘- — Zoom out
+    if event.keyCode == 27 && flags == .command {
+      pinState.updateZoomFactor(pinState.zoomFactor / 1.25)
+      return true
+    }
+
+    // ⌘0 — Reset zoom
+    if event.keyCode == 29 && flags == .command {
+      pinState.resetZoom()
+      return true
+    }
+
+    // ⌘E — Open in Annotate
+    if event.keyCode == 14 && flags == .command {
+      onOpenInAnnotate?()
+      return true
+    }
+
+    return super.performKeyEquivalent(with: event)
   }
 
   override func sendEvent(_ event: NSEvent) {
@@ -217,18 +317,45 @@ final class QuickAccessPinWindow: NSPanel {
         super.sendEvent(event)
       }
     case .scrollWheel:
-      super.sendEvent(event)
+      if !routeScrollWheelToImageScrollView(event) {
+        super.sendEvent(event)
+      }
     case .leftMouseDown:
-      beginBackgroundDragIfEligible(with: event)
+      if beginManualResizeIfEligible(with: event) {
+        return
+      }
+      if event.clickCount == 2,
+         let pinState,
+         !pinState.isLocked,
+         !pinState.isCollapsed,
+         !pinState.isQuickAnnotating,
+         !isSpaceHeldForDrag,
+         !isPointOverMoveHandle(event.locationInWindow),
+         !isPointOverLiveTextItem(event.locationInWindow),
+         !isOverInteractiveControl(event) {
+        backgroundDrag.end()
+        backgroundDragMouseDown = nil
+        onEscapeRequested?()
+        return
+      }
+      if beginBackgroundDragIfEligible(with: event) {
+        return
+      }
       super.sendEvent(event)
+    case .leftMouseDragged where continueManualResize(with: event):
+      return
     case .leftMouseDragged where continueBackgroundDrag(with: event):
       return
     case .leftMouseUp:
+      if endManualResizeIfNeeded() {
+        return
+      }
       // The decider consumed the gesture: swallow the mouse-up so the click
       // underneath does not fire (same behavior as a native window drag).
       let ownedGesture = backgroundDrag.ownsGesture
       backgroundDrag.end()
       backgroundDragMouseDown = nil
+      updateResizeHoverCursor(at: NSEvent.mouseLocation)
       if ownedGesture {
         return
       }
@@ -239,6 +366,10 @@ final class QuickAccessPinWindow: NSPanel {
   }
 
   override func resignKey() {
+    if isSpaceHeldForDrag {
+      isSpaceHeldForDrag = false
+      updateResizeHoverCursor(at: NSEvent.mouseLocation)
+    }
     // Key status can move mid-gesture (the hover path keying another window,
     // or the system reassigning displays). Keep a live drag alive; the
     // pressed-button check in `continueBackgroundDrag` ends it once released.
@@ -263,9 +394,38 @@ final class QuickAccessPinWindow: NSPanel {
     return false
   }
 
+  /// 把滚轮事件直接路由到钉图滚动视口，防止 Live Text 浮层或边缘工具栏吞掉滚轮导致窗口不缩放。
+  @discardableResult
+  private func routeScrollWheelToImageScrollView(_ event: NSEvent) -> Bool {
+    guard let pinState,
+          !pinState.isLocked,
+          !pinState.isCollapsed,
+          !pinState.isQuickAnnotating,
+          !isInFlight,
+          attachedSheet == nil,
+          let scrollView = findPinImageScrollView()
+    else { return false }
+    scrollView.scrollWheel(with: event)
+    return true
+  }
+
+  private func findPinImageScrollView() -> QuickAccessPinImageScrollView? {
+    guard let contentView else { return nil }
+    var stack: [NSView] = [contentView]
+    while let view = stack.popLast() {
+      if let scrollView = view as? QuickAccessPinImageScrollView {
+        return scrollView
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return nil
+  }
+
   private var isMouseMonitorsSuspended = false
 
   override func close() {
+    manualResizeSession = nil
+    clearResizeHoverCursorIfNeeded()
     if !isMouseMonitorsSuspended {
       removeMouseMonitorsOnly()
     }
@@ -277,7 +437,6 @@ final class QuickAccessPinWindow: NSPanel {
       NSEvent.removeMonitor(globalKeyMonitor)
       self.globalKeyMonitor = nil
     }
-    removeFlagsMonitors()
     isMouseMonitorsSuspended = false
     super.close()
   }
@@ -300,33 +459,25 @@ final class QuickAccessPinWindow: NSPanel {
     if pinState.isCollapsed {
       ignoresMouseEvents = true
       if pinState.isMouseInside { pinState.isMouseInside = false }
-      if pinState.isGhostRevealed { pinState.isGhostRevealed = false }
       return
     }
 
     let isInside = frame.contains(mouseLocation)
     pinState.isMouseInside = isInside
 
-    // 穿透临摹：整窗放行。右上角药丸热区始终接收点击；按住 ⌥ 时整窗临时可交互，
-    // 用户随时能拖动、调透明度或退出，不会被自己的钉图困住。
-    if pinState.isGhost {
-      let isOptionHeld = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.option)
-      let isRevealed = isInside && isOptionHeld
-      if pinState.isGhostRevealed != isRevealed { pinState.isGhostRevealed = isRevealed }
-      let isOverPill = QuickAccessPinGhostMetrics.hotZoneRect(inWindowFrame: frame).contains(mouseLocation)
-      ignoresMouseEvents = !(isRevealed || (isInside && isOverPill)) && !isBackgroundDragInProgress
-      // ⌥ 亮出控件时取得键盘焦点，松开 ⌥ 后按 T 即可退出穿透。
-      if isRevealed, !isKeyWindow { makeKey() }
-      return
+    // 按住 ⌘ 临时进入划词取字（Live Text）模式，松开立即恢复背景拖拽。
+    let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    let commandLiveText = isInside && !pinState.isLocked && !pinState.isQuickAnnotating && flags == .command
+    if pinState.isCommandHeldForLiveText != commandLiveText {
+      pinState.isCommandHeldForLiveText = commandLiveText
     }
-    if pinState.isGhostRevealed { pinState.isGhostRevealed = false }
+    isMovableByWindowBackground = !pinState.isLiveTextInteractive && !pinState.isQuickAnnotating
 
     guard pinState.isLocked else {
       ignoresMouseEvents = false
-      // The local monitor runs before the window moves for this event, so the
-      // cursor can briefly sit outside the frame. Handing key status away then
-      // would interrupt the drag.
-      guard !isBackgroundDragInProgress else { return }
+      // 实时拖拽窗口或拖拽边缘缩放期间跳过每帧的子视图树 hitTest 与焦点切换，消除卡顿。
+      guard !isBackgroundDragInProgress, !isManualResizeInProgress else { return }
+      updateResizeHoverCursor(at: mouseLocation)
       if isInside {
         if !isKeyWindow {
           makeKey()
@@ -341,6 +492,7 @@ final class QuickAccessPinWindow: NSPanel {
       return
     }
 
+    clearResizeHoverCursorIfNeeded()
     ignoresMouseEvents = isInside && !lockButtonScreenRect.contains(mouseLocation)
   }
 
@@ -387,10 +539,16 @@ final class QuickAccessPinWindow: NSPanel {
     }
 
     if localKeyMonitor == nil {
-      localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
         let didHandle = MainActor.assumeIsolated {
           guard let self else { return false }
-          return self.handleEscapeIfNeeded(event) || self.handleSuperPinKey(event, isGlobal: false)
+          if event.type == .keyUp {
+            return self.handleSpaceDragKey(event, isDown: false)
+          }
+          return self.handleSpaceDragKey(event, isDown: true)
+            || self.handleEscapeIfNeeded(event)
+            || self.handleQuickAnnotateKey(event)
+            || self.handleSuperPinKey(event, isGlobal: false)
         }
         return didHandle ? nil : event
       }
@@ -399,50 +557,14 @@ final class QuickAccessPinWindow: NSPanel {
     if globalKeyMonitor == nil {
       globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
         Task { @MainActor in
-          guard let self else { return }
-          if !self.handleEscapeIfNeeded(event) {
-            _ = self.handleSuperPinKey(event, isGlobal: true)
-          }
+          _ = self?.handleEscapeIfNeeded(event)
         }
       }
-    }
-
-    installFlagsMonitors()
-  }
-
-  /// ⌥ 按下或松开时立即重算放行，不等下一次鼠标移动。
-  private func installFlagsMonitors() {
-    if localFlagsMonitor == nil {
-      localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-        MainActor.assumeIsolated {
-          self?.updateMousePassthrough()
-        }
-        return event
-      }
-    }
-    if globalFlagsMonitor == nil {
-      globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] _ in
-        Task { @MainActor in
-          self?.updateMousePassthrough()
-        }
-      }
-    }
-  }
-
-  private func removeFlagsMonitors() {
-    if let localFlagsMonitor {
-      NSEvent.removeMonitor(localFlagsMonitor)
-      self.localFlagsMonitor = nil
-    }
-    if let globalFlagsMonitor {
-      NSEvent.removeMonitor(globalFlagsMonitor)
-      self.globalFlagsMonitor = nil
     }
   }
 
   private func removeEventMonitors() {
     removeMouseMonitorsOnly()
-    removeFlagsMonitors()
     if let localKeyMonitor {
       NSEvent.removeMonitor(localKeyMonitor)
       self.localKeyMonitor = nil
@@ -462,7 +584,6 @@ final class QuickAccessPinWindow: NSPanel {
       NSEvent.removeMonitor(globalMouseMonitor)
       self.globalMouseMonitor = nil
     }
-    removeFlagsMonitors()
   }
 
   func suspendMouseMonitors() {
@@ -477,15 +598,189 @@ final class QuickAccessPinWindow: NSPanel {
     installMouseMonitors()
   }
 
+  // MARK: - Manual Edge / Corner Resize
+
+  private var isManualResizeInProgress: Bool {
+    manualResizeSession != nil && NSEvent.pressedMouseButtons & 0x1 != 0
+  }
+
+  private func resizeEdge(atWindowPoint windowPoint: NSPoint) -> QuickAccessPinResizeEdge? {
+    guard let pinState,
+          !pinState.isLocked,
+          !pinState.isCollapsed,
+          !pinState.isQuickAnnotating,
+          !isInFlight
+    else { return nil }
+    let bounds = NSRect(origin: .zero, size: frame.size)
+    guard let edge = QuickAccessPinResizeGeometry.hitTest(pointInWindow: windowPoint, bounds: bounds) else {
+      return nil
+    }
+    if isPointOverInteractiveControl(windowPoint) { return nil }
+    return edge
+  }
+
+  private func beginManualResizeIfEligible(with event: NSEvent) -> Bool {
+    guard let pinState, let edge = resizeEdge(atWindowPoint: event.locationInWindow) else {
+      return false
+    }
+    backgroundDrag.end()
+    backgroundDragMouseDown = nil
+    let widthRange = pinState.manualResizeWidthRange
+    manualResizeSession = ManualResizeSession(
+      edge: edge,
+      initialFrame: frame,
+      startScreenPoint: NSEvent.mouseLocation,
+      widthRange: widthRange
+    )
+    hoveredResizeEdge = edge
+    Self.resizeCursor(for: edge).set()
+    return true
+  }
+
+  private func continueManualResize(with _: NSEvent) -> Bool {
+    guard let session = manualResizeSession else { return false }
+    guard NSEvent.pressedMouseButtons & 0x1 != 0 else {
+      manualResizeSession = nil
+      clearResizeHoverCursorIfNeeded()
+      return false
+    }
+    let currentMouse = NSEvent.mouseLocation
+    let delta = CGSize(
+      width: currentMouse.x - session.startScreenPoint.x,
+      height: currentMouse.y - session.startScreenPoint.y
+    )
+    let nextFrame = QuickAccessPinResizeGeometry.resizedFrame(
+      initialFrame: session.initialFrame,
+      edge: session.edge,
+      dragDelta: delta,
+      minWidth: session.widthRange.lowerBound,
+      maxWidth: session.widthRange.upperBound
+    )
+    Self.resizeCursor(for: session.edge).set()
+    onManualResize?(nextFrame)
+    return true
+  }
+
+  private func endManualResizeIfNeeded() -> Bool {
+    guard manualResizeSession != nil else { return false }
+    manualResizeSession = nil
+    updateResizeHoverCursor(at: NSEvent.mouseLocation)
+    return true
+  }
+
+  private func updateResizeHoverCursor(at screenPoint: NSPoint) {
+    if let session = manualResizeSession {
+      Self.resizeCursor(for: session.edge).set()
+      return
+    }
+    guard frame.contains(screenPoint) else {
+      clearResizeHoverCursorIfNeeded()
+      return
+    }
+    let windowPoint = convertPoint(fromScreen: screenPoint)
+    if let edge = resizeEdge(atWindowPoint: windowPoint) {
+      hoveredResizeEdge = edge
+      isShowingHandCursor = false
+      Self.resizeCursor(for: edge).set()
+      return
+    }
+    let wantsHandCursor = (pinState.map { !$0.isLocked && !$0.isCollapsed && !$0.isQuickAnnotating } ?? false)
+      && (isSpaceHeldForDrag
+        || (!isPointOverInteractiveControl(windowPoint)
+          && (isPointOverMoveHandle(windowPoint) || pinState?.chromeDensity == .micro)))
+    if wantsHandCursor {
+      hoveredResizeEdge = nil
+      isShowingHandCursor = true
+      let isLeftPressed = (NSEvent.pressedMouseButtons & 0x1) != 0
+      (isLeftPressed ? NSCursor.closedHand : NSCursor.openHand).set()
+    } else {
+      clearResizeHoverCursorIfNeeded()
+    }
+  }
+
+  private func clearResizeHoverCursorIfNeeded() {
+    guard hoveredResizeEdge != nil || isShowingHandCursor else { return }
+    hoveredResizeEdge = nil
+    isShowingHandCursor = false
+    NSCursor.arrow.set()
+  }
+
+  private static func resizeCursor(for edge: QuickAccessPinResizeEdge) -> NSCursor {
+    if #available(macOS 15.0, *) {
+      switch edge {
+      case .left: return .frameResize(position: .left, directions: .all)
+      case .right: return .frameResize(position: .right, directions: .all)
+      case .top: return .frameResize(position: .top, directions: .all)
+      case .bottom: return .frameResize(position: .bottom, directions: .all)
+      case .topLeft: return .frameResize(position: .topLeft, directions: .all)
+      case .topRight: return .frameResize(position: .topRight, directions: .all)
+      case .bottomLeft: return .frameResize(position: .bottomLeft, directions: .all)
+      case .bottomRight: return .frameResize(position: .bottomRight, directions: .all)
+      }
+    }
+    switch edge {
+    case .left, .right: return .resizeLeftRight
+    case .top, .bottom: return .resizeUpDown
+    case .topLeft, .bottomRight: return diagonalResizeCursor(nwse: true)
+    case .topRight, .bottomLeft: return diagonalResizeCursor(nwse: false)
+    }
+  }
+
+  private static func diagonalResizeCursor(nwse: Bool) -> NSCursor {
+    let size = NSSize(width: 16, height: 16)
+    let image = NSImage(size: size)
+    image.lockFocus()
+    NSColor.clear.setFill()
+    NSRect(origin: .zero, size: size).fill()
+    NSColor.labelColor.setStroke()
+    let path = NSBezierPath()
+    path.lineWidth = 1.8
+    path.lineCapStyle = .round
+    if nwse {
+      path.move(to: NSPoint(x: 3, y: 13))
+      path.line(to: NSPoint(x: 13, y: 3))
+      path.move(to: NSPoint(x: 3, y: 9))
+      path.line(to: NSPoint(x: 3, y: 13))
+      path.line(to: NSPoint(x: 7, y: 13))
+      path.move(to: NSPoint(x: 9, y: 3))
+      path.line(to: NSPoint(x: 13, y: 3))
+      path.line(to: NSPoint(x: 13, y: 7))
+    } else {
+      path.move(to: NSPoint(x: 3, y: 3))
+      path.line(to: NSPoint(x: 13, y: 13))
+      path.move(to: NSPoint(x: 3, y: 7))
+      path.line(to: NSPoint(x: 3, y: 3))
+      path.line(to: NSPoint(x: 7, y: 3))
+      path.move(to: NSPoint(x: 9, y: 13))
+      path.line(to: NSPoint(x: 13, y: 13))
+      path.line(to: NSPoint(x: 13, y: 9))
+    }
+    path.stroke()
+    image.unlockFocus()
+    return NSCursor(image: image, hotSpot: NSPoint(x: 8, y: 8))
+  }
+
   // MARK: - Background Drag Ownership
 
-  private func beginBackgroundDragIfEligible(with event: NSEvent) {
+  /// 返回 `true` 表示本次按下属于强制拖窗手势（顶部移动条 / 按住空格 / 微缩档），调用方应直接消费 mouseDown
+  /// 避免底层的 VisionKit Live Text 浮层抢走事件开始划词。
+  @discardableResult
+  private func beginBackgroundDragIfEligible(with event: NSEvent) -> Bool {
     // A fresh mouse-down always resets first, so stale state from a missed
     // mouse-up or a cancelled gesture can never leak into this one.
     backgroundDrag.end()
     backgroundDragMouseDown = nil
-    guard let pinState, !pinState.isLocked else { return }
-    guard !isOverInteractiveControl(event) else { return }
+    guard let pinState, !pinState.isLocked, !pinState.isQuickAnnotating else { return false }
+    guard !isOverInteractiveControl(event) else { return false }
+
+    let forcedMove = isSpaceHeldForDrag
+      || isPointOverMoveHandle(event.locationInWindow)
+      || pinState.chromeDensity == .micro
+
+    // 默认开启划词取字时：非强制移动区且点在文字/链接上交由 VisionKit 划选，其余区域照常拖移窗口。
+    if !forcedMove, pinState.isLiveTextInteractive, isPointOverLiveTextItem(event.locationInWindow) {
+      return false
+    }
 
     backgroundDragMouseDown = event
     backgroundDrag.begin(
@@ -494,6 +789,74 @@ final class QuickAccessPinWindow: NSPanel {
       initialFrameOrigin: frame.origin
     )
     onBackgroundDragBegan?()
+
+    if forcedMove {
+      isShowingHandCursor = true
+      NSCursor.closedHand.set()
+      performDrag(with: event)
+      backgroundDrag.end()
+      backgroundDragMouseDown = nil
+      updateResizeHoverCursor(at: NSEvent.mouseLocation)
+      return true
+    }
+    return false
+  }
+
+  private func isPointOverMoveHandle(_ windowPoint: NSPoint) -> Bool {
+    guard let contentView else { return false }
+    let point = contentView.convert(windowPoint, from: nil)
+    var stack: [NSView] = [contentView]
+    while let view = stack.popLast() {
+      if let handle = view as? PinWindowMoveHandleView, !handle.isHidden {
+        let handleRect = handle.convert(handle.bounds, to: contentView)
+        if NSPointInRect(point, handleRect) {
+          return true
+        }
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return false
+  }
+
+  private func handleSpaceDragKey(_ event: NSEvent, isDown: Bool) -> Bool {
+    guard event.keyCode == 49 else { return false }
+    if !isDown {
+      guard isSpaceHeldForDrag else { return false }
+      isSpaceHeldForDrag = false
+      updateResizeHoverCursor(at: NSEvent.mouseLocation)
+      return true
+    }
+    guard isKeyWindow,
+          let pinState,
+          !pinState.isLocked,
+          !pinState.isCollapsed,
+          !pinState.isQuickAnnotating,
+          !isInFlight
+    else { return false }
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    guard flags.isEmpty else { return false }
+    if !isSpaceHeldForDrag {
+      isSpaceHeldForDrag = true
+      updateResizeHoverCursor(at: NSEvent.mouseLocation)
+    }
+    return true
+  }
+
+  private func findPinImageDocumentView() -> QuickAccessPinImageDocumentView? {
+    guard let contentView else { return nil }
+    var stack: [NSView] = [contentView]
+    while let view = stack.popLast() {
+      if let docView = view as? QuickAccessPinImageDocumentView {
+        return docView
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return nil
+  }
+
+  private func isPointOverLiveTextItem(_ windowPoint: NSPoint) -> Bool {
+    guard let pinState, pinState.isLiveTextInteractive else { return false }
+    return findPinImageDocumentView()?.hasLiveTextInteractiveItem(atWindowPoint: windowPoint) ?? false
   }
 
   private var isBackgroundDragInProgress: Bool {
@@ -557,11 +920,14 @@ final class QuickAccessPinWindow: NSPanel {
   }
 
   private func isOverInteractiveControl(_ event: NSEvent) -> Bool {
+    isPointOverInteractiveControl(event.locationInWindow)
+  }
+
+  private func isPointOverInteractiveControl(_ windowPoint: NSPoint) -> Bool {
     guard let contentView else { return false }
     // `locationInWindow` is in the window's base (unflipped) coordinate
     // system; the SwiftUI hosting contentView is flipped, so convert before
     // any geometry math or the y axis comes out upside down.
-    let windowPoint = event.locationInWindow
     let point = contentView.convert(windowPoint, from: nil)
 
     // Marker views are realized behind their controls as sibling subviews
@@ -597,33 +963,45 @@ final class QuickAccessPinWindow: NSPanel {
     guard let pinState, !pinState.isLocked, !pinState.isCollapsed else { return false }
     guard isKeyWindow || frame.contains(NSEvent.mouseLocation) else { return false }
 
-    // 穿透中的 Esc 只退出穿透，绝不关掉一张正在临摹的钉图。
-    if pinState.isGhost {
-      pinState.setGhost(false)
-      updateMousePassthrough()
+    // 阶梯 Esc：快速标注 → 清除当前划词选区 → 关闭钉图。
+    if pinState.isQuickAnnotating {
+      pinState.isQuickAnnotating = false
+      isMovableByWindowBackground = !pinState.isLiveTextInteractive
+      return true
+    }
+    if let docView = findPinImageDocumentView(), docView.hasActiveLiveTextSelection {
+      docView.clearLiveTextSelection()
       return true
     }
     onEscapeRequested?()
     return true
   }
 
-  /// 单键命令只在钉图是 key window 时生效，否则会把用户的输入抢走。
-  /// 全局监听只接受带修饰键的 ⌘⇧T，并要求指针在钉图上。
+  private func handleQuickAnnotateKey(_ event: NSEvent) -> Bool {
+    guard isKeyWindow, let pinState, pinState.isQuickAnnotating, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else {
+      return false
+    }
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    if event.keyCode == 6 && flags == .command {
+      pinState.quickAnnotateUndoRequested.send()
+      return true
+    }
+    if (event.keyCode == 36 || event.keyCode == 76) && flags.isEmpty {
+      pinState.quickAnnotateCommitRequested.send()
+      return true
+    }
+    return false
+  }
+
+  /// 单键命令只在钉图是 key window 且未处于就地标注态时生效，否则会把用户的输入抢走。
   private func handleSuperPinKey(_ event: NSEvent, isGlobal: Bool) -> Bool {
-    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else { return false }
+    guard !isGlobal, isKeyWindow else { return false }
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !pinState.isQuickAnnotating, !isInFlight else { return false }
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     guard let command = QuickAccessPinKeyCommand.resolve(
       characters: event.charactersIgnoringModifiers,
       modifiers: modifiers
     ) else { return false }
-
-    if isGlobal || !isKeyWindow {
-      // 全局事件同时会送达前台应用（⌘⇧T 在浏览器里是重开标签页），
-      // 所以只在穿透中作为退出通道使用。
-      guard pinState.isGhost, modifiers.contains(.command), command.isSafeFromGlobalMonitor,
-            frame.contains(NSEvent.mouseLocation)
-      else { return false }
-    }
     return onSuperPinCommand?(command) ?? false
   }
 

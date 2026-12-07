@@ -2,8 +2,12 @@
 //  HistoryFloatingManager.swift
 //  Rockshot
 //
-//  State management for the floating history panel
-//
+/**
+ * [INPUT]: 依赖 AppKit、Carbon.HIToolbox、Combine、Foundation、SwiftUI，以及 CaptureHistoryStore、CloudShareService、ClipboardHelper、AppToastManager 与 SoundManager。
+ * [OUTPUT]: 提供 HistoryFloatingManager 与 HistoryCloudUploadState。
+ * [POS]: History/Managers 的浮动历史面板状态与生命周期管理器，负责快速检索、云端上传复制链接与快捷键响应。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Carbon.HIToolbox
@@ -364,7 +368,7 @@ final class HistoryFloatingManager: ObservableObject {
 
         self.cloudUploadTasks[recordId] = nil
         self.markCloudUploadCompleted(recordId: recordId)
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         AppToastManager.shared.show(
           message: L10n.PreferencesHistory.uploadedToCloudAndCopiedLink,
           style: .success,

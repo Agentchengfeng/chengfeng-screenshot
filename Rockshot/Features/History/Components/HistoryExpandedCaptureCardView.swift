@@ -79,19 +79,6 @@ struct HistoryExpandedCaptureCardView: View, Equatable {
         : HistoryCardEmphasis.inactiveShadowYOffset
     )
     .contentShape(Radius.rect(Radius.card))
-    .scaleEffect(
-      isEmphasized
-        ? HistoryCardEmphasis.activeScale
-        : (isHovering ? HistoryCardEmphasis.expandedHoverScale : 1)
-    )
-    .offset(y: emphasisMode == .focus && isFocused ? HistoryCardEmphasis.focusedLiftOffset : 0)
-    .animation(
-      .spring(
-        response: HistoryCardEmphasis.springResponse,
-        dampingFraction: HistoryCardEmphasis.springDampingFraction
-      ),
-      value: isEmphasized
-    )
     .animation(.easeOut(duration: 0.16), value: isHovering)
     .onHover { hovering in
       isHovering = hovering

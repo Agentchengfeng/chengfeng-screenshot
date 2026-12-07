@@ -379,7 +379,7 @@ nonisolated final class GoogleDriveOAuthService: @unchecked Sendable {
       <script>
         // Automatically attempt to redirect back to Rockshot
         setTimeout(function() {
-          window.location.href = "rockshot://settings/cloud";
+          window.location.href = "cfshot://settings/cloud";
         }, 1000);
       </script>
     </head>
@@ -389,7 +389,7 @@ nonisolated final class GoogleDriveOAuthService: @unchecked Sendable {
         <h1>Rockshot Authorized!</h1>
         <p>Google Drive authorization was successful. You can close this browser window and return to Rockshot to complete your setup.</p>
         <div class="action-btn-container">
-          <a href="rockshot://settings/cloud" class="btn">Return to Rockshot</a>
+          <a href="cfshot://settings/cloud" class="btn">Return to Rockshot</a>
         </div>
       </div>
     </body>
@@ -475,7 +475,7 @@ nonisolated final class GoogleDriveOAuthService: @unchecked Sendable {
       <script>
         // Automatically attempt to redirect back to Rockshot
         setTimeout(function() {
-          window.location.href = "rockshot://settings/cloud";
+          window.location.href = "cfshot://settings/cloud";
         }, 1500);
       </script>
     </head>
@@ -485,7 +485,7 @@ nonisolated final class GoogleDriveOAuthService: @unchecked Sendable {
         <h1>Authorization Failed</h1>
         <p>Google Drive authorization failed with error: <strong>\(error)</strong>. Please return to Rockshot and try again.</p>
         <div class="action-btn-container">
-          <a href="rockshot://settings/cloud" class="btn">Return to Rockshot</a>
+          <a href="cfshot://settings/cloud" class="btn">Return to Rockshot</a>
         </div>
       </div>
     </body>

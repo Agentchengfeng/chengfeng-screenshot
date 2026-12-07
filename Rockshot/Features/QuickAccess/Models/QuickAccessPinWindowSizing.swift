@@ -11,6 +11,10 @@ import QuartzCore
 
 enum QuickAccessPinWindowSizing {
   static let minimumInteractiveSize = CGSize(width: 240, height: 180)
+  /// Aspect-locked lower bounds when shrinking or manually resizing a pinned window.
+  /// 保证全屏/4K 钉图可缩至 5%–10% 小缩略图，同时防止小图缩成不可点击的隐形点。
+  nonisolated static let minimumResizedLongEdge: CGFloat = 80
+  nonisolated static let minimumResizedShortEdge: CGFloat = 48
 
   /// Band the entrance is allowed to travel across, as a fraction of the resting size. A hairline
   /// selection would otherwise start from a sub-pixel speck, and a capture larger than the resting
@@ -50,12 +54,14 @@ enum QuickAccessPinWindowSizing {
     )
     let preferredScale = max(1, minFitScale)
     let normalizedScale = min(preferredScale, maxFitScale)
-    let fittedSize = CGSize(width: sourceSize.width * normalizedScale, height: sourceSize.height * normalizedScale)
-    let baseSize = CGSize(
-      width: min(max(fittedSize.width, minimumInteractiveSize.width), maxSize.width),
-      height: min(max(fittedSize.height, minimumInteractiveSize.height), maxSize.height)
+    let fittedSize = CGSize(
+      width: (sourceSize.width * normalizedScale).rounded(),
+      height: (sourceSize.height * normalizedScale).rounded()
     )
-    return baseSize
+    return CGSize(
+      width: max(fittedSize.width, 1),
+      height: max(fittedSize.height, 1)
+    )
   }
 
   static func centeredFrame(size: CGSize, on screen: NSScreen) -> NSRect {
@@ -180,5 +186,118 @@ enum QuickAccessPinWindowSizing {
     )
     transform = CATransform3DScale(transform, scaleX, scaleY, 1)
     return transform
+  }
+}
+
+// ============================================================================
+// MARK: - 手动拖拽边缘 / 四角等比缩放
+// ============================================================================
+
+nonisolated enum QuickAccessPinResizeEdge: Equatable, CaseIterable {
+  case left
+  case right
+  case top
+  case bottom
+  case topLeft
+  case topRight
+  case bottomLeft
+  case bottomRight
+}
+
+/// 钉图四边与四角的命中与等比缩放纯几何规则（AppKit 坐标，原点左下）。
+nonisolated enum QuickAccessPinResizeGeometry {
+  static let edgeBand: CGFloat = 8
+  static let cornerSize: CGFloat = 16
+
+  static func hitTest(
+    pointInWindow point: CGPoint,
+    bounds: CGRect,
+    edgeBand: CGFloat = QuickAccessPinResizeGeometry.edgeBand,
+    cornerSize: CGFloat = QuickAccessPinResizeGeometry.cornerSize
+  ) -> QuickAccessPinResizeEdge? {
+    guard bounds.contains(point) else { return nil }
+    let nearLeft = point.x - bounds.minX <= cornerSize
+    let nearRight = bounds.maxX - point.x <= cornerSize
+    let nearBottom = point.y - bounds.minY <= cornerSize
+    let nearTop = bounds.maxY - point.y <= cornerSize
+
+    if nearTop && nearLeft { return .topLeft }
+    if nearTop && nearRight { return .topRight }
+    if nearBottom && nearLeft { return .bottomLeft }
+    if nearBottom && nearRight { return .bottomRight }
+
+    if point.x - bounds.minX <= edgeBand { return .left }
+    if bounds.maxX - point.x <= edgeBand { return .right }
+    if bounds.maxY - point.y <= edgeBand { return .top }
+    if point.y - bounds.minY <= edgeBand { return .bottom }
+    return nil
+  }
+
+  /// 按拖动的边或角计算新的等比窗口框，对边或对角保持原地锚定。
+  static func resizedFrame(
+    initialFrame: CGRect,
+    edge: QuickAccessPinResizeEdge,
+    dragDelta: CGSize,
+    minWidth: CGFloat,
+    maxWidth: CGFloat
+  ) -> CGRect {
+    let width = max(initialFrame.width, 1)
+    let height = max(initialFrame.height, 1)
+    let aspect = width / height
+
+    let rawScale: CGFloat
+    switch edge {
+    case .right:
+      rawScale = (width + dragDelta.width) / width
+    case .left:
+      rawScale = (width - dragDelta.width) / width
+    case .top:
+      rawScale = (height + dragDelta.height) / height
+    case .bottom:
+      rawScale = (height - dragDelta.height) / height
+    case .topRight:
+      let vx = width + dragDelta.width
+      let vy = height + dragDelta.height
+      rawScale = (vx * width + vy * height) / (width * width + height * height)
+    case .bottomRight:
+      let vx = width + dragDelta.width
+      let vy = height - dragDelta.height
+      rawScale = (vx * width + vy * height) / (width * width + height * height)
+    case .topLeft:
+      let vx = width - dragDelta.width
+      let vy = height + dragDelta.height
+      rawScale = (vx * width + vy * height) / (width * width + height * height)
+    case .bottomLeft:
+      let vx = width - dragDelta.width
+      let vy = height - dragDelta.height
+      rawScale = (vx * width + vy * height) / (width * width + height * height)
+    }
+
+    let safeMinWidth = max(minWidth, 1)
+    let safeMaxWidth = max(maxWidth, safeMinWidth)
+    let targetWidth = min(max((width * rawScale).rounded(), safeMinWidth), safeMaxWidth)
+    let targetHeight = max((targetWidth / aspect).rounded(), 1)
+
+    let origin: CGPoint
+    switch edge {
+    case .right:
+      origin = CGPoint(x: initialFrame.minX, y: initialFrame.midY - targetHeight / 2)
+    case .left:
+      origin = CGPoint(x: initialFrame.maxX - targetWidth, y: initialFrame.midY - targetHeight / 2)
+    case .top:
+      origin = CGPoint(x: initialFrame.midX - targetWidth / 2, y: initialFrame.minY)
+    case .bottom:
+      origin = CGPoint(x: initialFrame.midX - targetWidth / 2, y: initialFrame.maxY - targetHeight)
+    case .topRight:
+      origin = CGPoint(x: initialFrame.minX, y: initialFrame.minY)
+    case .bottomRight:
+      origin = CGPoint(x: initialFrame.minX, y: initialFrame.maxY - targetHeight)
+    case .topLeft:
+      origin = CGPoint(x: initialFrame.maxX - targetWidth, y: initialFrame.minY)
+    case .bottomLeft:
+      origin = CGPoint(x: initialFrame.maxX - targetWidth, y: initialFrame.maxY - targetHeight)
+    }
+
+    return CGRect(origin: CGPoint(x: origin.x.rounded(), y: origin.y.rounded()), size: CGSize(width: targetWidth, height: targetHeight))
   }
 }

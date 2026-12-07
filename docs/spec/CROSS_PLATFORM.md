@@ -31,6 +31,7 @@ Windows 的 Win 键组合大多被系统占用，默认值不用 Win 键。
 | 识别文字 | ⇧⌘2 | Ctrl+Shift+2 |
 | 剪贴板面板 | ⇧⌘V | Ctrl+Shift+V |
 | 打开标注 | ⇧⌘A | Ctrl+Shift+A |
+| 拼图对比 | ⌥⇧B | Ctrl+Alt+Shift+B |
 | 历史 | ⇧⌘H | 并入剪贴板面板「截图」分类 |
 
 ## 3. 数据模型
@@ -127,12 +128,38 @@ max_count = 500
 
 [clipboard]                  # 新增段；macOS 尚存在 UserDefaults，迁入本段时沿用这些键
 enabled = true
+capture_mode = "all"         # "all" | "light"（仅文本与本机截图） | "collectOnly"（仅连续收集/本机截图）
+capture_text = true          # 收录文本、富文本、链接、代码、颜色
+capture_images = true        # 收录外部复制的图片（不影响本软件自身截图）
+capture_files = true         # 收录外部复制的文件与文件夹（仅存路径引用）
+max_item_mb = 15             # 单条体积上限（MB，0 表示不限）
+max_storage_mb = 500         # 剪贴板载荷总磁盘配额（MB，0 表示不限；超限按最旧非收藏项淘汰）
+ignore_small_images = false  # 忽略宽高小于 32px 的外部碎图
+strip_companion_images = true # 含可读文本且无图片文件时剥离富文本/表格伴生位图
+app_filter_mode = "exclude"  # "exclude"（黑名单） | "include"（白名单）
 max_count = 1000
 retention_days = 30
 paste_on_select = true
 recognize_image_text = true
+index_video_text = true      # 后台抽帧识别录屏文字并合并同名 SRT/VTT 字幕纳入全文检索
 include_captures = true
+paste_queue_order = "fifo"   # Windows 独有："fifo" | "lifo"（macOS 存在偏好 pasteQueueOrder）
 excluded_apps = ["1password.exe", "keepass.exe", "keepassxc.exe", "bitwarden.exe", "dashlane.exe"]
+allowed_apps = []            # app_filter_mode = "include" 时的白名单应用
+image_excluded_apps = []     # 仅跳过来自这些应用的图片，仍收录其文本与链接
+
+[recording]                  # 前六个键与 macOS 同名
+output_mode = "video"        # "video" | "gif"
+quality = "high"             # "high" | "medium" | "low"
+fps = 30
+capture_system_audio = true
+capture_microphone = true
+show_cursor = true
+countdown_seconds = 3        # Windows 独有：开录前倒数，0 不倒数（macOS 存在偏好里）
+hide_desktop_icons = false   # Windows 独有：录制时隐藏桌面图标
+
+[annotate]
+watermark_text = ""          # Windows 独有：水印文字
 
 [shortcuts]                  # 新增段；值为平台各自的写法，另一端遇到时跳过
 area = "Ctrl+Shift+4"
@@ -156,3 +183,10 @@ annotate = "Ctrl+Shift+A"
 
 两端版本号各自独立，同一功能在两端的 CHANGELOG 用同一个名字。
 Windows 安装包与更新源在 rockshot-windows 的 GitHub Releases，不进本仓库的 appcast。
+
+## 8. 选区光标与放大镜视觉契约
+
+- **主次视觉层级**：屏幕上真实鼠标热点永远是第一视觉焦点；放大镜是无色相的高精度配角，禁止在放大镜中心使用红色或其他高饱和色块抢夺焦点或污染取色判断。
+- **全屏双对比光学引导线**：悬停未拖拽时显示无闪烁连续双对比细线（暗衬底 `1.5pt` `@28%` + 亮芯 `0.75pt` `@65%`），在光标周围留 `±18pt/DIP` 呼吸空窗且位于放大镜图层下方（`z=5 < magnifier z=20`），开始拖出选区后自动隐藏。
+- **主选区准星**：双端均采用手术刀级**黑外框（`2.4pt`）+ 白内芯（`1.0pt`）+ `8pt` 镂空靶环**双对比度十字准星（不依赖背景亮暗假设），中心 `6×6pt` 透明视窗不遮挡目标像素。
+- **放大镜预览**：默认放大倍率 `8×`，采用中性灰像素网格（白底/黑底均可见）、极低权重留隙双对比细引导线（中心框外留 `3pt` 呼吸间隙）、毛玻璃弱化键帽，以及像素外侧亮度自适应**双层无色相空心中心框**（最小内腔 `≥4pt/DIP`，100% 完整露出目标像素原色）。

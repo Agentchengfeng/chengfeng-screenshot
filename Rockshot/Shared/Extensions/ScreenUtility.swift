@@ -16,17 +16,24 @@ import AppKit
 enum ScreenUtility {
 
   /// The screen the mouse cursor is currently on.
-  /// Falls back to `NSScreen.main` → `NSScreen.screens.first!`.
+  /// Falls back to `NSScreen.main` → `NSScreen.screens.first` → safe placeholder `NSScreen` during clamshell/unplug transitions.
   static func activeScreen() -> NSScreen {
     let mouseLocation = NSEvent.mouseLocation
     return NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) })
       ?? NSScreen.main
-      ?? NSScreen.screens.first!
+      ?? NSScreen.screens.first
+      ?? NSScreen()
   }
 
   /// The `CGDirectDisplayID` of the screen the mouse cursor is currently on.
   static func activeDisplayID() -> CGDirectDisplayID {
-    displayID(of: activeScreen())
+    let mouseLocation = NSEvent.mouseLocation
+    if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) })
+      ?? NSScreen.main
+      ?? NSScreen.screens.first {
+      return displayID(of: screen)
+    }
+    return CGMainDisplayID()
   }
 
   /// The `CGDirectDisplayID` backing a given screen.

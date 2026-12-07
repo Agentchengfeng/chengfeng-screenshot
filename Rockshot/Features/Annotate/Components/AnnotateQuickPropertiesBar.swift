@@ -105,9 +105,9 @@ private enum QuickPropertiesDensity {
     let spacing: CGFloat = 5
     switch self {
     case .regular:
-      return primaryCount * 28 + 36 + primaryCount * spacing + 48
+      return primaryCount * 28 + max(primaryCount - 1, 0) * spacing + 48
     case .compact:
-      return primaryCount * 24 + 32 + primaryCount * spacing + 40
+      return primaryCount * 24 + max(primaryCount - 1, 0) * spacing + 40
     }
   }
 
@@ -1930,13 +1930,6 @@ private struct QuickBlurTypeControl: View {
           .tip(blurType.displayName)
           .accessibilityLabel(blurType.displayName)
         }
-
-        BlurOverflowMenuButton(
-          selectedType: $selectedType,
-          width: buttonWidth + 8,
-          height: QuickPropertiesMetrics.chip,
-          glyphSize: 13
-        )
       }
     }
   }
@@ -1953,15 +1946,74 @@ private struct QuickAutoRedactControl: View {
 
   var body: some View {
     QuickPropertiesGroup(title: L10n.AnnotateUI.autoRedact, spacing: groupSpacing) {
-      redactButton(
-        icon: state.isSensitiveRedactionScanning ? "hourglass" : "shield.lefthalf.filled",
-        tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
-        help: state.isSensitiveRedactionScanning
-          ? L10n.AnnotateUI.autoRedactionScanning
-          : L10n.SuperAnnotate.privacyShieldSkeleton
-      ) {
-        let style: BlurType = state.blurType == .secureRedact ? .secureRedact : .skeleton
-        state.autoRedactSensitiveData(preferredBlurType: style)
+      HStack(spacing: 2) {
+        redactButton(
+          icon: state.isSensitiveRedactionScanning ? "hourglass" : "shield.lefthalf.filled",
+          tint: state.isSensitiveRedactionScanning ? .accentColor : .secondary,
+          help: state.isSensitiveRedactionScanning
+            ? L10n.AnnotateUI.autoRedactionScanning
+            : L10n.SuperAnnotate.privacyShieldSkeleton
+        ) {
+          let policy = AnnotateRedactionPolicy.load()
+          let style: BlurType = state.blurType == .secureRedact ? .secureRedact : policy.defaultBlurType
+          state.autoRedactSensitiveData(preferredBlurType: style, policyOverride: policy)
+        }
+
+        Menu {
+          Button {
+            var policy = AnnotateRedactionPolicy.load()
+            policy.detectPersonName = true
+            state.autoRedactSensitiveData(preferredBlurType: policy.defaultBlurType, policyOverride: policy)
+          } label: {
+            Label(L10n.SuperAnnotate.redactionScanWithNames, systemImage: "person.text.rectangle")
+          }
+
+          Button {
+            var policy = AnnotateRedactionPolicy.load()
+            policy.detectURLAndIP = true
+            state.autoRedactSensitiveData(preferredBlurType: policy.defaultBlurType, policyOverride: policy)
+          } label: {
+            Label(L10n.SuperAnnotate.redactionScanWithURLs, systemImage: "link")
+          }
+
+          Divider()
+
+          ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
+            Button {
+              state.autoRedactVisual(target)
+            } label: {
+              Label {
+                Text(L10n.AnnotateUI.autoRedact(target))
+              } icon: {
+                Image.glyph(target.quickPropertiesIcon)
+              }
+            }
+          }
+
+          Divider()
+
+          Button {
+            PreferencesWindowController.shared.show(tab: .annotate)
+            PreferencesNavigationState.shared.reveal(
+              tab: .annotate,
+              setting: L10n.SuperAnnotate.redactionRulePersonName
+            )
+          } label: {
+            Label(L10n.SuperAnnotate.redactionManageDefaults, systemImage: "slider.horizontal.3")
+          }
+        } label: {
+          Image(systemName: "chevron.down")
+            .font(.system(size: 8, weight: .semibold))
+            .foregroundColor(.secondary)
+            .frame(width: 14, height: QuickPropertiesMetrics.chip)
+            .liquidGlassControl(isActive: false)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.4 : 1)
+        .tip(L10n.SuperAnnotate.redactionMenuTitle)
       }
 
       Button {
@@ -1983,12 +2035,6 @@ private struct QuickAutoRedactControl: View {
       .opacity(isDisabled ? 0.4 : 1)
       .tip(state.isChatRedactionScanning ? L10n.SuperAnnotate.chatRedactScanning : L10n.SuperAnnotate.chatRedact)
       .accessibilityLabel(L10n.SuperAnnotate.chatRedact)
-
-      ForEach(AnnotateVisualRedactionTarget.allCases, id: \.self) { target in
-        redactButton(icon: target.quickPropertiesIcon, tint: .secondary, help: L10n.AnnotateUI.autoRedact(target)) {
-          state.autoRedactVisual(target)
-        }
-      }
     }
   }
 

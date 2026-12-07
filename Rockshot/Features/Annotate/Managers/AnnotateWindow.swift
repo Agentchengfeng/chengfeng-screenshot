@@ -15,6 +15,7 @@ extension Notification.Name {
   static let annotateSave = Notification.Name("annotateSave")
   static let annotateSaveAs = Notification.Name("annotateSaveAs")
   static let annotateCopyAndClose = Notification.Name("annotateCopyAndClose")
+  static let annotateCopyKeepOpen = Notification.Name("annotateCopyKeepOpen")
   static let annotateCloudUpload = Notification.Name("annotateCloudUpload")
   static let annotateAutoRedactSensitiveData = Notification.Name("annotateAutoRedactSensitiveData")
   static let annotateAutoTranslate = Notification.Name("annotateAutoTranslate")
@@ -22,6 +23,7 @@ extension Notification.Name {
   static let annotateAIPrompt = Notification.Name("annotateAIPrompt")
   static let annotatePasteImage = Notification.Name("annotatePasteImage")
   static let annotateAddImage = Notification.Name("annotateAddImage")
+  static let annotateAddImageFromClipboard = Notification.Name("annotateAddImageFromClipboard")
   static let annotateTogglePin = Notification.Name("annotateTogglePin")
   static let annotateDragStarted = Notification.Name("annotateDragStarted")
   static let annotateDragEnded = Notification.Name("annotateDragEnded")
@@ -200,15 +202,24 @@ class AnnotateWindow: NSWindow {
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     let textInputActive = isTextInputActive || interactionState?.editingTextAnnotationId != nil
 
-    // Own Annotate undo/redo at the window boundary so Cmd+Z never falls
-    // through to stale AppKit text-system undo actions from inline editing.
-    if event.keyCode == 6 && flags == .command {
+    // Own Annotate undo/redo at the window boundary when not editing text,
+    // so active text fields/annotations retain native text undo/redo.
+    if !textInputActive, event.keyCode == 6 && flags == .command {
       interactionState?.undo()
       return true
     }
 
-    if event.keyCode == 6 && flags == [.command, .shift] {
+    if !textInputActive, event.keyCode == 6 && flags == [.command, .shift] {
       interactionState?.redo()
+      return true
+    }
+
+    // ⌘↩ — Copy & Close (muscle memory alongside ⌘⇧C)
+    if !textInputActive,
+       (event.keyCode == 36 || event.keyCode == 76) && flags == .command,
+       interactionState?.isCropInteractionActive != true,
+       interactionState?.isCutOutInteractionActive != true {
+      NotificationCenter.default.post(name: .annotateCopyAndClose, object: self)
       return true
     }
 
@@ -328,7 +339,9 @@ class AnnotateWindow: NSWindow {
     ) {
       switch objectShortcut {
       case .copy:
-        interactionState?.copySelectedAnnotations()
+        if interactionState?.copySelectedAnnotations() != true {
+          NotificationCenter.default.post(name: .annotateCopyKeepOpen, object: self)
+        }
         return true
       case .paste:
         if interactionState?.pasteAnnotationsFromClipboard() == true {

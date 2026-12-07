@@ -2,7 +2,10 @@
 //  PreferencesKeys.swift
 //  Rockshot
 //
-//  Shared UserDefaults keys for preferences
+//  [INPUT]: Foundation
+//  [OUTPUT]: PreferencesKeys（全局统一的 UserDefaults 键名常量）
+//  [POS]: 偏好设置与各服务模块共享的键名唯一事实源，禁止在业务代码中散落手写键字面量。
+//  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import Foundation
@@ -179,6 +182,10 @@ enum PreferencesKeys {
   static let floatingSwipeSensitivity = "floatingScreenshot.swipeSensitivity"
   static let quickAccessTrackpadSwipeMode = "quickAccess.trackpad.swipe.mode"
   static let quickAccessPinZoomMode = "quickAccess.pin.zoom.mode"
+  /// 一次性迁移标记：把历史版本遗留的默认 fixedViewport 自动迁回窗口随图缩放。
+  static let quickAccessPinZoomModeMigratedToWindowFollows = "quickAccess.pin.zoom.mode.migratedToWindowFollowsV1"
+  /// 钉住卡片是否开启边框美化（默认关闭，记住上次选择）。
+  static let quickAccessPinBeautifyEnabled = "quickAccess.pin.beautifyEnabled"
   static let quickAccessActionOrder = "quickAccess.actions.order.v1"
   static let quickAccessEnabledActions = "quickAccess.actions.enabled.v1"
   static let quickAccessKnownActions = "quickAccess.actions.known.v1"
@@ -207,6 +214,7 @@ enum PreferencesKeys {
   static let recordingCameraShape = "recording.cameraShape"
   static let recordingCameraSize = "recording.cameraSize"
   static let recordingCameraMirrored = "recording.cameraMirrored"
+  static let recordingCameraPosition = "recording.cameraPosition"
   static let recordingShortcut = "recordingShortcut"
   static let recordingLastAreaRect = "recording.lastAreaRect"
   static let recordingRememberLastArea = "recording.rememberLastArea"
@@ -279,10 +287,23 @@ enum PreferencesKeys {
 
   // Clipboard Library（剪贴板历史；与截图历史共用 rockshot.db）
   static let clipboardLibraryEnabled = "clipboardLibrary.enabled"
+  static let clipboardLibraryCaptureMode = "clipboardLibrary.captureMode"
+  static let clipboardLibraryCaptureText = "clipboardLibrary.captureText"
+  static let clipboardLibraryCaptureImages = "clipboardLibrary.captureImages"
+  static let clipboardLibraryCaptureFiles = "clipboardLibrary.captureFiles"
+  static let clipboardLibraryMaxItemMB = "clipboardLibrary.maxItemMB"
+  static let clipboardLibraryMaxStorageMB = "clipboardLibrary.maxStorageMB"
+  static let clipboardLibraryIgnoreSmallImages = "clipboardLibrary.ignoreSmallImages"
+  static let clipboardLibraryStripCompanionImages = "clipboardLibrary.stripCompanionImages"
+  static let clipboardLibraryAppFilterMode = "clipboardLibrary.appFilterMode"
   static let clipboardLibraryMaxCount = "clipboardLibrary.maxCount"
   static let clipboardLibraryRetentionDays = "clipboardLibrary.retentionDays"
   /// JSON `[String]`：这些 App 复制的内容永不入库（默认是密码管理器）。
   static let clipboardLibraryExcludedBundleIDs = "clipboardLibrary.excludedBundleIDs"
+  /// JSON `[String]`：白名单模式（`appFilterMode == include`）下允许收录的 App。
+  static let clipboardLibraryAllowedBundleIDs = "clipboardLibrary.allowedBundleIDs"
+  /// JSON `[String]`：仅跳过这些 App 复制的图片，仍正常收录其文本、链接与颜色。
+  static let clipboardLibraryImageExcludedBundleIDs = "clipboardLibrary.imageExcludedBundleIDs"
   /// 回车时把选中项粘贴到前台 App（需要辅助功能权限），否则只复制。
   static let clipboardLibraryPasteOnSelect = "clipboardLibrary.pasteOnSelect"
   static let clipboardLibraryRecognizeImageText = "clipboardLibrary.recognizeImageText"
@@ -341,4 +362,46 @@ enum PreferencesKeys {
   nonisolated static let lastSeenAppVersion = "updates.lastSeenAppVersion"
   /// One-time bootstrap marker for enabling Sparkle silent background update downloads.
   nonisolated static let autoDownloadDefaultApplied = "defaults.defaultOn.autoDownloadApplied"
+
+  // Annotate Smart Redaction Policy
+  nonisolated static let annotateRedactionDetectCredentials = "annotate.redaction.detectCredentials"
+  nonisolated static let annotateRedactionDetectPhone = "annotate.redaction.detectPhone"
+  nonisolated static let annotateRedactionDetectEmail = "annotate.redaction.detectEmail"
+  nonisolated static let annotateRedactionDetectCardAndID = "annotate.redaction.detectCardAndID"
+  nonisolated static let annotateRedactionDetectPersonName = "annotate.redaction.detectPersonName"
+  nonisolated static let annotateRedactionDetectURLAndIP = "annotate.redaction.detectURLAndIP"
+  nonisolated static let annotateRedactionDefaultStyle = "annotate.redaction.defaultStyle"
+  nonisolated static let annotateRedactionCustomTerms = "annotate.redaction.customTerms"
+
+  // OCR Entity Prompt & Accessibility Direct Read
+  nonisolated static let ocrPreferAccessibilityText = "ocr.preferAccessibilityText"
+  nonisolated static let ocrEntityLinksEnabled = "ocr.entity.linksEnabled"
+  nonisolated static let ocrEntityQRCodesEnabled = "ocr.entity.qrCodesEnabled"
+  nonisolated static let ocrEntityEmailsEnabled = "ocr.entity.emailsEnabled"
+  nonisolated static let ocrEntityPhonesEnabled = "ocr.entity.phonesEnabled"
+
+  // CleanShot X URL Scheme Compatibility
+  nonisolated static let urlSchemeCleanShotCompatEnabled = "urlScheme.cleanShotCompatEnabled"
+  nonisolated static let urlSchemeAllowFilePath = "urlScheme.allowFilePath"
+
+  // QuickAccess Pin Live Text
+  nonisolated static let quickAccessPinLiveTextEnabled = "quickAccess.pinLiveTextEnabled"
+
+  // WebDAV Cloud Provider
+  nonisolated static let cloudWebDAVRemoteDirectory = "cloud.webdav.remoteDirectory"
+  nonisolated static let cloudWebDAVUsername = "cloud.webdav.username"
+
+  // Instant Replay (Retroactive Recording)
+  nonisolated static let replayRecordingEnabled = "recording.replay.enabled"
+  nonisolated static let replayRecordingDurationSeconds = "recording.replay.durationSeconds"
+  nonisolated static let replayRecordingQuality = "recording.replay.quality"
+  nonisolated static let replayRecordingClearOnExcludedApp = "recording.replay.clearOnExcludedApp"
+  nonisolated static let replayRecordingPauseOnBattery = "recording.replay.pauseOnBattery"
+  nonisolated static let replayRecordingShortcut = "recording.replay.shortcut"
+
+  // Studio Post-Recording Behavior
+  nonisolated static let recordingStudioAfterCapture = "recording.studio.afterCapture"
+
+  // Clipboard / History Video Text Indexing
+  nonisolated static let clipboardLibraryIndexVideoText = "clipboardLibrary.indexVideoText"
 }

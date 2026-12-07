@@ -2,13 +2,14 @@
 //  RockshotOnboardingState.swift
 //  Rockshot
 //
-//  [INPUT]: SystemScreenshotShortcutManager（第 3 步读写真实系统截图快捷键）；RockshotMotionPreferences
-//  [OUTPUT]: RockshotOnboardingState（引导当前步骤、各步演示阶段、已完成挑战）
-//  [POS]: 引导窗口唯一的状态源。第 1、2 步是纯模拟；第 3 步的冲突状态直接取自系统，演示窗勾选会真改系统设置。
+//  [INPUT]: SystemScreenshotShortcutManager（第 3 步读写真实系统截图快捷键）；RockshotMotionPreferences；AppKit 键盘事件修饰键与键码
+//  [OUTPUT]: RockshotOnboardingState（引导当前步骤、各步演示阶段、已完成挑战、左侧挑战点击与快捷键驱动）
+//  [POS]: 引导窗口唯一的状态源。第 1、2 步支持点击左侧挑战项、按对应快捷键/空格或点击右侧舞台演练；第 3 步直接读写系统快捷键设置。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
 
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
@@ -220,6 +221,215 @@ final class RockshotOnboardingState: ObservableObject {
   }
 
   // MARK: - Interactive Simulation Actions
+
+  /// Advances the current step's interactive demo by one beat (used by the prompt card and Space key).
+  func advanceInteractiveDemoStage() {
+    switch currentStep {
+    case .meetRockshot:
+      switch step1Stage {
+      case .readyToCapture:
+        simulateAreaCapture()
+      case .selectingArea:
+        completeCaptureToQuickAccess()
+      case .quickAccessFloating:
+        openAnnotateFromQuickAccess()
+      case .annotateWindowOpen:
+        resetStep1Flow()
+      }
+    case .quickAccess:
+      switch step2Stage {
+      case .readyToRecord:
+        simulateStartPrerecord()
+      case .prerecordArea:
+        simulateStartRecording()
+      case .recordingActive:
+        simulateFinishRecording()
+      case .videoQuickAccess:
+        openVideoEditorFromQuickAccess()
+      case .videoEditorOpen:
+        resetStep2Flow()
+      }
+    case .shortcuts:
+      resolveShortcutConflicts()
+    case .permissions:
+      break
+    }
+  }
+
+  /// Triggered when the user clicks a left-column checklist row directly.
+  func triggerChallenge(_ challenge: RockshotOnboardingChallenge) {
+    switch challenge {
+    case .selectArea:
+      guard currentStep == .meetRockshot else { return }
+      simulateAreaCapture()
+    case .captureToQuickAccess:
+      guard currentStep == .meetRockshot else { return }
+      if step1Stage == .readyToCapture {
+        step1Stage = .selectingArea
+        hasAreaSelection = true
+        completeChallenge(.selectArea, playSound: false)
+      }
+      completeCaptureToQuickAccess()
+    case .openAnnotateWindow:
+      guard currentStep == .meetRockshot else { return }
+      completeChallenge(.selectArea, playSound: false)
+      completeChallenge(.captureToQuickAccess, playSound: false)
+      openAnnotateFromQuickAccess()
+    case .addAnnotation:
+      guard currentStep == .meetRockshot else { return }
+      if step1Stage != .annotateWindowOpen {
+        completeChallenge(.selectArea, playSound: false)
+        completeChallenge(.captureToQuickAccess, playSound: false)
+        openAnnotateFromQuickAccess()
+      }
+      selectAnnotationTool(.arrow)
+    case .triggerQuickAction:
+      guard currentStep == .meetRockshot else { return }
+      simulateQuickAccessAction(L10n.Onboarding.mockToastCopied)
+    case .selectRecordArea:
+      guard currentStep == .quickAccess else { return }
+      simulateStartPrerecord()
+    case .recordVideo3s:
+      guard currentStep == .quickAccess else { return }
+      if step2Stage == .recordingActive {
+        simulateFinishRecording()
+      } else {
+        completeChallenge(.selectRecordArea, playSound: false)
+        simulateStartRecording()
+      }
+    case .openVideoEditor:
+      guard currentStep == .quickAccess else { return }
+      recordingTimer?.invalidate()
+      recordingTimer = nil
+      isRecordingTimerRunning = false
+      completeChallenge(.selectRecordArea, playSound: false)
+      completeChallenge(.recordVideo3s, playSound: false)
+      openVideoEditorFromQuickAccess()
+    case .checkShortcuts:
+      guard currentStep == .shortcuts else { return }
+      resolveShortcutConflicts()
+    case .hoverCard, .grantScreenRecording, .grantSaveFolder, .grantAccessibility:
+      break
+    }
+  }
+
+  /// Handles global hotkey actions intercepted while the onboarding tutorial window is key on Steps 1 & 2.
+  @discardableResult
+  func handleGlobalShortcut(_ action: ShortcutAction) -> Bool {
+    switch currentStep {
+    case .meetRockshot:
+      switch action {
+      case .captureArea, .captureAreaAnnotate, .captureFullscreen, .captureActiveWindow:
+        if step1Stage == .readyToCapture || step1Stage == .annotateWindowOpen {
+          simulateAreaCapture()
+        } else if step1Stage == .selectingArea {
+          completeCaptureToQuickAccess()
+        }
+        return true
+      case .openAnnotate:
+        triggerChallenge(.openAnnotateWindow)
+        return true
+      default:
+        return false
+      }
+    case .quickAccess:
+      switch action {
+      case .recordVideo, .recordApplication:
+        if step2Stage == .readyToRecord || step2Stage == .videoEditorOpen {
+          simulateStartPrerecord()
+        } else if step2Stage == .prerecordArea {
+          simulateStartRecording()
+        } else if step2Stage == .recordingActive {
+          simulateFinishRecording()
+        }
+        return true
+      case .openVideoEditor:
+        triggerChallenge(.openVideoEditor)
+        return true
+      default:
+        return false
+      }
+    case .shortcuts, .permissions:
+      return false
+    }
+  }
+
+  /// Handles keyboard shortcuts pressed inside the onboarding window so keycaps shown on the left actually work.
+  @discardableResult
+  func handleInteractiveKeyCode(_ keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
+    let flags = modifiers.intersection([.command, .shift, .option, .control])
+
+    switch currentStep {
+    case .meetRockshot:
+      // ⇧⌘4 or ⌘4 or plain 1 -> Select area
+      if (keyCode == UInt16(kVK_ANSI_4) && (flags == [.command, .shift] || flags == [.command]))
+        || (keyCode == UInt16(kVK_ANSI_1) && flags.isEmpty) {
+        triggerChallenge(.selectArea)
+        return true
+      }
+      // ⌘S or plain 2 -> Capture to Quick Access
+      if (keyCode == UInt16(kVK_ANSI_S) && flags == [.command])
+        || (keyCode == UInt16(kVK_ANSI_2) && flags.isEmpty) {
+        triggerChallenge(.captureToQuickAccess)
+        return true
+      }
+      // ⌘E or plain 3 -> Open Annotate Window
+      if (keyCode == UInt16(kVK_ANSI_E) && flags == [.command])
+        || (keyCode == UInt16(kVK_ANSI_3) && flags.isEmpty) {
+        triggerChallenge(.openAnnotateWindow)
+        return true
+      }
+      // ⌘C -> Copy in Quick Access
+      if keyCode == UInt16(kVK_ANSI_C) && flags == [.command] {
+        if step1Stage == .readyToCapture || step1Stage == .selectingArea {
+          completeChallenge(.selectArea, playSound: false)
+          completeChallenge(.captureToQuickAccess, playSound: false)
+          step1Stage = .quickAccessFloating
+        }
+        simulateQuickAccessAction(L10n.Onboarding.mockToastCopied)
+        return true
+      }
+      // Plain A -> Add annotation tool
+      if keyCode == UInt16(kVK_ANSI_A) && flags.isEmpty {
+        triggerChallenge(.addAnnotation)
+        return true
+      }
+      // Space -> Advance current demo beat
+      if keyCode == UInt16(kVK_Space) && flags.isEmpty {
+        advanceInteractiveDemoStage()
+        return true
+      }
+      return false
+
+    case .quickAccess:
+      // ⇧⌘5 or ⌘5 or plain 1 -> Select recording area
+      if (keyCode == UInt16(kVK_ANSI_5) && (flags == [.command, .shift] || flags == [.command]))
+        || (keyCode == UInt16(kVK_ANSI_1) && flags.isEmpty) {
+        triggerChallenge(.selectRecordArea)
+        return true
+      }
+      // Plain R or plain 2 -> Record 3s clip (or finish early if already recording)
+      if (keyCode == UInt16(kVK_ANSI_R) || keyCode == UInt16(kVK_ANSI_2)) && flags.isEmpty {
+        triggerChallenge(.recordVideo3s)
+        return true
+      }
+      // ⌘E or plain 3 -> Open Video Editor
+      if (keyCode == UInt16(kVK_ANSI_E) && flags == [.command])
+        || (keyCode == UInt16(kVK_ANSI_3) && flags.isEmpty) {
+        triggerChallenge(.openVideoEditor)
+        return true
+      }
+      // Space -> Advance current demo beat
+      if keyCode == UInt16(kVK_Space) && flags.isEmpty {
+        advanceInteractiveDemoStage()
+        return true
+      }
+      return false
+
+    case .shortcuts, .permissions:
+      return false
+    }
+  }
 
   func simulateAreaCapture() {
     withAnimation(RockshotMotionPreferences.shared.spec(.settle).animation) {

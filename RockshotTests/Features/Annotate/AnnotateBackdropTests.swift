@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Rockshot
 
@@ -242,8 +243,6 @@ final class AnnotateBackdropTests: XCTestCase {
     effects.cornerRadius = 0
     effects.shadowIntensity = 0
     effects.autoBalance = true
-    // `.auto` keeps the screenshot's aspect ratio; free shows the plain balanced size.
-    effects.aspectRatio = .free
 
     let output = try XCTUnwrap(AnnotateExporter.renderCanvasEffects(sourceImage: source, effects: effects))
     // Margins 4/196/70/30 balance to 18: canvas 436x336, plus 40pt padding on each side.
@@ -254,6 +253,46 @@ final class AnnotateBackdropTests: XCTestCase {
     // not the dark backdrop.
     let color = try XCTUnwrap(rep.colorAt(x: 42, y: 210)?.usingColorSpace(.sRGB))
     XCTAssertGreaterThan(color.redComponent, 0.95)
+  }
+
+  func testDefaultAutoAspectRatioRendersEqualHorizontalAndVerticalPaddingOnWideAndTallCaptures() throws {
+    for captureSize in [CGSize(width: 600, height: 200), CGSize(width: 200, height: 600)] {
+      let source = NSImage(
+        cgImage: screenshot(
+          size: captureSize,
+          edge: .white,
+          card: .zero
+        ),
+        size: captureSize
+      )
+      var effects = AnnotationCanvasEffects()
+      effects.backgroundStyle = .solidColor(.black)
+      effects.padding = 32
+      effects.cornerRadius = 0
+      effects.outerCornerRadius = 0
+      effects.shadowIntensity = 0
+      effects.autoBalance = false
+
+      XCTAssertEqual(effects.aspectRatio, .auto)
+      let output = try XCTUnwrap(AnnotateExporter.renderCanvasEffects(sourceImage: source, effects: effects))
+      XCTAssertEqual(output.size.width, captureSize.width + 64, accuracy: 0.001)
+      XCTAssertEqual(output.size.height, captureSize.height + 64, accuracy: 0.001)
+
+      let rep = try XCTUnwrap(output.representations.first as? NSBitmapImageRep)
+      let midX = rep.pixelsWide / 2
+      let midY = rep.pixelsHigh / 2
+
+      // Just outside the 32pt padding border = black backdrop; just inside = white capture.
+      XCTAssertLessThan(try XCTUnwrap(rep.colorAt(x: 31, y: midY)?.usingColorSpace(.sRGB)).redComponent, 0.1)
+      XCTAssertGreaterThan(try XCTUnwrap(rep.colorAt(x: 32, y: midY)?.usingColorSpace(.sRGB)).redComponent, 0.9)
+      XCTAssertGreaterThan(try XCTUnwrap(rep.colorAt(x: rep.pixelsWide - 33, y: midY)?.usingColorSpace(.sRGB)).redComponent, 0.9)
+      XCTAssertLessThan(try XCTUnwrap(rep.colorAt(x: rep.pixelsWide - 32, y: midY)?.usingColorSpace(.sRGB)).redComponent, 0.1)
+
+      XCTAssertLessThan(try XCTUnwrap(rep.colorAt(x: midX, y: 31)?.usingColorSpace(.sRGB)).redComponent, 0.1)
+      XCTAssertGreaterThan(try XCTUnwrap(rep.colorAt(x: midX, y: 32)?.usingColorSpace(.sRGB)).redComponent, 0.9)
+      XCTAssertGreaterThan(try XCTUnwrap(rep.colorAt(x: midX, y: rep.pixelsHigh - 33)?.usingColorSpace(.sRGB)).redComponent, 0.9)
+      XCTAssertLessThan(try XCTUnwrap(rep.colorAt(x: midX, y: rep.pixelsHigh - 32)?.usingColorSpace(.sRGB)).redComponent, 0.1)
+    }
   }
 
   // MARK: - Visual preview

@@ -1362,6 +1362,1038 @@
         }
       }
     },
+    "clipboard-library.guard.app-filter.allowed-hint": {
+      "comment": "Section hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only copies from the apps below will be recorded. Password managers are always skipped."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当在前台使用以下应用复制时才入库；密码管理器内容始终自动跳过。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅當在前台使用以下應用拷貝時才入庫；密碼管理器內容始終自動略過。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.app-filter.exclude": {
+      "comment": "Picker option",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocklist — ignore listed apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑名单（排除以下应用）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑名單（排除以下應用）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.app-filter.include": {
+      "comment": "Picker option",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowlist — record only listed apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白名单（仅收录以下应用）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白名單（僅收錄以下應用）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.app-filter.mode": {
+      "comment": "Picker label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App filter mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用过滤方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "應用過濾方式"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.capture-files": {
+      "comment": "Toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied files and folders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制的文件与文件夹"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷貝的檔案與檔案夾"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.capture-files-hint": {
+      "comment": "Toggle hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stores file path references only without duplicating source files."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅记录本地路径引用，不会把源文件再拷贝一份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅記錄本機路徑參照，不會重複拷貝原始檔案。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.capture-images": {
+      "comment": "Toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images copied from other apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部应用复制的图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部應用拷貝的圖片"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.capture-images-hint": {
+      "comment": "Toggle hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning this off stops saving bitmaps copied in browsers, chat, or design tools. Rockshot’s own screenshots still appear."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后不再保存微信、浏览器、设计软件复制的位图；Rockshot 自身截图不受影响。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉後不再儲存瀏覽器、聊天或設計軟體拷貝的位圖；Rockshot 自身截圖不受影響。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.capture-text": {
+      "comment": "Toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text, links, code, and colors"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本、链接、代码与颜色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字、連結、程式碼與顏色"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.clear-images": {
+      "comment": "Action button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Copied Images…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理复制的图片…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理拷貝的圖片…"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.clear-images.confirm": {
+      "comment": "Confirm button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Images"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理圖片"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.clear-images.message": {
+      "comment": "Confirm dialog message",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes non-favorite images copied from other apps to free disk space. Text clips, favorites, and Rockshot screenshots are kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将删除所有未收藏的外部复制图片以释放磁盘空间；文本记录、已收藏条目与 Rockshot 截图均会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將刪除所有未收藏的外部拷貝圖片以釋放磁碟空間；文字記錄、已收藏項目與 Rockshot 截圖均會保留。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.clear-images.title": {
+      "comment": "Confirm dialog title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear copied images?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理外部复制的图片？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理外部拷貝的圖片？"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.gigabytes": {
+      "comment": "Size option in GB",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d GB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d GB"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d GB"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.ignore-next": {
+      "comment": "Menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore Next Copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略下一次复制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略下一次拷貝"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.ignore-small-images": {
+      "comment": "Toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore tiny images (< 32 × 32 px)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略微小碎图（< 32 × 32 px）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略微小碎圖（< 32 × 32 px）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.ignore-small-images-hint": {
+      "comment": "Toggle hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skips tracking pixels, tiny inline icons, and UI fragments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动跳过网页透明追踪像素、邮件签名小图标与表情碎块。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動略過網頁追蹤像素、簽名小圖示與碎塊。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.image-excluded.hint": {
+      "comment": "Section hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text, links, and color codes from these apps are still saved, while heavy copied images are ignored."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适合微信、Figma、Photoshop 等高频复制临时大图的应用：文字、链接与色号照常保留，图片不再落盘。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適合聊天與設計軟體：文字、連結與色號照常保留，圖片不再落盤。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.image-excluded.suggestions": {
+      "comment": "Suggestion label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick add installed image-heavy apps:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键添加本机常见大图应用："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一鍵加入本機常見大圖應用："
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.image-excluded.title": {
+      "comment": "Section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip images only from these apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅跳过以下应用的图片（仍收录文字与链接）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅略過以下應用的圖片（仍收錄文字與連結）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.max-item-size": {
+      "comment": "Picker label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum single clip size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单条最大体积上限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "單條最大體積上限"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.max-storage": {
+      "comment": "Picker label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum disk quota"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板最大磁盘配额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪貼板最大磁碟配額"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.max-storage-hint": {
+      "comment": "Picker hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evicts the oldest non-favorite clips automatically when total payload size exceeds this limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总体积超限时自动按时间淘汰最早的非收藏记录，防止图片撑爆磁盘。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "總體積超限時自動按時間淘汰最早的非收藏記錄，防止圖片撐爆磁碟。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.megabytes": {
+      "comment": "Size option in MB",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d MB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d MB"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d MB"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menu.allow-app-all": {
+      "comment": "Context menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Recording from “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复收录来自「%@」的内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復收錄來自「%@」的內容"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menu.allow-app-images": {
+      "comment": "Context menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Images from “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复收录来自「%@」的图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復收錄來自「%@」的圖片"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menu.app-rules": {
+      "comment": "Context submenu",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source Rules for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」收录规则"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」收錄規則"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menu.ignore-app-all": {
+      "comment": "Context menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never Record from “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再收录来自「%@」的任何内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再收錄來自「%@」的任何內容"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menu.ignore-app-images": {
+      "comment": "Context menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore Images from “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再收录来自「%@」的图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再收錄來自「%@」的圖片"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.menubar-title": {
+      "comment": "Menu bar submenu title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard Capture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板收录控制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪貼板收錄控制"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.all": {
+      "comment": "Capture mode option",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full — follow content switches below"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全量模式（按下方类型开关收录）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全量模式（按下方類型開關收錄）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.all-hint": {
+      "comment": "Mode hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captures text, copied images, and file references based on the switches below."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下方类型与体积门槛收录日常复制的文本、图片与文件引用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按下方類型與體積門檻收錄日常拷貝的文字、圖片與檔案參照。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.collect-only": {
+      "comment": "Capture mode option",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-demand — Live Collect & screenshots only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需收集（仅连续收集与本机截图）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需收集（僅連續收集與本機截圖）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.collect-only-hint": {
+      "comment": "Mode hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays idle in the background; records external copies only while Live Collect is active."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平时后台静默不收录外部剪贴板，仅在开启「连续收集」或使用 Rockshot 截图时入库。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平時背景靜默不收錄外部剪貼板，僅在開啟「連續收集」或使用 Rockshot 截圖時入庫。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.light": {
+      "comment": "Capture mode option",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light — text & Rockshot screenshots only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量模式（仅文本与本机截图 · 省空间）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輕量模式（僅文字與本機截圖 · 省空間）"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.light-hint": {
+      "comment": "Mode hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skips images and files copied in other apps so random web or chat images never pile up on disk."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动跳过微信、浏览器等外部应用复制的图片与文件，彻底避免杂图堆积，不影响 Rockshot 自身截图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動略過外部應用拷貝的圖片與檔案，避免雜圖堆積，不影響 Rockshot 自身截圖。"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.mode.title": {
+      "comment": "Preferences picker label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收录模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收錄模式"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.pause-30m": {
+      "comment": "Menu action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause for 30 Minutes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停收录 30 分钟"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫停收錄 30 分鐘"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.paused-minutes": {
+      "comment": "Paused badge with remaining minutes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused · %dm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停 · %d 分钟"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暫停 · %d 分鐘"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.section.apps": {
+      "comment": "Preferences section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application Rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源应用规则"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來源應用規則"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.section.content": {
+      "comment": "Preferences section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Content & Size Limits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收录内容与体积门槛"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收錄內容與體積門檻"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.strip-companion": {
+      "comment": "Toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strip companion bitmaps from rich text & spreadsheets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剥离富文本与表格的伴生图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剝離富文本與表格的伴生圖片"
+          }
+        }
+      }
+    },
+    "clipboard-library.guard.strip-companion-hint": {
+      "comment": "Toggle hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drops cell or slide preview images attached when copying text from Excel, Keynote, or web pages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 Excel、WPS、PPT 或网页文字时，丢弃附带的单元格截图位图，保留文本与表格格式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷貝 Excel、Keynote 或網頁文字時，捨棄附帶的預覽位圖，保留文字與表格格式。"
+          }
+        }
+      }
+    },
     "clipboard-library.hint.bar": {
       "comment": "Keyboard hint footer",
       "extractionState": "manual",
@@ -1670,6 +2702,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "在剪貼板面板中顯示截圖"
+          }
+        }
+      }
+    },
+    "clipboard-library.prefs.index-video-text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Index Video Frames & Captions for Search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "索引录屏文字与字幕以便搜索"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "索引錄影文字與字幕以便搜尋"
+          }
+        }
+      }
+    },
+    "clipboard-library.prefs.index-video-text-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samples keyframes and reuses generated captions locally so recordings appear in text search."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台空闲时对录屏抽帧识别并合并已有字幕，纯本机运行，不上传内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景空閒時對錄影抽幀辨識並合併已有字幕，純本機執行，不上傳內容。"
           }
         }
       }

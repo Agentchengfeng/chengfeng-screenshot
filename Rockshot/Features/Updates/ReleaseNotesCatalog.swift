@@ -49,11 +49,11 @@ enum ReleaseNotesCatalog {
   }
 
   nonisolated static var currentShortVersion: String {
-    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.4.3"
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.0"
   }
 
   nonisolated static var currentBuildNumber: String {
-    Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "254"
+    Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "255"
   }
 
   // ============================================================
@@ -61,6 +61,18 @@ enum ReleaseNotesCatalog {
   // ============================================================
 
   nonisolated static let bundledEntries: [ReleaseNoteEntry] = [
+    ReleaseNoteEntry(
+      version: "2.5.0",
+      build: "255",
+      date: "2026-12-06",
+      headline: "剪贴板防膨胀护栏与灵动意图 · 100× 内存与检索优化 · 录前相机预览 · 截图钉桌面与 Snipaste 取色",
+      highlights: [
+        "剪贴板防膨胀护栏与灵动意图：新增全量/轻量/按需三档采集模式、磁盘配额上限、自动剥离微信/Office 伴随冗余位图、按应用过滤图片及 30 分钟定时暂停；支持即敲即算、追踪链接净化、API Key 脱敏与全色域工作台。",
+        "100× 性能与内存隔离：本机 Vision OCR 升级为短生命周期独立守护进程，空闲 10s 自动归还约 135MB 权重内存；剪贴流升级为 O(1) 增量索引与内存压力自动卸荷。",
+        "录前摄像头实时预览与钉图增强：录屏选区阶段即可实时预览并磁吸摆放摄像头画中画，开录零重连无缝衔接；新增 `⇧⌘8` 区域截图直钉桌面、选区内 `⌘T` 钉图、剪贴板图像/色卡/文本贴图与双击关闭。",
+        "交互细节打磨：Snipaste 式实时像素取色（按 `X` 秒切 HEX/RGB、按 `C` 复制即退）、`100ms` 暗色毛玻璃快捷键 Tooltip、默认四边等宽截图美化留白、引导页实时语言切换，以及 `145ms` 清脆上扬五度复制确认音。"
+      ]
+    ),
     ReleaseNoteEntry(
       version: "2.4.3",
       build: "254",

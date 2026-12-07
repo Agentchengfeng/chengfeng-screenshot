@@ -67,6 +67,18 @@ final class PostCaptureActionHandler {
       return nil
     }
 
+    if routing == .pinToScreen {
+      let item = await executeActions(
+        for: .screenshot,
+        url: url,
+        skipQuickAccess: true,
+        pinToScreen: true,
+        skipOpenEditor: true
+      )
+      AutomationEventMonitor.shared.captureSaved(type: .screenshot, urls: [url])
+      return item
+    }
+
     if let automation = defaultAutomation?(.screenshot) {
       // The run adds the History entry itself.
       let item = await runDefaultAutomation(automation, type: .screenshot, urls: [url], pinToScreen: pinToScreen)
@@ -230,14 +242,14 @@ final class PostCaptureActionHandler {
 
   /// Execute all enabled post-capture actions for a video recording
   /// - Parameter skipQuickAccess: When true, skip adding to QuickAccess (e.g. GIF flow already added it)
-  func handleVideoCapture(url: URL, skipQuickAccess: Bool = false) async {
+  func handleVideoCapture(url: URL, skipQuickAccess: Bool = false, skipOpenEditor: Bool = false) async {
     AutomationFileOriginTracker.shared.markWritten([url])
-    if let automation = defaultAutomation?(.recording) {
+    if !skipOpenEditor, let automation = defaultAutomation?(.recording) {
       await runDefaultAutomation(automation, type: .recording, urls: [url], skipQuickAccess: skipQuickAccess)
       AutomationEventMonitor.shared.captureSaved(type: .recording, urls: [url])
       return
     }
-    await executeActions(for: .recording, url: url, skipQuickAccess: skipQuickAccess)
+    await executeActions(for: .recording, url: url, skipQuickAccess: skipQuickAccess, skipOpenEditor: skipOpenEditor)
 
     // Add to capture history
     await addVideoToHistory(url: url)
@@ -422,7 +434,8 @@ final class PostCaptureActionHandler {
     for captureType: CaptureType,
     url: URL,
     skipQuickAccess: Bool = false,
-    pinToScreen: Bool = false
+    pinToScreen: Bool = false,
+    skipOpenEditor: Bool = false
   ) async -> QuickAccessItem? {
     let scopedAccess = fileAccess.beginAccessingURL(url)
     defer { scopedAccess.stop() }
@@ -523,7 +536,7 @@ final class PostCaptureActionHandler {
     }
 
     // Open Editor (Annotate for screenshots, Video/GIF Editor for recordings)
-    if preferences.isActionEnabled(.openAnnotate, for: captureType) {
+    if !skipOpenEditor && preferences.isActionEnabled(.openAnnotate, for: captureType) {
       if captureType == .screenshot {
         if let quickAccessItem {
           AnnotateManager.shared.openAnnotation(for: quickAccessItem)

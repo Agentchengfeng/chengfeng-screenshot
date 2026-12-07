@@ -111,5 +111,98 @@ nonisolated extension L10n {
       defaultValue: "Arc Minimal",
       comment: "Clean Arc minimal window chrome frame style"
     )
+
+    // MARK: - Smart Redaction Policy
+
+    static var redactionSectionTitle: String {
+      L10n.string("annotate.redaction.section-title", defaultValue: "Smart Privacy Redaction", comment: "Settings section title for configurable auto-redaction rules")
+    }
+    static var redactionCategoriesTitle: String {
+      L10n.string("annotate.redaction.categories-title", defaultValue: "Auto-Detect Rules", comment: "Setting row title for sensitive data categories")
+    }
+    static var redactionCategoriesDescription: String {
+      L10n.string("annotate.redaction.categories-description", defaultValue: "Choose which sensitive items 1-Click Privacy Shield redacts by default.", comment: "Setting row description for sensitive data categories")
+    }
+    static var redactionRuleCredentials: String {
+      L10n.string("annotate.redaction.rule.credentials", defaultValue: "API Keys & Tokens", comment: "Redaction rule category: credentials and tokens")
+    }
+    static var redactionRulePhone: String {
+      L10n.string("annotate.redaction.rule.phone", defaultValue: "Phone Numbers", comment: "Redaction rule category: phone numbers")
+    }
+    static var redactionRuleEmail: String {
+      L10n.string("annotate.redaction.rule.email", defaultValue: "Email Addresses", comment: "Redaction rule category: email addresses")
+    }
+    static var redactionRuleCardAndID: String {
+      L10n.string("annotate.redaction.rule.card-id", defaultValue: "Cards & IDs", comment: "Redaction rule category: bank cards and national IDs")
+    }
+    static var redactionRulePersonName: String {
+      L10n.string("annotate.redaction.rule.person-name", defaultValue: "Person Names", comment: "Redaction rule category: general personal names")
+    }
+    static var redactionRulePersonNameDescription: String {
+      L10n.string("annotate.redaction.rule.person-name-desc", defaultValue: "Detects Chinese and English names locally. May occasionally match brand or proper nouns.", comment: "Description explaining person name detection trade-offs")
+    }
+    static var redactionRuleURLAndIP: String {
+      L10n.string("annotate.redaction.rule.url-ip", defaultValue: "URLs & IP Addresses", comment: "Redaction rule category: URLs and IPv4 addresses")
+    }
+    static var redactionRuleURLAndIPDescription: String {
+      L10n.string("annotate.redaction.rule.url-ip-desc", defaultValue: "Off by default so docs and reference links stay readable.", comment: "Description explaining URL and IP detection default")
+    }
+    static var redactionRuleCustomTerm: String {
+      L10n.string("annotate.redaction.rule.custom-term", defaultValue: "Custom Terms", comment: "Redaction rule category: user custom sensitive terms")
+    }
+    static var redactionShortCredentials: String {
+      L10n.string("annotate.redaction.short.credentials", defaultValue: "Keys", comment: "Short summary label for credentials")
+    }
+    static var redactionShortPhone: String {
+      L10n.string("annotate.redaction.short.phone", defaultValue: "Phones", comment: "Short summary label for phone numbers")
+    }
+    static var redactionShortEmail: String {
+      L10n.string("annotate.redaction.short.email", defaultValue: "Emails", comment: "Short summary label for email addresses")
+    }
+    static var redactionShortCardAndID: String {
+      L10n.string("annotate.redaction.short.card-id", defaultValue: "Cards/IDs", comment: "Short summary label for cards and IDs")
+    }
+    static var redactionShortPersonName: String {
+      L10n.string("annotate.redaction.short.person-name", defaultValue: "Names", comment: "Short summary label for person names")
+    }
+    static var redactionShortURLAndIP: String {
+      L10n.string("annotate.redaction.short.url-ip", defaultValue: "URLs/IPs", comment: "Short summary label for URLs and IPs")
+    }
+    static var redactionShortCustomTerm: String {
+      L10n.string("annotate.redaction.short.custom-term", defaultValue: "Custom", comment: "Short summary label for custom terms")
+    }
+    static var redactionDefaultStyleTitle: String {
+      L10n.string("annotate.redaction.default-style-title", defaultValue: "Default Mask Style", comment: "Setting row title for default auto-redaction mask style")
+    }
+    static var redactionDefaultStyleDescription: String {
+      L10n.string("annotate.redaction.default-style-description", defaultValue: "Visual style applied by 1-Click Privacy Shield.", comment: "Setting row description for default auto-redaction mask style")
+    }
+    static var redactionCustomTermsTitle: String {
+      L10n.string("annotate.redaction.custom-terms-title", defaultValue: "Custom Sensitive Terms", comment: "Disclosure title for custom sensitive terms list")
+    }
+    static var redactionCustomTermsPlaceholder: String {
+      L10n.string("annotate.redaction.custom-terms-placeholder", defaultValue: "One term per line (e.g. company name, project codename, internal domain)", comment: "Placeholder hint for custom sensitive terms editor")
+    }
+    static var redactionMenuTitle: String {
+      L10n.string("annotate.redaction.menu-title", defaultValue: "Privacy Shield Options", comment: "Tooltip for auto-redaction options dropdown")
+    }
+    static var redactionScanWithNames: String {
+      L10n.string("annotate.redaction.scan-with-names", defaultValue: "Scan Including Person Names", comment: "One-off scan action that also detects personal names")
+    }
+    static var redactionScanWithURLs: String {
+      L10n.string("annotate.redaction.scan-with-urls", defaultValue: "Scan Including URLs & IPs", comment: "One-off scan action that also detects URLs and IPs")
+    }
+    static var redactionManageDefaults: String {
+      L10n.string("annotate.redaction.manage-defaults", defaultValue: "Configure Default Rules…", comment: "Menu button to open Smart Privacy Redaction preferences")
+    }
+    static func redactionCompleteBreakdown(_ count: Int, _ breakdown: String) -> String {
+      L10n.format(
+        "annotate.redaction.complete-breakdown",
+        defaultValue: "Redacted %d items (%@)",
+        comment: "Toast reporting redacted count with category breakdown",
+        count,
+        breakdown
+      )
+    }
   }
 }

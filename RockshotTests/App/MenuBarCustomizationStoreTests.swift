@@ -139,7 +139,7 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     let captureOrder = store.orderedItems(for: .capture)
     XCTAssertEqual(
       captureOrder,
-      [.captureAreaAnnotate, .captureApplication, .captureArea, .captureFullscreen,
+      [.captureAreaAnnotate, .capturePin, .captureArea, .captureApplication, .captureFullscreen,
        .captureActiveWindow, .scrollingCapture, .captureOCR, .captureTranslate, .captureSmartElement,
        .captureObjectCutout, .captureDelayed, .captureDelayedFullscreen, .automations]
     )
@@ -230,6 +230,18 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     XCTAssertEqual(MenuBarItemKind.composeBento.systemImage, "square.grid.2x2")
     XCTAssertFalse(MenuBarItemKind.sliceLongImage.settingsTitle.isEmpty)
     XCTAssertFalse(MenuBarItemKind.composeBento.settingsTitle.isEmpty)
+  }
+
+  func testPrimaryMenuBarItems_keepTopLevelCompactAndFoldSecondaryTools() {
+    let primary = MenuBarItemKind.allCases.filter(\.isPrimaryMenuItem)
+    XCTAssertEqual(
+      Set(primary),
+      [.captureArea, .scrollingCapture, .captureOCR, .captureTranslate, .automations,
+       .recordScreen, .openClipboard, .openAnnotate, .composeBento]
+    )
+    XCTAssertFalse(MenuBarItemKind.openHistory.isPrimaryMenuItem)
+    XCTAssertFalse(MenuBarItemKind.captureDelayed.isPrimaryMenuItem)
+    XCTAssertFalse(MenuBarItemKind.pickColor.isPrimaryMenuItem)
   }
 
   // MARK: - Helpers

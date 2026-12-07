@@ -50,6 +50,29 @@ final class ScreenRecordingEncodingSettingsTests: XCTestCase {
     )
   }
 
+  func testResolvedCodec_upgradesOversizedNativeH264ToHEVCOnArm64() {
+    XCTAssertEqual(
+      RecordingVideoEncodingSettings.resolvedCodec(
+        format: .mp4, quality: .high, width: 3_840, height: 2_160
+      ).rawValue,
+      AVVideoCodecType.h264.rawValue
+    )
+
+    let native5K = RecordingVideoEncodingSettings.resolvedCodec(
+      format: .mp4, quality: .high, width: 5_120, height: 2_880
+    )
+    let nativeMoreSpace = RecordingVideoEncodingSettings.resolvedCodec(
+      format: .mov, quality: .medium, width: 4_112, height: 2_658
+    )
+    #if arch(arm64)
+      XCTAssertEqual(native5K.rawValue, AVVideoCodecType.hevc.rawValue)
+      XCTAssertEqual(nativeMoreSpace.rawValue, AVVideoCodecType.hevc.rawValue)
+    #else
+      XCTAssertEqual(native5K.rawValue, AVVideoCodecType.h264.rawValue)
+      XCTAssertEqual(nativeMoreSpace.rawValue, AVVideoCodecType.h264.rawValue)
+    #endif
+  }
+
   func testCalculatedBitrate_smallCaptureClampsToQualityMinimum() {
     let bitrate = RecordingVideoEncodingSettings.calculatedBitrate(
       width: 100,

@@ -2,8 +2,12 @@
 //  VideoEditorWindowController.swift
 //  Rockshot
 //
-//  Controller managing video editor window lifecycle
-//
+/**
+ * [INPUT]: 依赖 AppKit、Combine、SwiftUI、UniformTypeIdentifiers，以及 VideoEditorState、VideoEditorExporter、CloudShareService、ClipboardHelper 与 SoundManager。
+ * [OUTPUT]: 提供 VideoEditorWindowController 与 VideoEditorSaveOwnershipBoundary。
+ * [POS]: VideoEditor/Managers 的编辑器主窗口生命周期控制器，协调视频预览、导出落盘、云端分享与关闭清理。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import Combine
@@ -126,13 +130,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   private static func createWindow() -> VideoEditorWindow {
-    let screen = NSScreen.main ?? NSScreen.screens.first!
+    let screenFrame = (NSScreen.main ?? NSScreen.screens.first)?.frame
+      ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     let windowWidth: CGFloat = 1200
     let windowHeight: CGFloat = 800
 
     let origin = NSPoint(
-      x: (screen.frame.width - windowWidth) / 2,
-      y: (screen.frame.height - windowHeight) / 2
+      x: screenFrame.minX + (screenFrame.width - windowWidth) / 2,
+      y: screenFrame.minY + (screenFrame.height - windowHeight) / 2
     )
 
     return VideoEditorWindow(
@@ -920,7 +925,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         // Store cloud link on pasteboard
         ClipboardHelper.copyText(result.publicURL.absoluteString)
 
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
 
         // Sync with Quick Access item if linked
         if let itemId = self.quickAccessItemID {

@@ -343,6 +343,7 @@ private struct InlineAreaAnnotateRootView: View {
       .inlineAreaSelectionGesture(selectionGesture, isEnabled: session.phase == .selecting)
     }
     .ignoresSafeArea()
+    .environment(\.usesNonActivatingHoverTracking, true)
     // One host per session: Apple's translation task must not run once per display.
     .modifier(InlineAreaTranslationHost(
       state: session.state,
@@ -849,6 +850,7 @@ private struct InlineAreaMagnifierOverlay: NSViewRepresentable {
     // it's active, and in `InlineAreaMagnifierHostView`'s own bubble (its equivalent of
     // `updateCoordinateIndicator`) while it's inactive — never both at once.
     view.magnifier.showsCoordinatesInPanel = true
+    view.magnifier.colorFormat = ColorPickerPreferences().copyFormat == .rgb ? .rgb : .hex
     view.magnifier.resetZoom(showByDefault: showsByDefault)
     onHostViewReady(view)
     return view
@@ -1852,7 +1854,7 @@ private struct InlineAreaControlDeck<MoveGesture: Gesture>: View {
 
         InlineAreaIconButton(
           icon: "arrow.uturn.backward",
-          tooltip: L10n.Common.undo,
+          tooltip: L10n.Common.withShortcut(L10n.Common.undo, "⌘Z"),
           isEnabled: session.state.canUndo && !session.state.agent.isRunning
         ) {
           session.state.undo()
@@ -1860,7 +1862,7 @@ private struct InlineAreaControlDeck<MoveGesture: Gesture>: View {
 
         InlineAreaIconButton(
           icon: "arrow.uturn.forward",
-          tooltip: L10n.Common.redo,
+          tooltip: L10n.Common.withShortcut(L10n.Common.redo, "⇧⌘Z"),
           isEnabled: session.state.canRedo && !session.state.agent.isRunning
         ) {
           session.state.redo()
@@ -1907,7 +1909,7 @@ private struct InlineAreaToolButton: View {
       action: action
     )
     .frame(width: InlineAreaChrome.controlSize, height: InlineAreaChrome.controlSize)
-    .tip(tool.displayName)
+    .tip(AnnotateToolbarHelp.text(tool.displayName, tool: tool))
     .accessibilityLabel(tool.displayName)
     .accessibilityAddTraits(selectedTool == tool ? .isSelected : [])
   }
@@ -1929,7 +1931,7 @@ private struct InlineAreaMoveHandle: View {
       .frame(width: InlineAreaChrome.controlSize, height: InlineAreaChrome.controlSize)
       .tip(L10n.Common.withShortcut(L10n.AnnotateUI.moveSelection, "Space"))
       .accessibilityLabel(L10n.AnnotateUI.moveSelection)
-      .onHover { hovering in
+      .alwaysHover { hovering in
         withAnimation(LiquidGlassTokens.hoverSpring) { isHovering = hovering }
         if hovering {
           NSCursor.openHand.set()
@@ -2931,15 +2933,6 @@ private struct InlineAreaBlurTypePicker: View {
           .tip(blurType.displayName)
           .accessibilityLabel(blurType.displayName)
         }
-
-        BlurOverflowMenuButton(
-          selectedType: $selection,
-          width: 32,
-          height: InlineAreaChrome.propertyControlHeight,
-          glyphSize: 13,
-          activeInk: Color.primary,
-          inactiveInk: InlineAreaChrome.secondaryText
-        )
       }
     }
   }
@@ -3185,7 +3178,10 @@ private struct InlineAreaActionRail: View {
         session.copyCurrentImage()
       }
 
-      InlineAreaIconButton(icon: "pin", tooltip: L10n.PreferencesQuickAccess.pinToScreenAction) {
+      InlineAreaIconButton(
+        icon: "pin",
+        tooltip: L10n.Common.withShortcut(L10n.PreferencesQuickAccess.pinToScreenAction, "⌘T")
+      ) {
         Task { await session.finishAndPin() }
       }
 

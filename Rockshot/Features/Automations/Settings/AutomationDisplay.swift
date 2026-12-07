@@ -18,7 +18,7 @@ enum AutomationDisplay {
 
   /// `rockshot://automation/run?id=<uuid>` for the "Run from other apps" section.
   static func runURL(for automation: Automation) -> String {
-    "rockshot://automation/run?id=\(automation.id.uuidString)"
+    "cfshot://automation/run?id=\(automation.id.uuidString)"
   }
 
   /// Name of a stored automation, `nil` when unset or gone.

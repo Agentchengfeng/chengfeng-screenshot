@@ -2,8 +2,8 @@
 //  ClipboardPanelView.swift
 //  Rockshot
 //
-//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
-//           PasteQueueManager（连续收集开关态）；
+//  [INPUT]: ClipboardPanelViewModel（含 +PasteStack 与 +CaptureGuard）；ClipCardView / ClipRowView / ClipPreviewView / ClipLightboxView / ClipTagEditorView / ClipItemContextMenu / ClipSmartTokenBar；
+//           PasteQueueManager（连续收集开关态）；ClipboardLibraryPreferences；
 //           PreferencesWindowController（打开设置）；ClipboardMonitor.readAccess + ClipboardAccess（授权横幅）
 //  [OUTPUT]: ClipboardPanelView（面板根视图）
 //  [POS]: 剪贴板面板的布局层：顶栏（搜索框 + 来源筛选 + 多选开关 + 连续收集开关 + 工具按钮）、左侧分组分类与标签、
@@ -30,13 +30,21 @@ struct ClipboardPanelView: View {
       header
       Divider().opacity(0.4)
       smartTokenBar
+      if let calc = viewModel.quickCalculation {
+        ClipQuickMathBanner(calculation: calc) {
+          _ = viewModel.activateQuickCalculation()
+        }
+        Divider().opacity(0.4)
+      }
       if !monitor.readAccess.canCapture {
         accessBanner
         Divider().opacity(0.4)
       }
       HStack(spacing: 0) {
         sidebar
-        Divider().opacity(0.4)
+        Rectangle()
+          .fill(Color.primary.opacity(0.08))
+          .frame(width: 0.5)
         content
           .overlay(alignment: .bottom) { bottomOverlayBar }
           .animation(.easeOut(duration: 0.16), value: viewModel.isSelectionActive)
@@ -45,10 +53,14 @@ struct ClipboardPanelView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.ultraThinMaterial)
-    .background(Color(nsColor: .windowBackgroundColor).opacity(0.55))
+    .background(Color(nsColor: .windowBackgroundColor).opacity(0.48))
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.1)))
+    .overlay(
+      RoundedRectangle(cornerRadius: 16, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.11), lineWidth: 1)
+    )
     .overlay { overlays }
+    .environment(\.usesNonActivatingHoverTracking, true)
     .onAppear { searchFocused = true }
     .onReceive(NotificationCenter.default.publisher(for: .clipboardPanelDidShow)) { _ in
       searchFocused = true
@@ -105,7 +117,7 @@ struct ClipboardPanelView: View {
       searchField
       sourceMenu
       if viewModel.isPaused {
-        Text(L10n.ClipboardLibrary.paused)
+        Text(monitor.remainingPauseMinutes.map(L10n.ClipboardLibrary.guardPausedMinutes) ?? L10n.ClipboardLibrary.paused)
           .font(.system(size: 11.5, weight: .semibold))
           .padding(.horizontal, 7)
           .padding(.vertical, 2)
@@ -129,19 +141,66 @@ struct ClipboardPanelView: View {
         viewModel.isPinned.toggle()
       }
       HStack(spacing: 2) {
-        toolbarButton("square.grid.2x2.fill", help: L10n.ClipboardLibrary.layoutGrid, isOn: viewModel.layout == .grid) {
+        layoutSegmentButton("square.grid.2x2.fill", help: L10n.ClipboardLibrary.layoutGrid, isOn: viewModel.layout == .grid) {
           viewModel.layout = .grid
         }
-        toolbarButton("list.bullet", help: L10n.ClipboardLibrary.layoutList, isOn: viewModel.layout == .list) {
+        layoutSegmentButton("list.bullet", help: L10n.ClipboardLibrary.layoutList, isOn: viewModel.layout == .list) {
           viewModel.layout = .list
         }
       }
+      .padding(2)
+      .background(
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill(Color.primary.opacity(0.06))
+      )
       Menu {
+        Menu(L10n.ClipboardLibrary.guardModeTitle) {
+          let currentMode = ClipboardLibraryPreferences.captureMode()
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.all)
+          } label: {
+            if currentMode == .all {
+              Label(L10n.ClipboardLibrary.guardModeAll, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeAll)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.light)
+          } label: {
+            if currentMode == .light {
+              Label(L10n.ClipboardLibrary.guardModeLight, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeLight)
+            }
+          }
+          Button {
+            ClipboardLibraryPreferences.setCaptureMode(.collectOnly)
+          } label: {
+            if currentMode == .collectOnly {
+              Label(L10n.ClipboardLibrary.guardModeCollectOnly, systemImage: "checkmark")
+            } else {
+              Text(L10n.ClipboardLibrary.guardModeCollectOnly)
+            }
+          }
+        }
+        Button(viewModel.isPaused ? L10n.ClipboardLibrary.resume : L10n.ClipboardLibrary.guardPause30m) {
+          if viewModel.isPaused {
+            viewModel.togglePause()
+          } else {
+            viewModel.pauseFor30Minutes()
+          }
+        }
+        Button(L10n.ClipboardLibrary.guardIgnoreNext) {
+          viewModel.ignoreNextCopy()
+        }
+        Divider()
         Button(L10n.ClipboardLibrary.settings) {
           viewModel.closeRequests.send()
           PreferencesWindowController.shared.show(tab: .clipboard)
         }
         Divider()
+        Button(L10n.ClipboardLibrary.guardClearImages, role: .destructive) { viewModel.requestClearImages() }
         Button(L10n.ClipboardLibrary.clearHistory, role: .destructive) { viewModel.requestClearHistory() }
       } label: {
         Image(systemName: "gearshape.fill").font(.system(size: 13.5))
@@ -151,24 +210,29 @@ struct ClipboardPanelView: View {
       .fixedSize()
       .tip(L10n.ClipboardLibrary.settings)
     }
-    .padding(.horizontal, 12)
-    .frame(height: 52)
+    .padding(.horizontal, 14)
+    .frame(height: 54)
     // 按钮叠在拖动区上面，照常响应点击；空白处拖动移窗，双击复位。
     .background(ClipboardPanelDragArea(onDoubleClick: { ClipboardPanelController.shared.resetFrame() }))
   }
 
   private func toolbarButton(_ symbol: String, help: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    ClipToolbarIconButton(symbol: symbol, help: help, isOn: isOn, action: action)
+  }
+
+  private func layoutSegmentButton(_ symbol: String, help: String, isOn: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 12.5, weight: .semibold))
-        .frame(width: 30, height: 26)
+        .font(.system(size: 11.5, weight: .semibold))
+        .frame(width: 26, height: 24)
         .foregroundStyle(isOn ? Color.white : Color.secondary)
         .background(
           RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(isOn ? Color.accentColor : Color.primary.opacity(0.06))
+            .fill(isOn ? Color.accentColor : Color.clear)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
-    .buttonStyle(ClipPressStyle())
+    .buttonStyle(ClipPressStyle(pressedScale: 0.96))
     .tip(help)
   }
 
@@ -208,48 +272,35 @@ struct ClipboardPanelView: View {
           }
         }
       }
-      .padding(8)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 10)
     }
-    .frame(width: 184)
+    .frame(width: 188)
+    .background(Color.primary.opacity(0.02))
   }
 
   private func sidebarHeader(_ title: String) -> some View {
     Text(title)
-      .font(.system(size: 11.5, weight: .semibold))
+      .font(.system(size: 11, weight: .semibold))
       .foregroundStyle(.tertiary)
       .padding(.horizontal, 10)
-      .padding(.top, 10)
-      .padding(.bottom, 2)
+      .padding(.top, 12)
+      .padding(.bottom, 3)
   }
 
   private func sidebarRow(
     icon: String, tint: Color, title: String, count: Int, isOn: Bool, indent: Bool,
     action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
-      HStack(spacing: 8) {
-        Image(systemName: icon)
-          .font(.system(size: indent ? 11.5 : 12.5, weight: .semibold))
-          .foregroundStyle(tint)
-          .frame(width: 16)
-        Text(title)
-          .font(.system(size: indent ? 13 : 13.5, weight: isOn ? .semibold : .regular))
-          .lineLimit(1)
-        Spacer(minLength: 4)
-        Text("\(count)")
-          .font(.system(size: 11.5, weight: .medium).monospacedDigit())
-          .foregroundStyle(.secondary)
-      }
-      .padding(.leading, indent ? 22 : 10)
-      .padding(.trailing, 10)
-      .padding(.vertical, indent ? 5 : 6)
-      .background(
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
-          .fill(isOn ? Color.accentColor.opacity(0.18) : Color.clear)
-      )
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(ClipPressStyle(pressedScale: 0.97))
+    ClipSidebarRowButton(
+      icon: icon,
+      tint: tint,
+      title: title,
+      count: count,
+      isOn: isOn,
+      indent: indent,
+      action: action
+    )
   }
 
   // ============================================================
@@ -273,8 +324,8 @@ struct ClipboardPanelView: View {
             }
           }
           .padding(12)
-          // 多选栏或循环提示浮在底部，留出位置，最后一行不被盖住。
-          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 0)
+          // 多选栏、循环提示或轻量上下文捷径条浮在底部，留出底部间距避免遮挡末行。
+          .padding(.bottom, (viewModel.isSelectionActive || viewModel.isHotkeyCycling) ? 56 : 34)
         }
         .onChange(of: viewModel.focusedID) { id in
           guard let id else { return }
@@ -299,6 +350,7 @@ struct ClipboardPanelView: View {
 
   @ViewBuilder
   private func sectionBody(_ section: ClipDaySection) -> some View {
+    let highlightWords = viewModel.activeSearchHighlightWords
     switch viewModel.layout {
     case .grid:
       LazyVGrid(
@@ -313,6 +365,7 @@ struct ClipboardPanelView: View {
             isSelectionActive: viewModel.isSelectionActive,
             isJustCopied: viewModel.lastCopiedID == item.id,
             shortcutIndex: shortcutIndex(of: item),
+            highlightWords: highlightWords,
             actions: itemActions(for: item)
           )
           .id(item.id)
@@ -420,13 +473,16 @@ struct ClipboardPanelView: View {
         .tip(L10n.ClipboardLibrary.clearFilters)
       }
     }
-    .padding(.horizontal, 10)
+    .padding(.horizontal, 11)
     .frame(height: 32)
     .frame(minWidth: 220, maxWidth: .infinity)
-    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+    .background(
+      RoundedRectangle(cornerRadius: 9, style: .continuous)
+        .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
+    )
     .overlay(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .strokeBorder(searchFocused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.06))
+      RoundedRectangle(cornerRadius: 9, style: .continuous)
+        .strokeBorder(searchFocused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.09), lineWidth: 1)
     )
   }
 
@@ -505,6 +561,8 @@ struct ClipboardPanelView: View {
       selectionBar
     } else if viewModel.isHotkeyCycling {
       hotkeyCyclingBar
+    } else if !viewModel.flatItems.isEmpty {
+      ClipContextualShortcutHUD(hints: viewModel.contextualShortcutsSummary)
     }
   }
 
@@ -536,6 +594,15 @@ struct ClipboardPanelView: View {
         Label(L10n.ClipboardLibrary.stackAdd, systemImage: "square.stack.3d.up")
       }
       .disabled(count == 0)
+      if viewModel.canOpenSelectionInBento {
+        Button { _ = viewModel.openSelectionInBento() } label: {
+          Label("拼图对比", systemImage: "rectangle.grid.2x2")
+        }
+      } else if viewModel.bentoCandidateItems.count == 1, let singleImage = viewModel.bentoCandidateItems.first {
+        Button { _ = viewModel.openInSlicer(singleImage) } label: {
+          Label("智能切图", systemImage: "scissors")
+        }
+      }
       Button(role: .destructive) { viewModel.requestDelete() } label: {
         Label(
           count == 0 ? L10n.ClipboardLibrary.delete : L10n.ClipboardLibrary.deleteCount(count),
@@ -605,6 +672,14 @@ struct ClipboardPanelView: View {
         onConfirm: { viewModel.confirmPendingDeletion() },
         onCancel: { viewModel.pendingDeletion = nil }
       )
+    } else if viewModel.isConfirmingClearImages {
+      ClipConfirmDialog(
+        title: L10n.ClipboardLibrary.guardClearImagesTitle,
+        message: L10n.ClipboardLibrary.guardClearImagesMessage,
+        confirmTitle: L10n.ClipboardLibrary.guardClearImagesConfirm,
+        onConfirm: { viewModel.clearCopiedImages() },
+        onCancel: { viewModel.isConfirmingClearImages = false }
+      )
     } else if viewModel.isConfirmingClear {
       ClipConfirmDialog(
         title: L10n.ClipboardLibrary.clearConfirmTitle,
@@ -628,33 +703,131 @@ private struct ClipSectionHeader: View {
 
   var body: some View {
     let allSelected = viewModel.isSectionFullySelected(section)
-    HStack(spacing: 8) {
+    let showsSelectButton = viewModel.isSelectionActive || isHovering
+
+    // 固定高度 + 按钮常驻占位只切 opacity：彻底消除悬停「今天/昨天」时因高度变化引发的置顶标题抖动。
+    HStack(spacing: 7) {
       Text(section.title)
-        .font(.system(size: 12.5, weight: .semibold))
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(.primary.opacity(0.78))
+      Text("\(section.items.count)")
+        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
         .foregroundStyle(.secondary)
+        .padding(.horizontal, 6)
+        .frame(height: 17)
+        .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.06)))
       Spacer(minLength: 0)
-      if viewModel.isSelectionActive || isHovering {
-        Button {
-          viewModel.toggleSectionSelection(section)
-        } label: {
-          Text(allSelected ? L10n.ClipboardLibrary.deselectDay : L10n.ClipboardLibrary.selectDay)
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(allSelected ? Color.accentColor : Color.secondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(
-              Capsule()
-                .fill(allSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
-            )
-        }
-        .buttonStyle(ClipPressStyle())
+      Button {
+        viewModel.toggleSectionSelection(section)
+      } label: {
+        Text(allSelected ? L10n.ClipboardLibrary.deselectDay : L10n.ClipboardLibrary.selectDay)
+          .font(.system(size: 11, weight: .medium))
+          .foregroundStyle(allSelected ? Color.accentColor : Color.secondary)
+          .padding(.horizontal, 8)
+          .frame(height: 20)
+          .background(
+            Capsule(style: .continuous)
+              .fill(allSelected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.07))
+          )
       }
+      .buttonStyle(ClipPressStyle(pressedScale: 0.96))
+      .opacity(showsSelectButton ? 1 : 0)
+      .allowsHitTesting(showsSelectButton)
+      .animation(.easeOut(duration: 0.12), value: showsSelectButton)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 6)
-    .padding(.vertical, 4)
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
-    .onHover { isHovering = $0 }
+    .padding(.horizontal, 8)
+    .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .leading)
+    .background(
+      RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .fill(.ultraThinMaterial)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
+    )
+    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    .alwaysHover { isHovering = $0 }
+  }
+}
+
+private struct ClipToolbarIconButton: View {
+  let symbol: String
+  let help: String
+  let isOn: Bool
+  let action: () -> Void
+
+  @State private var isHovering = false
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 12, weight: .semibold))
+        .frame(width: 30, height: 28)
+        .foregroundStyle(isOn ? Color.white : (isHovering ? Color.primary : Color.secondary))
+        .background(
+          RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(
+              isOn
+                ? Color.accentColor
+                : (isHovering ? Color.primary.opacity(0.10) : Color.primary.opacity(0.05))
+            )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+    .buttonStyle(ClipPressStyle(pressedScale: 0.96))
+    .alwaysHover { isHovering = $0 }
+    .tip(help)
+  }
+}
+
+private struct ClipSidebarRowButton: View {
+  let icon: String
+  let tint: Color
+  let title: String
+  let count: Int
+  let isOn: Bool
+  let indent: Bool
+  let action: () -> Void
+
+  @State private var isHovering = false
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 8) {
+        Image(systemName: icon)
+          .font(.system(size: indent ? 11.5 : 12.5, weight: .semibold))
+          .foregroundStyle(isOn ? tint : tint.opacity(isHovering ? 0.95 : 0.85))
+          .frame(width: 16)
+        Text(title)
+          .font(.system(size: indent ? 12.5 : 13, weight: isOn ? .semibold : .regular))
+          .foregroundStyle(isOn ? Color.primary : Color.primary.opacity(isHovering ? 0.95 : 0.82))
+          .lineLimit(1)
+        Spacer(minLength: 4)
+        Text("\(count)")
+          .font(.system(size: 11, weight: .medium).monospacedDigit())
+          .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+          .padding(.horizontal, 5)
+          .frame(height: 17)
+          .background(
+            Capsule(style: .continuous)
+              .fill(isOn ? Color.accentColor.opacity(0.14) : Color.clear)
+          )
+      }
+      .padding(.leading, indent ? 22 : 10)
+      .padding(.trailing, 8)
+      .frame(height: indent ? 28 : 30)
+      .background(
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill(
+            isOn
+              ? Color.accentColor.opacity(0.16)
+              : (isHovering ? Color.primary.opacity(0.05) : Color.clear)
+          )
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+    .buttonStyle(ClipPressStyle(pressedScale: 0.985))
+    .alwaysHover { isHovering = $0 }
   }
 }
 

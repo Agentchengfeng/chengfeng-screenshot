@@ -345,5 +345,160 @@ extension L10n {
       defaultValue: "Choose 2 to 5 Images to Compose",
       comment: "Bento picker title"
     )
+    static let clipboardButton = L10n.string(
+      "combine.composer.clipboard-button",
+      defaultValue: "Clipboard",
+      comment: "Composer toolbar button title to pick images from clipboard and capture history"
+    )
+    static let clipboardButtonHelp = L10n.string(
+      "combine.composer.clipboard-button-help",
+      defaultValue: "Pick images from clipboard and capture history",
+      comment: "Composer toolbar button tooltip for clipboard picker"
+    )
+    static let pickFromClipboard = L10n.string(
+      "combine.composer.pick-from-clipboard",
+      defaultValue: "Pick from Clipboard",
+      comment: "Composer empty state primary button to pick from clipboard"
+    )
+    static func statusPagesRatio(_ count: Int, _ ratio: String) -> String {
+      L10n.format(
+        "combine.composer.status-pages-ratio",
+        defaultValue: "%d pages · %@",
+        comment: "Composer slicer status pill showing page count and aspect ratio",
+        count,
+        ratio
+      )
+    }
+    static func statusBentoCount(_ count: Int, _ maxCount: Int) -> String {
+      L10n.format(
+        "combine.composer.status-bento-count",
+        defaultValue: "%d / %d images",
+        comment: "Composer bento status pill showing current and maximum image count",
+        count,
+        maxCount
+      )
+    }
+    static let dropSlicerHint = L10n.string(
+      "combine.composer.drop-slicer-hint",
+      defaultValue: "Drop to load long image and find clean cuts",
+      comment: "Drop overlay hint in slicer mode"
+    )
+    static func dropBentoHint(_ remaining: Int) -> String {
+      L10n.format(
+        "combine.composer.drop-bento-hint",
+        defaultValue: "Drop to add to Bento (%d slots left)",
+        comment: "Drop overlay hint in bento mode when space remains",
+        remaining
+      )
+    }
+    static func dropBentoLimit(_ maxCount: Int) -> String {
+      L10n.format(
+        "combine.composer.drop-bento-limit",
+        defaultValue: "Bento limit reached (%d images)",
+        comment: "Drop overlay hint in bento mode when maximum images reached",
+        maxCount
+      )
+    }
+    static let clipboardFilterAll = L10n.string(
+      "combine.composer.clipboard-filter-all",
+      defaultValue: "All Images",
+      comment: "Composer clipboard picker filter tab: all images"
+    )
+    static let clipboardFilterCaptures = L10n.string(
+      "combine.composer.clipboard-filter-captures",
+      defaultValue: "Screenshots",
+      comment: "Composer clipboard picker filter tab: screenshots"
+    )
+    static let clipboardFilterClips = L10n.string(
+      "combine.composer.clipboard-filter-clips",
+      defaultValue: "Clipboard Images",
+      comment: "Composer clipboard picker filter tab: clipboard images"
+    )
+    static func filmstripMultiHeader(_ maxSelection: Int) -> String {
+      L10n.format(
+        "combine.composer.filmstrip-multi-header",
+        defaultValue: "Quick pick from recent clipboard (up to %d)",
+        comment: "Composer empty state filmstrip header for multi-selection",
+        maxSelection
+      )
+    }
+    static let filmstripSingleHeader = L10n.string(
+      "combine.composer.filmstrip-single-header",
+      defaultValue: "Quick load from recent clipboard",
+      comment: "Composer empty state filmstrip header for single selection"
+    )
+    static func filmstripAddToCanvas(_ count: Int) -> String {
+      L10n.format(
+        "combine.composer.filmstrip-add-to-canvas",
+        defaultValue: "Add to Canvas (%d)",
+        comment: "Composer empty state filmstrip confirm button",
+        count
+      )
+    }
+    static let browseAll = L10n.string(
+      "combine.composer.browse-all",
+      defaultValue: "Browse All",
+      comment: "Button to open full clipboard image picker"
+    )
+    static let pickerConfirmBento = L10n.string(
+      "combine.composer.picker-confirm-bento",
+      defaultValue: "Add to Bento",
+      comment: "Default confirm button title in clipboard picker sheet"
+    )
+    static let pickerSheetMultiTitle = L10n.string(
+      "combine.composer.picker-sheet-multi-title",
+      defaultValue: "Pick from Clipboard & Screenshots",
+      comment: "Clipboard picker sheet title in multi-select mode"
+    )
+    static let pickerSheetSingleTitle = L10n.string(
+      "combine.composer.picker-sheet-single-title",
+      defaultValue: "Choose a Screenshot or Image",
+      comment: "Clipboard picker sheet title in single-select mode"
+    )
+    static func pickerSheetMultiSubtitle(_ maxSelection: Int) -> String {
+      L10n.format(
+        "combine.composer.picker-sheet-multi-subtitle",
+        defaultValue: "Ordered by selection, up to %d more",
+        comment: "Clipboard picker sheet subtitle in multi-select mode",
+        maxSelection
+      )
+    }
+    static let pickerSheetSingleSubtitle = L10n.string(
+      "combine.composer.picker-sheet-single-subtitle",
+      defaultValue: "Click an image to load it into Slicer",
+      comment: "Clipboard picker sheet subtitle in single-select mode"
+    )
+    static let pickerSearchPlaceholder = L10n.string(
+      "combine.composer.picker-search-placeholder",
+      defaultValue: "Search source app or text in image…",
+      comment: "Search field placeholder in composer clipboard picker"
+    )
+    static let pickerEmpty = L10n.string(
+      "combine.composer.picker-empty",
+      defaultValue: "No matching clipboard or screenshot images",
+      comment: "Empty state text in composer clipboard picker"
+    )
+    static let pickerClickOrderHint = L10n.string(
+      "combine.composer.picker-click-order-hint",
+      defaultValue: "Click images to select in order",
+      comment: "Footer hint in clipboard picker when nothing is selected"
+    )
+    static func pickerSelectedCount(_ count: Int, _ maxSelection: Int) -> String {
+      L10n.format(
+        "combine.composer.picker-selected-count",
+        defaultValue: "Selected %d / %d",
+        comment: "Footer status in clipboard picker showing selected count",
+        count,
+        maxSelection
+      )
+    }
+    static func pickerAvailableCount(_ count: Int) -> String {
+      L10n.format(
+        "combine.composer.picker-available-count",
+        defaultValue: "%d images available",
+        comment: "Footer status in single-select clipboard picker",
+        count
+      )
+    }
   }
 }

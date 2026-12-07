@@ -158,8 +158,11 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       .receive(on: DispatchQueue.main)
       .sink { [weak self] event in
         guard let self else { return }
+        let upgradedRouting: PostCaptureRouting = AreaSelectionController.shared.consumePinToScreenRequest() && event.routing == .standard
+          ? .pinToScreen
+          : event.routing
         Task {
-          await self.postCaptureHandler.handleScreenshotCapture(url: event.url, routing: event.routing)
+          await self.postCaptureHandler.handleScreenshotCapture(url: event.url, routing: upgradedRouting)
         }
       }
       .store(in: &cancellables)
@@ -407,6 +410,12 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       captureDelayedFullscreen()
     case .captureAreaAnnotate:
       captureAreaAnnotate()
+    case .capturePin:
+      capturePin()
+    case .pinClipboard:
+      pinClipboard()
+    case .openBento:
+      ComposerWindowController.shared.show(mode: .bento)
     case .captureApplication:
       captureApplication()
     case .captureActiveWindow:
@@ -444,7 +453,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     case .openShortcutList:
       ShortcutOverlayManager.shared.toggle()
     case .openHistory:
-      HistoryFloatingManager.shared.toggle()
+      ClipboardPanelController.shared.toggle(category: .captures)
     case .openClipboard:
       ClipboardPanelController.shared.handleShortcutTrigger()
     case .pickColor:
@@ -719,6 +728,18 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
 
   func captureAreaAnnotate() {
     startInlineAreaAnnotateCapture()
+  }
+
+  /// Selects any region or window and pins it directly onto the desktop as a Super Pin.
+  func capturePin() {
+    captureArea(routing: .pinToScreen)
+  }
+
+  /// Floats the current clipboard image, color code, or text snippet onto the desktop as a Super Pin.
+  func pinClipboard() {
+    Task { @MainActor in
+      _ = await ClipboardPinService.shared.pinFromClipboard()
+    }
   }
 
   /// Self-timer area capture: count down (Preferences › Capture › Delayed
@@ -2796,9 +2817,18 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
 
               let processingStartTime = CFAbsoluteTimeGetCurrent()
               slowNotice.start()
+              let axDirectText = AccessibilityTextReader.extractText(inAppKitRect: selectedRect)
               async let qrResultTask = self.detectQRCodes(in: image)
-              async let textOutcomeTask = self.recognizeOCRText(in: image)
-              let (qrResult, textOutcome) = await (qrResultTask, textOutcomeTask)
+              let textOutcome: OCRTextOutcome
+              let usedAccessibilityDirectRead: Bool
+              if let axDirectText {
+                textOutcome = .recognized(axDirectText)
+                usedAccessibilityDirectRead = true
+              } else {
+                textOutcome = await self.recognizeOCRText(in: image)
+                usedAccessibilityDirectRead = false
+              }
+              let qrResult = await qrResultTask
               slowNotice.stop()
               let recognizedText = textOutcome.text
               let processingDuration = CFAbsoluteTimeGetCurrent() - processingStartTime
@@ -2952,7 +2982,10 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
                     style: .success,
                     position: .bottomCenter
                   )
-                  Self.offerDetectedLinks(in: clipboardText)
+                  Self.offerDetectedEntities(
+                    in: clipboardText,
+                    qrPayloads: qrResult.detections.map(\.payload)
+                  )
                 }
                 if OCRResultNotifier.isEnabled() {
                   QuickAccessSound.complete.play()
@@ -2970,7 +3003,9 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
               if let progressToast {
                 AppToastManager.shared.update(
                   progressToast,
-                  message: L10n.Common.copiedToClipboard,
+                  message: usedAccessibilityDirectRead
+                    ? L10n.SmartOCR.axDirectReadCopiedToast
+                    : L10n.Common.copiedToClipboard,
                   style: .success,
                   duration: 2.0,
                   variant: .compact
@@ -2983,7 +3018,10 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
                 QuickAccessSound.complete.play()
               }
 
-              Self.offerDetectedLinks(in: clipboardText)
+              Self.offerDetectedEntities(
+                in: clipboardText,
+                qrPayloads: qrResult.detections.map(\.payload)
+              )
 
               // Only QR content was copied: say that the text itself was not read.
               if let failure = textOutcome.failure {
@@ -3053,13 +3091,17 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     }
   }
 
-  private static func offerDetectedLinks(in text: String) {
-    let linkDetectionEnabled = UserDefaults.standard
+  private static func offerDetectedEntities(in text: String, qrPayloads: [String] = []) {
+    let entityPromptEnabled = UserDefaults.standard
       .object(forKey: PreferencesKeys.ocrLinkDetectionEnabled) as? Bool ?? true
-    guard linkDetectionEnabled else { return }
-    let detectedLinks = OCRLinkDetector.detectWebLinks(in: text)
-    if !detectedLinks.isEmpty {
-      OCRLinkPromptManager.shared.show(links: detectedLinks)
+    guard entityPromptEnabled else { return }
+    let entities = OCRLinkDetector.detectEntities(
+      in: text,
+      qrPayloads: qrPayloads,
+      options: OCREntityDetectionOptions.load()
+    )
+    if !entities.isEmpty {
+      OCRLinkPromptManager.shared.show(entities: entities)
     }
   }
 

@@ -2,10 +2,12 @@
 //  OCRLinkPromptManager.swift
 //  Rockshot
 //
-//  Floating prompt shown after OCR capture when the recognized text contains
-//  web links, offering to open them (CleanShot-style). Unlike AppToastManager
-//  the panel accepts mouse input so the links are clickable.
-//
+/**
+ * [INPUT]: 依赖 AppKit、SwiftUI、OCRLinkDetector（OCRActionableEntity）、ClipboardHelper 与 AppToastManager。
+ * [OUTPUT]: 提供 OCRLinkPromptManager（在 OCR 后以 Liquid Glass 浮条呈现链接、邮箱、电话与二维码的一键操作）。
+ * [POS]: Features/Capture 的 OCR 实体快捷动作层，兼容历史 show(links:) 入口并扩展多实体类型与超过 3 项折叠。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import SwiftUI
@@ -15,7 +17,7 @@ final class OCRLinkPromptManager {
   static let shared = OCRLinkPromptManager()
 
   private static let autoDismissDelay: TimeInterval = 10
-  fileprivate static let panelWidth: CGFloat = 380
+  fileprivate static let panelWidth: CGFloat = 396
   /// Sits above the bottom-center toast slot so a "Copied to Clipboard"
   /// success toast and this prompt never overlap.
   private static let bottomMargin: CGFloat = 100
@@ -27,7 +29,19 @@ final class OCRLinkPromptManager {
   private init() {}
 
   func show(links: [URL]) {
-    guard !links.isEmpty, let screen = targetScreen() else { return }
+    let entities = links.map {
+      OCRActionableEntity(
+        kind: .link,
+        rawValue: $0.absoluteString,
+        displayValue: OCRLinkDetector.displayString(for: $0),
+        actionURL: $0
+      )
+    }
+    show(entities: entities)
+  }
+
+  func show(entities: [OCRActionableEntity]) {
+    guard !entities.isEmpty, let screen = targetScreen() else { return }
 
     dismissTask?.cancel()
     dismissTask = nil
@@ -37,18 +51,23 @@ final class OCRLinkPromptManager {
     let presentationID = UUID()
     activePresentationID = presentationID
 
-    let content = OCRLinkPromptView(
-      links: links,
-      onOpen: { [weak self] url in
+    let content = OCREntityPromptView(
+      entities: entities,
+      onOpenURL: { [weak self] url, kind in
         NSWorkspace.shared.open(url)
-        DiagnosticLogger.shared.log(.info, .ocr, "OCR link prompt opened link", context: ["host": url.host ?? ""])
+        DiagnosticLogger.shared.log(
+          .info,
+          .ocr,
+          "OCR entity prompt triggered action",
+          context: ["kind": kind.rawValue, "scheme": url.scheme ?? ""]
+        )
         self?.dismiss(presentationID: presentationID)
       },
-      onOpenAll: { [weak self] in
-        for url in links {
+      onOpenAllLinks: { [weak self] urls in
+        for url in urls {
           NSWorkspace.shared.open(url)
         }
-        DiagnosticLogger.shared.log(.info, .ocr, "OCR link prompt opened all links", context: ["count": "\(links.count)"])
+        DiagnosticLogger.shared.log(.info, .ocr, "OCR entity prompt opened all links", context: ["count": "\(urls.count)"])
         self?.dismiss(presentationID: presentationID)
       },
       onClose: { [weak self] in
@@ -56,12 +75,15 @@ final class OCRLinkPromptManager {
       },
       onHoverChange: { [weak self] hovering in
         self?.setHoverPaused(hovering, presentationID: presentationID)
+      },
+      onLayoutHeightChanged: { [weak self] in
+        self?.resizePanelToFit(presentationID: presentationID)
       }
     )
 
     let hostingView = NSHostingView(rootView: content)
     let fittingSize = hostingView.fittingSize
-    let size = CGSize(width: Self.panelWidth, height: max(52, fittingSize.height))
+    let size = CGSize(width: Self.panelWidth, height: max(56, fittingSize.height))
 
     let visibleFrame = screen.visibleFrame
     let frame = CGRect(
@@ -99,9 +121,22 @@ final class OCRLinkPromptManager {
     DiagnosticLogger.shared.log(
       .info,
       .ocr,
-      "OCR link prompt shown",
-      context: ["linkCount": "\(links.count)"]
+      "OCR entity prompt shown",
+      context: ["entityCount": "\(entities.count)"]
     )
+  }
+
+  private func resizePanelToFit(presentationID: UUID) {
+    guard presentationID == activePresentationID, let panel, let contentView = panel.contentView else { return }
+    let fitting = contentView.fittingSize
+    let newHeight = max(56, fitting.height)
+    let frame = CGRect(
+      x: panel.frame.origin.x,
+      y: panel.frame.origin.y,
+      width: Self.panelWidth,
+      height: newHeight
+    )
+    panel.setFrame(frame, display: true, animate: true)
   }
 
   private func scheduleAutoDismiss(presentationID: UUID) {
@@ -152,27 +187,53 @@ final class OCRLinkPromptManager {
 
 // MARK: - View
 
-private struct OCRLinkPromptView: View {
-  let links: [URL]
-  let onOpen: (URL) -> Void
-  let onOpenAll: () -> Void
+private struct OCREntityPromptView: View {
+  let entities: [OCRActionableEntity]
+  let onOpenURL: (URL, OCREntityKind) -> Void
+  let onOpenAllLinks: ([URL]) -> Void
   let onClose: () -> Void
   let onHoverChange: (Bool) -> Void
+  let onLayoutHeightChanged: () -> Void
+
+  private static let collapsedLimit = 3
 
   @State private var appeared = false
+  @State private var isExpanded = false
   @State private var isHoveringClose = false
+
+  private var visibleEntities: [OCRActionableEntity] {
+    if isExpanded || entities.count <= Self.collapsedLimit {
+      return entities
+    }
+    return Array(entities.prefix(Self.collapsedLimit))
+  }
+
+  private var hiddenCount: Int {
+    max(0, entities.count - Self.collapsedLimit)
+  }
+
+  private var openableWebLinks: [URL] {
+    entities.compactMap { entity in
+      guard let url = entity.actionURL,
+            let scheme = url.scheme?.lowercased(),
+            scheme == "http" || scheme == "https"
+      else { return nil }
+      return url
+    }
+  }
+
+  private var isLinksOnly: Bool {
+    entities.allSatisfy { $0.kind == .link }
+  }
 
   var body: some View {
     VStack(alignment: .center, spacing: 6) {
-      // Drag Handle Pill
       Capsule()
         .fill(Color.primary.opacity(0.18))
         .frame(width: 28, height: 3.5)
 
       VStack(alignment: .leading, spacing: 10) {
-        // MARK: - Header
         HStack(alignment: .center, spacing: 10) {
-          // Icon Badge
           ZStack {
             Circle()
               .fill(
@@ -182,7 +243,7 @@ private struct OCRLinkPromptView: View {
                   endPoint: .bottomTrailing
                 )
               )
-            Image(systemName: "link")
+            Image(systemName: headerSymbol)
               .font(.system(size: 13, weight: .bold))
               .foregroundStyle(
                 LinearGradient(
@@ -194,7 +255,6 @@ private struct OCRLinkPromptView: View {
           }
           .frame(width: 28, height: 28)
 
-          // Title & Subtitle
           VStack(alignment: .leading, spacing: 1) {
             Text(title)
               .font(.system(size: 13, weight: .semibold))
@@ -208,9 +268,10 @@ private struct OCRLinkPromptView: View {
 
           Spacer(minLength: 6)
 
-          // Open All button if multiple links
-          if links.count > 1 {
-            Button(action: onOpenAll) {
+          if openableWebLinks.count > 1 {
+            Button {
+              onOpenAllLinks(openableWebLinks)
+            } label: {
               HStack(spacing: 4) {
                 Text(L10n.OCR.openAllLinks)
                   .font(.system(size: 11, weight: .medium))
@@ -229,7 +290,6 @@ private struct OCRLinkPromptView: View {
             .tip(L10n.OCR.openAllLinks)
           }
 
-          // Close button
           Button(action: onClose) {
             Image(systemName: "xmark")
               .font(.system(size: 10, weight: .bold))
@@ -242,17 +302,38 @@ private struct OCRLinkPromptView: View {
               .contentShape(Circle())
           }
           .buttonStyle(.plain)
-          .onHover { hovering in
-            isHoveringClose = hovering
-          }
+          .onHover { isHoveringClose = $0 }
           .accessibilityLabel(L10n.Common.close)
         }
 
-        // MARK: - Link Rows
         VStack(spacing: 6) {
-          ForEach(links, id: \.absoluteString) { link in
-            OCRLinkRowCard(link: link, onOpen: { onOpen(link) })
+          ForEach(visibleEntities) { entity in
+            OCREntityRowCard(entity: entity) { url in
+              onOpenURL(url, entity.kind)
+            }
           }
+        }
+
+        if hiddenCount > 0 {
+          Button {
+            withAnimation(.easeInOut(duration: 0.16)) {
+              isExpanded.toggle()
+            }
+            DispatchQueue.main.async {
+              onLayoutHeightChanged()
+            }
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+              Text(isExpanded ? L10n.SmartOCR.entityCollapse : L10n.SmartOCR.entityShowMore(hiddenCount))
+                .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 3)
+          }
+          .buttonStyle(.plain)
         }
       }
     }
@@ -275,36 +356,71 @@ private struct OCRLinkPromptView: View {
     .onHover(perform: onHoverChange)
   }
 
+  private var headerSymbol: String {
+    guard entities.count == 1, let only = entities.first else {
+      return isLinksOnly ? "link" : "list.bullet.rectangle"
+    }
+    switch only.kind {
+    case .link: return "link"
+    case .email: return "envelope"
+    case .phone: return "phone"
+    case .qrCode: return "qrcode"
+    }
+  }
+
   private var title: String {
-    links.count == 1
-      ? L10n.OCR.linkDetectedTitle
-      : L10n.OCR.linksDetectedTitle(links.count)
+    if isLinksOnly {
+      return entities.count == 1
+        ? L10n.OCR.linkDetectedTitle
+        : L10n.OCR.linksDetectedTitle(entities.count)
+    }
+    return entities.count == 1
+      ? L10n.SmartOCR.entityPromptTitleSingle
+      : L10n.SmartOCR.entityPromptTitleMultiple(entities.count)
   }
 
   private var subtitle: String {
-    if links.count == 1, let first = links.first {
-      return OCRLinkDetector.displayString(for: first)
+    if entities.count == 1, let first = entities.first {
+      return first.displayValue
     }
     return L10n.PreferencesCapture.ocrLinkDetectionDescription
   }
 }
 
-private struct OCRLinkRowCard: View {
-  let link: URL
-  let onOpen: () -> Void
+private struct OCREntityRowCard: View {
+  let entity: OCRActionableEntity
+  let onOpen: (URL) -> Void
 
   @State private var isHoveringRow = false
   @State private var isHoveringCopy = false
-  @State private var isHoveringOpen = false
+  @State private var isHoveringPrimary = false
   @State private var isCopied = false
+
+  private var iconName: String {
+    switch entity.kind {
+    case .link: return "globe"
+    case .email: return "envelope"
+    case .phone: return "phone"
+    case .qrCode: return "qrcode"
+    }
+  }
+
+  private var primaryActionLabel: String {
+    switch entity.kind {
+    case .link, .qrCode: return L10n.Common.open
+    case .email: return L10n.SmartOCR.entityActionEmail
+    case .phone: return L10n.SmartOCR.entityActionCall
+    }
+  }
 
   var body: some View {
     HStack(spacing: 8) {
-      Image(systemName: "globe")
+      Image(systemName: iconName)
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(isHoveringRow ? Color.accentColor : Color.secondary)
+        .frame(width: 14)
 
-      Text(OCRLinkDetector.displayString(for: link))
+      Text(entity.displayValue)
         .font(.system(size: 12, weight: .medium))
         .foregroundColor(.primary)
         .lineLimit(1)
@@ -313,27 +429,8 @@ private struct OCRLinkRowCard: View {
       Spacer(minLength: 4)
 
       HStack(spacing: 4) {
-        // Copy Button
         Button {
-          ClipboardHelper.copyText(link.absoluteString)
-          withAnimation(.easeInOut(duration: 0.15)) {
-            isCopied = true
-          }
-          AppToastManager.shared.show(
-            message: L10n.OCR.linkCopiedToast,
-            style: .success,
-            position: .bottomCenter,
-            duration: 1.5,
-            variant: .compact
-          )
-          Task {
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            await MainActor.run {
-              withAnimation(.easeInOut(duration: 0.15)) {
-                isCopied = false
-              }
-            }
-          }
+          copyEntity()
         } label: {
           Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
             .font(.system(size: 10, weight: .semibold))
@@ -346,33 +443,32 @@ private struct OCRLinkRowCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering in
-          isHoveringCopy = hovering
-        }
-        .tip(L10n.OCR.copyLink)
+        .onHover { isHoveringCopy = $0 }
+        .tip(L10n.Common.copy)
 
-        // Open Button
-        Button(action: onOpen) {
-          HStack(spacing: 3) {
-            Text(L10n.Common.open)
-              .font(.system(size: 11, weight: .medium))
-            Image(systemName: "arrow.up.right")
-              .font(.system(size: 9, weight: .bold))
+        if let actionURL = entity.actionURL {
+          Button {
+            onOpen(actionURL)
+          } label: {
+            HStack(spacing: 3) {
+              Text(primaryActionLabel)
+                .font(.system(size: 11, weight: .medium))
+              Image(systemName: "arrow.up.right")
+                .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundColor(isHoveringPrimary ? .white : Color.primary.opacity(0.85))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3.5)
+            .background(
+              Capsule(style: .continuous)
+                .fill(isHoveringPrimary ? Color.accentColor : Color.primary.opacity(0.08))
+            )
+            .contentShape(Rectangle())
           }
-          .foregroundColor(isHoveringOpen ? .white : Color.primary.opacity(0.85))
-          .padding(.horizontal, 7)
-          .padding(.vertical, 3.5)
-          .background(
-            Capsule(style: .continuous)
-              .fill(isHoveringOpen ? Color.accentColor : Color.primary.opacity(0.08))
-          )
-          .contentShape(Rectangle())
+          .buttonStyle(.plain)
+          .onHover { isHoveringPrimary = $0 }
+          .tip(L10n.OCR.openLinkAccessibility(entity.rawValue))
         }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-          isHoveringOpen = hovering
-        }
-        .tip(L10n.OCR.openLinkAccessibility(link.absoluteString))
       }
     }
     .padding(.horizontal, 10)
@@ -389,6 +485,28 @@ private struct OCRLinkRowCard: View {
     .onHover { hovering in
       withAnimation(.easeInOut(duration: 0.12)) {
         isHoveringRow = hovering
+      }
+    }
+  }
+
+  private func copyEntity() {
+    ClipboardHelper.copyText(entity.rawValue)
+    withAnimation(.easeInOut(duration: 0.15)) {
+      isCopied = true
+    }
+    AppToastManager.shared.show(
+      message: L10n.SmartOCR.entityCopiedToast,
+      style: .success,
+      position: .bottomCenter,
+      duration: 1.5,
+      variant: .compact
+    )
+    Task {
+      try? await Task.sleep(nanoseconds: 1_500_000_000)
+      await MainActor.run {
+        withAnimation(.easeInOut(duration: 0.15)) {
+          isCopied = false
+        }
       }
     }
   }

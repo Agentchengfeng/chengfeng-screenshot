@@ -42,6 +42,13 @@ nonisolated final class ColorPickerLoupe {
   var radiusInPixels: Int { Int(ceil(diameter / 2 / cellSize)) }
 
   private let hintText: String
+  var displayFormat: ColorPickerFormat = .hex {
+    didSet {
+      if displayFormat != oldValue {
+        renderedColor = nil
+      }
+    }
+  }
   private(set) var containerLayer: CALayer?
   private var pixelLayer: CALayer?
   private var gridLayer: CAShapeLayer?
@@ -136,8 +143,13 @@ nonisolated final class ColorPickerLoupe {
 
     // Updates arrive per pointer move and per streamed frame; re-rasterize text only on change.
     if renderedColor != color {
-      hexTextLayer.string = color.hex
-      detailTextLayer.string = "RGB \(color.rgbDescription)"
+      if displayFormat == .rgb {
+        hexTextLayer.string = ColorPickerFormat.rgb.string(for: color)
+        detailTextLayer.string = "HEX \(color.hex)"
+      } else {
+        hexTextLayer.string = color.hex
+        detailTextLayer.string = "RGB \(color.rgbDescription)"
+      }
       renderedColor = color
       labelRowSizes = nil
     }

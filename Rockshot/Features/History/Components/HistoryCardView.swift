@@ -87,14 +87,6 @@ struct HistoryCardView: View, Equatable {
     }
     .contentShape(Rectangle())
     .overlay(historyDragInteractionBridge)
-    .scaleEffect(isSelected ? HistoryCardEmphasis.activeScale : (isHovering ? 1.01 : 1))
-    .animation(
-      .spring(
-        response: HistoryCardEmphasis.springResponse,
-        dampingFraction: HistoryCardEmphasis.springDampingFraction
-      ),
-      value: isSelected
-    )
     .animation(.easeOut(duration: 0.18), value: isHovering)
     .onHover { hovering in
       isHovering = hovering

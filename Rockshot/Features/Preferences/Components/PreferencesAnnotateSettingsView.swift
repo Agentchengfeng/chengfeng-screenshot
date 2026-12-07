@@ -31,8 +31,132 @@ struct AnnotateSettingsView: View {
   @AppStorage(PreferencesKeys.annotateShowsModeSwitcher) private var annotateShowsModeSwitcher = false
   @AppStorage(PreferencesKeys.annotateShowsSidebarOnOpen) private var annotateShowsSidebarOnOpen = true
 
+  @AppStorage(PreferencesKeys.annotateRedactionDetectCredentials) private var redactCredentials = true
+  @AppStorage(PreferencesKeys.annotateRedactionDetectPhone) private var redactPhone = true
+  @AppStorage(PreferencesKeys.annotateRedactionDetectEmail) private var redactEmail = true
+  @AppStorage(PreferencesKeys.annotateRedactionDetectCardAndID) private var redactCardAndID = true
+  @AppStorage(PreferencesKeys.annotateRedactionDetectPersonName) private var redactPersonName = false
+  @AppStorage(PreferencesKeys.annotateRedactionDetectURLAndIP) private var redactURLAndIP = false
+  @AppStorage(PreferencesKeys.annotateRedactionDefaultStyle) private var redactDefaultStyle = "skeleton"
+  @AppStorage(PreferencesKeys.annotateRedactionCustomTerms) private var redactCustomTerms = ""
+  @State private var isCustomTermsExpanded = false
+
+  private var customTermCount: Int {
+    AnnotateRedactionPolicy.parseCustomTerms(from: redactCustomTerms).count
+  }
+
   var body: some View {
     PrefForm {
+      PrefSection(L10n.SuperAnnotate.redactionSectionTitle) {
+        SettingRow(title: L10n.SuperAnnotate.redactionRuleCredentials, description: nil) {
+          Toggle("", isOn: $redactCredentials)
+            .labelsHidden()
+        }
+
+        SettingRow(title: L10n.SuperAnnotate.redactionRulePhone, description: nil) {
+          Toggle("", isOn: $redactPhone)
+            .labelsHidden()
+        }
+
+        SettingRow(title: L10n.SuperAnnotate.redactionRuleEmail, description: nil) {
+          Toggle("", isOn: $redactEmail)
+            .labelsHidden()
+        }
+
+        SettingRow(title: L10n.SuperAnnotate.redactionRuleCardAndID, description: nil) {
+          Toggle("", isOn: $redactCardAndID)
+            .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperAnnotate.redactionRulePersonName,
+          description: L10n.SuperAnnotate.redactionRulePersonNameDescription
+        ) {
+          Toggle("", isOn: $redactPersonName)
+            .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperAnnotate.redactionRuleURLAndIP,
+          description: L10n.SuperAnnotate.redactionRuleURLAndIPDescription
+        ) {
+          Toggle("", isOn: $redactURLAndIP)
+            .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperAnnotate.redactionDefaultStyleTitle,
+          description: L10n.SuperAnnotate.redactionDefaultStyleDescription
+        ) {
+          Picker("", selection: $redactDefaultStyle) {
+            Text(L10n.SuperAnnotate.skeletonRedact).tag("skeleton")
+            Text(BlurType.pixelated.displayName).tag("pixelated")
+            Text(BlurType.gaussian.displayName).tag("gaussian")
+            Text(L10n.SuperAnnotate.secureRedact).tag("secureRedact")
+          }
+          .labelsHidden()
+          .pickerStyle(.menu)
+          .fixedSize()
+          .frame(width: 180, alignment: .trailing)
+        }
+
+        VStack(alignment: .leading, spacing: 8) {
+          Button {
+            withAnimation(.easeInOut(duration: 0.16)) {
+              isCustomTermsExpanded.toggle()
+            }
+          } label: {
+            HStack(spacing: 6) {
+              Image(systemName: isCustomTermsExpanded ? "chevron.down" : "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+              Text(L10n.SuperAnnotate.redactionCustomTermsTitle)
+                .font(.body)
+                .foregroundStyle(.primary)
+              if customTermCount > 0 {
+                Text("\(customTermCount)")
+                  .font(.caption2.monospacedDigit())
+                  .foregroundStyle(.secondary)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 1)
+                  .background(Capsule().fill(Color.primary.opacity(0.08)))
+              }
+              Spacer()
+            }
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+
+          if isCustomTermsExpanded {
+            ZStack(alignment: .topLeading) {
+              TextEditor(text: $redactCustomTerms)
+                .font(.system(size: 12, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 72, maxHeight: 120)
+                .padding(6)
+                .background(
+                  RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+                )
+                .overlay(
+                  RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+
+              if redactCustomTerms.isEmpty {
+                Text(L10n.SuperAnnotate.redactionCustomTermsPlaceholder)
+                  .font(.system(size: 12))
+                  .foregroundStyle(.tertiary)
+                  .padding(.horizontal, 11)
+                  .padding(.vertical, 10)
+                  .allowsHitTesting(false)
+              }
+            }
+          }
+        }
+        .padding(.vertical, 2)
+      }
+
       PrefSection(L10n.PreferencesAnnotate.toolsSection) {
         SettingRow(
           title: L10n.PreferencesAnnotate.rememberLastToolTitle,
@@ -58,66 +182,74 @@ struct AnnotateSettingsView: View {
         }
 
         SettingRow(
-          title: L10n.PreferencesAnnotate.quickPropertiesSyncTitle,
-          description: L10n.PreferencesAnnotate.quickPropertiesSyncDescription
+          title: L10n.PreferencesAnnotate.closeAfterDragTitle,
+          description: L10n.PreferencesAnnotate.closeAfterDragDescription
         ) {
-          Toggle("", isOn: $annotateQuickPropertiesSyncEnabled)
-            .labelsHidden()
-        }
-      }
-
-      PrefSection(L10n.PreferencesAnnotate.drawingSection) {
-        SettingRow(
-          title: L10n.AnnotateUI.autoExpandCanvas,
-          description: L10n.AnnotateUI.autoExpandCanvasDescription
-        ) {
-          Toggle("", isOn: $annotateAutoExpandCanvasEnabled)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.AnnotateUI.cropSnapToEdges,
-          description: L10n.AnnotateUI.cropSnapToEdgesDescription
-        ) {
-          Toggle("", isOn: $annotateCropSnapToEdgesEnabled)
-            .labelsHidden()
-        }
-
-        SettingRow(
-          title: L10n.AnnotateUI.highlighterTextSnapping,
-          description: L10n.AnnotateUI.highlighterTextSnappingDescription
-        ) {
-          Toggle("", isOn: $annotateHighlighterTextSnappingEnabled)
-            .labelsHidden()
-        }
-      }
-
-      PrefSection(L10n.PreferencesAnnotate.openSaveSection) {
-        SettingRow(
-          title: L10n.PreferencesAnnotate.clipboardTitle,
-          description: L10n.PreferencesAnnotate.clipboardDescription
-        ) {
-          Picker("", selection: $annotateClipboardImageOpenBehavior) {
-            ForEach(AnnotateClipboardImageBehavior.allCases) { behavior in
-              Text(behavior.displayName).tag(behavior.rawValue)
-            }
-          }
-          .labelsHidden()
-          .pickerStyle(.menu)
-          .fixedSize()
-          .frame(width: 180, alignment: .trailing)
-        }
-
-        SettingRow(
-          title: L10n.PreferencesAnnotate.combineSaveAsEditTitle,
-          description: L10n.PreferencesAnnotate.combineSaveAsEditDescription
-        ) {
-          Toggle("", isOn: $annotateCombineSaveAsEdit)
+          Toggle("", isOn: $annotateCloseAfterDrag)
             .labelsHidden()
         }
       }
 
       PrefAdvancedDisclosure(title: L10n.PreferencesAnnotate.moreAnnotateOptions) {
+        PrefSection(L10n.PreferencesAnnotate.drawingSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.quickPropertiesSyncTitle,
+            description: L10n.PreferencesAnnotate.quickPropertiesSyncDescription
+          ) {
+            Toggle("", isOn: $annotateQuickPropertiesSyncEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.autoExpandCanvas,
+            description: L10n.AnnotateUI.autoExpandCanvasDescription
+          ) {
+            Toggle("", isOn: $annotateAutoExpandCanvasEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.cropSnapToEdges,
+            description: L10n.AnnotateUI.cropSnapToEdgesDescription
+          ) {
+            Toggle("", isOn: $annotateCropSnapToEdgesEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(
+            title: L10n.AnnotateUI.highlighterTextSnapping,
+            description: L10n.AnnotateUI.highlighterTextSnappingDescription
+          ) {
+            Toggle("", isOn: $annotateHighlighterTextSnappingEnabled)
+              .labelsHidden()
+          }
+        }
+
+        PrefSection(L10n.PreferencesAnnotate.openSaveSection) {
+          SettingRow(
+            title: L10n.PreferencesAnnotate.clipboardTitle,
+            description: L10n.PreferencesAnnotate.clipboardDescription
+          ) {
+            Picker("", selection: $annotateClipboardImageOpenBehavior) {
+              ForEach(AnnotateClipboardImageBehavior.allCases) { behavior in
+                Text(behavior.displayName).tag(behavior.rawValue)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .frame(width: 180, alignment: .trailing)
+          }
+
+          SettingRow(
+            title: L10n.PreferencesAnnotate.combineSaveAsEditTitle,
+            description: L10n.PreferencesAnnotate.combineSaveAsEditDescription
+          ) {
+            Toggle("", isOn: $annotateCombineSaveAsEdit)
+              .labelsHidden()
+          }
+        }
+
         PrefSection(L10n.PreferencesAnnotate.interfaceSection) {
           SettingRow(
             title: L10n.PreferencesAnnotate.showSidebarOnOpenTitle,
@@ -140,16 +272,6 @@ struct AnnotateSettingsView: View {
             description: L10n.PreferencesAnnotate.showModeSwitcherDescription
           ) {
             Toggle("", isOn: $annotateShowsModeSwitcher)
-              .labelsHidden()
-          }
-        }
-
-        PrefSection(L10n.PreferencesAnnotate.dragSection) {
-          SettingRow(
-            title: L10n.PreferencesAnnotate.closeAfterDragTitle,
-            description: L10n.PreferencesAnnotate.closeAfterDragDescription
-          ) {
-            Toggle("", isOn: $annotateCloseAfterDrag)
               .labelsHidden()
           }
 

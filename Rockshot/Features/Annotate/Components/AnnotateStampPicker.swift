@@ -417,8 +417,7 @@ private struct StickerCell: View {
           RoundedRectangle(cornerRadius: 8, style: .continuous) // radius-lint:allow — picker cell
             .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(isHovered ? 0.07 : 0))
         )
-        .scaleEffect(isHovered ? 1.04 : 1)
-        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: isHovered)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }

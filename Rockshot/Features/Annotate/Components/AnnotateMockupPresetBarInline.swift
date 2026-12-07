@@ -47,9 +47,11 @@ struct MockupPresetButtonInline: View {
                     .clipShape(Radius.rect(Radius.ornament))
                     .overlay {
                         Radius.rect(Radius.ornament)
-                            .stroke(isSelected ? Color.accentColor : Color.gray.opacity(0.3), lineWidth: isSelected ? 2 : 1)
+                            .stroke(
+                                isSelected ? Color.accentColor : Color.gray.opacity(isHovered ? 0.55 : 0.3),
+                                lineWidth: isSelected ? 2 : 1
+                            )
                     }
-                    .scaleEffect(isHovered ? 1.05 : 1.0)
 
                 Text(preset.name)
                     .font(.system(size: 9))

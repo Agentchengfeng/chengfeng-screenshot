@@ -11,9 +11,27 @@ import Foundation
 /// Sends one prompt to a remote engine and returns its text reply.
 struct TranslationPromptCompleter {
   let complete: @MainActor (String) async throws -> String
+  private let completeWithSystem: (@MainActor (_ system: String, _ user: String, _ fallbackPrompt: String) async throws -> String)?
 
   init(_ complete: @escaping @MainActor (String) async throws -> String) {
     self.complete = complete
+    self.completeWithSystem = nil
+  }
+
+  init(
+    complete: @escaping @MainActor (String) async throws -> String,
+    completeWithSystem: @escaping @MainActor (_ system: String, _ user: String, _ fallbackPrompt: String) async throws -> String
+  ) {
+    self.complete = complete
+    self.completeWithSystem = completeWithSystem
+  }
+
+  @MainActor
+  func complete(system: String, user: String, fallbackPrompt: String) async throws -> String {
+    if let completeWithSystem {
+      return try await completeWithSystem(system, user, fallbackPrompt)
+    }
+    return try await complete(fallbackPrompt)
   }
 
   static func endpoint(
@@ -23,11 +41,25 @@ struct TranslationPromptCompleter {
     timeout: TimeInterval
   ) -> TranslationPromptCompleter {
     let client = OpenAICompatibleChatClient(model: model, keychainStore: keychainStore, session: session, timeout: timeout)
-    return TranslationPromptCompleter { prompt in
-      try await client.complete(messages: [
-        ChatCompletionMessage(role: "user", content: [.text(prompt)]),
-      ])
-    }
+    return TranslationPromptCompleter(
+      complete: { prompt in
+        try await client.complete(messages: [
+          ChatCompletionMessage(role: "user", text: prompt),
+        ])
+      },
+      completeWithSystem: { system, user, fallbackPrompt in
+        do {
+          return try await client.complete(messages: [
+            ChatCompletionMessage(role: "system", text: system),
+            ChatCompletionMessage(role: "user", text: user),
+          ])
+        } catch RemoteOCRError.httpStatus(400, _) {
+          return try await client.complete(messages: [
+            ChatCompletionMessage(role: "user", text: fallbackPrompt),
+          ])
+        }
+      }
+    )
   }
 
   static func agentCLI(_ kind: AnnotateAgentCLIKind) -> TranslationPromptCompleter {
@@ -81,16 +113,27 @@ struct RemoteTranslationProvider {
       guard !translated.isEmpty else { throw RemoteOCRError.invalidResponse }
       return translated
     }
-    let content = try await completer.complete(Self.prompt(text: text, target: target))
-    let translated = content.trimmingCharacters(in: .whitespacesAndNewlines)
+    let content = try await completer.complete(
+      system: Self.systemInstruction(target: target),
+      user: text,
+      fallbackPrompt: Self.prompt(text: text, target: target)
+    )
+    let translated = Self.stripWrapperTags(from: content)
     guard !translated.isEmpty else {
       throw RemoteOCRError.invalidResponse
     }
     return translated
   }
 
-  /// One user message (instruction + text): some OpenAI-compatible servers
-  /// reject system messages or array content on the system role.
+  static func systemInstruction(target: TranslationLanguage) -> String {
+    """
+    Translate the user's text into \(target.englishName) (\(target.identifier)). \
+    Keep the original line breaks and paragraph structure. \
+    Output only the translation, with no explanation, no quotes, and no tags.
+    """
+  }
+
+  /// Fallback single-message prompt for endpoints that reject the `system` role or CLI runners.
   static func prompt(text: String, target: TranslationLanguage) -> String {
     """
     Translate the text between <text> tags into \(target.englishName) (\(target.identifier)). \
@@ -101,5 +144,17 @@ struct RemoteTranslationProvider {
     \(text)
     </text>
     """
+  }
+
+  /// Strips accidental `<text>...</text>` wrapper tags if echoed by a model.
+  static func stripWrapperTags(from raw: String) -> String {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    let lower = trimmed.lowercased()
+    guard lower.hasPrefix("<text>"), lower.hasSuffix("</text>"), trimmed.count >= 13 else {
+      return trimmed
+    }
+    let start = trimmed.index(trimmed.startIndex, offsetBy: 6)
+    let end = trimmed.index(trimmed.endIndex, offsetBy: -7)
+    return String(trimmed[start..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }

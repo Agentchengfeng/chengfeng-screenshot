@@ -185,8 +185,15 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverD
   }
 
   func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
-    DiagnosticLogger.shared.log(.warning, .update, "No update found: \(error.localizedDescription) [code=\((error as NSError).code), domain=\((error as NSError).domain)]")
-    let isRealError = (error as NSError).code != 1001
+    let nsError = error as NSError
+    let isRealError = !(nsError.domain == SUSparkleErrorDomain && nsError.code == 1001)
+    DiagnosticLogger.shared.log(
+      isRealError ? .warning : .info,
+      .update,
+      isRealError
+        ? "No update found: \(error.localizedDescription) [code=\(nsError.code), domain=\(nsError.domain)]"
+        : "Already on latest version"
+    )
     Task { @MainActor in
       PreferencesUpdateStatus.shared.didNotFind(isError: isRealError)
     }
@@ -204,6 +211,10 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverD
 
   func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
     let nsError = error as NSError
+    // Sparkle invokes didAbortWithError with code 1001 after a manual "already up to date" check.
+    if nsError.domain == SUSparkleErrorDomain && nsError.code == 1001 {
+      return
+    }
     DiagnosticLogger.shared.log(
       .error, .update,
       "Update aborted: \(nsError.localizedDescription) [code=\(nsError.code), domain=\(nsError.domain), info=\(nsError.userInfo)]"

@@ -31,6 +31,7 @@ struct QuickAccessStackView: View {
     }
     .frame(width: QuickAccessLayout.scaledCardWidth(manager.overlayScale))
     .padding(QuickAccessLayout.containerPadding)
+    .environment(\.usesNonActivatingHoverTracking, true)
     .animation(.spring(response: 0.3, dampingFraction: 0.8), value: visibleItems.count)
   }
 

@@ -182,12 +182,38 @@ final class ComposerState: ObservableObject {
     rebuildBento(debounce: 0)
   }
 
+  /// 将第 `sourceIndex` 张图移动到 `destinationIndex`（拖拽排序）。
+  func reorderBentoImage(from sourceIndex: Int, to destinationIndex: Int) {
+    guard sourceIndex != destinationIndex,
+          bentoImages.indices.contains(sourceIndex),
+          bentoImages.indices.contains(destinationIndex)
+    else { return }
+    let image = bentoImages.remove(at: sourceIndex)
+    bentoImages.insert(image, at: destinationIndex)
+    if bentoURLs.indices.contains(sourceIndex), destinationIndex <= bentoURLs.count {
+      let url = bentoURLs.remove(at: sourceIndex)
+      bentoURLs.insert(url, at: destinationIndex)
+    }
+    rebuildBento(debounce: 0)
+  }
+
   func removeBentoImage(at index: Int) {
     guard bentoImages.indices.contains(index) else { return }
     bentoImages.remove(at: index)
-    bentoURLs.remove(at: index)
+    if bentoURLs.indices.contains(index) {
+      bentoURLs.remove(at: index)
+    }
     adoptRecommendedLayout()
     rebuildBento(debounce: 0)
+  }
+
+  func clearBentoImages() {
+    bentoLoadTask?.cancel()
+    bentoTask?.cancel()
+    bentoImages = []
+    bentoURLs = []
+    bentoPreview = nil
+    isComposing = false
   }
 
   /// 前后对比里交换两张图的先后。

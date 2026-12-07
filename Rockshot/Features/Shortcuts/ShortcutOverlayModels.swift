@@ -49,10 +49,12 @@ enum ShortcutOverlayContentBuilder {
         title: L10n.ShortcutOverlay.toolsSection,
         items: [
           globalItem(kind: .annotate, icon: "pencil.and.scribble", manager: keyboard),
+          globalItem(kind: .composeBento, icon: "rectangle.grid.2x2", manager: keyboard),
           globalItem(kind: .videoEditor, icon: "film", manager: keyboard),
           globalItem(kind: .cloudUploads, icon: "icloud.and.arrow.up", manager: keyboard),
           globalItem(kind: .pickColor, icon: "eyedropper", manager: keyboard),
           globalItem(kind: .measureScreen, icon: "ruler", manager: keyboard),
+          globalItem(kind: .pinClipboard, icon: "pin.square", manager: keyboard),
           globalItem(kind: .shortcutList, icon: "list.bullet.rectangle", manager: keyboard),
         ]
       ),
@@ -168,6 +170,7 @@ enum ShortcutOverlayContentBuilder {
       globalItem(kind: .delayedCapture, icon: "timer", manager: manager),
       globalItem(kind: .delayedFullscreen, icon: "display", manager: manager),
       globalItem(kind: .areaAnnotate, icon: "pencil.and.scribble", manager: manager),
+      globalItem(kind: .capturePin, icon: "pin", manager: manager),
       globalItem(kind: .activeWindow, icon: "macwindow", manager: manager),
       globalItem(kind: .scrollingCapture, icon: "arrow.up.and.down", manager: manager),
     ]

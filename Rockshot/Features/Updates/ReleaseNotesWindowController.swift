@@ -57,12 +57,37 @@ final class ReleaseNotesViewModel: ObservableObject {
 }
 
 @MainActor
-final class ReleaseNotesWindowController: NSWindowController {
+final class ReleaseNotesWindowController: NSObject, NSWindowDelegate {
   static let shared = ReleaseNotesWindowController()
 
-  private let viewModel = ReleaseNotesViewModel()
+  private var window: NSWindow?
+  private var viewModel: ReleaseNotesViewModel?
 
-  private init() {
+  private override init() {
+    super.init()
+  }
+
+  func show(section: ReleaseNotesViewModel.Section = .changelog) {
+    let vm = viewModel ?? ReleaseNotesViewModel()
+    viewModel = vm
+    vm.selectedSection = section
+    vm.refreshFromFeedIfAvailable()
+
+    let window = self.window ?? makeWindow(viewModel: vm)
+    self.window = window
+    NSApp.setActivationPolicy(.regular)
+    if !window.isVisible {
+      window.center()
+    }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  func close() {
+    window?.performClose(nil)
+  }
+
+  private func makeWindow(viewModel: ReleaseNotesViewModel) -> NSWindow {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 640, height: 580),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -73,32 +98,27 @@ final class ReleaseNotesWindowController: NSWindowController {
     window.minSize = NSSize(width: 540, height: 460)
     window.isReleasedWhenClosed = false
     window.titlebarAppearsTransparent = false
+    window.delegate = self
     CaptureChromeWindowRegistry.configureAppWindow(window)
-
-    super.init(window: window)
     window.contentView = NSHostingView(
       rootView: ReleaseNotesView(viewModel: viewModel) { [weak self] in
         self?.close()
       }
     )
     window.center()
+    return window
   }
 
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
-  }
-
-  func show(section: ReleaseNotesViewModel.Section = .changelog) {
-    viewModel.selectedSection = section
-    viewModel.refreshFromFeedIfAvailable()
-    guard let window else { return }
-    NSApp.setActivationPolicy(.regular)
-    if !window.isVisible {
-      window.center()
+  func windowWillClose(_ notification: Notification) {
+    guard let closing = notification.object as? NSWindow, closing === window else { return }
+    NSApp.revertActivationPolicyToAccessoryIfNeeded(excluding: closing)
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.window === closing, !closing.isVisible else { return }
+      closing.contentView = nil
+      closing.delegate = nil
+      self.window = nil
+      self.viewModel = nil
     }
-    window.makeKeyAndOrderFront(nil)
-    NSApp.activate(ignoringOtherApps: true)
   }
 }
 

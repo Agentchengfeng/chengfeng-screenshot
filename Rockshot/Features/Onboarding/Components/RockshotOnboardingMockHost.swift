@@ -2,14 +2,18 @@
 //  RockshotOnboardingMockHost.swift
 //  Rockshot
 //
-//  Right-column stage: a physical MacBook display hosting persistent hardware chrome (camera notch
-//  & macOS menu bar) over a 120fps GPU-accelerated macOS Spaces 3D depth-parallax deck.
-//
+/**
+ * [INPUT]: 依赖 `RockshotOnboardingState`、`OnboardingLocalizationController` 与各步桌面模拟视图。
+ * [OUTPUT]: 对外提供 `RockshotOnboardingMockHost`，承载引导右栏 macOS 桌面舞台与 Spaces 视差切换。
+ * [POS]: `Rockshot/Features/Onboarding/Components` 右栏容器，在步骤或语言切换时保持流畅过渡与即时文案刷新。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import SwiftUI
 
 struct RockshotOnboardingMockHost: View {
   @ObservedObject var state: RockshotOnboardingState
+  @EnvironmentObject private var onboardingLocalization: OnboardingLocalizationController
   @Environment(\.accessibilityReduceMotion) private var envReduceMotion
 
   @State private var activeSpaceIndex: CGFloat
@@ -92,6 +96,7 @@ struct RockshotOnboardingMockHost: View {
         // Cropped real-scale macOS menu bar & shifted hardware notch stay anchored while
         // Desktop Spaces glide smoothly beneath them.
         RockshotMockMenuBar(app: currentMockApp)
+          .id(onboardingLocalization.effectiveLanguageIdentifier)
           .allowsHitTesting(false)
       }
       .frame(width: proxy.size.width, height: proxy.size.height)
@@ -180,6 +185,7 @@ struct RockshotOnboardingMockHost: View {
     @ViewBuilder content: () -> Content
   ) -> some View {
     content()
+      .id(onboardingLocalization.effectiveLanguageIdentifier)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .environment(
         \.rockshotMockSceneIsLive,

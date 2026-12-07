@@ -92,6 +92,41 @@ extension ComposerState {
     copy(image: image)
   }
 
+  /// 从系统剪贴板粘贴图片（支持本地图片文件 URL 或直接复制的位图）。
+  @discardableResult
+  func pasteImageFromClipboard(pasteboard: NSPasteboard = .general) -> Bool {
+    var urls: [URL] = []
+    if let fileURLs = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
+      urls = fileURLs
+        .map(\.standardizedFileURL)
+        .filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+    }
+    if urls.isEmpty,
+       let image = NSImage(pasteboard: pasteboard),
+       let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+       let pngData = ComposerImageIO.pngData(from: cgImage) {
+      let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("rockshot-composer-paste", isDirectory: true)
+      try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let fileURL = dir.appendingPathComponent("paste-\(UUID().uuidString).png")
+      if (try? pngData.write(to: fileURL, options: .atomic)) != nil {
+        urls = [fileURL]
+      }
+    }
+    guard !urls.isEmpty else { return false }
+    switch mode {
+    case .slicer:
+      loadSlicerImage(at: urls[0])
+    case .bento:
+      if bentoImages.isEmpty {
+        setBentoImages(urls: urls)
+      } else {
+        appendBentoImages(urls: urls)
+      }
+    }
+    return true
+  }
+
   // ============================================================
   // MARK: - 内部
   // ============================================================

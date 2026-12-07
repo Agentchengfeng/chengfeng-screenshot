@@ -478,4 +478,47 @@ final class AnnotateCropTests: XCTestCase {
     XCTAssertEqual(rect.height, 240, accuracy: 140)
     XCTAssertTrue(state.isCropActive)
   }
+
+  /// 回归验证：裁剪确认后，预览切片精确命中目标象素区域且复用缓存，避免依赖超大 offset 视图裁剪在 macOS 27 上变白。
+  @MainActor
+  func testCroppedPreviewImageSlicesExactRetinaRegionAndCaches() throws {
+    let pixelW = 400
+    let pixelH = 200
+    let ctx = try XCTUnwrap(CGContext(
+      data: nil,
+      width: pixelW,
+      height: pixelH,
+      bitsPerComponent: 8,
+      bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    // 底部（CoreGraphics y=0..100）涂红，顶部（CoreGraphics y=100..200）涂蓝；Retina 2x -> 点尺寸 200x100
+    ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: pixelW, height: 100))
+    ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 100, width: pixelW, height: 100))
+    let cgImage = try XCTUnwrap(ctx.makeImage())
+    let source = NSImage(cgImage: cgImage, size: NSSize(width: 200, height: 100))
+
+    let state = makeAnnotateState()
+    state.loadImage(source)
+
+    // 底部原点点坐标 y=50..100 对应顶部蓝色区域
+    let topCrop = CGRect(x: 20, y: 50, width: 100, height: 40)
+    let sliced = try XCTUnwrap(state.croppedPreviewImage(for: topCrop, from: source))
+    XCTAssertEqual(sliced.size, topCrop.size)
+
+    // 再次请求相同区域命中单槽缓存（同一对象）
+    let cached = try XCTUnwrap(state.croppedPreviewImage(for: topCrop, from: source))
+    XCTAssertTrue(sliced === cached)
+
+    // 校验切片中心像素确为蓝色（而非红/白/透明）
+    let slicedCG = try XCTUnwrap(AnnotateExporter.bestCGImage(from: sliced))
+    let rep = NSBitmapImageRep(cgImage: slicedCG)
+    let center = try XCTUnwrap(rep.colorAt(x: slicedCG.width / 2, y: slicedCG.height / 2))
+    XCTAssertLessThan(center.redComponent, 0.1)
+    XCTAssertGreaterThan(center.blueComponent, 0.9)
+    XCTAssertGreaterThan(center.alphaComponent, 0.9)
+  }
 }

@@ -758,6 +758,16 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     }
 
     NotificationCenter.default.addObserver(
+      forName: .annotateCopyKeepOpen,
+      object: window,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.performCopyKeepOpen()
+      }
+    }
+
+    NotificationCenter.default.addObserver(
       forName: .annotateTogglePin,
       object: window,
       queue: .main
@@ -784,6 +794,16 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     ) { [weak self] _ in
       MainActor.assumeIsolated {
         self?.performAddImages()
+      }
+    }
+
+    NotificationCenter.default.addObserver(
+      forName: .annotateAddImageFromClipboard,
+      object: window,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.performAddImagesFromClipboard()
       }
     }
 
@@ -1008,6 +1028,43 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
+  private func performAddImagesFromClipboard() {
+    guard let window else { return }
+    let sheetWindow = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    sheetWindow.titleVisibility = .hidden
+    sheetWindow.titlebarAppearsTransparent = true
+    sheetWindow.isReleasedWhenClosed = false
+
+    let pickerView = ComposerClipboardPickerSheet(
+      allowsMultiple: true,
+      maxSelection: 12,
+      prioritizeTall: false,
+      confirmTitle: "添加到画布",
+      onCancel: { [weak window, weak sheetWindow] in
+        guard let window, let sheetWindow else { return }
+        window.endSheet(sheetWindow)
+      },
+      onConfirmURLs: { [weak self, weak window, weak sheetWindow] urls in
+        if let window, let sheetWindow {
+          window.endSheet(sheetWindow)
+        }
+        guard let self else { return }
+        for url in urls {
+          _ = self.state.importImage(from: url)
+        }
+      }
+    )
+    .preferredColorScheme(ThemeManager.shared.systemAppearance)
+
+    sheetWindow.contentView = NSHostingView(rootView: pickerView)
+    window.beginSheet(sheetWindow)
+  }
+
   private func importPasteboardImage(_ candidate: PasteboardImageCandidate) -> Bool {
     switch candidate {
     case .file(let url):
@@ -1123,7 +1180,6 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
       }
       if AnnotateExporter.save(state: self.state, to: url) {
         self.state.markAsSaved()
-        SoundManager.play("Pop")
         // Persist a sidecar keyed to the exported file so it stays re-editable (combine
         // session included) when reopened. Gated by AnnotationSessionStore.shouldPersist
         // (history enabled or an existing record) — same semantics as annotation saves.
@@ -1185,7 +1241,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // write over the source. (Previously this silently overwrote the file via executeCopy.)
         if let rendered = AnnotateExporter.renderFinalImage(state: self.state) {
           ClipboardHelper.copyImage(rendered)
-          SoundManager.play("Pop")
+          SoundManager.playCopy()
         }
         self.forceClose()
       default:
@@ -1196,6 +1252,19 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
 
   /// Copy = render once, copy to clipboard, update thumbnail, close, save in background.
   /// If previously uploaded to cloud and output changed, gate behind overwrite confirmation.
+  private func performCopyKeepOpen() {
+    guard state.hasImage else { return }
+    guard let renderedImage = AnnotateExporter.renderFinalImage(state: state) else { return }
+    ClipboardHelper.copyImage(renderedImage)
+    SoundManager.playCopy()
+    _ = AppToastManager.shared.show(
+      message: L10n.Common.copiedToClipboard,
+      style: .success,
+      duration: 1.5,
+      variant: .compact
+    )
+  }
+
   private func performCopy() {
     guard state.hasImage else { return }
 
@@ -1228,7 +1297,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     if protectsSourceFromImplicitCombineWrite {
       if let renderedImage = renderedImage {
         ClipboardHelper.copyImage(renderedImage)
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
       }
       forceClose()
       return
@@ -1237,10 +1306,10 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     // Copy to clipboard — cloud link (text) if available, otherwise image
     if let cloudURL = state.cloudURL {
       ClipboardHelper.copyText(cloudURL.absoluteString)
-      SoundManager.play("Pop")
+      SoundManager.playCopy()
     } else if let renderedImage = renderedImage {
       ClipboardHelper.copyImage(renderedImage)
-      SoundManager.play("Pop")
+      SoundManager.playCopy()
     }
 
     // Update QA thumbnail instantly + cache
@@ -1343,7 +1412,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // Auto-copy cloud link
         ClipboardHelper.copyText(result.publicURL.absoluteString)
 
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         DiagnosticLogger.shared.log(
           .info,
           .cloud,
@@ -1425,7 +1494,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         // Copy cloud link to clipboard
         ClipboardHelper.copyText(result.publicURL.absoluteString)
 
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         DiagnosticLogger.shared.log(
           .info,
           .cloud,
@@ -1448,7 +1517,7 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
         if let renderedImage = renderedImage, let itemId = itemId {
           QuickAccessManager.shared.updateItemThumbnail(id: itemId, image: renderedImage)
         }
-        SoundManager.play("Pop")
+        SoundManager.playCopy()
         self.forceClose()
       }
     }

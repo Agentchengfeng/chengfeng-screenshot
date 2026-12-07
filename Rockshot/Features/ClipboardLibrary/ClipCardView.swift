@@ -289,6 +289,8 @@ struct ClipCardView: View {
   let isJustCopied: Bool
   /// 前 9 条显示 ⌘1…⌘9，按下即粘贴。
   let shortcutIndex: Int?
+  /// 当前搜索关键词，用于展示 OCR 命中片段与高亮提示。
+  var highlightWords: [String] = []
   let actions: ClipCardActions
 
   @State private var isHovering: Bool
@@ -300,6 +302,7 @@ struct ClipCardView: View {
     isSelectionActive: Bool,
     isJustCopied: Bool,
     shortcutIndex: Int?,
+    highlightWords: [String] = [],
     actions: ClipCardActions,
     initialHoveringForTesting: Bool = false
   ) {
@@ -309,6 +312,7 @@ struct ClipCardView: View {
     self.isSelectionActive = isSelectionActive
     self.isJustCopied = isJustCopied
     self.shortcutIndex = shortcutIndex
+    self.highlightWords = highlightWords
     self.actions = actions
     _isHovering = State(initialValue: initialHoveringForTesting)
   }
@@ -364,7 +368,7 @@ struct ClipCardView: View {
         .allowsHitTesting(showsActionButtons)
       }
     }
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(.easeOut(duration: 0.14)) { isHovering = hovering }
     }
   }
@@ -375,7 +379,12 @@ struct ClipCardView: View {
 
       // 所有类型同高：网格一行的卡片必须齐平。
       ClipContentPreview(item: item)
-        .frame(height: 104)
+        .frame(height: 106)
+        .overlay(alignment: .bottomLeading) {
+          if let ocrSnippet = ClipSmartIntentEngine.ocrMatchSnippet(for: item, highlightWords: highlightWords) {
+            ClipOCRMatchBadge(snippet: ocrSnippet)
+          }
+        }
         .overlay { ClipCopiedBadge(isVisible: isJustCopied) }
 
       footer
@@ -387,20 +396,22 @@ struct ClipCardView: View {
     )
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(borderColor, lineWidth: isFocused || isSelected || isJustCopied ? 1.5 : 1)
+        .strokeBorder(borderColor, lineWidth: isFocused || isSelected || isJustCopied ? 1.5 : 0.75)
     )
-    .animation(.easeOut(duration: 0.18), value: isJustCopied)
+    .shadow(color: .black.opacity(isSelected || isFocused ? 0.12 : 0.05), radius: 4, y: 1)
+    .animation(.easeOut(duration: 0.16), value: isJustCopied)
   }
 
   private var backgroundColor: Color {
-    if isSelected { return Color.accentColor.opacity(0.22) }
-    if isFocused { return Color.accentColor.opacity(0.14) }
-    return Color.primary.opacity(isHovering ? 0.075 : 0.05)
+    if isSelected { return Color.accentColor.opacity(0.18) }
+    if isFocused { return Color.accentColor.opacity(0.11) }
+    return Color(nsColor: .controlBackgroundColor).opacity(isHovering ? 0.86 : 0.62)
   }
 
   private var borderColor: Color {
     if isJustCopied { return Color.green.opacity(0.85) }
-    return isFocused || isSelected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.06)
+    if isFocused || isSelected { return Color.accentColor.opacity(0.88) }
+    return Color.primary.opacity(isHovering ? 0.16 : 0.08)
   }
 
   private var mediaActionButton: some View {
@@ -442,6 +453,12 @@ struct ClipCardView: View {
         Image(systemName: "star.fill")
           .font(.system(size: 10.5))
           .foregroundStyle(.yellow)
+      }
+      if ClipSmartIntentEngine.hasHighRiskSecret(item) {
+        Image(systemName: "eye.slash.fill")
+          .font(.system(size: 10))
+          .foregroundStyle(.orange)
+          .tip("检测到敏感凭证，右键或按 ⌘⇧D 可脱敏复制")
       }
       Spacer(minLength: 4)
       if let shortcutIndex {
@@ -524,7 +541,7 @@ struct ClipSelectionCheckbox: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(ClipPressStyle())
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select)
     .accessibilityLabel(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select)
   }
@@ -598,7 +615,7 @@ struct ClipHoverButton: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(ClipPressStyle())
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(help)
     .accessibilityLabel(help)
   }
@@ -613,17 +630,42 @@ enum ClipDragProvider {
   static func provider(for item: ClipFeedItem) -> NSItemProvider {
     switch item {
     case .capture(let record, _, _):
-      return NSItemProvider(contentsOf: record.fileURL) ?? NSItemProvider()
+      return fileProvider(for: record.fileURL, suggestedName: record.fileURL.lastPathComponent)
     case .clip(let record):
       if let url = record.fileURLs.first, FileManager.default.fileExists(atPath: url.path) {
-        return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        return fileProvider(for: url, suggestedName: url.lastPathComponent)
       }
-      if record.kind == .image,
-         let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id),
-         let tiff = image.tiffRepresentation {
-        return NSItemProvider(item: tiff as NSData, typeIdentifier: UTType.tiff.identifier)
+      if record.kind == .image {
+        // 先物化为本地 PNG 文件并同时注册 fileURL + PNG 数据，确保拖入拼图/切图/画布/Finder/浏览器均无缝接收。
+        if let materializedURL = ClipLibraryStore.shared.payloads.materializeEditorImageURL(
+          id: record.id,
+          fallbackFileURL: record.fileURLs.first
+        ) {
+          return fileProvider(for: materializedURL, suggestedName: materializedURL.lastPathComponent)
+        }
+        if let image = ClipLibraryStore.shared.payloads.loadImage(id: record.id),
+           let tiff = image.tiffRepresentation {
+          return NSItemProvider(item: tiff as NSData, typeIdentifier: UTType.tiff.identifier)
+        }
       }
       return NSItemProvider(object: (record.plainText ?? record.title) as NSString)
     }
+  }
+
+  /// 同时暴露 `UTType.fileURL` 与具体文件内容（如 PNG），兼容 SwiftUI `.onDrop(of: [.fileURL])` 与外部应用接收器。
+  private static func fileProvider(for url: URL, suggestedName: String) -> NSItemProvider {
+    let provider = NSItemProvider(object: url as NSURL)
+    provider.suggestedName = suggestedName
+    if let contentType = UTType(filenameExtension: url.pathExtension), contentType.conforms(to: .image) {
+      provider.registerFileRepresentation(
+        forTypeIdentifier: contentType.identifier,
+        fileOptions: [],
+        visibility: .all
+      ) { completion in
+        completion(url, false, nil)
+        return nil
+      }
+    }
+    return provider
   }
 }

@@ -12,82 +12,26 @@ import XCTest
 @MainActor
 final class SuperPinStateTests: XCTestCase {
   // ==========================================================================
-  // MARK: - 穿透临摹模式
+  // MARK: - 收纳态鼠标放行
   // ==========================================================================
 
-  func testGhostOverlay_dropsFullOpacityToFiftyPercentAndRestoresOnExit() {
-    let state = makeState()
-    XCTAssertEqual(state.opacity, 1, accuracy: 0.001)
-    XCTAssertFalse(state.isGhost)
-
-    state.toggleGhost()
-    XCTAssertTrue(state.isGhost)
-    XCTAssertEqual(state.opacity, 0.5, accuracy: 0.001)
-    XCTAssertEqual(state.hud, .opacity(percent: 50, isGhost: true))
-
-    // 在穿透期间手动把透明度调到 35%，退出穿透后仍归还进入前的 100%。
-    state.adjustOpacity(by: -0.15)
-    XCTAssertEqual(state.opacity, 0.35, accuracy: 0.001)
-    XCTAssertEqual(state.hud, .opacity(percent: 35, isGhost: true))
-
-    state.toggleGhost()
-    XCTAssertFalse(state.isGhost)
-    XCTAssertEqual(state.opacity, 1, accuracy: 0.001)
-    XCTAssertEqual(state.hud, .opacity(percent: 100, isGhost: false))
-  }
-
-  func testGhostOverlay_preservesCustomTranslucentOpacityWhenEnteringAndExiting() {
-    let state = makeState()
-    state.adjustOpacity(by: -0.35)
-    XCTAssertEqual(state.opacity, 0.65, accuracy: 0.001)
-
-    state.setGhost(true)
-    XCTAssertTrue(state.isGhost)
-    XCTAssertEqual(state.opacity, 0.65, accuracy: 0.001)
-    XCTAssertEqual(state.hud, .opacity(percent: 65, isGhost: true))
-
-    state.setGhost(false)
-    XCTAssertFalse(state.isGhost)
-    XCTAssertEqual(state.opacity, 0.65, accuracy: 0.001)
-  }
-
-  func testGhostWindowPassthrough_ignoresBodyButKeepsCornerUnlockPillClickable() {
+  func testCollapsedWindowPassthrough_ignoresOldFrameAndClearsHover() {
     let state = makeState(baseSize: CGSize(width: 320, height: 220))
     let frame = NSRect(x: 200, y: 200, width: 320, height: 220)
     let window = QuickAccessPinWindow(contentRect: frame, state: state)
     defer { window.close() }
 
-    state.setGhost(true)
-
-    // 图像主体内：完全放行给下方应用。
-    window.updateMousePassthrough(at: NSPoint(x: 320, y: 280))
-    XCTAssertTrue(window.ignoresMouseEvents)
-
-    // 右上角解锁药丸热区内：不放行，用户随时能一键退出穿透。
-    let pillPoint = NSPoint(x: frame.maxX - 20, y: frame.maxY - 16)
-    window.updateMousePassthrough(at: pillPoint)
-    XCTAssertFalse(window.ignoresMouseEvents)
-  }
-
-  func testCollapsedWindowPassthrough_ignoresOldFrameAndClearsHoverAndGhostReveal() {
-    let state = makeState(baseSize: CGSize(width: 320, height: 220))
-    let frame = NSRect(x: 200, y: 200, width: 320, height: 220)
-    let window = QuickAccessPinWindow(contentRect: frame, state: state)
-    defer { window.close() }
-
-    // 折叠前指针在窗内，窗口不放行鼠标且标记 isMouseInside = true。
+    // 收纳前指针在窗内，窗口不放行鼠标且标记 isMouseInside = true。
     let insidePoint = NSPoint(x: 320, y: 280)
     window.updateMousePassthrough(at: insidePoint)
     XCTAssertTrue(state.isMouseInside)
     XCTAssertFalse(window.ignoresMouseEvents)
 
-    // 折叠期间或折叠后指针再次掠过旧窗口框：不得恢复鼠标拦截、不得亮出悬停或抢 key。
-    state.isGhostRevealed = true
+    // 收纳后指针再次掠过旧窗口框：不得恢复鼠标拦截、不得亮出悬停或抢 key。
     state.isCollapsed = true
     window.updateMousePassthrough(at: insidePoint)
     XCTAssertTrue(window.ignoresMouseEvents)
     XCTAssertFalse(state.isMouseInside)
-    XCTAssertFalse(state.isGhostRevealed)
   }
 
   // ==========================================================================
@@ -96,11 +40,11 @@ final class SuperPinStateTests: XCTestCase {
 
   func testZoomBoundsAndPixelLoupeThreshold() {
     let state = makeState()
-    XCTAssertEqual(QuickAccessPinWindowState.minimumZoomFactor, 0.25)
+    XCTAssertEqual(QuickAccessPinWindowState.minimumZoomFactor, 0.05)
     XCTAssertEqual(QuickAccessPinWindowState.maximumZoomFactor, 4.0)
 
-    state.setZoomPercent(10)
-    XCTAssertEqual(state.zoomPercent, 25)
+    state.setZoomPercent(2)
+    XCTAssertEqual(state.zoomPercent, 5)
     XCTAssertFalse(state.isPixelMode)
 
     state.setZoomPercent(299)
@@ -164,12 +108,12 @@ final class SuperPinStateTests: XCTestCase {
     XCTAssertEqual(state.zoomFactor, 1, accuracy: 0.001)
 
     // ⌥ + 滚轮调节透明度，并严格夹在 15%..100%。
-    state.setGhost(true) // 50%
+    state.adjustOpacity(by: -0.5) // 50%
     let opacityUp = SuperPinMockScrollEvent(deltaY: 30, modifierFlags: [.option], precise: true)
     XCTAssertEqual(scrollView.scrollAction(for: opacityUp), .adjustOpacity)
     scrollView.scrollWheel(with: opacityUp)
     XCTAssertEqual(state.opacity, 0.65, accuracy: 0.001)
-    XCTAssertEqual(state.hud, .opacity(percent: 65, isGhost: true))
+    XCTAssertEqual(state.hud, .opacity(percent: 65))
 
     for _ in 0..<30 {
       state.adjustOpacity(by: -QuickAccessPinOpacity.step)
@@ -251,18 +195,207 @@ final class SuperPinStateTests: XCTestCase {
     )
   }
 
-  func testKeyCommandResolution_matchesShortcutsAndGuardsGlobalMonitor() {
-    XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "t", modifiers: []), .toggleGhost)
-    XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "T", modifiers: [.command, .shift]), .toggleGhost)
+  func testKeyCommandResolution_matchesShortcuts() {
+    XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "b", modifiers: []), .toggleBeautify)
     XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "[", modifiers: []), .opacityDown)
     XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "]", modifiers: []), .opacityUp)
     XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "e", modifiers: []), .collapse)
     XCTAssertEqual(QuickAccessPinKeyCommand.resolve(characters: "o", modifiers: []), .recognizeText)
 
+    XCTAssertNil(QuickAccessPinKeyCommand.resolve(characters: "t", modifiers: []))
+    XCTAssertNil(QuickAccessPinKeyCommand.resolve(characters: "T", modifiers: [.command, .shift]))
     XCTAssertNil(QuickAccessPinKeyCommand.resolve(characters: "o", modifiers: [.command]))
-    XCTAssertNil(QuickAccessPinKeyCommand.resolve(characters: "t", modifiers: [.control]))
-    XCTAssertTrue(QuickAccessPinKeyCommand.toggleGhost.isSafeFromGlobalMonitor)
-    XCTAssertFalse(QuickAccessPinKeyCommand.recognizeText.isSafeFromGlobalMonitor)
+    XCTAssertNil(QuickAccessPinKeyCommand.resolve(characters: "b", modifiers: [.control]))
+  }
+
+  // ==========================================================================
+  // MARK: - 钉图手动拖拽等比缩放、边框美化开关与右侧堆叠收纳栈
+  // ==========================================================================
+
+  func testManualResizeGeometry_hitTestsEdgesAndCornersAndPreservesAspectAndAnchor() {
+    let bounds = CGRect(x: 0, y: 0, width: 400, height: 300)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 4, y: 150), bounds: bounds), .left)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 396, y: 150), bounds: bounds), .right)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 200, y: 296), bounds: bounds), .top)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 200, y: 4), bounds: bounds), .bottom)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 395, y: 5), bounds: bounds), .bottomRight)
+    XCTAssertEqual(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 5, y: 295), bounds: bounds), .topLeft)
+    XCTAssertNil(QuickAccessPinResizeGeometry.hitTest(pointInWindow: CGPoint(x: 200, y: 150), bounds: bounds))
+
+    // 拖动右下角放大：左上角锚点 (100, 400) 不动，宽高严格保持 4:3。
+    let initial = CGRect(x: 100, y: 100, width: 400, height: 300)
+    let grown = QuickAccessPinResizeGeometry.resizedFrame(
+      initialFrame: initial,
+      edge: .bottomRight,
+      dragDelta: CGSize(width: 200, height: -150),
+      minWidth: 180,
+      maxWidth: 1600
+    )
+    XCTAssertEqual(grown.width, 600, accuracy: 1)
+    XCTAssertEqual(grown.height, 450, accuracy: 1)
+    XCTAssertEqual(grown.minX, initial.minX, accuracy: 1)
+    XCTAssertEqual(grown.maxY, initial.maxY, accuracy: 1)
+
+    // 手动缩放同步回 state 后，zoomPercent 与 imageDisplaySize 同步更新。
+    let state = makeState(baseSize: CGSize(width: 400, height: 300))
+    state.setZoomMode(.windowFollowsImage, baseSize: CGSize(width: 400, height: 300))
+    state.applyManualResize(displaySize: grown.size)
+    XCTAssertEqual(state.zoomPercent, 150)
+    XCTAssertEqual(state.displaySize, CGSize(width: 600, height: 450))
+    XCTAssertEqual(state.imageDisplaySize, CGSize(width: 600, height: 450))
+  }
+
+  func testBeautifyStore_defaultsOffAndRemembersLastChoice() {
+    let suiteName = "PinBeautifyStoreTests-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let store = QuickAccessPinBeautifyStore(defaults: defaults)
+    XCTAssertFalse(store.isEnabled)
+
+    store.setEnabled(true)
+    XCTAssertTrue(store.isEnabled)
+
+    let reloaded = QuickAccessPinBeautifyStore(defaults: defaults)
+    XCTAssertTrue(reloaded.isEnabled)
+
+    reloaded.setEnabled(false)
+    let reloadedAgain = QuickAccessPinBeautifyStore(defaults: defaults)
+    XCTAssertFalse(reloadedAgain.isEnabled)
+
+    // 样式与留白同步写入共享的 AnnotateBeautifyStyle。
+    reloadedAgain.applyGradientPreset(.aurora)
+    reloadedAgain.applyPadding(.spacious)
+    XCTAssertEqual(reloadedAgain.currentGradientPreset, .aurora)
+    XCTAssertEqual(reloadedAgain.currentPaddingLevel, .spacious)
+  }
+
+  func testPinShelfLayoutAndStore_docksRightHandlesMultiSelectAndBatchDrag() {
+    let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let visible = CGRect(x: 0, y: 40, width: 1440, height: 835)
+
+    // 右缘拖拽判定：贴近右缘触发，紧挨副屏不触发。
+    let rightPin = CGRect(x: 1125, y: 300, width: 320, height: 220)
+    XCTAssertTrue(
+      QuickAccessPinShelfLayout.shouldSnapToRightShelf(
+        windowFrame: rightPin,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+    )
+    let rightMonitor = CGRect(x: 1440, y: 0, width: 1440, height: 900)
+    XCTAssertFalse(
+      QuickAccessPinShelfLayout.shouldSnapToRightShelf(
+        windowFrame: rightPin,
+        screenFrame: screen,
+        visibleFrame: visible,
+        otherScreenFrames: [rightMonitor]
+      )
+    )
+
+    // 收起与展开均停靠屏幕右侧。
+    let collapsed = QuickAccessPinShelfLayout.panelFrame(
+      itemCount: 3,
+      isExpanded: false,
+      anchorY: 450,
+      screenFrame: screen,
+      visibleFrame: visible
+    )
+    XCTAssertEqual(collapsed.maxX, screen.maxX)
+    XCTAssertEqual(collapsed.width, QuickAccessPinShelfLayout.collapsedWidth)
+
+    let expanded = QuickAccessPinShelfLayout.panelFrame(
+      itemCount: 3,
+      isExpanded: true,
+      anchorY: 450,
+      screenFrame: screen,
+      visibleFrame: visible
+    )
+    XCTAssertEqual(expanded.maxX, screen.maxX - QuickAccessPinShelfLayout.expandedRightInset)
+    XCTAssertEqual(expanded.width, QuickAccessPinShelfLayout.expandedWidth)
+
+    // 固定透明包络画布应同时覆盖收起态与展开态，确保弹簧滑出时不改窗口尺寸。
+    let envelope = QuickAccessPinShelfLayout.envelopeFrame(
+      itemCount: 3,
+      anchorY: 450,
+      screenFrame: screen,
+      visibleFrame: visible
+    )
+    XCTAssertEqual(envelope.maxX, screen.maxX)
+    XCTAssertTrue(envelope.contains(collapsed))
+    XCTAssertTrue(envelope.contains(expanded))
+
+    // Store 多选、顺序编号、区间连选与批量拖出目标解析。
+    let store = QuickAccessPinShelfStore()
+    let img = NSImage(size: CGSize(width: 100, height: 80))
+    let a = QuickAccessPinShelfItem(id: UUID(), url: URL(fileURLWithPath: "/tmp/a.png"), displayImage: img, cleanImage: img, thumbnail: img, isBeautifyEnabled: false, tuckedAt: Date())
+    let b = QuickAccessPinShelfItem(id: UUID(), url: URL(fileURLWithPath: "/tmp/b.png"), displayImage: img, cleanImage: img, thumbnail: img, isBeautifyEnabled: false, tuckedAt: Date())
+    let c = QuickAccessPinShelfItem(id: UUID(), url: URL(fileURLWithPath: "/tmp/c.png"), displayImage: img, cleanImage: img, thumbnail: img, isBeautifyEnabled: false, tuckedAt: Date())
+    store.upsert(a)
+    store.upsert(b)
+    store.upsert(c)
+
+    // 默认未勾选时，底部操作作用于全部 3 张；拖单张卡片只拖该张。
+    XCTAssertEqual(store.actionTargetItems.count, 3)
+    XCTAssertEqual(store.dragItems(startingFrom: b.id).map(\.id), [b.id])
+
+    // 勾选 c 和 a 后，保留精确点击顺序（1=c, 2=a），从 c 拖出应按序打包全部已选（2 张）。
+    store.handleSelection(id: c.id)
+    store.handleSelection(id: a.id)
+    XCTAssertEqual(store.selectionNumber(for: c.id), 1)
+    XCTAssertEqual(store.selectionNumber(for: a.id), 2)
+    XCTAssertNil(store.selectionNumber(for: b.id))
+    XCTAssertEqual(store.actionTargetItems.map(\.id), [c.id, a.id])
+    XCTAssertEqual(store.dragItems(startingFrom: c.id).map(\.id), [c.id, a.id])
+    // 拖未勾选的 b，仍只拖 b。
+    XCTAssertEqual(store.dragItems(startingFrom: b.id).map(\.id), [b.id])
+
+    // Shift 连选把中间的 b 也包含进来。
+    store.handleSelection(id: b.id, shift: true)
+    XCTAssertTrue(store.areAllSelected)
+  }
+
+  func testPinShelfCollapsedCapsuleVerticalOffset_alignsWithHitRectAtTopAndBottomEdges() {
+    let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let visible = CGRect(x: 0, y: 40, width: 1440, height: 835)
+
+    for anchorY in [CGFloat(40), CGFloat(840)] {
+      let collapsed = QuickAccessPinShelfLayout.panelFrame(
+        itemCount: 3,
+        isExpanded: false,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+      let expanded = QuickAccessPinShelfLayout.panelFrame(
+        itemCount: 3,
+        isExpanded: true,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+      let envelope = QuickAccessPinShelfLayout.envelopeFrame(
+        itemCount: 3,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+
+      let collapsedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: collapsed, in: envelope)
+      let expandedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: expanded, in: envelope)
+
+      // SwiftUI ZStack(alignment: .trailing) places a child at centerY = envelope.height / 2 + offsetY
+      // (top-down); converting back to AppKit screen Y (bottom-up) must match panelFrame 1:1.
+      let swiftUICollapsedCenterY = envelope.height / 2 + collapsedOffsetY
+      let appKitCollapsedMidY = envelope.maxY - swiftUICollapsedCenterY
+      XCTAssertEqual(appKitCollapsedMidY, collapsed.midY, accuracy: 0.001, "anchorY=\(anchorY)")
+      XCTAssertEqual(appKitCollapsedMidY - collapsed.height / 2, collapsed.minY, accuracy: 0.001, "anchorY=\(anchorY)")
+      XCTAssertEqual(appKitCollapsedMidY + collapsed.height / 2, collapsed.maxY, accuracy: 0.001, "anchorY=\(anchorY)")
+
+      let swiftUIExpandedCenterY = envelope.height / 2 + expandedOffsetY
+      let appKitExpandedMidY = envelope.maxY - swiftUIExpandedCenterY
+      XCTAssertEqual(appKitExpandedMidY, expanded.midY, accuracy: 0.001, "anchorY=\(anchorY)")
+    }
   }
 
   // ==========================================================================
@@ -286,6 +419,49 @@ final class SuperPinStateTests: XCTestCase {
       "Expected Vision OCR to recognize rendered text, got: \(recognized.text)"
     )
     XCTAssertGreaterThanOrEqual(recognized.lineCount, 1)
+  }
+
+  // ==========================================================================
+  // MARK: - 响应式控件密度（Full / Compact / Micro）与微缩档自动暂停划词
+  // ==========================================================================
+
+  func testChromeDensityTiersAndMicroLiveTextAutoPause() {
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 300, height: 240)), .full)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 240, height: 220)), .full)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 239, height: 220)), .compact)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 140, height: 100)), .compact)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 139, height: 100)), .micro)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 160, height: 99)), .micro)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 80, height: 48)), .micro)
+
+    let largeBase = CGSize(width: 800, height: 600)
+    let image = NSImage(size: largeBase)
+    let state = QuickAccessPinWindowState(
+      id: UUID(),
+      url: URL(fileURLWithPath: "/tmp/density-pin.png"),
+      image: image,
+      thumbnail: image,
+      baseSize: largeBase,
+      zoomMode: .windowFollowsImage
+    )
+    state.isLiveTextActive = true
+    XCTAssertEqual(state.chromeDensity, .full)
+    XCTAssertTrue(state.isLiveTextInteractive)
+
+    // 缩至 25%（200×150）→ Compact 档，仍允许划词
+    state.setZoomPercent(25)
+    XCTAssertEqual(state.chromeDensity, .compact)
+    XCTAssertTrue(state.isLiveTextInteractive)
+
+    // 缩至 12%（96×72）→ Micro 档，自动暂停划词以便整张微缩图直接拖移
+    state.setZoomPercent(12)
+    XCTAssertEqual(state.chromeDensity, .micro)
+    XCTAssertFalse(state.isLiveTextInteractive)
+
+    // 放大回 100% 自动恢复划词
+    state.resetZoom()
+    XCTAssertEqual(state.chromeDensity, .full)
+    XCTAssertTrue(state.isLiveTextInteractive)
   }
 
   // ==========================================================================

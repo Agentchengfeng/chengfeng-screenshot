@@ -2,8 +2,12 @@
 //  QuickAccessSound.swift
 //  Rockshot
 //
-//  Sound feedback for QuickAccess actions. A card appearing is silent: the shutter already sounded.
-//
+/**
+ * [INPUT]: 依赖 AppKit、PreferencesKeys（playSounds / quickAccessPlaySounds）与 SoundManager（makeCopySound / makeSaveSound）。
+ * [OUTPUT]: 提供 QuickAccessSound 枚举（dismiss / copy / save / delete / complete / failed）及异步非阻塞播放与偏好判定。
+ * [POS]: QuickAccess 悬浮卡片与钉图窗口的操作音效出口；复制与保存复用 SoundManager 合成确认音，避免触发系统警告音。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 
@@ -17,9 +21,9 @@ enum QuickAccessSound {
   case failed
 
   // MARK: - Pre-cached sounds for instant playback (avoid disk loading on each play)
-  private static let cachedSounds: [String: NSSound] = {
+  private static let cachedSystemSounds: [String: NSSound] = {
     var sounds: [String: NSSound] = [:]
-    let soundNames = ["Pop", "Blow", "Funk", "Glass", "Basso"]
+    let soundNames = ["Blow", "Funk", "Glass", "Basso"]
     for name in soundNames {
       if let sound = NSSound(named: name) {
         sounds[name] = sound
@@ -31,12 +35,13 @@ enum QuickAccessSound {
   /// Play the sound effect asynchronously (non-blocking)
   /// - Parameter reduceMotion: When true, sounds are disabled for accessibility
   func play(reduceMotion: Bool = false) {
+    guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
     guard shouldPlay(reduceMotion: reduceMotion) else { return }
-    let soundName = self.soundName
     let vol = self.volume
+    let kind = self
     // Fire-and-forget async playback - never blocks UI
     DispatchQueue.global(qos: .userInteractive).async {
-      guard let sound = Self.cachedSounds[soundName]?.copy() as? NSSound else { return }
+      guard let sound = kind.makeSoundInstance() else { return }
       sound.volume = vol
       sound.play()
     }
@@ -58,19 +63,20 @@ enum QuickAccessSound {
     }
   }
 
-  /// Sound name for cache lookup
-  private var soundName: String {
+  func makeSoundInstance() -> NSSound? {
     switch self {
-    case .copy, .save:
-      return "Pop"
+    case .copy:
+      return SoundManager.makeCopySound()
+    case .save:
+      return SoundManager.makeSaveSound()
     case .dismiss:
-      return "Blow"
+      return Self.cachedSystemSounds["Blow"]?.copy() as? NSSound
     case .delete:
-      return "Funk"
+      return Self.cachedSystemSounds["Funk"]?.copy() as? NSSound
     case .complete:
-      return "Glass"
+      return Self.cachedSystemSounds["Glass"]?.copy() as? NSSound
     case .failed:
-      return "Basso"
+      return Self.cachedSystemSounds["Basso"]?.copy() as? NSSound
     }
   }
 
@@ -80,9 +86,9 @@ enum QuickAccessSound {
     case .dismiss:
       return 0.4
     case .copy:
-      return 0.5
+      return 0.55
     case .save:
-      return 0.4
+      return 0.50
     case .delete:
       return 0.3
     case .complete:

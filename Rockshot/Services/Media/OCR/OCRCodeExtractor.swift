@@ -113,6 +113,9 @@ nonisolated enum OCRCodeExtractor {
     var output = zip(lines, spaces).map { line, indent in
       line.text.isEmpty ? "" : String(repeating: " ", count: indent) + OCRCodeClassifier.repairGlyphs(line.text, kind: kind)
     }
+    if kind == .sourceCode || kind == .json {
+      output = recoverSwallowedClosingBraces(output, kind: kind)
+    }
     if kind == .json, spaces.allSatisfy({ $0 == 0 }) {
       output = OCRCodeClassifier.reindentJSON(output)
     }
@@ -121,6 +124,132 @@ nonisolated enum OCRCodeExtractor {
       kind: kind,
       removedLineNumbers: removedLineNumbers
     )
+  }
+
+  // MARK: - Swallowed Brace Recovery
+
+  /// Apple Vision 经常把单独占一行的 `}` / `]` 漏检成空白行或在代码块末尾直接丢掉。
+  /// 基于括号栈与缩进层级回填缺失的闭合括号，保证代码与 JSON 复制即可用。
+  static func recoverSwallowedClosingBraces(_ lines: [String], kind: OCRCodeKind) -> [String] {
+    guard kind == .sourceCode || kind == .json else { return lines }
+    var result = lines
+
+    // 1. 先修复被 Vision 误读成孤立竖线/I/l 的闭合大括号行（仅在存在未闭合 `{` 时生效）
+    var preliminaryDepth = 0
+    for index in result.indices {
+      let trimmed = result[index].trimmingCharacters(in: .whitespaces)
+      if preliminaryDepth > 0, ["|", "│", "┃", "I", "l"].contains(trimmed) {
+        let indent = leadingSpaceCount(result[index])
+        result[index] = String(repeating: " ", count: indent) + "}"
+      }
+      preliminaryDepth = max(0, preliminaryDepth + braceDelta(result[index], targetOpen: "{", targetClose: "}"))
+    }
+
+    // 2. 用缩进栈追踪未闭合的 `{`（JSON 同时追踪 `[`），在空白空行或末尾补回被吞掉的闭合符
+    var openStack: [(closer: String, indent: Int)] = []
+    var index = 0
+    while index < result.count {
+      let line = result[index]
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+
+      if trimmed.isEmpty {
+        // 如果空行之后的下一条非空行缩进回退到了栈顶块的缩进或更浅，且该行并非以 `}` / `]` 开头，
+        // 说明这个空行原本就是被 Vision 吞掉的闭合括号行。
+        if let nextNonEmptyIndex = ((index + 1)..<result.count).first(where: { !result[$0].trimmingCharacters(in: .whitespaces).isEmpty }),
+           let top = openStack.last {
+          let nextLine = result[nextNonEmptyIndex]
+          let nextTrimmed = nextLine.trimmingCharacters(in: .whitespaces)
+          let nextIndent = leadingSpaceCount(nextLine)
+          let startsWithCloser = nextTrimmed.hasPrefix("}") || nextTrimmed.hasPrefix("]")
+          if !startsWithCloser && nextIndent <= top.indent {
+            result[index] = String(repeating: " ", count: top.indent) + top.closer
+            openStack.removeLast()
+          }
+        }
+        index += 1
+        continue
+      }
+
+      let indent = leadingSpaceCount(line)
+      updateOpenStack(&openStack, for: trimmed, indent: indent, trackSquareBrackets: kind == .json)
+      index += 1
+    }
+
+    // 3. 代码块末尾若仍有 1...3 个未闭合括号，按栈顶倒序在对应缩进位补全
+    if !openStack.isEmpty, openStack.count <= 3 {
+      for unclosed in openStack.reversed() {
+        result.append(String(repeating: " ", count: unclosed.indent) + unclosed.closer)
+      }
+    }
+
+    return result
+  }
+
+  private static func leadingSpaceCount(_ line: String) -> Int {
+    line.prefix { $0 == " " }.count
+  }
+
+  private static func braceDelta(_ line: String, targetOpen: Character, targetClose: Character) -> Int {
+    var delta = 0
+    var quote: Character?
+    var escaped = false
+    let chars = Array(line)
+    var i = 0
+    while i < chars.count {
+      let ch = chars[i]
+      if let openQuote = quote {
+        if escaped { escaped = false }
+        else if ch == "\\" { escaped = true }
+        else if ch == openQuote { quote = nil }
+      } else if ch == "/", i + 1 < chars.count, chars[i + 1] == "/" {
+        break
+      } else if ch == "\"" || ch == "'" || ch == "`" {
+        quote = ch
+      } else if ch == targetOpen {
+        delta += 1
+      } else if ch == targetClose {
+        delta -= 1
+      }
+      i += 1
+    }
+    return delta
+  }
+
+  private static func updateOpenStack(
+    _ stack: inout [(closer: String, indent: Int)],
+    for trimmed: String,
+    indent: Int,
+    trackSquareBrackets: Bool
+  ) {
+    var quote: Character?
+    var escaped = false
+    let chars = Array(trimmed)
+    var i = 0
+    while i < chars.count {
+      let ch = chars[i]
+      if let openQuote = quote {
+        if escaped { escaped = false }
+        else if ch == "\\" { escaped = true }
+        else if ch == openQuote { quote = nil }
+      } else if ch == "/", i + 1 < chars.count, chars[i + 1] == "/" {
+        break
+      } else if ch == "\"" || ch == "'" || ch == "`" {
+        quote = ch
+      } else if ch == "{" {
+        stack.append(("}", indent))
+      } else if ch == "}" {
+        if let lastIndex = stack.lastIndex(where: { $0.closer == "}" }) {
+          stack.remove(at: lastIndex)
+        }
+      } else if trackSquareBrackets, ch == "[" {
+        stack.append(("]", indent))
+      } else if trackSquareBrackets, ch == "]" {
+        if let lastIndex = stack.lastIndex(where: { $0.closer == "]" }) {
+          stack.remove(at: lastIndex)
+        }
+      }
+      i += 1
+    }
   }
 
   // MARK: - Gutter

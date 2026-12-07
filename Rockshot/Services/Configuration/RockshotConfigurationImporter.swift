@@ -137,6 +137,9 @@ enum RockshotConfigurationImporter {
     collectBool(&reader, "general", "url_scheme_enabled", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.urlSchemeEnabled)
     }
+    collectBool(&reader, "general", "url_scheme_cleanshot_compat", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.urlSchemeCleanShotCompatEnabled)
+    }
     // The CLI server follows this key; approved apps are machine-specific and never imported.
     collectBool(&reader, "general", "cli_enabled", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.cliEnabled)
@@ -280,6 +283,24 @@ enum RockshotConfigurationImporter {
     collectBool(&reader, "capture", "ocr", "success_notification", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.ocrSuccessNotificationEnabled)
     }
+    collectBool(&reader, "capture", "ocr", "prefer_accessibility_text", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrPreferAccessibilityText)
+    }
+    collectBool(&reader, "capture", "ocr", "entity_prompt_enabled", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrLinkDetectionEnabled)
+    }
+    collectBool(&reader, "capture", "ocr", "entity_links", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrEntityLinksEnabled)
+    }
+    collectBool(&reader, "capture", "ocr", "entity_qr_codes", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrEntityQRCodesEnabled)
+    }
+    collectBool(&reader, "capture", "ocr", "entity_emails", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrEntityEmailsEnabled)
+    }
+    collectBool(&reader, "capture", "ocr", "entity_phones", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.ocrEntityPhonesEnabled)
+    }
     collectString(&reader, "capture", "ocr", "selected_model", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.ocrSelectedModel)
     }
@@ -417,6 +438,25 @@ enum RockshotConfigurationImporter {
         defaults.set(value, forKey: PreferencesKeys.videoEditorCaptionLanguage)
       }
     }
+    collectEnumString(&reader, "recording", "studio_after_capture", allowed: ["open_editor", "auto_export"], mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.recordingStudioAfterCapture)
+    }
+    collectBool(&reader, "recording", "replay", "enabled", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.replayRecordingEnabled)
+    }
+    collectInt(&reader, "recording", "replay", "duration_seconds", range: 15...60, mutations: &mutations) {
+      let normalized = InstantReplayDuration(rawValue: $0)?.rawValue ?? 15
+      defaults.set(normalized, forKey: PreferencesKeys.replayRecordingDurationSeconds)
+    }
+    collectEnumString(&reader, "recording", "replay", "quality", allowed: InstantReplayQuality.allCases.map(\.rawValue), mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.replayRecordingQuality)
+    }
+    collectBool(&reader, "recording", "replay", "clear_on_excluded_app", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.replayRecordingClearOnExcludedApp)
+    }
+    collectBool(&reader, "recording", "replay", "pause_on_battery", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.replayRecordingPauseOnBattery)
+    }
   }
 
   private static func collectQuickAccess(
@@ -467,6 +507,9 @@ enum RockshotConfigurationImporter {
         QuickAccessPinZoomModeStore.shared.setMode(mode)
         QuickAccessPinWindowManager.shared.setPinZoomMode(mode)
       }
+    }
+    collectBool(&reader, "quick_access", "pin_live_text", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.quickAccessPinLiveTextEnabled)
     }
 
     if let actionStr = reader.string("quick_access", "swipe_left_action") {
@@ -661,6 +704,32 @@ enum RockshotConfigurationImporter {
     }
     collectEnumString(&reader, "annotate", "measure_axis", allowed: MeasureAxis.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.annotateMeasureAxis)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_credentials", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectCredentials)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_phone", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectPhone)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_email", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectEmail)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_card_and_id", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectCardAndID)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_person_name", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectPersonName)
+    }
+    collectBool(&reader, "annotate", "redaction", "detect_url_and_ip", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDetectURLAndIP)
+    }
+    collectEnumString(&reader, "annotate", "redaction", "default_style", allowed: AnnotateRedactionPolicy.supportedStyleRawValues, mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.annotateRedactionDefaultStyle)
+    }
+    if let terms = reader.stringArray("annotate", "redaction", "custom_terms") {
+      mutations.append {
+        defaults.set(AnnotateRedactionPolicy.formatCustomTerms(terms), forKey: PreferencesKeys.annotateRedactionCustomTerms)
+      }
     }
     collectString(&reader, "annotate", "ai", "global_default_provider", mutations: &mutations) {
       defaults.set(AgentProviderSelection(persistedValue: $0).persistedValue, forKey: PreferencesKeys.aiGlobalDefaultProvider)

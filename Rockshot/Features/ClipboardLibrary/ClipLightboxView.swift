@@ -47,10 +47,12 @@ struct ClipLightboxView: View {
       }
     }
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .task(id: item.id) {
+    .task(id: "\(item.id.uuidString)-\(actualSize)") {
+      fullImage = await Self.loadFullImage(for: item, actualSize: actualSize)
+    }
+    .onChange(of: item.id) { _ in
       actualSize = false
       fullImage = nil
-      fullImage = await Self.loadFullImage(for: item)
     }
   }
 
@@ -151,15 +153,29 @@ struct ClipLightboxView: View {
     return CGSize(width: CGFloat(rep.pixelsWide) / scale, height: CGFloat(rep.pixelsHigh) / scale)
   }
 
-  private static func loadFullImage(for item: ClipFeedItem) async -> NSImage? {
+  private static func loadFullImage(for item: ClipFeedItem, actualSize: Bool) async -> NSImage? {
+    let maxEdge: Int? = actualSize ? nil : 2880
     switch item {
     case .capture(let record, _, _):
       let url = record.fileURL
-      return await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
+      return await Task.detached(priority: .userInitiated) {
+        ClipThumbnailCache.decodeImage(at: url, maxPixelSize: maxEdge)
+      }.value
     case .clip(let record):
       let payloads = ClipLibraryStore.shared.payloads
       let id = record.id, fallback = record.fileURLs.first
-      return await Task.detached(priority: .userInitiated) { payloads.loadImage(id: id, fallbackFileURL: fallback) }.value
+      let repURLs = payloads.imageRepresentationURLs(id: id)
+      return await Task.detached(priority: .userInitiated) {
+        if let fallback, let img = ClipThumbnailCache.decodeImage(at: fallback, maxPixelSize: maxEdge) {
+          return img
+        }
+        for url in repURLs {
+          if let img = ClipThumbnailCache.decodeImage(at: url, maxPixelSize: maxEdge) {
+            return img
+          }
+        }
+        return payloads.loadImage(id: id, fallbackFileURL: fallback)
+      }.value
     }
   }
 }

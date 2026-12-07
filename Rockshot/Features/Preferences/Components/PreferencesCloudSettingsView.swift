@@ -187,6 +187,25 @@ struct CloudSettingsView: View {
             LabeledContent(L10n.CloudSettings.credentialsSection) {
               Text(L10n.CloudSettings.storedSecurelyInKeychain)
             }
+          } else if config.providerType == .webDAV {
+            LabeledContent(L10n.WebDAV.serverURL) {
+              Text(verbatim: config.endpoint ?? "")
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
+            LabeledContent(L10n.WebDAV.remoteDirectory) {
+              Text(verbatim: "/" + WebDAVCloudProvider.normalizeDirectory(config.bucket))
+            }
+            if let domain = config.customDomain, !domain.isEmpty {
+              LabeledContent(L10n.WebDAV.publicBaseURL) {
+                Text(verbatim: domain)
+                  .lineLimit(1)
+                  .truncationMode(.middle)
+              }
+            }
+            LabeledContent(L10n.CloudSettings.credentialsSection) {
+              Text(L10n.CloudSettings.storedSecurelyInKeychain)
+            }
           } else if config.providerType == .customHTTP {
             EmptyView()
           } else if config.providerType == .imgbb {
@@ -617,6 +636,7 @@ private struct CloudProviderSummaryRow: View {
     switch config.providerType {
     case .awsS3: return "externaldrive.fill"
     case .cloudflareR2: return "cloud.fill"
+    case .webDAV: return "externaldrive.connected.to.line.below.fill"
     case .googleDrive: return "folder.fill"
     case .imgbb: return "photo.on.rectangle.angled"
     case .customHTTP: return "server.rack"
@@ -635,6 +655,8 @@ private struct CloudProviderSummaryRow: View {
         ?? L10n.CustomUploader.noUploaderSelected
     case .awsS3, .cloudflareR2:
       return config.bucket
+    case .webDAV:
+      return URL(string: config.endpoint ?? "")?.host ?? (config.endpoint ?? "WebDAV")
     }
   }
 }
@@ -1073,6 +1095,73 @@ private struct CloudCredentialFormView: View {
             .foregroundColor(.secondary)
             .padding(.vertical, 4)
         }
+      } else if providerType == .webDAV {
+        PrefSection(L10n.WebDAV.sectionTitle) {
+          SettingRow(title: L10n.WebDAV.presetLabel, description: nil) {
+            HStack(spacing: 6) {
+              ForEach(WebDAVPreset.allCases) { preset in
+                Button(preset.title) {
+                  if !preset.suggestedEndpoint.isEmpty {
+                    endpoint = preset.suggestedEndpoint
+                  }
+                  if bucket.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    bucket = preset.suggestedRemoteDirectory
+                  }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+              }
+            }
+          }
+
+          SettingRow(title: L10n.WebDAV.serverURL, description: nil) {
+            TextField("https://nas.example.com:5006/dav", text: $endpoint)
+              .textFieldStyle(.roundedBorder)
+              .frame(width: 240)
+          }
+
+          SettingRow(title: L10n.WebDAV.remoteDirectory, description: nil) {
+            TextField("/rockshot", text: $bucket)
+              .textFieldStyle(.roundedBorder)
+              .frame(width: 240)
+          }
+
+          SettingRow(title: L10n.WebDAV.username, description: nil) {
+            TextField("", text: $accessKey)
+              .textFieldStyle(.roundedBorder)
+              .frame(width: 240)
+          }
+
+          SettingRow(title: L10n.WebDAV.password, description: nil) {
+            HStack(spacing: 6) {
+              if showSecretKey {
+                TextField("", text: $secretKey)
+                  .textFieldStyle(.roundedBorder)
+                  .frame(width: 210)
+              } else {
+                SecureField("", text: $secretKey)
+                  .textFieldStyle(.roundedBorder)
+                  .frame(width: 210)
+              }
+              Button(action: { showSecretKey.toggle() }) {
+                Image(systemName: showSecretKey ? "eye.slash" : "eye")
+                  .font(.system(size: 12))
+                  .foregroundColor(.secondary)
+              }
+              .buttonStyle(.plain)
+            }
+          }
+
+          SettingRow(
+            title: L10n.WebDAV.publicBaseURL,
+            description: nil,
+            tooltip: L10n.WebDAV.publicBaseURLTooltip
+          ) {
+            TextField("https://files.example.com", text: $customDomain)
+              .textFieldStyle(.roundedBorder)
+              .frame(width: 240)
+          }
+        }
       } else if providerType == .customHTTP {
         CustomUploaderSettingsSection(selectedID: $customUploaderID)
       } else if providerType == .imgbb {
@@ -1393,6 +1482,11 @@ private struct CloudCredentialFormView: View {
     if providerType == .customHTTP {
       return customUploaderID.flatMap(customUploaderStore.uploader(id:)) != nil
     }
+    if providerType == .webDAV {
+      return !endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
     return !accessKey.trimmingCharacters(in: .whitespaces).isEmpty
       && !secretKey.trimmingCharacters(in: .whitespaces).isEmpty
       && !bucket.trimmingCharacters(in: .whitespaces).isEmpty
@@ -1484,7 +1578,9 @@ private struct CloudCredentialFormView: View {
 
     let isGoogle = providerType == .googleDrive
     let isImgbb = providerType == .imgbb
+    let isWebDAV = providerType == .webDAV
     let usesObjectStorage = providerType.usesObjectStorage
+    let usesEndpointFields = usesObjectStorage || isWebDAV
     let trimmedEndpoint = endpoint.trimmingCharacters(in: .whitespaces)
     let trimmedCustomDomain = customDomain.trimmingCharacters(in: .whitespaces)
 
@@ -1492,11 +1588,11 @@ private struct CloudCredentialFormView: View {
       providerType: providerType,
       bucket: isGoogle
         ? googleFolderName.trimmingCharacters(in: .whitespaces)
-        : (isImgbb ? "" : bucket.trimmingCharacters(in: .whitespaces)),
+        : (isImgbb ? "" : (isWebDAV ? WebDAVCloudProvider.normalizeDirectory(bucket) : bucket.trimmingCharacters(in: .whitespaces))),
       region: usesObjectStorage ? region.trimmingCharacters(in: .whitespaces) : "",
-      endpoint: usesObjectStorage && !trimmedEndpoint.isEmpty ? trimmedEndpoint : nil,
-      customDomain: usesObjectStorage && !trimmedCustomDomain.isEmpty ? trimmedCustomDomain : nil,
-      expireTime: isGoogle ? .permanent : expireTime
+      endpoint: usesEndpointFields && !trimmedEndpoint.isEmpty ? trimmedEndpoint : nil,
+      customDomain: usesEndpointFields && !trimmedCustomDomain.isEmpty ? trimmedCustomDomain : nil,
+      expireTime: (isGoogle || isWebDAV) ? .permanent : expireTime
     )
 
     Task {
@@ -1509,7 +1605,7 @@ private struct CloudCredentialFormView: View {
       case .imgbb:
         trimmedAccessKey = imgbbAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         trimmedSecretKey = ""
-      case .awsS3, .cloudflareR2:
+      case .awsS3, .cloudflareR2, .webDAV:
         trimmedAccessKey = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
         trimmedSecretKey = secretKey.trimmingCharacters(in: .whitespacesAndNewlines)
       case .customHTTP:

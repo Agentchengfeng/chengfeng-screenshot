@@ -297,6 +297,8 @@ extension RecordingCoordinator {
 
       guard let url else {
         AutomationRunner.shared.abandon(routing: routing)
+        let failureMessage = recorder.lastStopFailureMessage ?? L10n.Recording.failedTitle
+        showNonBlockingToast(failureMessage, style: .error)
         return
       }
 
@@ -378,7 +380,12 @@ extension RecordingCoordinator {
         }
       }
     }
-    await PostCaptureActionHandler.shared.handleVideoCapture(url: videoURL, skipQuickAccess: true)
+    let skipOpenEditor = UserDefaults.standard.string(forKey: PreferencesKeys.recordingStudioAfterCapture) == "auto_export"
+    await PostCaptureActionHandler.shared.handleVideoCapture(
+      url: videoURL,
+      skipQuickAccess: true,
+      skipOpenEditor: skipOpenEditor
+    )
   }
 
   func isStudioRecordingActive(for window: RecordingToolbarWindow) -> Bool {
@@ -468,6 +475,7 @@ extension RecordingCoordinator {
     for overlay in regionOverlayWindows {
       overlay.orderOut(nil)
     }
+    cleanupCameraOverlay()
     toolbarWindow?.orderOut(nil)
 
     let captureManager = ScreenCaptureManager.shared

@@ -1,5 +1,17 @@
+/**
+ * [INPUT]: 依赖 Cocoa、QuartzCore、MagnifierSizeOption、ClipboardHelper、SoundManager 与 L10n.ScreenCapture。
+ * [OUTPUT]: 提供 MagnifierColorFormat 与 AreaSelectionMagnifier（区域选框放大镜图层渲染、X 格式切换与 C 键色值复制）。
+ * [POS]: Services/Capture 的像素级选框放大镜组件，由 AreaSelectionWindow 与 InlineAreaAnnotateSession 共享驱动。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
 import Cocoa
 import QuartzCore
+
+enum MagnifierColorFormat: Equatable {
+  case hex
+  case rgb
+}
 
 final class AreaSelectionMagnifier {
   // Configurable bounds/sizes. The preview square and the info panel below it share one width.
@@ -18,8 +30,9 @@ final class AreaSelectionMagnifier {
   private let minMagnifierZoom: CGFloat = 1.0
   private let maxMagnifierZoom: CGFloat = 20.0
   /// Zoom level used when the "show magnifier by default" preference is on and a new
-  /// selection session starts — high enough to be immediately useful for pixel-level work.
-  static let defaultActiveZoom: CGFloat = 7.0
+  /// selection session starts — 8× yields an exact 4×4 pt pixel cell on 2× Retina displays
+  /// and matches the Windows magnifier magnification.
+  static let defaultActiveZoom: CGFloat = 8.0
   /// Below this zoom level, the grid is suppressed. Checked against `zoom` itself (not the
   /// on-screen pixel span) so the threshold feels the same to the user regardless of the
   /// backdrop's resolution — the same ⌘+scroll amount always crosses it.
@@ -121,7 +134,9 @@ final class AreaSelectionMagnifier {
   private(set) var imageOuterBorderLayer: CALayer?
   private(set) var imageLayer: CALayer?
   private(set) var gridLayer: CAShapeLayer?
+  private(set) var crosshairShadowLayer: CAShapeLayer?
   private(set) var crosshairLayer: CAShapeLayer?
+  private(set) var centerPixelOuterLayer: CAShapeLayer?
   private(set) var centerPixelLayer: CAShapeLayer?
   private(set) var panelLayer: CALayer?
   private(set) var coordinateTextLayer: CATextLayer?
@@ -144,6 +159,20 @@ final class AreaSelectionMagnifier {
 
   /// Hex value of the pixel under the cursor as of the last `update(at:...)` call.
   private(set) var lastHexColor: String?
+  /// Sampled sRGB color under the cursor as of the last `update(at:...)` call.
+  private(set) var lastSampledColor: ColorPickerColor?
+  /// Display & copy format toggled via `X` (defaults to `.hex`).
+  var colorFormat: MagnifierColorFormat = .hex
+
+  var currentFormattedColor: String? {
+    guard let hex = lastHexColor else { return nil }
+    switch colorFormat {
+    case .hex:
+      return hex
+    case .rgb:
+      return lastSampledColor.map { ColorPickerFormat.rgb.string(for: $0) } ?? hex
+    }
+  }
 
   // Disables default layer animations
   private let disabledActions: [String: CAAction] = [
@@ -155,6 +184,8 @@ final class AreaSelectionMagnifier {
     "position": NSNull(),
     "hidden": NSNull(),
     "contentsRect": NSNull(),
+    "path": NSNull(),
+    "strokeColor": NSNull(),
   ]
 
   private var overlayFont: NSFont {
@@ -183,9 +214,11 @@ final class AreaSelectionMagnifier {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
 
-    // Container layer: purely a grouping layer, positioned as one unit
+    // Container layer: purely a grouping layer, positioned above full-screen guide hairlines (z=5)
+    // and below coordinate/size badges (z=30) and the cursor proxy (z=1000).
     let container = CALayer()
     container.frame = CGRect(x: 0, y: 0, width: magnifierSize, height: totalHeight)
+    container.zPosition = 20
     container.actions = disabledActions
     container.isHidden = true
     rootLayer.addSublayer(container)
@@ -225,9 +258,9 @@ final class AreaSelectionMagnifier {
     container.addSublayer(imgLayer)
     self.imageLayer = imgLayer
 
-    // Pixel grid: faint lines delineating source-pixel boundaries at high zoom
+    // Pixel grid: neutral mid-gray lines readable on both pure white and pure black content
     let grid = CAShapeLayer()
-    grid.strokeColor = NSColor.white.withAlphaComponent(0.18).cgColor
+    grid.strokeColor = NSColor(white: 0.5, alpha: 0.32).cgColor
     grid.fillColor = nil
     grid.lineWidth = 0.5
     grid.actions = disabledActions
@@ -235,22 +268,36 @@ final class AreaSelectionMagnifier {
     imgLayer.addSublayer(grid)
     self.gridLayer = grid
 
-    // Crosshair: guide lines spanning the preview, gapped around the target pixel
+    // Crosshair: whisper-quiet dual-contrast guide hairlines gapped cleanly outside the
+    // center pixel frame so alignment stays effortless while the main cursor owns visual focus.
+    let crosshairShadow = CAShapeLayer()
+    crosshairShadow.strokeColor = NSColor.black.withAlphaComponent(0.22).cgColor
+    crosshairShadow.fillColor = nil
+    crosshairShadow.lineWidth = 1.25
+    crosshairShadow.actions = disabledActions
+    imgLayer.addSublayer(crosshairShadow)
+    self.crosshairShadowLayer = crosshairShadow
+
     let crosshair = CAShapeLayer()
-    crosshair.strokeColor = NSColor.white.withAlphaComponent(0.85).cgColor
+    crosshair.strokeColor = NSColor.white.withAlphaComponent(0.42).cgColor
     crosshair.fillColor = nil
-    crosshair.lineWidth = 1.0
-    crosshair.shadowColor = NSColor.black.cgColor
-    crosshair.shadowOpacity = 0.5
-    crosshair.shadowRadius = 1.0
-    crosshair.shadowOffset = .zero
+    crosshair.lineWidth = 0.6
     crosshair.actions = disabledActions
     imgLayer.addSublayer(crosshair)
     self.crosshairLayer = crosshair
 
-    // Center pixel indicator layer: thin border highlighting the exact target pixel
+    // Center pixel indicator: achromatic dual-contrast hollow frame strictly outside the
+    // sampled pixel (zero chromatic hue so it never steals focus or biases color judgment).
+    let centerOuter = CAShapeLayer()
+    centerOuter.strokeColor = NSColor.black.withAlphaComponent(0.75).cgColor
+    centerOuter.fillColor = nil
+    centerOuter.lineWidth = 1.0
+    centerOuter.actions = disabledActions
+    imgLayer.addSublayer(centerOuter)
+    self.centerPixelOuterLayer = centerOuter
+
     let centerIndicator = CAShapeLayer()
-    centerIndicator.strokeColor = NSColor.systemRed.cgColor
+    centerIndicator.strokeColor = NSColor.white.withAlphaComponent(0.90).cgColor
     centerIndicator.fillColor = nil
     centerIndicator.lineWidth = 1.0
     centerIndicator.actions = disabledActions
@@ -298,14 +345,16 @@ final class AreaSelectionMagnifier {
     self.hintPrefixTextLayer = hintPrefixText
 
     let keyCapBackground = CALayer()
-    keyCapBackground.backgroundColor = NSColor.white.cgColor
+    keyCapBackground.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
+    keyCapBackground.borderColor = NSColor.white.withAlphaComponent(0.28).cgColor
+    keyCapBackground.borderWidth = 0.75
     keyCapBackground.cornerRadius = 4
     keyCapBackground.actions = disabledActions
     panel.addSublayer(keyCapBackground)
     self.hintKeyCapBackgroundLayer = keyCapBackground
 
     let keyCapText = CATextLayer()
-    configureTextLayer(keyCapText, font: keyCapFont, color: .black, contentsScale: contentsScale)
+    configureTextLayer(keyCapText, font: keyCapFont, color: NSColor.white.withAlphaComponent(0.92), contentsScale: contentsScale)
     keyCapText.string = "C"
     keyCapText.alignmentMode = .center
     panel.addSublayer(keyCapText)
@@ -349,7 +398,9 @@ final class AreaSelectionMagnifier {
     imageOuterBorderLayer = nil
     imageLayer = nil
     gridLayer = nil
+    crosshairShadowLayer = nil
     crosshairLayer = nil
+    centerPixelOuterLayer = nil
     centerPixelLayer = nil
     panelLayer = nil
     coordinateTextLayer = nil
@@ -362,6 +413,7 @@ final class AreaSelectionMagnifier {
     CATransaction.commit()
 
     lastHexColor = nil
+    lastSampledColor = nil
   }
 
   func handleScroll(delta: CGFloat, hasPreciseScrollingDeltas: Bool) -> Bool {
@@ -395,7 +447,9 @@ final class AreaSelectionMagnifier {
     guard let container = containerLayer,
           let imgLayer = imageLayer,
           let grid = gridLayer,
+          let crosshairShadow = crosshairShadowLayer,
           let crosshair = crosshairLayer,
+          let centerOuter = centerPixelOuterLayer,
           let centerIndicator = centerPixelLayer,
           let panel = panelLayer,
           let swatch = colorSwatchLayer,
@@ -448,15 +502,43 @@ final class AreaSelectionMagnifier {
       ? zoom * bounds.height / CGFloat(backdropImage.height)
       : zoom
 
-    // Central pixel highlight rect
+    // Sample pixel color first so the hollow center frame can adapt its neutral contrast.
+    let sampled = samplePixelColor(at: point, bounds: bounds, image: backdropImage)
+    lastSampledColor = sampled
+    lastHexColor = sampled?.hex
+
+    // Central pixel hollow frame: stays strictly outside the sampled pixel with a ≥4pt inner
+    // aperture so it never collapses into a solid dot at low zoom or covers the pixel color.
     let cx = magnifierSize / 2.0
     let cy = magnifierSize / 2.0
     let px = cx - pixelSpanX / 2.0
     let py = cy - pixelSpanY / 2.0
-    let pixelRect = CGRect(x: px, y: py, width: pixelSpanX, height: pixelSpanY)
-    centerIndicator.path = CGPath(rect: pixelRect, transform: nil)
+    let frameWidth = max(pixelSpanX, 4.0)
+    let frameHeight = max(pixelSpanY, 4.0)
+    let targetFrameRect = CGRect(
+      x: cx - frameWidth / 2.0,
+      y: cy - frameHeight / 2.0,
+      width: frameWidth,
+      height: frameHeight
+    )
+    let innerStrokeRect = targetFrameRect.insetBy(dx: -0.5, dy: -0.5)
+    let outerStrokeRect = targetFrameRect.insetBy(dx: -1.5, dy: -1.5)
+    let isLightPixel = sampled?.isLight ?? false
+    centerIndicator.path = CGPath(rect: innerStrokeRect, transform: nil)
+    centerIndicator.strokeColor = (isLightPixel
+      ? NSColor.black.withAlphaComponent(0.82)
+      : NSColor.white.withAlphaComponent(0.90)
+    ).cgColor
+    centerOuter.path = CGPath(rect: outerStrokeRect, transform: nil)
+    centerOuter.strokeColor = (isLightPixel
+      ? NSColor.white.withAlphaComponent(0.85)
+      : NSColor.black.withAlphaComponent(0.75)
+    ).cgColor
 
-    crosshair.path = crosshairPath(pixelRect: pixelRect, size: magnifierSize)
+    let guideGapRect = outerStrokeRect.insetBy(dx: -3.0, dy: -3.0)
+    let guidePath = crosshairPath(pixelRect: guideGapRect, size: magnifierSize)
+    crosshairShadow.path = guidePath
+    crosshair.path = guidePath
 
     if zoom >= gridVisibilityZoomThreshold {
       grid.path = gridPath(
@@ -469,13 +551,10 @@ final class AreaSelectionMagnifier {
       grid.isHidden = true
     }
 
-    // Read pixel color under cursor directly from the backdrop image (1×1 crop + draw, exact)
-    let hex = hexColor(at: point, bounds: bounds, image: backdropImage)
-    lastHexColor = hex
-
-    let hexDisplay = hex ?? "--------"
-    colorText.string = hexDisplay
-    swatch.backgroundColor = (hex.flatMap(NSColor.init(magnifierHex:)) ?? NSColor.black).cgColor
+    let displayString = currentFormattedColor ?? "--------"
+    colorText.fontSize = colorFormat == .hex ? overlayFont.pointSize : (size == .small ? 9.5 : 12.5)
+    colorText.string = displayString
+    swatch.backgroundColor = (sampled.map(\.cgColor) ?? NSColor.black.cgColor)
 
     if let coordText = coordinateTextLayer {
       let localX = Int(point.x)
@@ -610,17 +689,33 @@ final class AreaSelectionMagnifier {
 
   private var copiedFeedbackWorkItem: DispatchWorkItem?
 
-  /// Copies the currently sampled pixel's hex value to the clipboard, flashing a brief
+  /// Toggles the magnifier readout & copy format between `#RRGGBB` and `rgb(r, g, b)` (`X` key).
+  @discardableResult
+  func toggleColorFormat() -> Bool {
+    guard showsColorPanel, zoom > 1.0, lastHexColor != nil else { return false }
+    colorFormat = (colorFormat == .hex) ? .rgb : .hex
+    if let colorText = colorTextLayer {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      colorText.fontSize = colorFormat == .hex ? overlayFont.pointSize : (size == .small ? 9.5 : 12.5)
+      colorText.string = currentFormattedColor ?? "--------"
+      CATransaction.commit()
+    }
+    return true
+  }
+
+  /// Copies the currently sampled pixel's formatted color value to the clipboard, flashing a brief
   /// confirmation in place of the copy hint. Returns false if the magnifier isn't active.
   @discardableResult
   func copyColorToClipboard() -> Bool {
-    guard showsColorPanel, zoom > 1.0, let hex = lastHexColor,
+    guard showsColorPanel, zoom > 1.0, let formatted = currentFormattedColor,
           let hintPrefixText = hintPrefixTextLayer,
           let keyCapBackground = hintKeyCapBackgroundLayer,
           let keyCapText = hintKeyCapTextLayer,
           let hintText = hintTextLayer else { return false }
 
-    ClipboardHelper.copyText(hex)
+    ClipboardHelper.copyText(formatted)
+    SoundManager.playCopy()
 
     copiedFeedbackWorkItem?.cancel()
 
@@ -671,7 +766,7 @@ final class AreaSelectionMagnifier {
 
   /// Reads the exact pixel color under `point` by cropping a single pixel out of `image`
   /// and drawing it into a reusable 1×1 context. Returns nil on any failure.
-  private func hexColor(at point: CGPoint, bounds: CGRect, image: CGImage) -> String? {
+  private func samplePixelColor(at point: CGPoint, bounds: CGRect, image: CGImage) -> ColorPickerColor? {
     guard bounds.width > 0, bounds.height > 0, image.width > 0, image.height > 0 else {
       return nil
     }
@@ -710,20 +805,6 @@ final class AreaSelectionMagnifier {
 
     guard let data = context.data else { return nil }
     let bytes = data.assumingMemoryBound(to: UInt8.self)
-    return String(format: "#%02X%02X%02X", bytes[0], bytes[1], bytes[2])
-  }
-}
-
-private extension NSColor {
-  nonisolated convenience init?(magnifierHex hex: String) {
-    var sanitized = hex
-    if sanitized.hasPrefix("#") {
-      sanitized.removeFirst()
-    }
-    guard sanitized.count == 6, let value = UInt32(sanitized, radix: 16) else { return nil }
-    let r = CGFloat((value >> 16) & 0xFF) / 255.0
-    let g = CGFloat((value >> 8) & 0xFF) / 255.0
-    let b = CGFloat(value & 0xFF) / 255.0
-    self.init(srgbRed: r, green: g, blue: b, alpha: 1.0)
+    return ColorPickerColor(red: bytes[0], green: bytes[1], blue: bytes[2])
   }
 }

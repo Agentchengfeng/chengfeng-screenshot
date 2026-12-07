@@ -136,6 +136,17 @@ enum ClipVisualStyle {
     return "\(w) × \(h)"
   }
 
+  private static let byteFormatter: ByteCountFormatter = {
+    let formatter = ByteCountFormatter()
+    formatter.countStyle = .file
+    return formatter
+  }()
+
+  private static let relativeFormatter: RelativeDateTimeFormatter = {
+    let formatter = RelativeDateTimeFormatter()
+    return formatter
+  }()
+
   /// 图片卡片底部的说明：尺寸 · 文件大小。
   static func imageCaption(of item: ClipFeedItem) -> String {
     let bytes: Int64
@@ -143,7 +154,7 @@ enum ClipVisualStyle {
     case .clip(let r): bytes = r.byteSize
     case .capture(let r, _, _): bytes = r.fileSize
     }
-    let byteLabel = bytes > 0 ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : nil
+    let byteLabel = bytes > 0 ? byteFormatter.string(fromByteCount: bytes) : nil
     return [pixelSize(of: item), byteLabel].compactMap { $0 }.joined(separator: " · ")
   }
 
@@ -199,7 +210,7 @@ enum ClipVisualStyle {
       }
       let durationLabel = explicitDuration.flatMap { $0 > 0 ? formatDuration($0) : nil }
       let resolutionLabel = pixelSize(of: item) ?? ClipThumbnailCache.shared.videoResolution(for: item)
-      let byteLabel = bytes > 0 ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : nil
+      let byteLabel = bytes > 0 ? byteFormatter.string(fromByteCount: bytes) : nil
       return [durationLabel, resolutionLabel, byteLabel].compactMap { $0 }.joined(separator: " · ")
     }
     return imageCaption(of: item)
@@ -216,7 +227,7 @@ enum ClipVisualStyle {
   static func timeLabel(for date: Date, now: Date = Date()) -> String {
     if now.timeIntervalSince(date) < 60 {
       // 记录时间可能比渲染时刻晚几毫秒，夹到 now，避免显示“0 秒钟后”。
-      return RelativeDateTimeFormatter().localizedString(for: min(date, now), relativeTo: now)
+      return relativeFormatter.localizedString(for: min(date, now), relativeTo: now)
     }
     return timeFormatter.string(from: date)
   }
@@ -244,10 +255,12 @@ final class ClipThumbnailCache {
   private var fileChangeObserver: NSObjectProtocol?
 
   private init() {
-    images.countLimit = 300
-    images.totalCostLimit = 64 * 1024 * 1024
-    backdrops.countLimit = 300
-    icons.countLimit = 120
+    images.countLimit = 96
+    images.totalCostLimit = 16 * 1024 * 1024
+    backdrops.countLimit = 96
+    backdrops.totalCostLimit = 512 * 1024
+    icons.countLimit = 64
+    icons.totalCostLimit = 4 * 1024 * 1024
     fileChangeObserver = NotificationCenter.default.addObserver(
       forName: .captureHistoryFileDidChange,
       object: nil,
@@ -255,6 +268,49 @@ final class ClipThumbnailCache {
     ) { [weak self] note in
       let ids = note.userInfo?["recordIDs"] as? [UUID]
       MainActor.assumeIsolated { self?.invalidate(recordIDs: ids) }
+    }
+  }
+
+  /// Releases decoded thumbnail bitmaps when the panel is hidden or the OS reports memory pressure.
+  func trimMemory(aggressive: Bool) {
+    images.removeAllObjects()
+    backdrops.removeAllObjects()
+    if aggressive {
+      icons.removeAllObjects()
+    }
+  }
+
+  nonisolated static func estimatedByteCost(of image: NSImage) -> Int {
+    if let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0 {
+      return max(rep.pixelsWide * rep.pixelsHigh * 4, 1)
+    }
+    return max(Int(image.size.width * image.size.height * 4), 1)
+  }
+
+  /// Decodes a display-bounded `NSImage` without populating ImageIO's global compressed-data cache.
+  nonisolated static func decodeImage(at url: URL, maxPixelSize: Int? = nil) -> NSImage? {
+    autoreleasepool {
+      guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+        return nil
+      }
+      let cgImage: CGImage?
+      if let maxPixelSize {
+        let options: [CFString: Any] = [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceShouldCacheImmediately: true,
+          kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+      } else {
+        cgImage = CGImageSourceCreateImageAtIndex(
+          source,
+          0,
+          [kCGImageSourceShouldCache: false, kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        )
+      }
+      guard let cgImage else { return nil }
+      return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
   }
 
@@ -297,9 +353,8 @@ final class ClipThumbnailCache {
       // 仅同步读取已生成的轻量缩略图；未生成时走异步 HistoryThumbnailGenerator，绝不在主线程同步解码 5K 原图。
       url = r.thumbnailURL
     }
-    guard let url, let image = NSImage(contentsOf: url) else { return nil }
-    let cost = max(Int(image.size.width * image.size.height * 4), 1)
-    images.setObject(image, forKey: key, cost: cost)
+    guard let url, let image = Self.decodeImage(at: url) else { return nil }
+    images.setObject(image, forKey: key, cost: Self.estimatedByteCost(of: image))
     return image
   }
 
@@ -326,7 +381,7 @@ final class ClipThumbnailCache {
         resolvedImage = await Task.detached(priority: .utility) {
           let url = fileURLs.map { payloads.ensureThumbnail(id: id, fileURLs: $0) } ?? payloads.thumbnailURL(for: id)
           guard let url else { return nil }
-          return NSImage(contentsOf: url)
+          return Self.decodeImage(at: url)
         }.value
       }
     case .capture(let record, _, _):
@@ -338,8 +393,7 @@ final class ClipThumbnailCache {
       resolvedImage = await HistoryThumbnailGenerator.shared.loadThumbnailImage(for: record)
     }
     guard let resolvedImage else { return (nil, nil) }
-    let cost = max(Int(resolvedImage.size.width * resolvedImage.size.height * 4), 1)
-    images.setObject(resolvedImage, forKey: key, cost: cost)
+    images.setObject(resolvedImage, forKey: key, cost: Self.estimatedByteCost(of: resolvedImage))
     let resolvedBackdrop = backdrop(for: item)
     return (resolvedImage, resolvedBackdrop)
   }
@@ -362,7 +416,7 @@ final class ClipThumbnailCache {
     context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
     guard let small = context.makeImage() else { return nil }
     let result = NSImage(cgImage: small, size: NSSize(width: width, height: height))
-    backdrops.setObject(result, forKey: key)
+    backdrops.setObject(result, forKey: key, cost: width * height * 4)
     return result
   }
 
@@ -371,7 +425,7 @@ final class ClipThumbnailCache {
     if let cached = icons.object(forKey: bundleID as NSString) { return cached }
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
     let icon = NSWorkspace.shared.icon(forFile: url.path)
-    icons.setObject(icon, forKey: bundleID as NSString)
+    icons.setObject(icon, forKey: bundleID as NSString, cost: 32 * 32 * 4)
     return icon
   }
 

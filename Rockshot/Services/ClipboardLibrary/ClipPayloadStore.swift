@@ -67,24 +67,61 @@ final class ClipPayloadStore: @unchecked Sendable {
   // MARK: - Save
   // ============================================================
 
-  func save(_ snapshot: ClipboardSnapshot, id: UUID) throws {
+  @discardableResult
+  func save(_ snapshot: ClipboardSnapshot, id: UUID) throws -> Int64 {
     let dir = directory(for: id)
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
 
+    let pngType = NSPasteboard.PasteboardType.png.rawValue
+    let tiffType = NSPasteboard.PasteboardType.tiff.rawValue
+    var compactedItems: [[ClipRepresentation]] = []
     var manifest: [[ManifestEntry]] = []
+    var persistedBytes: Int64 = 0
     for (itemIndex, item) in snapshot.items.enumerated() {
+      let hasPNG = item.contains { $0.type == pngType }
       var entries: [ManifestEntry] = []
-      for (repIndex, rep) in item.enumerated() {
-        let name = "\(itemIndex)-\(repIndex).bin"
-        try rep.data.write(to: dir.appendingPathComponent(name), options: .atomic)
-        entries.append(ManifestEntry(type: rep.type, file: name))
+      var storedReps: [ClipRepresentation] = []
+      var writtenIndex = 0
+      for rep in item {
+        if hasPNG && rep.type == tiffType { continue }
+        var effectiveType = rep.type
+        var effectiveData = rep.data
+        // Compact standalone uncompressed TIFFs (>64 KB, e.g. WeChat/Qt) into lossless PNG on disk.
+        if !hasPNG, rep.type == tiffType, rep.data.count > 65_536,
+           let compactedPNG = Self.compactTIFFToLosslessPNG(rep.data),
+           compactedPNG.count < rep.data.count {
+          effectiveType = pngType
+          effectiveData = compactedPNG
+        }
+        let name = "\(itemIndex)-\(writtenIndex).bin"
+        writtenIndex += 1
+        try effectiveData.write(to: dir.appendingPathComponent(name), options: .atomic)
+        persistedBytes += Int64(effectiveData.count)
+        entries.append(ManifestEntry(type: effectiveType, file: name))
+        storedReps.append(ClipRepresentation(type: effectiveType, data: effectiveData))
       }
       manifest.append(entries)
+      compactedItems.append(storedReps)
     }
     let manifestData = try JSONEncoder().encode(manifest)
     try manifestData.write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
+    persistedBytes += Int64(manifestData.count)
 
-    writeThumbnail(fileURLs: snapshot.fileURLs, items: snapshot.items, in: dir)
+    writeThumbnail(fileURLs: snapshot.fileURLs, items: compactedItems, in: dir)
+    if let thumbURL = thumbnailURL(for: id),
+       let thumbSize = (try? thumbURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) {
+      persistedBytes += Int64(thumbSize)
+    }
+    return persistedBytes
+  }
+
+  private nonisolated static func compactTIFFToLosslessPNG(_ tiffData: Data) -> Data? {
+    autoreleasepool {
+      guard let source = CGImageSourceCreateWithData(tiffData as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+            let cgImage = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
+      else { return nil }
+      return ImageEncoderSupport.encodePNG(cgImage)
+    }
   }
 
   // ============================================================

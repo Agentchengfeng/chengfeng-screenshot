@@ -2,8 +2,8 @@
 //  ScreenshotSoundTests.swift
 //  RockshotTests
 //
-//  [INPUT]: ScreenshotSound、ScreenshotSoundSynth 与 app 包内的 shutter-*.wav
-//  [OUTPUT]: 截图音效选项读取、合成波形、WAV 编码与内置音效文件的回归测试
+//  [INPUT]: ScreenshotSound、ScreenshotSoundSynth、SoundManager 与 app 包内的 shutter-*.wav
+//  [OUTPUT]: 截图音效选项读取、快门与复制/保存微交互合成波形、WAV 编码与内置音效文件的回归测试
 //  [POS]: 截图快门声的纯函数测试，不实际出声。
 //  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 //
@@ -27,12 +27,32 @@ final class ScreenshotSoundTests: XCTestCase {
   }
 
   func testSynthesizedSoundsAreShortAndNeverClip() {
-    for samples in [ScreenshotSoundSynth.tick()] {
+    for samples in [
+      ScreenshotSoundSynth.tick(),
+      ScreenshotSoundSynth.copyChime(),
+      ScreenshotSoundSynth.saveChime()
+    ] {
       XCTAssertLessThan(Double(samples.count) / Double(ScreenshotSoundSynth.sampleRate), 0.2)
       let peak = samples.map(abs).max() ?? 0
       XCTAssertGreaterThan(peak, 0.1, "audible")
       XCTAssertLessThan(peak, 1, "no clipping")
+      XCTAssertLessThan(abs(samples.last ?? 1), 0.001, "clean fade-out without end pop")
     }
+  }
+
+  func testCopyAndSaveConfirmationChimesDecodeAndArticulateTwoAscendingNotes() throws {
+    let copySamples = ScreenshotSoundSynth.copyChime()
+    let sr = ScreenshotSoundSynth.sampleRate
+    // Immediate attack within first 10ms, distinct second-note onset peak after 32ms.
+    let firstWindowPeak = copySamples[0 ..< (sr / 100)].map(abs).max() ?? 0
+    let secondNotePeak = copySamples[Int(Double(sr) * 0.032) ..< Int(Double(sr) * 0.055)].map(abs).max() ?? 0
+    XCTAssertGreaterThan(firstWindowPeak, 0.15)
+    XCTAssertGreaterThan(secondNotePeak, 0.20)
+
+    let copySound = try XCTUnwrap(SoundManager.makeCopySound())
+    let saveSound = try XCTUnwrap(SoundManager.makeSaveSound())
+    XCTAssertLessThan(copySound.duration, 0.20)
+    XCTAssertLessThan(saveSound.duration, 0.20)
   }
 
   func testBundledSoundsShipAndDecode() {

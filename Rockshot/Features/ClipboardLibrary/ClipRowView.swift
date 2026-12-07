@@ -58,7 +58,7 @@ struct ClipRowView: View {
       .opacity(showsActionButtons ? 1 : 0)
       .allowsHitTesting(showsActionButtons)
     }
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(.easeOut(duration: 0.14)) { isHovering = hovering }
     }
   }
@@ -93,15 +93,24 @@ struct ClipRowView: View {
     .padding(.horizontal, 10)
     .padding(.vertical, 7)
     .background(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
+      RoundedRectangle(cornerRadius: 9, style: .continuous)
         .fill(rowBackgroundColor)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: 9, style: .continuous)
+        .strokeBorder(rowBorderColor, lineWidth: isFocused || isSelected ? 1.25 : 0.5)
     )
   }
 
   private var rowBackgroundColor: Color {
-    if isSelected { return Color.accentColor.opacity(0.24) }
-    if isFocused { return Color.accentColor.opacity(0.14) }
-    return isHovering ? Color.primary.opacity(0.05) : Color.clear
+    if isSelected { return Color.accentColor.opacity(0.18) }
+    if isFocused { return Color.accentColor.opacity(0.11) }
+    return isHovering ? Color(nsColor: .controlBackgroundColor).opacity(0.76) : Color.clear
+  }
+
+  private var rowBorderColor: Color {
+    if isSelected || isFocused { return Color.accentColor.opacity(0.75) }
+    return isHovering ? Color.primary.opacity(0.08) : Color.clear
   }
 
   private var actionButtons: some View {

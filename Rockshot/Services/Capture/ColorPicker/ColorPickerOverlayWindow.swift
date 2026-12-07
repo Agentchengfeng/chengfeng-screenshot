@@ -225,6 +225,11 @@ final class ColorPickerOverlayView: NSView {
     pointerMoved(to: convert(window.convertPoint(fromScreen: screenPoint), from: nil))
   }
 
+  func setDisplayFormat(_ format: ColorPickerFormat) {
+    loupe.displayFormat = format == .rgb ? .rgb : .hex
+    render()
+  }
+
   func hideLoupe() {
     pointerLocation = nil
     currentPixel = nil

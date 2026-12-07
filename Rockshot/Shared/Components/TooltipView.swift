@@ -3,17 +3,123 @@
 //  Rockshot
 //
 /**
- * [INPUT]: 依赖 AppKit 的 NSPanel / NSHostingView / NSEvent；依赖 Radius 圆角刻度；
+ * [INPUT]: 依赖 AppKit 的 NSPanel / NSHostingView / NSEvent / NSTrackingArea；依赖 Radius 圆角刻度；
  *          依赖 CaptureChromeWindowRegistry.configureAppWindow 让提示层跟随「截图里是否包含本应用」设置。
- * [OUTPUT]: 提供 View.tip(_:)（全产品统一的悬停提示，替代系统 .help）与 View.hint(_:variant:)（行内或 ⓘ 图标提示）。
- * [POS]: 全产品唯一的 tooltip 实现。系统 .help 要等约 1 秒、样式不可控；这里 0.35 秒出现，
- *        刚关掉一个提示后 0.6 秒内移到下一个控件则立即出现（与 macOS 菜单栏手感一致）。
- *        提示层是不抢焦点、不接收鼠标的浮层，按下鼠标或移出控件即消失。
+ * [OUTPUT]: 提供 View.tip(_:)（极速悬停提示，自动渲染快捷键键帽）、View.hint(_:variant:)、
+ *           View.alwaysHover(perform:) 及 EnvironmentValues.usesNonActivatingHoverTracking。
+ * [POS]: 全产品唯一的自定义 Tooltip 与全天候悬停追踪实现。100ms 极速响应，0.85s 热窗口内零延迟切换，
+ *        支持 `.nonactivatingPanel` 后台悬浮窗（选区即时标注、快速访问卡片、桌面钉图）在不激活应用时正常触发悬停与提示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import AppKit
 import SwiftUI
+
+// ============================================================
+// MARK: - Non-Activating Panel Hover Support
+// ============================================================
+
+private struct UsesNonActivatingHoverTrackingKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  /// Set to `true` on root views hosted inside `.nonactivatingPanel` windows so hover & tooltips
+  /// fire via AppKit `.activeAlways` tracking areas even when `NSApp.isActive` is `false`.
+  var usesNonActivatingHoverTracking: Bool {
+    get { self[UsesNonActivatingHoverTrackingKey.self] }
+    set { self[UsesNonActivatingHoverTrackingKey.self] = newValue }
+  }
+}
+
+extension View {
+  /// Hover handler that uses standard SwiftUI `.onHover` in normal windows (preserving `.drawingGroup()`
+  /// compatibility) and automatically switches to `.activeAlways` AppKit tracking in `.nonactivatingPanel` overlays.
+  func alwaysHover(perform action: @escaping (Bool) -> Void) -> some View {
+    modifier(AlwaysActiveHoverModifier(onHoverChange: action))
+  }
+}
+
+private struct AlwaysActiveHoverModifier: ViewModifier {
+  let onHoverChange: (Bool) -> Void
+  @Environment(\.usesNonActivatingHoverTracking) private var usesNonActivatingTracking
+
+  func body(content: Content) -> some View {
+    if usesNonActivatingTracking {
+      content.background(AlwaysActiveHoverRepresentable(onHoverChange: onHoverChange))
+    } else {
+      content.onHover(perform: onHoverChange)
+    }
+  }
+}
+
+private struct AlwaysActiveHoverRepresentable: NSViewRepresentable {
+  let onHoverChange: (Bool) -> Void
+
+  func makeNSView(context: Context) -> AlwaysActiveHoverNSView {
+    let view = AlwaysActiveHoverNSView()
+    view.onHoverChange = onHoverChange
+    return view
+  }
+
+  func updateNSView(_ nsView: AlwaysActiveHoverNSView, context: Context) {
+    nsView.onHoverChange = onHoverChange
+  }
+}
+
+private final class AlwaysActiveHoverNSView: NSView {
+  var onHoverChange: ((Bool) -> Void)?
+  private var trackingAreaRef: NSTrackingArea?
+  private var isCurrentlyInside = false
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    nil
+  }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let trackingAreaRef {
+      removeTrackingArea(trackingAreaRef)
+    }
+    let area = NSTrackingArea(
+      rect: .zero,
+      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+      owner: self,
+      userInfo: nil
+    )
+    addTrackingArea(area)
+    trackingAreaRef = area
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard let window else {
+      if isCurrentlyInside {
+        isCurrentlyInside = false
+        onHoverChange?(false)
+      }
+      return
+    }
+    let localPoint = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    let inside = bounds.contains(localPoint)
+    if inside != isCurrentlyInside {
+      isCurrentlyInside = inside
+      onHoverChange?(inside)
+    }
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    guard !isCurrentlyInside else { return }
+    isCurrentlyInside = true
+    onHoverChange?(true)
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    guard isCurrentlyInside else { return }
+    isCurrentlyInside = false
+    onHoverChange?(false)
+  }
+}
 
 // ============================================================
 // MARK: - Public API
@@ -59,7 +165,7 @@ private struct TipModifier: ViewModifier {
   func body(content: Content) -> some View {
     content
       .accessibilityHint(text)
-      .onHover { hovering in
+      .alwaysHover { hovering in
         if hovering {
           TooltipController.shared.schedule(text, token: token)
         } else {
@@ -100,9 +206,9 @@ private struct HintModifier: ViewModifier {
 final class TooltipController {
   static let shared = TooltipController()
 
-  static let showDelay: TimeInterval = 0.35
+  static let showDelay: TimeInterval = 0.10
   /// 刚关掉一个提示后，在这段时间内悬停到下一个控件，提示立即出现。
-  static let warmWindow: TimeInterval = 0.6
+  static let warmWindow: TimeInterval = 0.85
   /// 提示框左上角相对鼠标的位置（屏幕点，向右下）。
   static let cursorOffset = CGSize(width: 10, height: 18)
 
@@ -228,33 +334,140 @@ final class TooltipController {
 // MARK: - Bubble
 // ============================================================
 
+struct TooltipParsedContent: Equatable {
+  let label: String
+  let shortcut: String?
+  let detail: String?
+
+  static func parse(_ raw: String) -> TooltipParsedContent {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else {
+      return TooltipParsedContent(label: "", shortcut: nil, detail: nil)
+    }
+
+    let lines = trimmed.components(separatedBy: "\n")
+    let firstLine = lines[0].trimmingCharacters(in: .whitespaces)
+    let detail = lines.count > 1
+      ? lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+      : nil
+
+    // Pattern 1: "矩形  R" or "撤销  ⌘Z" (double-space separator)
+    if let range = firstLine.range(of: "  ", options: .backwards) {
+      let head = String(firstLine[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+      let tail = String(firstLine[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+      if !head.isEmpty, isLikelyShortcut(tail) {
+        return TooltipParsedContent(label: head, shortcut: tail, detail: detail)
+      }
+    }
+
+    // Pattern 2: "完成 (⌘S)" or "完成（⌘S）" (from L10n.Common.withShortcut)
+    for (open, close) in [("(", ")"), ("（", "）")] {
+      if firstLine.hasSuffix(close),
+         let openRange = firstLine.range(of: open, options: .backwards) {
+        let head = String(firstLine[..<openRange.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let innerStart = openRange.upperBound
+        let innerEnd = firstLine.index(firstLine.endIndex, offsetBy: -close.count)
+        if innerStart < innerEnd {
+          let candidate = String(firstLine[innerStart..<innerEnd]).trimmingCharacters(in: .whitespaces)
+          if !head.isEmpty, isLikelyShortcut(candidate) {
+            return TooltipParsedContent(label: head, shortcut: candidate, detail: detail)
+          }
+        }
+      }
+    }
+
+    return TooltipParsedContent(label: firstLine, shortcut: nil, detail: detail)
+  }
+
+  private static func isLikelyShortcut(_ token: String) -> Bool {
+    guard !token.isEmpty, token.count <= 10 else { return false }
+    let modifierSymbols: Set<Character> = ["⌘", "⇧", "⌥", "⌃", "↩", "⎋", "⌫", "⇥"]
+    if token.contains(where: { modifierSymbols.contains($0) }) {
+      return true
+    }
+    let namedKeys: Set<String> = ["space", "esc", "tab", "return", "enter", "delete"]
+    if namedKeys.contains(token.lowercased()) {
+      return true
+    }
+    if token.count == 1, let scalar = token.unicodeScalars.first, scalar.isASCII {
+      return true
+    }
+    return false
+  }
+}
+
 struct TooltipBubble: View {
   let text: String
 
-  private static let fontSize: CGFloat = 11
+  private static let fontSize: CGFloat = 11.5
   private static let maxTextWidth: CGFloat = 260
 
   var body: some View {
-    // 先量出文字的真实宽度（有上限），再按这个宽度排版，长文本自动换行而不是被压成细条（#730）。
-    Text(text)
-      .font(.system(size: Self.fontSize))
-      .foregroundColor(.primary)
-      .lineLimit(nil)
-      .frame(width: Self.textWidth(for: text), alignment: .leading)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 5)
-      .background(.regularMaterial, in: Radius.rect(Radius.tile))
-      .overlay(Radius.rect(Radius.tile).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
-      .padding(1)
-      .fixedSize()
+    let parsed = TooltipParsedContent.parse(text)
+    Group {
+      if let shortcut = parsed.shortcut, parsed.label.count <= 36 {
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 7) {
+            Text(parsed.label)
+              .font(.system(size: Self.fontSize, weight: .medium))
+              .foregroundStyle(Color.white.opacity(0.96))
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
+
+            Text(shortcut)
+              .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+              .foregroundStyle(Color.white.opacity(0.90))
+              .padding(.horizontal, 5)
+              .padding(.vertical, 1.5)
+              .background(
+                Radius.rect(Radius.ornament)
+                  .fill(Color.white.opacity(0.14))
+                  .overlay(
+                    Radius.rect(Radius.ornament)
+                      .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+                  )
+              )
+              .fixedSize()
+          }
+
+          if let detail = parsed.detail, !detail.isEmpty {
+            Text(detail)
+              .font(.system(size: 10.5))
+              .foregroundStyle(Color.white.opacity(0.66))
+              .lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      } else {
+        // 先量出文字的真实宽度（有上限），再按这个宽度排版，长文本自动换行而不是被压成细条（#730）。
+        Text(text)
+          .font(.system(size: Self.fontSize, weight: .medium))
+          .foregroundStyle(Color.white.opacity(0.96))
+          .lineLimit(nil)
+          .frame(width: Self.textWidth(for: text), alignment: .leading)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.horizontal, 9)
+    .padding(.vertical, 5.5)
+    .background(
+      Radius.rect(Radius.tile)
+        .fill(Color(nsColor: NSColor(calibratedWhite: 0.11, alpha: 0.94)))
+    )
+    .overlay(
+      Radius.rect(Radius.tile)
+        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+    )
+    .padding(1)
+    .fixedSize()
+    .environment(\.colorScheme, .dark)
   }
 
   static func textWidth(for text: String) -> CGFloat {
     let rect = (text as NSString).boundingRect(
       with: CGSize(width: maxTextWidth, height: .greatestFiniteMagnitude),
       options: [.usesLineFragmentOrigin, .usesFontLeading],
-      attributes: [.font: NSFont.systemFont(ofSize: fontSize)]
+      attributes: [.font: NSFont.systemFont(ofSize: fontSize, weight: .medium)]
     )
     // Small slack so SwiftUI never wraps a line AppKit measured as fitting.
     return min(ceil(rect.width) + 2, maxTextWidth)

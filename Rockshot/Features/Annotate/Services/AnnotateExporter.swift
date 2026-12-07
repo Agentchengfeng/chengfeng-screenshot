@@ -2,8 +2,12 @@
 //  AnnotateExporter.swift
 //  Rockshot
 //
-//  Export functionality for annotated images
-//
+/**
+ * [INPUT]: 依赖 AppKit、CoreImage、ImageIO、SwiftUI、UniformTypeIdentifiers，以及 AnnotateState、AnnotateBackdropRenderer、AnnotateContentBalancer、AnnotateCanvasFrameRenderer、ClipboardHelper 与 SoundManager。
+ * [OUTPUT]: 提供 AnnotateExporter（最终图像渲染、画布背景合成、保存、复制到剪贴板与系统分享）。
+ * [POS]: Annotate/Services 的唯一导出渲染管线，预览与导出共用同一套 CoreGraphics 绘制顺序。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
 import AppKit
 import CoreImage
@@ -60,7 +64,7 @@ final class AnnotateExporter {
         try data.write(to: url, options: .atomic)
       }
       CaptureHistoryStore.shared.markFileChanged(at: url)
-      SoundManager.play("Pop")
+      SoundManager.playSave()
       return true
     } catch {
       SoundManager.play("Basso")
@@ -120,7 +124,7 @@ final class AnnotateExporter {
     }
 
     ClipboardHelper.copyImage(image)
-    SoundManager.play("Pop")
+    SoundManager.playCopy()
   }
 
   static func share(state: AnnotateState, from view: NSView) {
@@ -685,7 +689,7 @@ final class AnnotateExporter {
     }
 
     if snapshot.isCombineMode {
-      context.resetClip()
+      context.restoreGState()
     }
 
     NSGraphicsContext.restoreGraphicsState()
@@ -722,6 +726,7 @@ final class AnnotateExporter {
     )
     AnnotateCanvasFrameRenderer.drawUnderlay(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius, in: context)
 
+    context.saveGState()
     if cornerRadius > 0 || frameStyle.hasWindowChrome {
       context.addPath(AnnotateCanvasFrameRenderer.contentClipPath(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius))
       context.clip()
@@ -732,7 +737,7 @@ final class AnnotateExporter {
     }
     drawPixels()
     if !keepsClip {
-      context.resetClip()
+      context.restoreGState()
     }
     AnnotateCanvasFrameRenderer.drawOverlay(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius, in: context)
   }

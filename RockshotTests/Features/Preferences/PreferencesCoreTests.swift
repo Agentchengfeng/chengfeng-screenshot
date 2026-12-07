@@ -156,6 +156,27 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .arrow)
   }
 
+  func testRecommendedDefaultsBootstrap_migratesLegacyPinZoomModeOnceAndRespectsPostMigrationChoice() throws {
+    let defaults = try makeDefaults()
+    defaults.set(3, forKey: PreferencesKeys.recommendedDefaultsProfileVersion)
+    defaults.set(QuickAccessPinZoomMode.fixedViewport.rawValue, forKey: PreferencesKeys.quickAccessPinZoomMode)
+
+    let didMigrate = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    XCTAssertTrue(didMigrate)
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode),
+      QuickAccessPinZoomMode.windowFollowsImage.rawValue
+    )
+
+    // Explicit user switch back to fixedViewport after v4 migration must survive subsequent launches.
+    defaults.set(QuickAccessPinZoomMode.fixedViewport.rawValue, forKey: PreferencesKeys.quickAccessPinZoomMode)
+    XCTAssertFalse(RockshotRecommendedDefaults.bootstrap(userDefaults: defaults))
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode),
+      QuickAccessPinZoomMode.fixedViewport.rawValue
+    )
+  }
+
   func testAnnotateToolPreference_rejectsUnsupportedAndInvalidValues() throws {
     let defaults = try makeDefaults()
     defaults.set(AnnotationToolType.crop.rawValue, forKey: PreferencesKeys.annotateDefaultTool)
@@ -207,12 +228,15 @@ final class PreferencesCoreTests: XCTestCase {
 
   func testPreferencesSections_coverAllTabsExactlyOnce() {
     let orderedTabs = PreferencesSection.allCases.flatMap(\.tabs)
-    XCTAssertEqual(orderedTabs.count, PreferencesTab.allCases.count)
-    XCTAssertEqual(Set(orderedTabs).count, PreferencesTab.allCases.count)
+    let visibleTabs = PreferencesTab.allCases.filter { $0 != .history }
+    XCTAssertEqual(orderedTabs.count, visibleTabs.count)
+    XCTAssertEqual(Set(orderedTabs).count, visibleTabs.count)
     XCTAssertEqual(PreferencesSection.allCases.count, 7)
     XCTAssertEqual(PreferencesSection.allCases.last, .about)
+    XCTAssertEqual(PreferencesTab.history.section, .clipboard)
+    XCTAssertFalse(PreferencesSection.clipboard.tabs.contains(.history))
 
-    for tab in PreferencesTab.allCases {
+    for tab in visibleTabs {
       XCTAssertTrue(tab.section.tabs.contains(tab))
       XCTAssertEqual(tab.isPrimary, tab.section.tabs.first == tab)
     }

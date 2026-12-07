@@ -551,6 +551,35 @@ final class AnnotateState: ObservableObject {
   /// instance and region, so slider drags (inset) only redo the cheap layout step.
   private var contentAnalysisMemo: (image: NSImage, region: CGRect, analysis: AnnotateContentBalancer.ContentAnalysis?)?
 
+  /// 缓存已裁剪预览切片：避免在 macOS 26/27 SwiftUI 中把超大原图通过 offset + 双重裁剪堆叠渲染导致画面变白或被 Metal 剔除。
+  private var croppedPreviewMemo: (source: NSImage, intersection: CGRect, cropped: NSImage)?
+
+  /// 从 `sourceImage` 按底部原点点坐标 `intersection` 切出精确预览子图（零拷贝 CGImage 切片 + 单槽缓存）。
+  func croppedPreviewImage(for intersection: CGRect, from sourceImage: NSImage) -> NSImage? {
+    let rect = intersection.standardized
+    guard rect.width >= 1, rect.height >= 1 else { return nil }
+    if let memo = croppedPreviewMemo, memo.source === sourceImage, memo.intersection == rect {
+      return memo.cropped
+    }
+    guard let cgImage = AnnotateExporter.bestCGImage(from: sourceImage) else { return nil }
+    let imgBounds = sourceImageBounds
+    guard imgBounds.width > 0, imgBounds.height > 0 else { return nil }
+    let scaleX = CGFloat(cgImage.width) / imgBounds.width
+    let scaleY = CGFloat(cgImage.height) / imgBounds.height
+    let fullPixels = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
+    let pixelRect = CGRect(
+      x: (rect.minX * scaleX).rounded(),
+      y: ((imgBounds.height - rect.maxY) * scaleY).rounded(),
+      width: (rect.width * scaleX).rounded(),
+      height: (rect.height * scaleY).rounded()
+    ).intersection(fullPixels)
+    guard pixelRect.width >= 1, pixelRect.height >= 1,
+          let slicedCG = cgImage.cropping(to: pixelRect) else { return nil }
+    let sliced = NSImage(cgImage: slicedCG, size: rect.size)
+    croppedPreviewMemo = (sourceImage, rect, sliced)
+    return sliced
+  }
+
   /// Canvas extended with the screenshot's own edge color: balanced margins (auto-balance)
   /// plus `inset`. Nil when both are off or there is no backdrop. Edges that are not one
   /// solid color skip balancing but still take the inset, filled with the commonest edge color.
@@ -2791,17 +2820,23 @@ final class AnnotateState: ObservableObject {
     }
   }
 
-  func autoRedactSensitiveData(preferredBlurType: BlurType? = .skeleton) {
+  func autoRedactSensitiveData(
+    preferredBlurType: BlurType? = nil,
+    policyOverride: AnnotateRedactionPolicy? = nil
+  ) {
     let preferredLanguageIdentifier = AppLanguageManager.shared.activeOCRLanguageIdentifier
+    let activePolicy = policyOverride ?? AnnotateRedactionPolicy.load()
+    let resolvedBlurType = preferredBlurType ?? activePolicy.defaultBlurType
     runAutoRedactionScan(
       scanningMessage: L10n.AnnotateUI.autoRedactionScanning,
       noMatchesMessage: L10n.AnnotateUI.autoRedactionNoMatches,
       logName: "Sensitive redaction scan",
-      preferredBlurType: preferredBlurType
+      preferredBlurType: resolvedBlurType
     ) { image in
       try await AnnotateSensitiveRedactionService.shared.detectRegions(
         in: image,
-        preferredLanguageIdentifier: preferredLanguageIdentifier
+        preferredLanguageIdentifier: preferredLanguageIdentifier,
+        policy: activePolicy
       )
     }
   }
@@ -2857,6 +2892,11 @@ final class AnnotateState: ObservableObject {
         let insertedCount = applySensitiveRedactionRegions(result.regions, preferredBlurType: preferredBlurType)
         if insertedCount == 0 {
           updateSensitiveRedactionToast(message: noMatchesMessage, style: .warning)
+        } else if let breakdown = AnnotateRedactionPolicy.summaryBreakdown(for: result.regions.map(\.kind)) {
+          updateSensitiveRedactionToast(
+            message: L10n.SuperAnnotate.redactionCompleteBreakdown(insertedCount, breakdown),
+            style: .success
+          )
         } else {
           updateSensitiveRedactionToast(
             message: L10n.AnnotateUI.autoRedactionComplete(insertedCount),
@@ -3828,9 +3868,9 @@ final class AnnotateState: ObservableObject {
   // MARK: - Rotation
 
   /// True when the user can rotate the source image 90°. Disabled while no image is loaded,
-  /// while crop or cut-out is being actively edited, or while a background-cutout request is in flight.
+  /// in combine mode, while crop or cut-out is being actively edited, or while background-cutout / in-place text is in flight.
   var canRotateImage: Bool {
-    hasImage && !isCropActive && !isCutOutActive && !isCutoutProcessing
+    hasImage && !isCombineMode && !isCropActive && !isCutOutActive && !isCutoutProcessing && !isInPlaceTextProcessing
   }
 
   /// Rotate the source image 90° clockwise (or counter-clockwise) and bring all annotations,
@@ -3844,6 +3884,7 @@ final class AnnotateState: ObservableObject {
       return
     }
 
+    cancelInPlaceTextSurgery()
     if editingTextAnnotationId != nil {
       commitTextEditing()
     }
@@ -3931,7 +3972,17 @@ final class AnnotateState: ObservableObject {
         AnnotateImageRotation.rotatePoint($0, oldSize: oldSize, clockwise: clockwise)
       })
 
-    case .text, .translation, .stamp:
+    case .text:
+      rotated.bounds = AnnotateImageRotation.rotateLayoutRectPreservingSize(
+        annotation.bounds,
+        oldSize: oldSize,
+        clockwise: clockwise
+      )
+      rotated.properties.calloutTailTarget = annotation.properties.calloutTailTarget.map {
+        AnnotateImageRotation.rotatePoint($0, oldSize: oldSize, clockwise: clockwise)
+      }
+
+    case .translation, .stamp:
       rotated.bounds = AnnotateImageRotation.rotateLayoutRectPreservingSize(
         annotation.bounds,
         oldSize: oldSize,
@@ -3979,6 +4030,7 @@ final class AnnotateState: ObservableObject {
       return
     }
 
+    cancelInPlaceTextSurgery()
     if editingTextAnnotationId != nil {
       commitTextEditing()
     }
@@ -4059,7 +4111,10 @@ final class AnnotateState: ObservableObject {
     case .magnifier(let geometry):
       flipped.type = .magnifier(geometry.movingSource(flipPoint))
 
-    case .text, .rectangle, .filledRectangle, .oval, .blur, .watermark, .embeddedImage, .spotlight, .translation, .stamp:
+    case .text:
+      flipped.properties.calloutTailTarget = annotation.properties.calloutTailTarget.map(flipPoint)
+
+    case .rectangle, .filledRectangle, .oval, .blur, .watermark, .embeddedImage, .spotlight, .translation, .stamp:
       // Bounds-only annotations: the mirrored `bounds` above is the full transform we need.
       // Embedded image bitmaps were mirrored with the assets above.
       break
@@ -4379,6 +4434,7 @@ final class AnnotateState: ObservableObject {
       cutOutPreviewStrip = nil
       return
     }
+    cancelInPlaceTextSurgery()
 
     let orientation = cutOutOrientation
     let mode = cutOutMode
@@ -4461,6 +4517,12 @@ final class AnnotateState: ObservableObject {
         let newStart = shiftPoint(start)
         let newEnd = shiftPoint(end)
         moved.type = .line(start: newStart, end: newEnd)
+        moved.bounds = CGRect(
+          x: min(newStart.x, newEnd.x),
+          y: min(newStart.y, newEnd.y),
+          width: abs(newEnd.x - newStart.x),
+          height: abs(newEnd.y - newStart.y)
+        ).standardized
       case .path(let points):
         // Strokes render from their points, so shifting bounds alone leaves them behind.
         moved.type = .path(points.map(shiftPoint))

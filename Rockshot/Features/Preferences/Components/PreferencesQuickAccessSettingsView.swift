@@ -20,8 +20,10 @@ struct QuickAccessSettingsView: View {
   @ObservedObject private var manager = QuickAccessManager.shared
   @ObservedObject private var trackpadSwipeModeStore = QuickAccessTrackpadSwipeModeStore.shared
   @ObservedObject private var pinZoomModeStore = QuickAccessPinZoomModeStore.shared
+  @ObservedObject private var pinBeautifyStore = QuickAccessPinBeautifyStore.shared
   @AppStorage(PreferencesKeys.quickAccessPlaySounds) private var playSounds = true
   @AppStorage(PreferencesKeys.quickAccessOpenInFinderAfterSave) private var openInFinderAfterSave = true
+  @AppStorage(PreferencesKeys.quickAccessPinLiveTextEnabled) private var pinLiveTextEnabled = true
 
   @State private var positionIsLeft: Bool = false
 
@@ -46,6 +48,62 @@ struct QuickAccessSettingsView: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
+
+        SettingRow(
+          title: L10n.SuperPin.liveTextSettingTitle,
+          description: L10n.SuperPin.liveTextSettingDescription
+        ) {
+          Toggle("", isOn: $pinLiveTextEnabled)
+            .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperPin.beautifySettingTitle,
+          description: L10n.SuperPin.beautifySettingDescription
+        ) {
+          Toggle("", isOn: Binding(
+            get: { pinBeautifyStore.isEnabled },
+            set: { pinBeautifyStore.setEnabled($0) }
+          ))
+          .labelsHidden()
+        }
+
+        SettingRow(
+          title: L10n.SuperPin.beautifyStyleSettingTitle,
+          description: L10n.SuperPin.beautifyStyleSettingDescription
+        ) {
+          HStack(spacing: 8) {
+            Picker("", selection: Binding<GradientPreset>(
+              get: { pinBeautifyStore.currentGradientPreset ?? .auto },
+              set: { preset in
+                pinBeautifyStore.applyGradientPreset(preset)
+                QuickAccessPinWindowManager.shared.refreshBeautifiedPins()
+              }
+            )) {
+              ForEach(QuickAccessPinBeautifyStore.curatedPresets) { preset in
+                Text(preset.displayName).tag(preset)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 130, alignment: .trailing)
+
+            Picker("", selection: Binding<QuickAccessPinBeautifyPadding>(
+              get: { pinBeautifyStore.currentPaddingLevel },
+              set: { level in
+                pinBeautifyStore.applyPadding(level)
+                QuickAccessPinWindowManager.shared.refreshBeautifiedPins()
+              }
+            )) {
+              ForEach(QuickAccessPinBeautifyPadding.allCases) { level in
+                Text(level.title).tag(level)
+              }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 88, alignment: .trailing)
+          }
+        }
       }
 
       PrefSection(L10n.PreferencesQuickAccess.positionSection) {
@@ -88,28 +146,6 @@ struct QuickAccessSettingsView: View {
             .labelsHidden()
         }
 
-        SettingRow(title: L10n.PreferencesQuickAccess.hideCardWhenWindowOpenTitle, description: L10n.PreferencesQuickAccess.hideCardWhenWindowOpenDescription) {
-          Toggle("", isOn: $manager.hideCardWhenWindowOpen)
-            .labelsHidden()
-        }
-
-        SettingRow(title: L10n.PreferencesQuickAccess.animationStyleTitle, description: L10n.PreferencesQuickAccess.animationStyleDescription) {
-          Picker("", selection: $manager.animationStyle) {
-            ForEach(QuickAccessAnimationStyle.allCases) { style in
-              Text(style.displayName).tag(style)
-            }
-          }
-          .labelsHidden()
-          .pickerStyle(.menu)
-          .fixedSize()
-          .frame(width: 150, alignment: .trailing)
-        }
-
-        SettingRow(title: L10n.PreferencesQuickAccess.soundEffectsTitle, description: L10n.PreferencesQuickAccess.soundEffectsDescription) {
-          Toggle("", isOn: $playSounds)
-            .labelsHidden()
-        }
-
         if manager.autoDismissEnabled {
           HStack(spacing: 12) {
             Image(systemName: "clock")
@@ -133,71 +169,98 @@ struct QuickAccessSettingsView: View {
           .padding(.vertical, 4)
         }
 
-        if manager.autoDismissEnabled {
-          SettingRow(title: L10n.PreferencesQuickAccess.pauseOnHoverTitle, description: L10n.PreferencesQuickAccess.pauseOnHoverDescription) {
-            Toggle("", isOn: $manager.pauseCountdownOnHover)
-              .labelsHidden()
-          }
-        }
-
-        SettingRow(title: L10n.PreferencesQuickAccess.dragAndDropTitle, description: L10n.PreferencesQuickAccess.dragAndDropDescription) {
-          Toggle("", isOn: $manager.dragDropEnabled)
-            .labelsHidden()
-        }
-
         SettingRow(title: L10n.PreferencesQuickAccess.openInFinderAfterSaveTitle, description: L10n.PreferencesQuickAccess.openInFinderAfterSaveDescription) {
           Toggle("", isOn: $openInFinderAfterSave)
             .labelsHidden()
         }
-
-        SettingRow(title: L10n.PreferencesQuickAccess.twoFingerSwipeTitle, description: L10n.PreferencesQuickAccess.twoFingerSwipeDescription) {
-          Toggle("", isOn: $manager.twoFingerSwipeToDismissEnabled)
-            .labelsHidden()
-        }
-
-        SettingRow(title: L10n.PreferencesQuickAccess.swipeTowardEdgeCollapsesTitle, description: L10n.PreferencesQuickAccess.swipeTowardEdgeCollapsesDescription) {
-          Toggle("", isOn: $manager.swipeTowardEdgeCollapses)
-            .labelsHidden()
-        }
-
-        if manager.twoFingerSwipeToDismissEnabled {
-          SettingRow(title: L10n.PreferencesQuickAccess.swipeSensitivityTitle, description: L10n.PreferencesQuickAccess.swipeSensitivityDescription) {
-            HStack(spacing: 8) {
-              Slider(value: $manager.swipeSensitivity.stepped(by: 0.25, in: 0.5...3.0), in: 0.5...3.0)
-                .frame(width: 100)
-              Text("\(Int(manager.swipeSensitivity * 100))%")
-                .frame(width: 42)
-                .monospacedDigit()
-                .foregroundColor(.secondary)
-            }
-          }
-        }
       }
 
-      if manager.twoFingerSwipeToDismissEnabled {
-        PrefSection(L10n.PreferencesQuickAccess.swipeActionsSection) {
-          SettingRow(
-            title: L10n.PreferencesQuickAccess.trackpadSwipeModeTitle,
-            description: L10n.PreferencesQuickAccess.trackpadSwipeModeDescription
-          ) {
-            Picker("", selection: Binding(
-              get: { trackpadSwipeModeStore.mode },
-              set: { trackpadSwipeModeStore.setMode($0) }
-            )) {
-              ForEach(QuickAccessTrackpadSwipeMode.allCases) { mode in
-                Text(mode.displayName).tag(mode)
+      // 低频外观、音效与触控板手势微调折叠收纳，首屏只留高频决策项。
+      PrefAdvancedDisclosure(title: L10n.Common.more) {
+        PrefSection(L10n.PreferencesQuickAccess.behaviorsSection) {
+          SettingRow(title: L10n.PreferencesQuickAccess.hideCardWhenWindowOpenTitle, description: L10n.PreferencesQuickAccess.hideCardWhenWindowOpenDescription) {
+            Toggle("", isOn: $manager.hideCardWhenWindowOpen)
+              .labelsHidden()
+          }
+
+          SettingRow(title: L10n.PreferencesQuickAccess.animationStyleTitle, description: L10n.PreferencesQuickAccess.animationStyleDescription) {
+            Picker("", selection: $manager.animationStyle) {
+              ForEach(QuickAccessAnimationStyle.allCases) { style in
+                Text(style.displayName).tag(style)
               }
             }
             .labelsHidden()
             .pickerStyle(.menu)
             .fixedSize()
-            .frame(width: 200, alignment: .trailing)
+            .frame(width: 150, alignment: .trailing)
           }
 
-          Text(L10n.PreferencesQuickAccess.swipeActionsDescription)
-            .font(.caption)
-            .foregroundColor(.secondary)
-            .padding(.vertical, 2)
+          SettingRow(title: L10n.PreferencesQuickAccess.soundEffectsTitle, description: L10n.PreferencesQuickAccess.soundEffectsDescription) {
+            Toggle("", isOn: $playSounds)
+              .labelsHidden()
+          }
+
+          if manager.autoDismissEnabled {
+            SettingRow(title: L10n.PreferencesQuickAccess.pauseOnHoverTitle, description: L10n.PreferencesQuickAccess.pauseOnHoverDescription) {
+              Toggle("", isOn: $manager.pauseCountdownOnHover)
+                .labelsHidden()
+            }
+          }
+
+          SettingRow(title: L10n.PreferencesQuickAccess.dragAndDropTitle, description: L10n.PreferencesQuickAccess.dragAndDropDescription) {
+            Toggle("", isOn: $manager.dragDropEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(title: L10n.PreferencesQuickAccess.twoFingerSwipeTitle, description: L10n.PreferencesQuickAccess.twoFingerSwipeDescription) {
+            Toggle("", isOn: $manager.twoFingerSwipeToDismissEnabled)
+              .labelsHidden()
+          }
+
+          SettingRow(title: L10n.PreferencesQuickAccess.swipeTowardEdgeCollapsesTitle, description: L10n.PreferencesQuickAccess.swipeTowardEdgeCollapsesDescription) {
+            Toggle("", isOn: $manager.swipeTowardEdgeCollapses)
+              .labelsHidden()
+          }
+
+          if manager.twoFingerSwipeToDismissEnabled {
+            SettingRow(title: L10n.PreferencesQuickAccess.swipeSensitivityTitle, description: L10n.PreferencesQuickAccess.swipeSensitivityDescription) {
+              HStack(spacing: 8) {
+                Slider(value: $manager.swipeSensitivity.stepped(by: 0.25, in: 0.5...3.0), in: 0.5...3.0)
+                  .frame(width: 100)
+                Text("\(Int(manager.swipeSensitivity * 100))%")
+                  .frame(width: 42)
+                  .monospacedDigit()
+                  .foregroundColor(.secondary)
+              }
+            }
+          }
+        }
+
+        if manager.twoFingerSwipeToDismissEnabled {
+          PrefSection(L10n.PreferencesQuickAccess.swipeActionsSection) {
+            SettingRow(
+              title: L10n.PreferencesQuickAccess.trackpadSwipeModeTitle,
+              description: L10n.PreferencesQuickAccess.trackpadSwipeModeDescription
+            ) {
+              Picker("", selection: Binding(
+                get: { trackpadSwipeModeStore.mode },
+                set: { trackpadSwipeModeStore.setMode($0) }
+              )) {
+                ForEach(QuickAccessTrackpadSwipeMode.allCases) { mode in
+                  Text(mode.displayName).tag(mode)
+                }
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+              .fixedSize()
+              .frame(width: 200, alignment: .trailing)
+            }
+
+            Text(L10n.PreferencesQuickAccess.swipeActionsDescription)
+              .font(.caption)
+              .foregroundColor(.secondary)
+              .padding(.vertical, 2)
+          }
         }
       }
     }

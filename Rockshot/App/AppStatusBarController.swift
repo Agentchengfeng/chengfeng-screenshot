@@ -77,8 +77,8 @@ final class AppStatusBarController: ObservableObject {
     buildMenu()
     observeRecordingState()
 
-    // Pre-allocate area selection windows for instant activation (<150ms)
-    AreaSelectionController.shared.prepareWindowPool()
+    // AreaSelectionController lazily prepares deferred windows on first session (<0.5ms),
+    // avoiding 50+ MB of idle full-screen Retina WindowServer backing stores at cold launch.
     DiagnosticLogger.shared.log(
       .info,
       .ui,
@@ -370,6 +370,14 @@ final class AppStatusBarController: ObservableObject {
         self?.scheduleRenderStatusItem()
       }
       .store(in: &cancellables)
+
+    NotificationCenter.default.publisher(for: .appLanguageDidChange)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.buildMenu()
+        self?.renderStatusItem()
+      }
+      .store(in: &cancellables)
   }
 
   private var isStatusItemRenderScheduled = false
@@ -542,14 +550,75 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(NSMenuItem.separator())
     }
 
-    // Customizable groups (Capture → Recording → Tools): user-ordered, hidden
-    // items filtered out, separators only between non-empty groups.
+    // Instant Replay live status & 1-click save item when enabled
+    let replayService = InstantReplayService.shared
+    switch replayService.state {
+    case .buffering(let seconds):
+      let replayItem = NSMenuItem(
+        title: L10n.InstantReplay.menuSaveReplay(seconds),
+        action: #selector(saveInstantReplayAction),
+        keyEquivalent: ""
+      )
+      replayItem.target = self
+      replayItem.image = MenuBarItemImage.symbol("arrow.counterclockwise.circle")
+      replayItem.isEnabled = true
+      menu?.addItem(replayItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .pausedPrivacy:
+      let pausedItem = NSMenuItem(title: L10n.InstantReplay.menuPausedPrivacy, action: nil, keyEquivalent: "")
+      pausedItem.image = MenuBarItemImage.symbol("lock.shield")
+      pausedItem.isEnabled = false
+      menu?.addItem(pausedItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .pausedBattery:
+      let pausedItem = NSMenuItem(title: L10n.InstantReplay.menuPausedBattery, action: nil, keyEquivalent: "")
+      pausedItem.image = MenuBarItemImage.symbol("battery.50")
+      pausedItem.isEnabled = false
+      menu?.addItem(pausedItem)
+      menu?.addItem(NSMenuItem.separator())
+    case .off, .saving:
+      break
+    }
+
+    // Customizable groups (Capture → Recording → Tools):
+    // 一级菜单只露核心高频项（~9 行），其余衍生与低频入口自动收纳进「更多工具 ▸」子菜单，
+    // 兼顾第一眼利落与全量能力可达。
+    var secondaryGroups: [[MenuBarItemKind]] = []
     for group in MenuBarItemGroup.allCases {
-      let groupItems = menuBarCustomizationStore.orderedVisibleItems(for: group)
+      let visibleKinds = menuBarCustomizationStore.orderedVisibleItems(for: group)
         .filter { $0 != .automations || !AutomationStore.shared.automations(for: .menuBar).isEmpty }
-        .map { makeMenuItem(for: $0, viewModel: viewModel, shortcutManager: shortcutManager) }
-      guard !groupItems.isEmpty else { continue }
-      groupItems.forEach { menu?.addItem($0) }
+        .filter { $0 != .openHistory } // 截图历史已彻底合并进剪贴板资料库（⇧⌘H 直达截图分类）
+
+      let primaryKinds = visibleKinds.filter(\.isPrimaryMenuItem)
+      let secondaryKinds = visibleKinds.filter { !$0.isPrimaryMenuItem }
+      if !secondaryKinds.isEmpty {
+        secondaryGroups.append(secondaryKinds)
+      }
+
+      guard !primaryKinds.isEmpty else { continue }
+      for kind in primaryKinds {
+        menu?.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
+        if kind == .openClipboard, ClipboardLibraryPreferences.isEnabled() {
+          menu?.addItem(makeClipboardGuardMenuItem())
+        }
+      }
+      if group == .tools, !secondaryGroups.isEmpty {
+        menu?.addItem(makeMoreToolsMenuItem(
+          groups: secondaryGroups,
+          viewModel: viewModel,
+          shortcutManager: shortcutManager
+        ))
+        secondaryGroups.removeAll()
+      }
+      menu?.addItem(NSMenuItem.separator())
+    }
+
+    if !secondaryGroups.isEmpty {
+      menu?.addItem(makeMoreToolsMenuItem(
+        groups: secondaryGroups,
+        viewModel: viewModel,
+        shortcutManager: shortcutManager
+      ))
       menu?.addItem(NSMenuItem.separator())
     }
 
@@ -569,7 +638,9 @@ final class AppStatusBarController: ObservableObject {
 
     // Release Notes & Check for Updates
     let releaseNotesItem = NSMenuItem(
-      title: PreferencesUpdateStatus.shared.hasUpdate ? "有新版本可用 · 查看更新说明…" : "版本更新说明…",
+      title: PreferencesUpdateStatus.shared.hasUpdate
+        ? L10n.Menu.releaseNotesUpdateAvailable
+        : L10n.Menu.releaseNotes,
       action: #selector(showReleaseNotesAction),
       keyEquivalent: ""
     )
@@ -657,6 +728,18 @@ final class AppStatusBarController: ObservableObject {
       applyConfiguredShortcut(item, for: .areaAnnotate, using: shortcutManager)
       item.target = self
       item.image = MenuBarItemImage.symbol("pencil.and.scribble")
+      item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .capturePin:
+      let item = NSMenuItem(
+        title: L10n.Actions.capturePin,
+        action: #selector(capturePinAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .capturePin, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin")
       item.isEnabled = viewModel.hasPermission
       return item
 
@@ -860,6 +943,7 @@ final class AppStatusBarController: ObservableObject {
         action: #selector(openBentoAction),
         keyEquivalent: ""
       )
+      applyConfiguredShortcut(item, for: .composeBento, using: shortcutManager)
       item.target = self
       item.image = MenuBarItemImage.symbol("square.grid.2x2")
       item.isEnabled = true
@@ -887,6 +971,17 @@ final class AppStatusBarController: ObservableObject {
       item.target = self
       item.image = MenuBarItemImage.symbol("ruler")
       item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .pinClipboard:
+      let item = NSMenuItem(
+        title: L10n.Actions.pinClipboard,
+        action: #selector(pinClipboardAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .pinClipboard, using: shortcutManager)
+      item.target = self
+      item.image = MenuBarItemImage.symbol("pin.square")
       return item
 
     case .editVideo:
@@ -1024,6 +1119,12 @@ final class AppStatusBarController: ObservableObject {
     stopRecording()
   }
 
+  @objc private func saveInstantReplayAction() {
+    Task { @MainActor in
+      _ = await InstantReplayService.shared.saveReplay()
+    }
+  }
+
   @objc private func togglePauseRecordingAction() {
     logMenuAction("togglePauseRecording", context: ["state": "\(recorder.state)"])
     recorder.togglePause()
@@ -1129,6 +1230,16 @@ final class AppStatusBarController: ObservableObject {
     viewModel?.measureScreen()
   }
 
+  @objc private func capturePinAction() {
+    logMenuAction("capturePin")
+    viewModel?.capturePin()
+  }
+
+  @objc private func pinClipboardAction() {
+    logMenuAction("pinClipboard")
+    viewModel?.pinClipboard()
+  }
+
   @objc private func editVideoAction() {
     logMenuAction("editVideo")
     VideoEditorManager.shared.openEmptyEditor()
@@ -1151,6 +1262,28 @@ final class AppStatusBarController: ObservableObject {
     }
   }
 
+  private func makeMoreToolsMenuItem(
+    groups: [[MenuBarItemKind]],
+    viewModel: ScreenCaptureViewModel,
+    shortcutManager: KeyboardShortcutManager
+  ) -> NSMenuItem {
+    let submenu = NSMenu(title: L10n.Common.more)
+    submenu.autoenablesItems = false
+    for (index, kinds) in groups.enumerated() {
+      if index > 0 {
+        submenu.addItem(NSMenuItem.separator())
+      }
+      for kind in kinds {
+        submenu.addItem(makeMenuItem(for: kind, viewModel: viewModel, shortcutManager: shortcutManager))
+      }
+    }
+    let item = NSMenuItem(title: L10n.Common.more, action: nil, keyEquivalent: "")
+    item.image = MenuBarItemImage.symbol("ellipsis.circle")
+    item.submenu = submenu
+    item.isEnabled = true
+    return item
+  }
+
   @objc private func openClipboardAction() {
     logMenuAction("openClipboard")
     ClipboardPanelController.shared.toggle()
@@ -1158,7 +1291,7 @@ final class AppStatusBarController: ObservableObject {
 
   @objc private func openHistoryAction() {
     logMenuAction("openHistory")
-    HistoryFloatingManager.shared.toggle()
+    ClipboardPanelController.shared.toggle(category: .captures)
   }
 
   @objc private func showShortcutListAction() {
