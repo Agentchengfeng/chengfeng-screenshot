@@ -41,9 +41,13 @@ final class QuickAccessPinWindowState: ObservableObject {
   /// 当前显示的玻璃 HUD 胶囊。
   @Published var hud: QuickAccessPinHUD?
 
+  var chromeDensity: QuickAccessPinChromeDensity {
+    QuickAccessPinChromeDensity.resolve(for: displaySize)
+  }
+
   var isLiveTextInteractive: Bool {
     let prefEnabled = UserDefaults.standard.object(forKey: PreferencesKeys.quickAccessPinLiveTextEnabled) as? Bool ?? true
-    guard prefEnabled, !isLocked, !isCollapsed, !isQuickAnnotating else { return false }
+    guard prefEnabled, !isLocked, !isCollapsed, !isQuickAnnotating, chromeDensity != .micro else { return false }
     return isLiveTextActive || isCommandHeldForLiveText
   }
   var hudToken = 0

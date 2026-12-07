@@ -9150,6 +9150,54 @@
           }
         }
       }
+    },
+    "quick-access.super-pin.move-bar-help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to move window (or hold Space anywhere)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动此处移动钉图（或任意处按住空格拖动）"
+          }
+        }
+      }
+    },
+    "quick-access.super-pin.more-tools-help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More tools"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多钉图工具"
+          }
+        }
+      }
+    },
+    "quick-access.super-pin.restore-actual-size": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore 100% size (⌘0)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复 100% 原始尺寸 (⌘0)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

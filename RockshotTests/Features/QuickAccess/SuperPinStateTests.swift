@@ -422,6 +422,49 @@ final class SuperPinStateTests: XCTestCase {
   }
 
   // ==========================================================================
+  // MARK: - 响应式控件密度（Full / Compact / Micro）与微缩档自动暂停划词
+  // ==========================================================================
+
+  func testChromeDensityTiersAndMicroLiveTextAutoPause() {
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 300, height: 240)), .full)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 240, height: 220)), .full)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 239, height: 220)), .compact)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 140, height: 100)), .compact)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 139, height: 100)), .micro)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 160, height: 99)), .micro)
+    XCTAssertEqual(QuickAccessPinChromeDensity.resolve(for: CGSize(width: 80, height: 48)), .micro)
+
+    let largeBase = CGSize(width: 800, height: 600)
+    let image = NSImage(size: largeBase)
+    let state = QuickAccessPinWindowState(
+      id: UUID(),
+      url: URL(fileURLWithPath: "/tmp/density-pin.png"),
+      image: image,
+      thumbnail: image,
+      baseSize: largeBase,
+      zoomMode: .windowFollowsImage
+    )
+    state.isLiveTextActive = true
+    XCTAssertEqual(state.chromeDensity, .full)
+    XCTAssertTrue(state.isLiveTextInteractive)
+
+    // 缩至 25%（200×150）→ Compact 档，仍允许划词
+    state.setZoomPercent(25)
+    XCTAssertEqual(state.chromeDensity, .compact)
+    XCTAssertTrue(state.isLiveTextInteractive)
+
+    // 缩至 12%（96×72）→ Micro 档，自动暂停划词以便整张微缩图直接拖移
+    state.setZoomPercent(12)
+    XCTAssertEqual(state.chromeDensity, .micro)
+    XCTAssertFalse(state.isLiveTextInteractive)
+
+    // 放大回 100% 自动恢复划词
+    state.resetZoom()
+    XCTAssertEqual(state.chromeDensity, .full)
+    XCTAssertTrue(state.isLiveTextInteractive)
+  }
+
+  // ==========================================================================
   // MARK: - Helpers
   // ==========================================================================
 

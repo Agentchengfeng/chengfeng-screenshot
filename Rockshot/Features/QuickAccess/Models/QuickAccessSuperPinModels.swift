@@ -258,6 +258,26 @@ nonisolated enum QuickAccessPinEdgeLayout {
 }
 
 // ============================================================================
+// MARK: - 响应式控件密度（Responsive Chrome Density）
+// ============================================================================
+
+/// 钉图根据当前窗口显示尺寸自动切换的三档控件密度，防止缩小时按钮挤压遮图。
+nonisolated enum QuickAccessPinChromeDensity: Equatable {
+  /// 宽 ≥ 240 且高 ≥ 220：展示顶部移动控制条 + 右侧工具列 + 底部文件拖出胶囊。
+  case full
+  /// 宽 ≥ 140 且高 ≥ 100（未达标准档）：仅展示紧凑顶部移动控制条（22pt 控件 + ⋯ 菜单）。
+  case compact
+  /// 宽 < 140 或高 < 100（缩至 5%–15% 角落缩略图）：清空图内按钮、自动暂停划词让整图任意可拖，仅留 18pt 极简角钮。
+  case micro
+
+  static func resolve(for size: CGSize) -> Self {
+    if size.width >= 240 && size.height >= 220 { return .full }
+    if size.width >= 140 && size.height >= 100 { return .compact }
+    return .micro
+  }
+}
+
+// ============================================================================
 // MARK: - 快捷键
 // ============================================================================
 

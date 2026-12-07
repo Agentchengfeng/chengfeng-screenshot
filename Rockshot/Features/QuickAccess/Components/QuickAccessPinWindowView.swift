@@ -24,6 +24,7 @@ struct QuickAccessPinWindowView: View {
   @State private var isZoomPickerPresented = false
   @State private var isZoomHovering = false
   @State private var isLockHovering = false
+  @State private var isMoveBarHovering = false
   @State private var isDragHovering = false
   @State private var isDragActive = false
 
@@ -185,21 +186,54 @@ struct QuickAccessPinWindowView: View {
       .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: state.opacity)
   }
 
+  private var chromeDensity: QuickAccessPinChromeDensity {
+    state.chromeDensity
+  }
+
   private var chromeLayer: some View {
-    ZStack {
-      unlockedControls
+    let density = chromeDensity
+    let hudBottomPadding: CGFloat = switch density {
+    case .full: controlInset + 44
+    case .compact: 10
+    case .micro: 4
+    }
+    let lockDiameter: CGFloat = switch density {
+    case .full: 28
+    case .compact: 22
+    case .micro: 18
+    }
+    let lockIconSize: CGFloat = switch density {
+    case .full: 12
+    case .compact: 10
+    case .micro: 9
+    }
+    let lockInset: CGFloat = switch density {
+    case .full: controlInset
+    case .compact: 6
+    case .micro: 4
+    }
+    let showsStandaloneLock = state.isLocked || density == .full
+
+    return ZStack {
+      unlockedControls(density: density)
         .allowsHitTesting(unlockedChromeIsRevealed)
 
-      interactiveRegion(
-        lockButton(isRevealed: lockChromeIsRevealed),
-        isExcluded: lockChromeIsRevealed
-      )
+      if showsStandaloneLock {
+        interactiveRegion(
+          lockButton(
+            isRevealed: lockChromeIsRevealed,
+            diameter: lockDiameter,
+            iconSize: lockIconSize
+          ),
+          isExcluded: lockChromeIsRevealed
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .padding(controlInset)
+        .padding(lockInset)
+      }
 
       QuickAccessPinHUDCapsule(hud: state.hud)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .padding(.bottom, controlInset + 44)
+        .padding(.bottom, hudBottomPadding)
     }
   }
 
@@ -208,7 +242,7 @@ struct QuickAccessPinWindowView: View {
   /// hover itself keep their own control lit, so an open popover is never stranded by the pointer
   /// drifting off the frame.
   private var wantsChrome: Bool {
-    state.isMouseInside || isZoomPickerPresented || isDragActive || isDragHovering
+    state.isMouseInside || isZoomPickerPresented || isDragActive || isDragHovering || isMoveBarHovering
   }
 
   private var unlockedChromeIsRevealed: Bool {
@@ -226,52 +260,234 @@ struct QuickAccessPinWindowView: View {
     reduceMotion ? nil : LiquidGlassTokens.hoverSpring
   }
 
-  private var unlockedControls: some View {
-    ZStack {
+  @ViewBuilder
+  private func unlockedControls(density: QuickAccessPinChromeDensity) -> some View {
+    switch density {
+    case .full:
+      ZStack {
+        topMoveControlBar(isCompact: false, isRevealed: unlockedChromeIsRevealed)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+          .padding(.top, 10)
+
+        interactiveRegion(
+          dragHandle(isRevealed: unlockedChromeIsRevealed),
+          isExcluded: unlockedChromeIsRevealed
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, controlInset)
+
+        interactiveRegion(
+          QuickAccessPinToolColumn(
+            isRevealed: unlockedChromeIsRevealed,
+            isBeautifyEnabled: state.isBeautifyEnabled,
+            isLiveTextActive: state.isLiveTextActive,
+            isQuickAnnotating: state.isQuickAnnotating,
+            onCommand: onSuperPinCommand
+          ),
+          isExcluded: unlockedChromeIsRevealed
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding(.top, controlInset + 28 + 8)
+        .padding(.trailing, controlInset)
+
+        resizeCornerCue(isRevealed: unlockedChromeIsRevealed)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+          .padding(7)
+      }
+
+    case .compact:
+      ZStack {
+        topMoveControlBar(isCompact: true, isRevealed: unlockedChromeIsRevealed)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+          .padding(.top, 6)
+
+        resizeCornerCue(isRevealed: unlockedChromeIsRevealed)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+          .padding(5)
+      }
+
+    case .micro:
+      ZStack {
+        interactiveRegion(
+          QuickAccessPinChromeButton(
+            systemName: "xmark",
+            help: L10n.PreferencesQuickAccess.unpinAction,
+            isRevealed: unlockedChromeIsRevealed,
+            diameter: 18,
+            iconSize: 8.5,
+            action: onClose
+          ),
+          isExcluded: unlockedChromeIsRevealed
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(4)
+
+        if state.displaySize.width >= 104 {
+          interactiveRegion(
+            QuickAccessPinChromeButton(
+              systemName: "arrow.up.left.and.arrow.down.right",
+              help: L10n.SuperPin.restoreActualSizeHelp,
+              isRevealed: unlockedChromeIsRevealed,
+              diameter: 18,
+              iconSize: 8.5
+            ) {
+              state.resetZoom()
+            },
+            isExcluded: unlockedChromeIsRevealed
+          )
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+          .padding(4)
+        }
+      }
+    }
+  }
+
+  /// 顶部专属移动控制条：中间握把区绕过 Live Text 直接触发原生拖窗，两端承载关闭、缩放与紧凑态更多菜单。
+  private func topMoveControlBar(isCompact: Bool, isRevealed: Bool) -> some View {
+    let buttonDiameter: CGFloat = isCompact ? 20 : 24
+    let iconSize: CGFloat = isCompact ? 9.5 : 10.5
+    let barHeight: CGFloat = isCompact ? 26 : 32
+    let hSpacing: CGFloat = isCompact ? 4 : 6
+
+    return HStack(spacing: hSpacing) {
       interactiveRegion(
-        chromeButton(
+        QuickAccessPinChromeButton(
           systemName: "xmark",
           help: L10n.PreferencesQuickAccess.unpinAction,
-          isRevealed: unlockedChromeIsRevealed,
+          isRevealed: isRevealed,
+          diameter: buttonDiameter,
+          iconSize: iconSize,
           action: onClose
         ),
-        isExcluded: unlockedChromeIsRevealed
+        isExcluded: isRevealed
       )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .padding(controlInset)
+
+      moveBarGripDots(isRevealed: isRevealed, isCompact: isCompact)
 
       interactiveRegion(
-        zoomMenu(isRevealed: unlockedChromeIsRevealed),
-        isExcluded: unlockedChromeIsRevealed
+        zoomMenu(isRevealed: isRevealed, isCompact: isCompact),
+        isExcluded: isRevealed
       )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .padding(.top, controlInset)
 
-      interactiveRegion(
-        dragHandle(isRevealed: unlockedChromeIsRevealed),
-        isExcluded: unlockedChromeIsRevealed
-      )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-      .padding(.bottom, controlInset)
+      if !isCompact {
+        moveBarGripDots(isRevealed: isRevealed, isCompact: false)
+      }
 
-      interactiveRegion(
-        QuickAccessPinToolColumn(
-          isRevealed: unlockedChromeIsRevealed,
-          isBeautifyEnabled: state.isBeautifyEnabled,
-          isLiveTextActive: state.isLiveTextActive,
-          isQuickAnnotating: state.isQuickAnnotating,
-          onCommand: onSuperPinCommand
-        ),
-        isExcluded: unlockedChromeIsRevealed
-      )
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-      .padding(.top, controlInset + 28 + 8)
-      .padding(.trailing, controlInset)
-
-      resizeCornerCue(isRevealed: unlockedChromeIsRevealed)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        .padding(7)
+      if isCompact {
+        interactiveRegion(
+          compactMoreMenu(isRevealed: isRevealed, diameter: buttonDiameter, iconSize: iconSize),
+          isExcluded: isRevealed
+        )
+      }
     }
+    .padding(.horizontal, isCompact ? 3 : 4)
+    .frame(height: barHeight)
+    .background(PinWindowMoveHandleRepresentable(isActive: isRevealed))
+    .liquidGlassChrome(
+      shape: Capsule(style: .continuous),
+      isVisible: isRevealed,
+      isActive: isMoveBarHovering || isZoomPickerPresented,
+      emphasis: .overlay
+    )
+    .shadow(color: Color.black.opacity(isRevealed ? 0.16 : 0), radius: 7, x: 0, y: 2)
+    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
+    .alwaysHover { hovering in
+      isMoveBarHovering = hovering
+    }
+    .animation(chromeMotion, value: isRevealed)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isMoveBarHovering)
+    .tip(L10n.SuperPin.moveBarHelp)
+  }
+
+  private func moveBarGripDots(isRevealed: Bool, isCompact: Bool) -> some View {
+    let width: CGFloat = isCompact ? 12 : 16
+    return VStack(spacing: 2.5) {
+      Capsule(style: .continuous)
+        .fill(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? (isMoveBarHovering ? 0.72 : 0.42) : 0))
+        .frame(width: width, height: 1.5)
+      Capsule(style: .continuous)
+        .fill(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? (isMoveBarHovering ? 0.72 : 0.42) : 0))
+        .frame(width: width, height: 1.5)
+    }
+    .padding(.horizontal, isCompact ? 2 : 4)
+    .frame(maxHeight: .infinity)
+    .contentShape(Rectangle())
+  }
+
+  private func compactMoreMenu(isRevealed: Bool, diameter: CGFloat, iconSize: CGFloat) -> some View {
+    Menu {
+      Button {
+        state.isLocked.toggle()
+        onLockChanged()
+      } label: {
+        Label(
+          state.isLocked ? L10n.QuickAccess.unlockPinnedWindow : L10n.QuickAccess.lockPinnedWindow,
+          systemImage: state.isLocked ? "lock.open" : "lock.fill"
+        )
+      }
+
+      Button {
+        onSuperPinCommand(.toggleBeautify)
+      } label: {
+        Label(
+          state.isBeautifyEnabled ? L10n.SuperPin.beautifyOff : L10n.SuperPin.beautifyOn,
+          systemImage: state.isBeautifyEnabled ? "checkmark.circle.fill" : "photo.artframe"
+        )
+      }
+
+      Button {
+        onSuperPinCommand(.toggleLiveText)
+      } label: {
+        Label(L10n.SuperPin.liveTextToggle, systemImage: "text.viewfinder")
+      }
+
+      Button {
+        onSuperPinCommand(.toggleQuickAnnotate)
+      } label: {
+        Label(L10n.SuperPin.quickAnnotateToggle, systemImage: "pencil.line")
+      }
+
+      Button {
+        onSuperPinCommand(.collapse)
+      } label: {
+        Label(L10n.SuperPin.collapse, systemImage: "square.stack.3d.up")
+      }
+
+      Divider()
+
+      Button(action: onCopyImage) {
+        Label(L10n.SuperPin.copyImage, systemImage: "doc.on.doc")
+      }
+
+      Button(action: onSaveImage) {
+        Label(L10n.Common.saveAs, systemImage: "square.and.arrow.down")
+      }
+
+      Button(action: onOpenInAnnotate) {
+        Label(L10n.SuperPin.openInAnnotate, systemImage: "pencil.tip.crop.circle")
+      }
+
+      Button {
+        state.resetZoom()
+      } label: {
+        Label(L10n.QuickAccess.fitPinnedWindow, systemImage: "arrow.down.right.and.arrow.up.left")
+      }
+    } label: {
+      Image(systemName: "ellipsis")
+        .font(.system(size: iconSize, weight: .bold))
+        .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
+        .frame(width: diameter, height: diameter)
+        .liquidGlassControl(
+          isActive: false,
+          in: Circle(),
+          emphasis: .overlay,
+          showsRestingSurface: isRevealed
+        )
+    }
+    .menuStyle(.borderlessButton)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .tip(L10n.SuperPin.moreToolsHelp)
   }
 
   /// 右下角轻微的圆弧角标，提示用户四边/四角均可直接拖拽缩放；不抢点击，交由窗口原生缩放入手。
@@ -299,11 +515,13 @@ struct QuickAccessPinWindowView: View {
     content.background(PinWindowDragExclusionRepresentable(isActive: isExcluded))
   }
 
-  private func lockButton(isRevealed: Bool) -> some View {
-    chromeButton(
+  private func lockButton(isRevealed: Bool, diameter: CGFloat = 28, iconSize: CGFloat = 12) -> some View {
+    QuickAccessPinChromeButton(
       systemName: state.isLocked ? "lock.fill" : "lock.open",
       help: state.isLocked ? L10n.QuickAccess.unlockPinnedWindow : L10n.QuickAccess.lockPinnedWindow,
-      isRevealed: isRevealed
+      isRevealed: isRevealed,
+      diameter: diameter,
+      iconSize: iconSize
     ) {
       state.isLocked.toggle()
       onLockChanged()
@@ -314,27 +532,23 @@ struct QuickAccessPinWindowView: View {
     .animation(chromeMotion, value: isLockHovering)
   }
 
-  private func zoomMenu(isRevealed: Bool) -> some View {
+  private func zoomMenu(isRevealed: Bool, isCompact: Bool = false) -> some View {
     Button {
       isZoomPickerPresented.toggle()
     } label: {
       Text("\(state.zoomPercent)%")
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: isCompact ? 10.5 : 11.5, weight: .semibold))
         .monospacedDigit()
         .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .liquidGlassChrome(
-          shape: Capsule(style: .continuous),
-          isVisible: isRevealed,
-          isActive: isZoomHovering || isZoomPickerPresented,
-          emphasis: .overlay
+        .padding(.horizontal, isCompact ? 6 : 8)
+        .frame(height: isCompact ? 20 : 24)
+        .background(
+          Capsule(style: .continuous)
+            .fill(LiquidGlassTokens.inkOverlay.opacity(isRevealed && (isZoomHovering || isZoomPickerPresented) ? 0.16 : 0))
         )
-        .shadow(color: Color.black.opacity(isRevealed ? 0.2 : 0), radius: 5, x: 0, y: 2)
     }
     .buttonStyle(.plain)
     .fixedSize(horizontal: true, vertical: false)
-    .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
     .alwaysHover { hovering in
       withAnimation(chromeMotion) {
         isZoomHovering = hovering
@@ -534,6 +748,26 @@ struct PinWindowDragExclusionRepresentable: NSViewRepresentable {
   }
 
   func updateNSView(_ nsView: PinWindowDragExclusionView, context _: Context) {
+    nsView.isHidden = !isActive
+  }
+}
+
+/// NSView marker for the dedicated top move control bar: pressing and dragging inside this
+/// region bypasses Live Text selection and immediately moves the pinned window.
+final class PinWindowMoveHandleView: NSView {
+  override var mouseDownCanMoveWindow: Bool { true }
+}
+
+struct PinWindowMoveHandleRepresentable: NSViewRepresentable {
+  let isActive: Bool
+
+  func makeNSView(context _: Context) -> PinWindowMoveHandleView {
+    let view = PinWindowMoveHandleView(frame: .zero)
+    view.isHidden = !isActive
+    return view
+  }
+
+  func updateNSView(_ nsView: PinWindowMoveHandleView, context _: Context) {
     nsView.isHidden = !isActive
   }
 }

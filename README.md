@@ -14,7 +14,7 @@
   <a href="https://rockshot.qiaomu.ai"><img alt="官方网站" src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-rockshot.qiaomu.ai-111827?style=flat-square" /></a>
   <img alt="平台支持" src="https://img.shields.io/badge/macOS-13%2B%20(Apple%20Silicon%20%2B%20Intel)-111827?style=flat-square" />
   <img alt="Apple 公证" src="https://img.shields.io/badge/Apple-Developer%20ID%20%2B%20Notarized-0F766E?style=flat-square" />
-  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 版" src="https://img.shields.io/badge/Windows-10%2F11%20v0.5.1-334155?style=flat-square" /></a>
+  <a href="https://github.com/joeseesun/rockshot-windows/releases"><img alt="Windows 版" src="https://img.shields.io/badge/Windows-10%2F11%20v0.5.2-334155?style=flat-square" /></a>
   <a href="LICENSE"><img alt="开源协议" src="https://img.shields.io/badge/License-BSD--3--Clause-475569?style=flat-square" /></a>
 </p>
 
@@ -52,7 +52,7 @@
 
 | 模块 | 你能直接得到什么 |
 | :--- | :--- |
-| **全场景截图与超级钉图暂存架** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素、去重滚动长截图；`⇧⌘8` 直钉桌面，默认开启 Live Text 划词取字（非文字区照常拖窗）、边框美化开关、GPU 同步缩放与右侧磁吸弹簧画廊暂存架（多选批量拖出/一键合入画布） |
+| **全场景截图与超级钉图暂存架** | 全屏、区域、应用窗口、第三方菜单栏弹窗、UI 智能元素、去重滚动长截图；`⇧⌘8` 直钉桌面，滚轮缩放低至 `5%`，支持 **Hover 顶部移动控制条**、按住 `Space` 抓手拖窗、**三档响应式精简控件**、默认开启 Live Text 划词取字、边框美化开关与右侧磁吸弹簧画廊暂存架（多选批量拖出/一键合入画布） |
 | **结构化 OCR / 取色 / 抠图 / 标尺** | 框选表格直接还原行列粘进飞书/Excel/Markdown；框选代码自动去行号保缩进；Snipaste 式实时放大镜取色（`X` 切格式 / `C` 即拷即退）、主体抠图、像素级标尺 |
 | **剪贴板融合面板与防膨胀护栏** | 文本/链接/代码/颜色/图片/音视频/文件自动分类（截图历史彻底合一，零悬停抖动卡片）；斜杠秒筛与即敲即算/净链/脱敏灵动动作；连续粘贴栈；全量/轻量/按需三档采集模式、配额与按应用过滤图片，支持任意图片直接拖进拼图/切图/画布 |
 | **标注美化与多图同画布拼接** | 25 款丝绸流体渐变与默认四边等宽自动平衡留白、macOS/Arc 窗口顶栏外框、一键隐私脱敏与聊天头像昵称打码、原位擦字重写、焦点放大卡，支持多图拖入与「从剪贴板添加拼接图片」同画布自由排布 |
@@ -74,7 +74,7 @@
    - **逐项开启权限**：点击按钮自动跳转到对应系统设置页，并浮出可直接拖入列表的 Rockshot 图标；
    - **默认即用**：开机自启、`~/.local/bin/rockshot` 命令行符号链接与 Sparkle 后台增量自动更新开箱即配好。
 
-> **Windows 10/11（64 位）同步版本（v0.5.1）**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已同步支持区域/全屏/窗口/滚动长截图、防翻车录屏（MP4/GIF）、标注与 3D 样机、长图切片与 Bento 拼图工作室（含 `Ctrl+Alt+Shift+B` 快捷键与剪贴板选图）、超级钉图（含边框美化、最小 5% 缩放、右侧堆叠暂存架与一键 OCR 划词）、结构化表格/代码 OCR、截图翻译、连续粘贴栈与剪贴板防膨胀护栏，且与 Mac 版共享同一套 `config.toml` 配置契约。
+> **Windows 10/11（64 位）同步版本（v0.5.2）**：可前往 [joeseesun/rockshot-windows/releases](https://github.com/joeseesun/rockshot-windows/releases) 下载独立安装包，已同步支持区域/全屏/窗口/滚动长截图、防翻车录屏（MP4/GIF）、标注与 3D 样机、长图切片与 Bento 拼图工作室（含 `Ctrl+Alt+Shift+B` 快捷键与剪贴板选图）、超级钉图（含边框美化、最小 5% 缩放、Hover 顶部移动控制条与三档响应式精简控件、右侧堆叠暂存架与一键 OCR 划词）、结构化表格/代码 OCR、截图翻译、连续粘贴栈与剪贴板防膨胀护栏，且与 Mac 版共享同一套 `config.toml` 配置契约。
 
 <details>
 <summary><strong>从源码构建 / 卸载与权限重置命令</strong></summary>
@@ -172,7 +172,7 @@ curl -fsSL https://raw.githubusercontent.com/joeseesun/rockshot/master/reset-per
 
 ### 10. 快速访问悬浮卡与超级钉图
 - **快速访问卡片**：截完在屏幕角落浮出轻量卡片，悬停即按 `⌘C` 复制、`⌘S` 保存、`⌘E` 编辑、`⌘U` 上传、`⌘P` 钉图、`⌘⌫` 删除，或直接拖进微信、飞书、邮件与 Finder。
-- **超级钉图（Super Pins）**：按 `⇧⌘8` 一键区域截图并钉到桌面（或选区内按 `⌘T`/`T`），亦支持把剪贴板里的图片、色值或代码片段直接贴到桌面；支持半透明与**鼠标点击穿透**、滚轮 `25%–400%` 缩放（≥`300%` 显示像素网格）、贴边磁吸折叠、即时识字与双击快速关闭。
+- **超级钉图（Super Pins）**：按 `⇧⌘8` 一键区域截图并钉到桌面（或选区内按 `⌘T`/`T`），亦支持把剪贴板里的图片、色值或代码片段直接贴到桌面；支持滚轮 `5%–400%` 窗口随图像缩放（≥`300%` 显示像素网格）、**Hover 顶部专属移动控制条**与按住 `Space` 临时抓手拖窗、随尺寸自动切换的**全功能 / 紧凑 / 微缩三档响应式控件**（微缩态自动暂停 Live Text 整图可拖）、贴边磁吸暂存架、边框美化开关与双击快速关闭。
 
 ### 11. 自动化流水线（Automations）
 - 一个快捷键串起完整动作链：内置**快速复制、云端分享、文档截图、发送到 AI、GIF 分享、截图翻译**预设；也可自由拼装「套用样式预设 → 缩放尺寸 → 转换格式 → 剥离 EXIF 元数据 → OCR / 翻译 → 上传云端 → 按 Markdown/HTML 模板复制链接 → 存盘通知」，上传偶发失败时图片照常进剪贴板并在通知里提供一键重试。
@@ -364,7 +364,7 @@ Most of the time, the screenshot you just took and the snippet of code, URL, or 
 
 ### 10. Quick Access Cards, Super Pins & Right-Edge Pin Shelf
 - Act immediately after capture (`⌘C` copy, `⌘S` save, `⌘E` edit, `⌘U` upload, `⌘P` pin, or drag-and-drop).
-- **Super Pins (`⇧⌘8`)**: Capture & Pin straight to the desktop (`⇧⌘8` globally or `⌘T` / `T` in selection), or pin clipboard images, color swatches, and text/code reference cards. **Live Text is enabled by default** (drag on text to select/copy, drag on non-text areas to move the pin smoothly), alongside GPU-smooth `25%–400%` proportional window zoom & 8-edge manual resize, optional **border beautify toggle** (default OFF, persisted), quick in-place annotation (`A`), and double-click to close.
+- **Super Pins (`⇧⌘8`)**: Capture & Pin straight to the desktop (`⇧⌘8` globally or `⌘T` / `T` in selection), or pin clipboard images, color swatches, and text/code reference cards. Features GPU-smooth `5%–400%` window-follows-image zoom, a **hover top Move Control Bar** and hold-`Space` hand-drag mode that bypass Live Text for effortless repositioning, **3-tier responsive controls** (`Full` / `Compact` / `Micro`, auto-pausing Live Text when tiny so the whole micro thumbnail drags cleanly), optional **border beautify toggle** (default OFF, persisted), quick in-place annotation (`A`), and double-click to close.
 - **Magnetic Right-Edge Pin Shelf**: Drag pins to the right screen edge (or press `E`) to tuck them into a spring-animated stacked photo dock; hover to glide open the visual gallery drawer for ordered multi-select (`1/2/3`), native batch drag-out to X/WeChat/Finder, or one-click merge into a single Annotate canvas or Bento Studio.
 
 ### 11. Automations & 12. Bring-Your-Own-Cloud Uploads

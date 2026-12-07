@@ -115,6 +115,27 @@ extension L10n {
         comment: "Context menu item on a pinned window to open it in the full Annotate editor"
       )
     }
+    static var moveBarHelp: String {
+      L10n.string(
+        "quick-access.super-pin.move-bar-help",
+        defaultValue: "Drag to move window (or hold Space anywhere)",
+        comment: "Tooltip for the dedicated move handle on the pinned window top control bar"
+      )
+    }
+    static var moreToolsHelp: String {
+      L10n.string(
+        "quick-access.super-pin.more-tools-help",
+        defaultValue: "More tools",
+        comment: "Tooltip for the compact overflow menu button on a small pinned window"
+      )
+    }
+    static var restoreActualSizeHelp: String {
+      L10n.string(
+        "quick-access.super-pin.restore-actual-size",
+        defaultValue: "Restore 100% size (⌘0)",
+        comment: "Tooltip for the quick restore button on a micro-sized pinned thumbnail"
+      )
+    }
     static var shelfBentoShort: String {
       L10n.string(
         "quick-access.super-pin.shelf-bento-short",

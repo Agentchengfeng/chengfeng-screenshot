@@ -20,6 +20,8 @@ struct QuickAccessPinChromeButton: View {
   let help: String
   let isRevealed: Bool
   var isActive = false
+  var diameter: CGFloat = 28
+  var iconSize: CGFloat = 12
   let action: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,9 +32,9 @@ struct QuickAccessPinChromeButton: View {
   var body: some View {
     Button(action: action) {
       Image(systemName: systemName)
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(size: iconSize, weight: .bold))
         .foregroundStyle(LiquidGlassTokens.inkOverlay.opacity(isRevealed ? 1 : 0))
-        .frame(width: 28, height: 28)
+        .frame(width: diameter, height: diameter)
         .liquidGlassControl(
           isActive: isActive && isRevealed,
           in: Circle(),
