@@ -5,6 +5,30 @@
     <link>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Version 2.6.1</title>
+      <sparkle:version>257</sparkle:version>
+      <sparkle:shortVersionString>2.6.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 07 Dec 2026 03:58:03 GMT</pubDate>
+      <description><![CDATA[
+        <style>:root { color-scheme: light dark; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; padding: 8px 16px; } h3 { font-size: 14px; margin: 12px 0 6px; } ul { padding-left: 20px; margin: 4px 0; } li { margin: 3px 0; }</style>
+        <h3>核心修复与体验打磨（v2.6.1）</h3><ul><li><strong>修复标注裁剪确认后画面变白（macOS 27 Beta 兼容）</strong>：裁剪预览改用零拷贝 CoreGraphics 切片缓存与原生正向 SwiftUI 裁切路径，彻底消除裁剪完成变白问题；同步修复外圆角导出时聚光灯/遮罩溢出。</li><li><strong>钉图滚轮缩放默认「窗口随图像缩放」并支持缩至 5%</strong>：老用户升级自动从旧默认迁移至窗口随图缩放，最小缩放下探至 <code>5%</code>（带 <code>80×48pt</code> 防隐形保护）；补齐 <code>⌘C/S/W/±0/E</code> 快捷键与右键复制/保存/进标注，修复快速标注切换美化丢笔迹。</li><li><strong>右侧暂存架与非激活浮窗悬停根治</strong>：修复屏幕上下缘收起时胶囊与点击区错位；暂存架、锁定钉图与剪贴板浮窗全面改用 <code>.alwaysHover</code>，切到其他应用时按钮照常响应。</li><li><strong>标注快捷键直觉升级与自定义 API 翻译修复（Issues #9 / #11）</strong>：未选标注时按 <code>⌘C</code> 直接复制成品图，新增 <code>⌘↩</code> 一键复制并关闭，打字时 <code>⌘Z</code> 交还文本撤销；自定义 API 翻译改为标准 <code>system</code>/<code>user</code> 纯文本消息，彻底修复英文提示词被翻译输出的问题；全面清零残留悬停抖动并补齐拼图工作室快捷键与 <code>⌘Tab</code> 窗口切换。</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/joeseesun/rockshot/releases/download/v2.6.1/Rockshot-v2.6.1.dmg"
+        sparkle:edSignature="nW/A7derH41lXdtOVRpfxqZMLjzgyfIXjuaB67n3L1jxgrx4d+WQwJgNN7L3RN+pYJwfw2Pe5y8dEAFrrDuuDQ=="
+        length="90727655"
+        type="application/octet-stream"/>
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/joeseesun/rockshot/releases/download/v2.6.1/Rockshot-256-to-257.delta"
+          sparkle:deltaFrom="256"
+          length="4278346"
+          type="application/octet-stream"
+          sparkle:edSignature="nsHx8HSdGkUHkx7dVKM7GR4/YWwg4pEpRW4oJbOMr/+Qzanib9NY0r9NyFJHY5pbek/Xc7/F5VNyDVdBk3NgCQ=="/>
+      </sparkle:deltas>
+    </item>
+    <item>
       <title>Version 2.6.0</title>
       <sparkle:version>256</sparkle:version>
       <sparkle:shortVersionString>2.6.0</sparkle:shortVersionString>
