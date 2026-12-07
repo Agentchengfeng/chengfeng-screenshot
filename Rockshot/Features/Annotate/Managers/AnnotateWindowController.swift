@@ -758,6 +758,16 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
     }
 
     NotificationCenter.default.addObserver(
+      forName: .annotateCopyKeepOpen,
+      object: window,
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.performCopyKeepOpen()
+      }
+    }
+
+    NotificationCenter.default.addObserver(
       forName: .annotateTogglePin,
       object: window,
       queue: .main
@@ -1242,6 +1252,19 @@ final class AnnotateWindowController: NSWindowController, NSWindowDelegate {
 
   /// Copy = render once, copy to clipboard, update thumbnail, close, save in background.
   /// If previously uploaded to cloud and output changed, gate behind overwrite confirmation.
+  private func performCopyKeepOpen() {
+    guard state.hasImage else { return }
+    guard let renderedImage = AnnotateExporter.renderFinalImage(state: state) else { return }
+    ClipboardHelper.copyImage(renderedImage)
+    SoundManager.playCopy()
+    _ = AppToastManager.shared.show(
+      message: L10n.Common.copiedToClipboard,
+      style: .success,
+      duration: 1.5,
+      variant: .compact
+    )
+  }
+
   private func performCopy() {
     guard state.hasImage else { return }
 

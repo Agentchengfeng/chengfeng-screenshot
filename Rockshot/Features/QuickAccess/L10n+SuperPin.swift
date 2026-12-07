@@ -87,6 +87,76 @@ extension L10n {
         comment: "HUD shown after committing quick annotations onto a pin"
       )
     }
+    static var copyImage: String {
+      L10n.string(
+        "quick-access.super-pin.copy-image",
+        defaultValue: "Copy Image",
+        comment: "Context menu item on a pinned window to copy the pinned image"
+      )
+    }
+    static var copiedImageHUD: String {
+      L10n.string(
+        "quick-access.super-pin.copied-image-hud",
+        defaultValue: "Image copied",
+        comment: "HUD shown after copying a pinned image to clipboard"
+      )
+    }
+    static var savedImageHUD: String {
+      L10n.string(
+        "quick-access.super-pin.saved-image-hud",
+        defaultValue: "Saved",
+        comment: "HUD shown after saving a pinned image to disk"
+      )
+    }
+    static var openInAnnotate: String {
+      L10n.string(
+        "quick-access.super-pin.open-in-annotate",
+        defaultValue: "Open in Annotate",
+        comment: "Context menu item on a pinned window to open it in the full Annotate editor"
+      )
+    }
+    static var shelfBentoShort: String {
+      L10n.string(
+        "quick-access.super-pin.shelf-bento-short",
+        defaultValue: "Bento",
+        comment: "Short footer pill button title in pin shelf to open Bento Studio"
+      )
+    }
+    static var colorRed: String {
+      L10n.string(
+        "quick-access.super-pin.color-red",
+        defaultValue: "Red",
+        comment: "Quick annotate color swatch tooltip"
+      )
+    }
+    static var colorOrange: String {
+      L10n.string(
+        "quick-access.super-pin.color-orange",
+        defaultValue: "Orange",
+        comment: "Quick annotate color swatch tooltip"
+      )
+    }
+    static var colorGreen: String {
+      L10n.string(
+        "quick-access.super-pin.color-green",
+        defaultValue: "Green",
+        comment: "Quick annotate color swatch tooltip"
+      )
+    }
+    static var colorBlue: String {
+      L10n.string(
+        "quick-access.super-pin.color-blue",
+        defaultValue: "Blue",
+        comment: "Quick annotate color swatch tooltip"
+      )
+    }
+    static var colorWhite: String {
+      L10n.string(
+        "quick-access.super-pin.color-white",
+        defaultValue: "White",
+        comment: "Quick annotate color swatch tooltip"
+      )
+    }
     static var liveTextSettingTitle: String {
       L10n.string(
         "preferences-quick-access.pin-live-text-title",

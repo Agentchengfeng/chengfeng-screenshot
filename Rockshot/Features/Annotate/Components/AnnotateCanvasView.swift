@@ -759,21 +759,62 @@ struct AnnotateCanvasView: View {
     let windowOutsets = frameStyle.outsets(for: visibleBounds.size)
 
     if let sourceImage = state.effectiveSourceImage {
-      Image(nsImage: sourceImage)
-        .resizable()
-        .interpolation(.high)
-        .aspectRatio(contentMode: .fit)
-        .frame(width: imageBounds.width * scale, height: imageBounds.height * scale)
-        .offset(x: imageOffset.x, y: imageOffset.y)
-        .frame(width: visibleBounds.width * scale, height: visibleBounds.height * scale)
-        // Auto-balance: canvas areas past the screenshot continue its edge color.
-        .background(state.canvasFillColor?.color ?? .clear)
-        .clipped()
-        .clipShape(WindowContentClipShape(
-          style: frameStyle,
-          baseCornerRadius: state.effectiveCornerRadius,
-          scale: scale
-        ))
+      let visibleWidth = visibleBounds.width * scale
+      let visibleHeight = visibleBounds.height * scale
+      let needsCroppedSlice = !state.isCropActive && !visibleBounds.equalTo(imageBounds)
+
+      Group {
+        if needsCroppedSlice {
+          let intersection = imageBounds.intersection(visibleBounds).standardized
+          let fillsWholeVisible =
+            !intersection.isNull && !intersection.isEmpty
+            && abs(intersection.minX - visibleBounds.minX) < 0.5
+            && abs(intersection.minY - visibleBounds.minY) < 0.5
+            && abs(intersection.width - visibleBounds.width) < 0.5
+            && abs(intersection.height - visibleBounds.height) < 0.5
+
+          if fillsWholeVisible,
+             let slicedImage = state.croppedPreviewImage(for: intersection, from: sourceImage) {
+            // 常规内裁剪：直接绘制精确 CGImage 切片，1:1 填满 visibleBounds，零 offset 与零超大子视图裁剪。
+            Image(nsImage: slicedImage)
+              .resizable()
+              .interpolation(.high)
+              .frame(width: visibleWidth, height: visibleHeight)
+          } else {
+            // 裁切扩边或自动平衡扩边：只绘制与原图相交的子切片，绝不超出外层 frame。
+            ZStack {
+              (state.canvasFillColor?.color ?? .clear)
+              if !intersection.isNull, !intersection.isEmpty,
+                 let slicedImage = state.croppedPreviewImage(for: intersection, from: sourceImage) {
+                let sliceOffset = displayOffset(for: intersection, in: visibleBounds, scale: scale)
+                Image(nsImage: slicedImage)
+                  .resizable()
+                  .interpolation(.high)
+                  .frame(width: intersection.width * scale, height: intersection.height * scale)
+                  .offset(x: sliceOffset.x, y: sliceOffset.y)
+              }
+            }
+            .frame(width: visibleWidth, height: visibleHeight)
+            .clipped()
+          }
+        } else {
+          Image(nsImage: sourceImage)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: imageBounds.width * scale, height: imageBounds.height * scale)
+            .offset(x: imageOffset.x, y: imageOffset.y)
+            .frame(width: visibleWidth, height: visibleHeight)
+            // Auto-balance: canvas areas past the screenshot continue its edge color.
+            .background(state.canvasFillColor?.color ?? .clear)
+            .clipped()
+        }
+      }
+      .clipShape(WindowContentClipShape(
+        style: frameStyle,
+        baseCornerRadius: state.effectiveCornerRadius,
+        scale: scale
+      ))
         .overlay {
           if frameStyle.hasWindowChrome,
              let overlayImage = AnnotateCanvasFrameRenderer.renderPreviewLayerImage(
@@ -1161,26 +1202,59 @@ final class KeyEventNSView: NSView {
   }
 }
 
-/// Bridges `AnnotateCanvasFrameRenderer.contentClipPath` (bottom-left CoreGraphics space) into
-/// SwiftUI's top-left shape space so window chrome clipping matches Export pixel-for-pixel.
+/// Native top-left SwiftUI clip path matching `AnnotateCanvasFrameRenderer.contentClipPath`
+/// without negative-Y `CGAffineTransform` inversion (which can produce empty Metal clip masks on macOS 26/27).
 private struct WindowContentClipShape: Shape {
   let style: CanvasFrameStyle
   let baseCornerRadius: CGFloat
   let scale: CGFloat
 
   func path(in rect: CGRect) -> Path {
+    let bounds = rect.standardized
+    guard bounds.width > 0, bounds.height > 0 else { return Path() }
     let safeScale = max(scale, 0.0001)
-    let unscaledSize = CGSize(width: rect.width / safeScale, height: rect.height / safeScale)
-    let cgPath = AnnotateCanvasFrameRenderer.contentClipPath(
-      style,
-      imageRect: CGRect(origin: .zero, size: unscaledSize),
-      cornerRadius: baseCornerRadius
-    )
-    var transform = CGAffineTransform(scaleX: safeScale, y: -safeScale)
-      .translatedBy(x: 0, y: -unscaledSize.height)
-    if let transformed = cgPath.copy(using: &transform) {
-      return Path(transformed)
+    let unscaledSize = CGSize(width: bounds.width / safeScale, height: bounds.height / safeScale)
+    let maxCorner = min(bounds.width, bounds.height) * 0.5
+
+    switch style {
+    case .macosLight, .macosDark:
+      let bottomRadius = min(
+        max(0, style.resolvedWindowCornerRadius(baseCornerRadius: baseCornerRadius, imageSize: unscaledSize) * safeScale),
+        maxCorner
+      )
+      guard bottomRadius > 0 else { return Path(bounds) }
+      var path = Path()
+      path.move(to: CGPoint(x: bounds.minX, y: bounds.minY))
+      path.addLine(to: CGPoint(x: bounds.maxX, y: bounds.minY))
+      path.addLine(to: CGPoint(x: bounds.maxX, y: bounds.maxY - bottomRadius))
+      path.addArc(
+        center: CGPoint(x: bounds.maxX - bottomRadius, y: bounds.maxY - bottomRadius),
+        radius: bottomRadius,
+        startAngle: .degrees(0),
+        endAngle: .degrees(90),
+        clockwise: false
+      )
+      path.addLine(to: CGPoint(x: bounds.minX + bottomRadius, y: bounds.maxY))
+      path.addArc(
+        center: CGPoint(x: bounds.minX + bottomRadius, y: bounds.maxY - bottomRadius),
+        radius: bottomRadius,
+        startAngle: .degrees(90),
+        endAngle: .degrees(180),
+        clockwise: false
+      )
+      path.closeSubpath()
+      return path
+
+    case .arcMinimal:
+      let outerRadius = style.resolvedWindowCornerRadius(baseCornerRadius: baseCornerRadius, imageSize: unscaledSize)
+      let rim = CanvasFrameStyle.arcRimWidth(for: unscaledSize)
+      let innerRadius = min(max(4, outerRadius - rim * 0.75) * safeScale, maxCorner)
+      return Path(roundedRect: bounds, cornerRadius: innerRadius, style: .continuous)
+
+    case .none, .hairline, .glass:
+      let radius = min(max(0, baseCornerRadius * safeScale), maxCorner)
+      guard radius > 0 else { return Path(bounds) }
+      return Path(roundedRect: bounds, cornerRadius: radius, style: .continuous)
     }
-    return Path(roundedRect: rect, cornerRadius: baseCornerRadius * safeScale)
   }
 }

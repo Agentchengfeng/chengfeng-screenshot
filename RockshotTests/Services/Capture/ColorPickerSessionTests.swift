@@ -242,7 +242,7 @@ final class ColorPickerSessionTests: XCTestCase {
       keyCode: 7 // kVK_ANSI_X
     ))
     XCTAssertTrue(controller.testHandleKeyDown(xEvent))
-    XCTAssertEqual(preferences.copyFormat, .rgb)
+    XCTAssertEqual(preferences.copyFormat, .hex, "Ephemeral X toggle must not permanently overwrite saved copy format")
     XCTAssertEqual(window.overlayView.testLoupe.hexTextLayer?.string as? String, "rgb(255, 0, 0)")
 
     let cEvent = try XCTUnwrap(NSEvent.keyEvent(

@@ -279,7 +279,6 @@ struct AnnotateAIDockOrb: View {
           Image(systemName: AnnotateAgentGlyph.symbolName)
             .font(.system(size: 16, weight: .medium))
             .foregroundStyle(gradient)
-            .scaleEffect(isHovered ? 1.06 : 1)
         }
       }
       .frame(width: AnnotateAIDockView.itemHeight, height: AnnotateAIDockView.itemHeight)

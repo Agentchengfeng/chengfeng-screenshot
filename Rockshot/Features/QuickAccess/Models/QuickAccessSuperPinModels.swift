@@ -305,12 +305,14 @@ nonisolated enum QuickAccessPinHUD: Equatable {
   case noText
   case liveTextActive
   case annotated
+  case copiedImage
+  case savedImage
 
   /// 胶囊显示时长（秒）。识别中一直显示，直到结果替换它。
   var duration: TimeInterval? {
     switch self {
     case .recognizing: return nil
-    case .copiedText, .noText, .liveTextActive, .annotated: return 1.6
+    case .copiedText, .noText, .liveTextActive, .annotated, .copiedImage, .savedImage: return 1.6
     case .opacity, .zoom, .beautify: return 1.1
     }
   }

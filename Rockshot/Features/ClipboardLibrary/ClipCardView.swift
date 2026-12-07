@@ -368,7 +368,7 @@ struct ClipCardView: View {
         .allowsHitTesting(showsActionButtons)
       }
     }
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(.easeOut(duration: 0.14)) { isHovering = hovering }
     }
   }
@@ -541,7 +541,7 @@ struct ClipSelectionCheckbox: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(ClipPressStyle())
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select)
     .accessibilityLabel(isSelected ? L10n.ClipboardLibrary.deselect : L10n.ClipboardLibrary.select)
   }
@@ -615,7 +615,7 @@ struct ClipHoverButton: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(ClipPressStyle())
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(help)
     .accessibilityLabel(help)
   }

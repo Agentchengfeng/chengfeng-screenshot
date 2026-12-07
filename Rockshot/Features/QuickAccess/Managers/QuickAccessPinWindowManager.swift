@@ -9,6 +9,7 @@
 import AppKit
 import QuartzCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class QuickAccessPinWindowManager {
@@ -187,6 +188,9 @@ private final class QuickAccessPinWindowController {
     state.onWindowResize = { [weak self] size, anchorFraction in
       self?.resize(to: size, preservingAnchorFraction: anchorFraction, animated: false)
     }
+    state.onQuickAnnotatedImageApplied = { [weak self] updatedImage in
+      self?.handleQuickAnnotatedImage(updatedImage)
+    }
     let superPin = QuickAccessSuperPinController(
       window: window,
       state: state,
@@ -202,6 +206,15 @@ private final class QuickAccessPinWindowController {
     }
     window.onSuperPinCommand = { [weak superPin] command in
       superPin?.perform(command) ?? false
+    }
+    window.onCopyImage = { [weak self] in
+      self?.copyImage()
+    }
+    window.onSaveImage = { [weak self] in
+      self?.saveImageAs()
+    }
+    window.onOpenInAnnotate = { [weak self] in
+      self?.openInAnnotate()
     }
     window.onBackgroundDragBegan = { [weak superPin] in
       superPin?.beginTrackingBackgroundDrag()
@@ -423,6 +436,78 @@ private final class QuickAccessPinWindowController {
     setBeautifyEnabled(true, forceReRender: true)
   }
 
+  /// 快速标注提交后更新源图缓存并清空美化缓存，确保切换美化或收纳进右侧栈不会抹掉标注。
+  private func handleQuickAnnotatedImage(_ updatedImage: NSImage) {
+    let wasBeautified = state.isBeautifyEnabled
+    resolvedImages = QuickAccessPinBeautifyResolver.ResolvedImages(
+      cleanImage: updatedImage,
+      loadedImage: updatedImage,
+      canApplyBeautify: !wasBeautified
+    )
+    cachedBeautifiedImage = nil
+    if state.isBeautifyEnabled {
+      let rendered = displayImage(forBeautifyEnabled: true)
+      let thumbnail = QuickAccessPinBeautifyResolver.makeThumbnail(from: rendered)
+      let screen = window.screen ?? ScreenUtility.activeScreen()
+      let baseSize = QuickAccessPinWindowSizing.size(
+        for: rendered.size,
+        visibleSize: screen.visibleFrame.size,
+        mode: state.zoomMode
+      )
+      let newSize = state.update(
+        url: state.url,
+        image: rendered,
+        thumbnail: thumbnail,
+        baseSize: baseSize
+      )
+      resize(to: newSize, animated: false)
+    }
+    superPin?.syncShelfItemIfCollapsed()
+    QuickAccessManager.shared.updateItemThumbnail(id: id, image: state.image)
+  }
+
+  func copyImage() {
+    ClipboardHelper.copyImage(state.image)
+    SoundManager.playCopy()
+    state.flashHUD(.copiedImage)
+  }
+
+  func saveImageAs() {
+    let ext = state.url.pathExtension.isEmpty ? "png" : state.url.pathExtension.lowercased()
+    let panel = NSSavePanel()
+    panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .png, .png, .jpeg, .webP, .heic]
+    panel.canCreateDirectories = true
+    panel.nameFieldStringValue = state.url.lastPathComponent
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK, let targetURL = panel.url else { return }
+    let targetExt = targetURL.pathExtension.isEmpty ? ext : targetURL.pathExtension
+    guard let data = AnnotateExporter.imageData(from: state.image, for: targetExt) else { return }
+    do {
+      try data.write(to: targetURL, options: .atomic)
+      state.flashHUD(.savedImage)
+    } catch {
+      DiagnosticLogger.shared.logError(.fileAccess, error, "Pin Save As failed")
+    }
+  }
+
+  func openInAnnotate() {
+    let targetURL: URL
+    if state.isBeautifyEnabled || !FileManager.default.fileExists(atPath: state.url.path) {
+      let dir = TempCaptureManager.shared.tempCaptureDirectory
+        .appendingPathComponent("PinAnnotateExports", isDirectory: true)
+      try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let ext = state.url.pathExtension.isEmpty ? "png" : state.url.pathExtension
+      let base = state.url.deletingPathExtension().lastPathComponent
+      let tempURL = CaptureOutputNaming.makeUniqueFileURL(in: dir, baseName: "\(base)-pin", fileExtension: ext)
+      guard let data = AnnotateExporter.imageData(from: state.image, for: ext),
+            (try? data.write(to: tempURL, options: .atomic)) != nil else { return }
+      targetURL = tempURL
+    } else {
+      targetURL = state.url
+    }
+    AnnotateManager.shared.openAnnotation(url: targetURL)
+  }
+
   func makeShelfSnapshot() -> QuickAccessPinShelfItem {
     QuickAccessPinShelfItem(
       id: state.id,
@@ -551,6 +636,15 @@ private final class QuickAccessPinWindowController {
       },
       onSuperPinCommand: { [weak self] command in
         _ = self?.superPin?.perform(command)
+      },
+      onCopyImage: { [weak self] in
+        self?.copyImage()
+      },
+      onSaveImage: { [weak self] in
+        self?.saveImageAs()
+      },
+      onOpenInAnnotate: { [weak self] in
+        self?.openInAnnotate()
       }
     )
     let hostingView = QuickAccessEdgePeekHostingView(rootView: view)
@@ -611,9 +705,10 @@ private final class QuickAccessPinWindowController {
     )
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    window.setFrame(frame, display: animated, animate: animated)
+    window.setFrame(frame, display: true, animate: animated)
     contentContainer.frame = NSRect(origin: .zero, size: size)
     CATransaction.commit()
+    window.invalidateShadow()
     window.updateMousePassthrough()
   }
 }

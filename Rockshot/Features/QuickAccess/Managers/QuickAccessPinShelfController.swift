@@ -253,16 +253,7 @@ final class QuickAccessPinShelfController {
       return
     }
     let screen = currentScreen()
-    store.expandedHeight = QuickAccessPinShelfLayout.expandedSize(
-      itemCount: store.count,
-      visibleHeight: screen.visibleFrame.height
-    ).height
-    let frame = QuickAccessPinShelfLayout.envelopeFrame(
-      itemCount: store.count,
-      anchorY: anchorY,
-      screenFrame: screen.frame,
-      visibleFrame: screen.visibleFrame
-    )
+    let frame = updateLayoutMetrics(for: screen)
     let window = QuickAccessPinShelfWindow(contentRect: frame)
     let rootView = QuickAccessPinShelfView(
       store: store,
@@ -296,18 +287,36 @@ final class QuickAccessPinShelfController {
   private func syncEnvelopeGeometry() {
     guard let panel, !store.isEmpty else { return }
     let screen = currentScreen()
-    store.expandedHeight = QuickAccessPinShelfLayout.expandedSize(
+    let nextFrame = updateLayoutMetrics(for: screen)
+    guard panel.frame != nextFrame else { return }
+    panel.setFrame(nextFrame, display: true)
+  }
+
+  private func updateLayoutMetrics(for screen: NSScreen) -> CGRect {
+    let collapsed = QuickAccessPinShelfLayout.panelFrame(
       itemCount: store.count,
-      visibleHeight: screen.visibleFrame.height
-    ).height
-    let nextFrame = QuickAccessPinShelfLayout.envelopeFrame(
+      isExpanded: false,
+      anchorY: anchorY,
+      screenFrame: screen.frame,
+      visibleFrame: screen.visibleFrame
+    )
+    let expanded = QuickAccessPinShelfLayout.panelFrame(
+      itemCount: store.count,
+      isExpanded: true,
+      anchorY: anchorY,
+      screenFrame: screen.frame,
+      visibleFrame: screen.visibleFrame
+    )
+    let envelope = QuickAccessPinShelfLayout.envelopeFrame(
       itemCount: store.count,
       anchorY: anchorY,
       screenFrame: screen.frame,
       visibleFrame: screen.visibleFrame
     )
-    guard panel.frame != nextFrame else { return }
-    panel.setFrame(nextFrame, display: true)
+    store.expandedHeight = expanded.height
+    store.collapsedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: collapsed, in: envelope)
+    store.expandedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: expanded, in: envelope)
+    return envelope
   }
 
   private func visibleShelfRect(isExpanded: Bool) -> CGRect {

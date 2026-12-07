@@ -23,6 +23,31 @@ extension Notification.Name {
   static let clipLibraryDidIngest = Notification.Name("clipLibraryDidIngest")
 }
 
+/// 线程安全的在途入库 UUID 登记表，防止后台 `payloads.save` 与 `record.insert` 之间被 `sweep()` 误当孤儿目录清理。
+private final class InFlightClipIngestRegistry: @unchecked Sendable {
+  private let lock = NSLock()
+  private var ids: Set<UUID> = []
+
+  nonisolated func insert(_ id: UUID) {
+    lock.lock()
+    ids.insert(id)
+    lock.unlock()
+  }
+
+  nonisolated func remove(_ id: UUID) {
+    lock.lock()
+    ids.remove(id)
+    lock.unlock()
+  }
+
+  nonisolated func snapshot() -> Set<UUID> {
+    lock.lock()
+    let copy = ids
+    lock.unlock()
+    return copy
+  }
+}
+
 @MainActor
 final class ClipLibraryStore: ObservableObject {
   static let shared = ClipLibraryStore()
@@ -42,6 +67,7 @@ final class ClipLibraryStore: ObservableObject {
   @Published private(set) var favoriteCaptureIDs: Set<UUID> = []
 
   let payloads: ClipPayloadStore
+  private let inFlightIngests = InFlightClipIngestRegistry()
   private let defaults: UserDefaults
   private var dbPool: DatabasePool?
   /// 单写连接上的最近同步 totalChangesCount，用于零开销判断是否有外部直写事务。
@@ -142,9 +168,18 @@ final class ClipLibraryStore: ObservableObject {
 
       let id = UUID()
       let kind = ClipClassifier.classify(snapshot)
-      try payloads.save(snapshot, id: id)
+      inFlightIngests.insert(id)
+      defer { inFlightIngests.remove(id) }
+      let persistedBytes = try payloads.save(snapshot, id: id)
 
-      let record = Self.buildRecord(id: id, kind: kind, hash: hash, snapshot: snapshot, now: now)
+      let record = Self.buildRecord(
+        id: id,
+        kind: kind,
+        hash: hash,
+        snapshot: snapshot,
+        persistedBytes: persistedBytes,
+        now: now
+      )
       var writerChanges = 0
       try dbPool.write { db in
         try record.insert(db)
@@ -157,7 +192,7 @@ final class ClipLibraryStore: ObservableObject {
       NotificationCenter.default.post(name: .clipLibraryDidIngest, object: id)
       DiagnosticLogger.shared.log(
         .debug, .clipboard, "Clip ingested",
-        context: ["kind": kind.rawValue, "bytes": "\(snapshot.totalBytes)"]
+        context: ["kind": kind.rawValue, "bytes": "\(persistedBytes)"]
       )
       return record
     } catch {
@@ -171,6 +206,7 @@ final class ClipLibraryStore: ObservableObject {
   func ingestAsync(_ snapshot: ClipboardSnapshot, now: Date = Date()) {
     guard let dbPool else { return }
     let payloads = self.payloads
+    let inFlight = self.inFlightIngests
     Self.ingestIOQueue.async { [weak self] in
       let hash = snapshot.contentHash
       let existingHit: Bool = (try? dbPool.read { db in
@@ -187,9 +223,18 @@ final class ClipLibraryStore: ObservableObject {
 
       let id = UUID()
       let kind = ClipClassifier.classify(snapshot)
+      inFlight.insert(id)
+      defer { inFlight.remove(id) }
       do {
-        try payloads.save(snapshot, id: id)
-        let record = Self.buildRecord(id: id, kind: kind, hash: hash, snapshot: snapshot, now: now)
+        let persistedBytes = try payloads.save(snapshot, id: id)
+        let record = Self.buildRecord(
+          id: id,
+          kind: kind,
+          hash: hash,
+          snapshot: snapshot,
+          persistedBytes: persistedBytes,
+          now: now
+        )
         var preChanges = 0
         var postChanges = 0
         try dbPool.write { db in
@@ -211,7 +256,7 @@ final class ClipLibraryStore: ObservableObject {
           NotificationCenter.default.post(name: .clipLibraryDidIngest, object: id)
           DiagnosticLogger.shared.log(
             .debug, .clipboard, "Clip ingested (async)",
-            context: ["kind": kind.rawValue, "bytes": "\(snapshot.totalBytes)"]
+            context: ["kind": kind.rawValue, "bytes": "\(persistedBytes)"]
           )
         }
       } catch {
@@ -253,6 +298,7 @@ final class ClipLibraryStore: ObservableObject {
     kind: ClipKind,
     hash: String,
     snapshot: ClipboardSnapshot,
+    persistedBytes: Int64? = nil,
     now: Date
   ) -> ClipRecord {
     ClipRecord(
@@ -269,7 +315,7 @@ final class ClipLibraryStore: ObservableObject {
       useCount: 0,
       isFavorite: false,
       tagsStorage: "",
-      byteSize: snapshot.totalBytes,
+      byteSize: persistedBytes ?? snapshot.totalBytes,
       imageWidth: snapshot.imageSize.map { Int($0.width) },
       imageHeight: snapshot.imageSize.map { Int($0.height) },
       filePaths: snapshot.fileURLs.isEmpty ? nil : snapshot.fileURLs.map(\.path).joined(separator: "\n")
@@ -516,8 +562,13 @@ final class ClipLibraryStore: ObservableObject {
       }
       var accumulated: Int64 = 0
       var overflow: [UUID] = []
-      for record in candidates {
+      for (index, record) in candidates.enumerated() {
         let size = max(0, record.byteSize)
+        if index == 0 {
+          // Always exempt the newest record so a freshly copied large image is never immediately evicted.
+          accumulated += size
+          continue
+        }
         if accumulated + size > limitBytes {
           overflow.append(record.id)
         } else {
@@ -562,7 +613,7 @@ final class ClipLibraryStore: ObservableObject {
       enforceMaxCount()
       enforceStorageQuota()
 
-      let liveIDs = Set(try fetchRecords().map(\.id))
+      let liveIDs = Set(try fetchRecords().map(\.id)).union(inFlightIngests.snapshot())
       payloads.removeOrphans(keeping: liveIDs)
 
       var writerChanges = 0

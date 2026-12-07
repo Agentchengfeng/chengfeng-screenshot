@@ -57,8 +57,8 @@ struct HistoryItemView: View, Equatable {
             .foregroundColor(.white)
           }
 
-          // Hover overlay with actions
-          if isHovering {
+          // Hover overlay with actions (permanently mounted to avoid hover layout jitter)
+          ZStack {
             Rectangle()
               .fill(Color.black.opacity(0.4))
 
@@ -69,6 +69,7 @@ struct HistoryItemView: View, Equatable {
               }
               .buttonStyle(PlainButtonStyle())
               .foregroundColor(.white)
+              .tip(L10n.Common.copy)
 
               Button(action: { openInFinder() }) {
                 Image(systemName: "folder")
@@ -76,6 +77,7 @@ struct HistoryItemView: View, Equatable {
               }
               .buttonStyle(PlainButtonStyle())
               .foregroundColor(.white)
+              .tip(L10n.Common.openInFinder)
 
               Button(action: { deleteRecord() }) {
                 Image(systemName: "trash")
@@ -83,8 +85,11 @@ struct HistoryItemView: View, Equatable {
               }
               .buttonStyle(PlainButtonStyle())
               .foregroundColor(.white)
+              .tip(L10n.Common.delete)
             }
           }
+          .opacity(isHovering ? 1 : 0)
+          .allowsHitTesting(isHovering)
 
           // Duration badge for videos
           if let duration = record.formattedDuration, record.captureType != .screenshot {

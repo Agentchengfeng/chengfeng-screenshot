@@ -126,6 +126,12 @@ nonisolated enum QuickAccessPinShelfLayout {
     return CGRect(x: x.rounded(), y: clampedMinY.rounded(), width: width.rounded(), height: height.rounded())
   }
 
+  /// 将 AppKit 屏幕坐标中的子矩形（收起态胶囊或展开态抽屉）换算为 SwiftUI `ZStack(alignment: .trailing)`
+  /// 内相对 `envelope` 垂直中线的偏移量（向下为正），保证视觉胶囊与点击/悬停命中框 1:1 对齐。
+  static func swiftUIVerticalOffset(for rect: CGRect, in envelope: CGRect) -> CGFloat {
+    envelope.midY - rect.midY
+  }
+
   /// 拖拽钉图结束时判断是否应磁吸收纳进右侧栈；若右侧紧挨副屏则不误触发。
   static func shouldSnapToRightShelf(
     windowFrame: CGRect,
@@ -159,6 +165,10 @@ final class QuickAccessPinShelfStore: ObservableObject {
   @Published var isDraggingOut = false
   /// 当前锚定屏幕算出的展开抽屉精确高度（多屏一致，不依赖 NSScreen.main）。
   @Published var expandedHeight: CGFloat = 224
+  /// 收起态胶囊在透明包络画布内的 SwiftUI 垂直偏移（与 `visibleShelfRect(isExpanded: false)` 1:1 对齐）。
+  @Published var collapsedOffsetY: CGFloat = 0
+  /// 展开态抽屉在透明包络画布内的 SwiftUI 垂直偏移（与 `visibleShelfRect(isExpanded: true)` 1:1 对齐）。
+  @Published var expandedOffsetY: CGFloat = 0
 
   private var lastSelectionAnchorID: UUID?
 

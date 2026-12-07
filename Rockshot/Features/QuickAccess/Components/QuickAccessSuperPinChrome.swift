@@ -123,6 +123,10 @@ extension QuickAccessPinHUD {
       return L10n.SuperPin.liveTextActiveHUD
     case .annotated:
       return L10n.SuperPin.annotatedHUD
+    case .copiedImage:
+      return L10n.SuperPin.copiedImageHUD
+    case .savedImage:
+      return L10n.SuperPin.savedImageHUD
     }
   }
 
@@ -136,6 +140,8 @@ extension QuickAccessPinHUD {
     case .noText: return "text.badge.xmark"
     case .liveTextActive: return "text.cursor"
     case .annotated: return "checkmark.circle.fill"
+    case .copiedImage: return "doc.on.doc.fill"
+    case .savedImage: return "square.and.arrow.down.fill"
     }
   }
 }

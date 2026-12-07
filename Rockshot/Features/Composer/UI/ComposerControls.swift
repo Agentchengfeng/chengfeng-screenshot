@@ -494,11 +494,20 @@ enum ComposerDropLoader {
   }
 
   private static func extractFileURL(from item: NSSecureCoding?) -> URL? {
-    if let url = item as? URL { return url }
-    if let nsURL = item as? NSURL { return nsURL as URL }
-    if let data = item as? Data { return URL(dataRepresentation: data, relativeTo: nil) }
-    if let string = item as? String { return URL(string: string) }
-    return nil
+    let resolved: URL?
+    if let url = item as? URL {
+      resolved = url
+    } else if let nsURL = item as? NSURL {
+      resolved = nsURL as URL
+    } else if let data = item as? Data {
+      resolved = URL(dataRepresentation: data, relativeTo: nil)
+    } else if let string = item as? String {
+      resolved = URL(string: string)
+    } else {
+      resolved = nil
+    }
+    guard let resolved else { return nil }
+    return resolved.isFileURL ? resolved.standardizedFileURL : resolved
   }
 
   private static func loadInlineImage(

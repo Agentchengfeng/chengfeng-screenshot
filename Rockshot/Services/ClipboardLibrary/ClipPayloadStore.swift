@@ -67,7 +67,8 @@ final class ClipPayloadStore: @unchecked Sendable {
   // MARK: - Save
   // ============================================================
 
-  func save(_ snapshot: ClipboardSnapshot, id: UUID) throws {
+  @discardableResult
+  func save(_ snapshot: ClipboardSnapshot, id: UUID) throws -> Int64 {
     let dir = directory(for: id)
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
 
@@ -75,6 +76,7 @@ final class ClipPayloadStore: @unchecked Sendable {
     let tiffType = NSPasteboard.PasteboardType.tiff.rawValue
     var compactedItems: [[ClipRepresentation]] = []
     var manifest: [[ManifestEntry]] = []
+    var persistedBytes: Int64 = 0
     for (itemIndex, item) in snapshot.items.enumerated() {
       let hasPNG = item.contains { $0.type == pngType }
       var entries: [ManifestEntry] = []
@@ -94,6 +96,7 @@ final class ClipPayloadStore: @unchecked Sendable {
         let name = "\(itemIndex)-\(writtenIndex).bin"
         writtenIndex += 1
         try effectiveData.write(to: dir.appendingPathComponent(name), options: .atomic)
+        persistedBytes += Int64(effectiveData.count)
         entries.append(ManifestEntry(type: effectiveType, file: name))
         storedReps.append(ClipRepresentation(type: effectiveType, data: effectiveData))
       }
@@ -102,8 +105,14 @@ final class ClipPayloadStore: @unchecked Sendable {
     }
     let manifestData = try JSONEncoder().encode(manifest)
     try manifestData.write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
+    persistedBytes += Int64(manifestData.count)
 
     writeThumbnail(fileURLs: snapshot.fileURLs, items: compactedItems, in: dir)
+    if let thumbURL = thumbnailURL(for: id),
+       let thumbSize = (try? thumbURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) {
+      persistedBytes += Int64(thumbSize)
+    }
+    return persistedBytes
   }
 
   private nonisolated static func compactTIFFToLosslessPNG(_ tiffData: Data) -> Data? {

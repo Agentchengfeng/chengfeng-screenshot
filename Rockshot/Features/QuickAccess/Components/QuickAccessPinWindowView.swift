@@ -16,6 +16,9 @@ struct QuickAccessPinWindowView: View {
   let onClose: () -> Void
   let onLockChanged: () -> Void
   var onSuperPinCommand: (QuickAccessPinKeyCommand) -> Void = { _ in }
+  var onCopyImage: () -> Void = {}
+  var onSaveImage: () -> Void = {}
+  var onOpenInAnnotate: () -> Void = {}
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isZoomPickerPresented = false
@@ -59,6 +62,20 @@ struct QuickAccessPinWindowView: View {
     )
     .background(Color.clear)
     .contextMenu {
+      Button(action: onCopyImage) {
+        Label(L10n.SuperPin.copyImage, systemImage: "doc.on.doc")
+      }
+
+      Button(action: onSaveImage) {
+        Label(L10n.Common.saveAs, systemImage: "square.and.arrow.down")
+      }
+
+      Button(action: onOpenInAnnotate) {
+        Label(L10n.SuperPin.openInAnnotate, systemImage: "pencil.and.outline")
+      }
+
+      Divider()
+
       Menu {
         Button {
           onSuperPinCommand(.toggleBeautify)
@@ -291,7 +308,7 @@ struct QuickAccessPinWindowView: View {
       state.isLocked.toggle()
       onLockChanged()
     }
-    .onHover { hovering in
+    .alwaysHover { hovering in
       isLockHovering = hovering
     }
     .animation(chromeMotion, value: isLockHovering)
@@ -318,7 +335,7 @@ struct QuickAccessPinWindowView: View {
     .buttonStyle(.plain)
     .fixedSize(horizontal: true, vertical: false)
     .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(chromeMotion) {
         isZoomHovering = hovering
       }
@@ -400,7 +417,6 @@ struct QuickAccessPinWindowView: View {
       emphasis: .overlay
     )
     // Rule 2: scale, not opacity — a transform never detaches the glass backdrop.
-    .scaleEffect(isDragHovering || isDragActive ? 1.015 : 1)
     .scaleEffect(isRevealed ? 1 : Self.hiddenChromeScale)
     .shadow(
       color: Color.black.opacity(isRevealed ? (isDragHovering || isDragActive ? 0.18 : 0.12) : 0),
@@ -408,7 +424,7 @@ struct QuickAccessPinWindowView: View {
       x: 0,
       y: 2
     )
-    .onHover { isDragHovering = $0 }
+    .alwaysHover { isDragHovering = $0 }
     .animation(chromeMotion, value: isRevealed)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isDragHovering)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isDragActive)

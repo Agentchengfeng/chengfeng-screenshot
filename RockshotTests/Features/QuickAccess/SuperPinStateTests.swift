@@ -40,11 +40,11 @@ final class SuperPinStateTests: XCTestCase {
 
   func testZoomBoundsAndPixelLoupeThreshold() {
     let state = makeState()
-    XCTAssertEqual(QuickAccessPinWindowState.minimumZoomFactor, 0.25)
+    XCTAssertEqual(QuickAccessPinWindowState.minimumZoomFactor, 0.05)
     XCTAssertEqual(QuickAccessPinWindowState.maximumZoomFactor, 4.0)
 
-    state.setZoomPercent(10)
-    XCTAssertEqual(state.zoomPercent, 25)
+    state.setZoomPercent(2)
+    XCTAssertEqual(state.zoomPercent, 5)
     XCTAssertFalse(state.isPixelMode)
 
     state.setZoomPercent(299)
@@ -353,6 +353,49 @@ final class SuperPinStateTests: XCTestCase {
     // Shift 连选把中间的 b 也包含进来。
     store.handleSelection(id: b.id, shift: true)
     XCTAssertTrue(store.areAllSelected)
+  }
+
+  func testPinShelfCollapsedCapsuleVerticalOffset_alignsWithHitRectAtTopAndBottomEdges() {
+    let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let visible = CGRect(x: 0, y: 40, width: 1440, height: 835)
+
+    for anchorY in [CGFloat(40), CGFloat(840)] {
+      let collapsed = QuickAccessPinShelfLayout.panelFrame(
+        itemCount: 3,
+        isExpanded: false,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+      let expanded = QuickAccessPinShelfLayout.panelFrame(
+        itemCount: 3,
+        isExpanded: true,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+      let envelope = QuickAccessPinShelfLayout.envelopeFrame(
+        itemCount: 3,
+        anchorY: anchorY,
+        screenFrame: screen,
+        visibleFrame: visible
+      )
+
+      let collapsedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: collapsed, in: envelope)
+      let expandedOffsetY = QuickAccessPinShelfLayout.swiftUIVerticalOffset(for: expanded, in: envelope)
+
+      // SwiftUI ZStack(alignment: .trailing) places a child at centerY = envelope.height / 2 + offsetY
+      // (top-down); converting back to AppKit screen Y (bottom-up) must match panelFrame 1:1.
+      let swiftUICollapsedCenterY = envelope.height / 2 + collapsedOffsetY
+      let appKitCollapsedMidY = envelope.maxY - swiftUICollapsedCenterY
+      XCTAssertEqual(appKitCollapsedMidY, collapsed.midY, accuracy: 0.001, "anchorY=\(anchorY)")
+      XCTAssertEqual(appKitCollapsedMidY - collapsed.height / 2, collapsed.minY, accuracy: 0.001, "anchorY=\(anchorY)")
+      XCTAssertEqual(appKitCollapsedMidY + collapsed.height / 2, collapsed.maxY, accuracy: 0.001, "anchorY=\(anchorY)")
+
+      let swiftUIExpandedCenterY = envelope.height / 2 + expandedOffsetY
+      let appKitExpandedMidY = envelope.maxY - swiftUIExpandedCenterY
+      XCTAssertEqual(appKitExpandedMidY, expanded.midY, accuracy: 0.001, "anchorY=\(anchorY)")
+    }
   }
 
   // ==========================================================================

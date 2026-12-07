@@ -33,6 +33,8 @@ final class ColorPickerController {
   private let backgroundCursorControl = BackgroundCursorControl()
   private var cursorHider = LivePassthroughCursorHider()
   private var sessionID = UUID()
+  private var sessionDisplayFormat: ColorPickerFormat = .hex
+  private var didToggleFormatInSession = false
 
   /// True from the moment a session is requested — including while capture is starting —
   /// until it is committed or cancelled.
@@ -126,6 +128,8 @@ final class ColorPickerController {
 
   private func presentOverlays() {
     let initialFormat: ColorPickerFormat = preferences.copyFormat == .rgb ? .rgb : .hex
+    sessionDisplayFormat = initialFormat
+    didToggleFormatInSession = false
     windows = NSScreen.screens.map { screen in
       let window = ColorPickerOverlayWindow(screen: screen)
       window.overlayView.setDisplayFormat(initialFormat)
@@ -185,7 +189,7 @@ final class ColorPickerController {
   private func commit(_ color: ColorPickerColor) {
     guard isActive else { return }
     let pickedPoint = NSEvent.mouseLocation
-    let format = preferences.copyFormat
+    let format = didToggleFormatInSession ? sessionDisplayFormat : preferences.copyFormat
     finish()
     copyToPasteboard(format.string(for: color))
     presentResult(color, format, pickedPoint)
@@ -196,7 +200,7 @@ final class ColorPickerController {
   /// and exits without opening the multi-format result window.
   private func quickCopy(_ color: ColorPickerColor) {
     guard isActive else { return }
-    let format = preferences.copyFormat
+    let format = didToggleFormatInSession ? sessionDisplayFormat : preferences.copyFormat
     let formatted = format.string(for: color)
     preferences.recordRecent(color)
     finish()
@@ -215,6 +219,7 @@ final class ColorPickerController {
 
   private func finish() {
     isActive = false
+    didToggleFormatInSession = false
     sessionID = UUID()
     removeMonitors()
     for source in sources.values {
@@ -305,8 +310,9 @@ final class ColorPickerController {
       return true
     case kVK_ANSI_X:
       guard modifiers.isEmpty else { return false }
-      let next: ColorPickerFormat = (preferences.copyFormat == .rgb) ? .hex : .rgb
-      preferences.copyFormat = next
+      let next: ColorPickerFormat = (sessionDisplayFormat == .rgb) ? .hex : .rgb
+      sessionDisplayFormat = next
+      didToggleFormatInSession = true
       for window in windows {
         window.overlayView.setDisplayFormat(next)
       }

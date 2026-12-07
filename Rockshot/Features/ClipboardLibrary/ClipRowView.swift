@@ -58,7 +58,7 @@ struct ClipRowView: View {
       .opacity(showsActionButtons ? 1 : 0)
       .allowsHitTesting(showsActionButtons)
     }
-    .onHover { hovering in
+    .alwaysHover { hovering in
       withAnimation(.easeOut(duration: 0.14)) { isHovering = hovering }
     }
   }

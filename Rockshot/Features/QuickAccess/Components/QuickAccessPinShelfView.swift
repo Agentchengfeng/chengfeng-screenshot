@@ -47,10 +47,10 @@ struct QuickAccessPinShelfView: View {
       Color.clear
         .allowsHitTesting(false)
 
-      // 收起态磁吸叠卡：展开时平滑退入右屏边缘
+      // 收起态磁吸叠卡：展开时平滑退入右屏边缘，垂直位置与命中框精确对齐
       collapsedDock
         .frame(width: collapsedSize.width, height: collapsedSize.height)
-        .offset(x: store.isExpanded ? collapsedSize.width + 12 : 0)
+        .offset(x: store.isExpanded ? collapsedSize.width + 12 : 0, y: store.collapsedOffsetY)
         .opacity(store.isExpanded ? 0 : 1)
         .allowsHitTesting(!store.isExpanded)
 
@@ -58,7 +58,10 @@ struct QuickAccessPinShelfView: View {
       expandedDrawer
         .frame(width: QuickAccessPinShelfLayout.expandedWidth, height: expandedHeight)
         .padding(.trailing, QuickAccessPinShelfLayout.expandedRightInset)
-        .offset(x: store.isExpanded ? 0 : QuickAccessPinShelfLayout.expandedWidth + QuickAccessPinShelfLayout.expandedRightInset + 18)
+        .offset(
+          x: store.isExpanded ? 0 : QuickAccessPinShelfLayout.expandedWidth + QuickAccessPinShelfLayout.expandedRightInset + 18,
+          y: store.expandedOffsetY
+        )
         .opacity(store.isExpanded ? 1 : 0)
         .scaleEffect(store.isExpanded ? 1 : 0.96, anchor: .trailing)
         .allowsHitTesting(store.isExpanded)
@@ -240,7 +243,7 @@ struct QuickAccessPinShelfView: View {
       if canBento {
         PinShelfFooterPill(
           icon: "rectangle.grid.2x2",
-          title: "拼图",
+          title: L10n.SuperPin.shelfBentoShort,
           isProminent: false
         ) {
           onOpenInBento(targets)
@@ -410,7 +413,7 @@ private struct PinShelfGalleryCard: View {
     .clipShape(shape)
     .animation(.easeOut(duration: 0.12), value: isHovering)
     .animation(.easeOut(duration: 0.12), value: isSelected)
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
   }
 }
 
@@ -438,7 +441,7 @@ private struct PinShelfOverlayCircleButton: View {
         .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
     }
     .buttonStyle(.plain)
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(help)
   }
 }
@@ -476,7 +479,7 @@ private struct PinShelfFooterPill: View {
       )
     }
     .buttonStyle(.plain)
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
   }
 }
 
@@ -520,7 +523,7 @@ private struct PinShelfBatchDragHandle: View {
       )
     }
     .fixedSize()
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
   }
 }
 
@@ -552,7 +555,7 @@ private struct PinShelfIconButton: View {
         )
     }
     .buttonStyle(.plain)
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(help)
   }
 }

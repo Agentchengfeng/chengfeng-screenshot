@@ -31,6 +31,16 @@ enum QuickAccessPinAnnotateTool: String, CaseIterable, Identifiable {
     case .counter: return "1.circle"
     }
   }
+
+  var title: String {
+    switch self {
+    case .arrow: return L10n.Annotate.arrowTool
+    case .rectangle: return L10n.Annotate.rectangleTool
+    case .pen: return L10n.Annotate.pencilTool
+    case .mosaic: return L10n.Annotate.blurTool
+    case .counter: return L10n.Annotate.counterTool
+    }
+  }
 }
 
 struct QuickAccessPinStroke: Identifiable {
@@ -53,16 +63,16 @@ struct QuickAccessPinAnnotateOverlay: View {
   @State private var draftStroke: QuickAccessPinStroke?
   @State private var nextCounter = 1
 
-  private static let palette: [NSColor] = [
-    NSColor(srgbRed: 0.96, green: 0.26, blue: 0.21, alpha: 1),
-    NSColor(srgbRed: 1.00, green: 0.58, blue: 0.00, alpha: 1),
-    NSColor(srgbRed: 0.20, green: 0.78, blue: 0.35, alpha: 1),
-    NSColor(srgbRed: 0.04, green: 0.52, blue: 1.00, alpha: 1),
-    NSColor.white,
+  private static let palette: [(color: NSColor, name: () -> String)] = [
+    (NSColor(srgbRed: 0.96, green: 0.26, blue: 0.21, alpha: 1), { L10n.SuperPin.colorRed }),
+    (NSColor(srgbRed: 1.00, green: 0.58, blue: 0.00, alpha: 1), { L10n.SuperPin.colorOrange }),
+    (NSColor(srgbRed: 0.20, green: 0.78, blue: 0.35, alpha: 1), { L10n.SuperPin.colorGreen }),
+    (NSColor(srgbRed: 0.04, green: 0.52, blue: 1.00, alpha: 1), { L10n.SuperPin.colorBlue }),
+    (NSColor.white, { L10n.SuperPin.colorWhite }),
   ]
 
   private var activeColor: NSColor {
-    Self.palette[min(max(selectedColorIndex, 0), Self.palette.count - 1)]
+    Self.palette[min(max(selectedColorIndex, 0), Self.palette.count - 1)].color
   }
 
   var body: some View {
@@ -133,6 +143,30 @@ struct QuickAccessPinAnnotateOverlay: View {
           .padding(.bottom, 10)
       }
     }
+    .onReceive(state.quickAnnotateUndoRequested) {
+      undoLastStroke()
+    }
+    .onReceive(state.quickAnnotateCommitRequested) {
+      commitAnnotations()
+    }
+  }
+
+  private func undoLastStroke() {
+    if let removed = strokes.popLast(), removed.tool == .counter {
+      nextCounter = max(1, nextCounter - 1)
+    }
+  }
+
+  private func commitAnnotations() {
+    guard !strokes.isEmpty else {
+      onCancel()
+      return
+    }
+    if let rendered = Self.render(strokes: strokes, onto: state.image) {
+      onCommit(rendered)
+    } else {
+      onCancel()
+    }
   }
 
   private var floatingToolbar: some View {
@@ -150,17 +184,18 @@ struct QuickAccessPinAnnotateOverlay: View {
             )
         }
         .buttonStyle(.plain)
+        .tip(tool.title)
       }
 
       Divider().frame(height: 14)
 
       HStack(spacing: 4) {
-        ForEach(Array(Self.palette.enumerated()), id: \.offset) { index, nsColor in
+        ForEach(Array(Self.palette.enumerated()), id: \.offset) { index, swatch in
           Button {
             selectedColorIndex = index
           } label: {
             Circle()
-              .fill(Color(nsColor: nsColor))
+              .fill(Color(nsColor: swatch.color))
               .frame(width: 12, height: 12)
               .overlay(
                 Circle()
@@ -168,16 +203,13 @@ struct QuickAccessPinAnnotateOverlay: View {
               )
           }
           .buttonStyle(.plain)
+          .tip(swatch.name())
         }
       }
 
       Divider().frame(height: 14)
 
-      Button {
-        if let removed = strokes.popLast(), removed.tool == .counter {
-          nextCounter = max(1, nextCounter - 1)
-        }
-      } label: {
+      Button(action: undoLastStroke) {
         Image(systemName: "arrow.uturn.backward")
           .font(.system(size: 11, weight: .semibold))
           .frame(width: 22, height: 22)
@@ -185,6 +217,7 @@ struct QuickAccessPinAnnotateOverlay: View {
       .buttonStyle(.plain)
       .disabled(strokes.isEmpty)
       .opacity(strokes.isEmpty ? 0.35 : 1)
+      .tip("\(L10n.Common.undo)  ⌘Z")
 
       Button(action: onCancel) {
         Image(systemName: "xmark")
@@ -192,19 +225,9 @@ struct QuickAccessPinAnnotateOverlay: View {
           .frame(width: 22, height: 22)
       }
       .buttonStyle(.plain)
-      .tip(L10n.Common.cancel)
+      .tip("\(L10n.Common.cancel)  Esc")
 
-      Button {
-        guard !strokes.isEmpty else {
-          onCancel()
-          return
-        }
-        if let rendered = Self.render(strokes: strokes, onto: state.image) {
-          onCommit(rendered)
-        } else {
-          onCancel()
-        }
-      } label: {
+      Button(action: commitAnnotations) {
         Image(systemName: "checkmark")
           .font(.system(size: 11, weight: .bold))
           .foregroundStyle(.white)
@@ -212,7 +235,7 @@ struct QuickAccessPinAnnotateOverlay: View {
           .background(Circle().fill(Color.accentColor))
       }
       .buttonStyle(.plain)
-      .tip(L10n.Common.done)
+      .tip("\(L10n.Common.done)  ↩")
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 5)

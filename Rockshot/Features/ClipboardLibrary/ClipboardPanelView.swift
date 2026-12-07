@@ -60,6 +60,7 @@ struct ClipboardPanelView: View {
         .strokeBorder(Color.primary.opacity(0.11), lineWidth: 1)
     )
     .overlay { overlays }
+    .environment(\.usesNonActivatingHoverTracking, true)
     .onAppear { searchFocused = true }
     .onReceive(NotificationCenter.default.publisher(for: .clipboardPanelDidShow)) { _ in
       searchFocused = true
@@ -745,7 +746,7 @@ private struct ClipSectionHeader: View {
         .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
     )
     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
   }
 }
 
@@ -774,7 +775,7 @@ private struct ClipToolbarIconButton: View {
         .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
     .buttonStyle(ClipPressStyle(pressedScale: 0.96))
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
     .tip(help)
   }
 }
@@ -826,7 +827,7 @@ private struct ClipSidebarRowButton: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(ClipPressStyle(pressedScale: 0.985))
-    .onHover { isHovering = $0 }
+    .alwaysHover { isHovering = $0 }
   }
 }
 

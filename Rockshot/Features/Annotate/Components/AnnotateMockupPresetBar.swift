@@ -53,9 +53,11 @@ struct PresetButton: View {
                     .clipShape(Radius.rect(Radius.tile))
                     .overlay {
                         Radius.rect(Radius.tile)
-                            .stroke(isSelected ? Color.accentColor : Color.gray.opacity(0.3), lineWidth: isSelected ? 2 : 1)
+                            .stroke(
+                                isSelected ? Color.accentColor : Color.gray.opacity(isHovered ? 0.55 : 0.3),
+                                lineWidth: isSelected ? 2 : 1
+                            )
                     }
-                    .scaleEffect(isHovered ? 1.05 : 1.0)
 
                 Text(preset.name)
                     .font(.caption2)

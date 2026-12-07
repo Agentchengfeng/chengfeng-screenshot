@@ -12,7 +12,7 @@ import Foundation
 
 @MainActor
 enum RockshotRecommendedDefaults {
-  static let currentProfileVersion = 3
+  static let currentProfileVersion = 4
 
   static func recommendedValues() -> [String: Any] {
     [
@@ -33,6 +33,9 @@ enum RockshotRecommendedDefaults {
       PreferencesKeys.recordingRememberLastArea: true,
       PreferencesKeys.recordingShowCursor: true,
       PreferencesKeys.recordingDimNonSelectedArea: true,
+
+      // Quick Access
+      PreferencesKeys.quickAccessPinZoomMode: QuickAccessPinZoomMode.defaultMode.rawValue,
 
       // General & Diagnostics
       PreferencesKeys.diagnosticsRetentionDays: LogCleanupScheduler.defaultRetentionDays,
@@ -92,6 +95,26 @@ enum RockshotRecommendedDefaults {
         userDefaults.set(true, forKey: PreferencesKeys.screenshotShowMagnifierByDefault)
         didMigrate = true
       }
+    }
+
+    // Profile v4: migrate legacy v2.5.0 `fixedViewport` default (including values re-imported from
+    // an older `config.toml` during launch) to `windowFollowsImage` once, then force-sync `config.toml`.
+    if appliedVersion < 4 {
+      let persistedZoomMode = userDefaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode)
+      if persistedZoomMode == QuickAccessPinZoomMode.fixedViewport.rawValue {
+        userDefaults.set(
+          QuickAccessPinZoomMode.windowFollowsImage.rawValue,
+          forKey: PreferencesKeys.quickAccessPinZoomMode
+        )
+        if userDefaults === UserDefaults.standard {
+          QuickAccessPinZoomModeStore.shared.setMode(.windowFollowsImage)
+          QuickAccessPinWindowManager.shared.setPinZoomMode(.windowFollowsImage)
+        }
+        didMigrate = true
+      } else if userDefaults === UserDefaults.standard && QuickAccessPinZoomModeStore.shared.didMigrateLegacyDefault {
+        didMigrate = true
+      }
+      userDefaults.set(true, forKey: PreferencesKeys.quickAccessPinZoomModeMigratedToWindowFollows)
     }
 
     if userDefaults.string(forKey: PreferencesKeys.recordingGIFQuality) == nil {

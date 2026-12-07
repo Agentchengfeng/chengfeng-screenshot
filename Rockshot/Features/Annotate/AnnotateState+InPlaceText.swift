@@ -229,6 +229,7 @@ extension AnnotateState {
         self.inPlaceTextRuntime.operationID = nil
         self.inPlaceTextRuntime.task = nil
         self.isInPlaceTextProcessing = false
+        guard self.effectiveSourceImage === image else { return }
 
         _ = self.applyInPlaceTextCandidate(candidate, beginsInlineEditing: true)
         _ = AppToastManager.shared.show(

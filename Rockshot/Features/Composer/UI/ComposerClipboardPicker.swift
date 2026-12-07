@@ -30,9 +30,9 @@ enum ComposerClipboardImageSource {
 
     var title: String {
       switch self {
-      case .all: return "全部图片"
-      case .captures: return "截图历史"
-      case .clips: return "剪贴板图片"
+      case .all: return L10n.Composer.clipboardFilterAll
+      case .captures: return L10n.Composer.clipboardFilterCaptures
+      case .clips: return L10n.Composer.clipboardFilterClips
       }
     }
   }
@@ -140,7 +140,7 @@ struct ComposerClipboardFilmstrip: View {
           Image(systemName: "clock.arrow.circlepath")
             .font(.system(size: 11.5, weight: .semibold))
             .foregroundStyle(.secondary)
-          Text(allowsMultiple ? "从最近剪贴板快速勾选（最多 \(maxSelection) 张）" : "从最近剪贴板一键载入")
+          Text(allowsMultiple ? L10n.Composer.filmstripMultiHeader(maxSelection) : L10n.Composer.filmstripSingleHeader)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.secondary)
           Spacer(minLength: 8)
@@ -151,7 +151,7 @@ struct ComposerClipboardFilmstrip: View {
               HStack(spacing: 4) {
                 Image(systemName: "checkmark")
                   .font(.system(size: 10.5, weight: .bold))
-                Text("加入画布 (\(selectedOrder.count))")
+                Text(L10n.Composer.filmstripAddToCanvas(selectedOrder.count))
                   .font(.system(size: 11.5, weight: .semibold))
               }
               .foregroundStyle(.white)
@@ -164,7 +164,7 @@ struct ComposerClipboardFilmstrip: View {
           Button {
             onOpenFullPicker()
           } label: {
-            Text("浏览全部")
+            Text(L10n.Composer.browseAll)
               .font(.system(size: 11.5, weight: .medium))
               .foregroundStyle(Color.accentColor)
           }
@@ -247,7 +247,7 @@ struct ComposerClipboardPickerSheet: View {
   let allowsMultiple: Bool
   let maxSelection: Int
   let prioritizeTall: Bool
-  var confirmTitle: String = "加入拼图"
+  var confirmTitle: String = L10n.Composer.pickerConfirmBento
   let onCancel: () -> Void
   let onConfirmURLs: ([URL]) -> Void
 
@@ -255,6 +255,7 @@ struct ComposerClipboardPickerSheet: View {
   @State private var queryText = ""
   @State private var items: [ClipFeedItem] = []
   @State private var selectedOrder: [UUID] = []
+  @State private var selectedItemsByID: [UUID: ClipFeedItem] = [:]
 
   private let columns = [
     GridItem(.adaptive(minimum: 122, maximum: 150), spacing: 10)
@@ -283,9 +284,9 @@ struct ComposerClipboardPickerSheet: View {
         .font(.system(size: 14, weight: .semibold))
         .foregroundStyle(Color.accentColor)
       VStack(alignment: .leading, spacing: 1) {
-        Text(allowsMultiple ? "从剪贴板与截图历史选图" : "选择一张历史截图或图片")
+        Text(allowsMultiple ? L10n.Composer.pickerSheetMultiTitle : L10n.Composer.pickerSheetSingleTitle)
           .font(.system(size: 14, weight: .semibold))
-        Text(allowsMultiple ? "按点击顺序排列，最多可再选 \(maxSelection) 张" : "单击图片立即载入切片工作区")
+        Text(allowsMultiple ? L10n.Composer.pickerSheetMultiSubtitle(maxSelection) : L10n.Composer.pickerSheetSingleSubtitle)
           .font(.system(size: 11.5))
           .foregroundStyle(.secondary)
       }
@@ -335,7 +336,7 @@ struct ComposerClipboardPickerSheet: View {
         Image(systemName: "magnifyingglass")
           .font(.system(size: 11.5))
           .foregroundStyle(.secondary)
-        TextField("搜索来源应用或图中文字…", text: $queryText)
+        TextField(L10n.Composer.pickerSearchPlaceholder, text: $queryText)
           .textFieldStyle(.plain)
           .font(.system(size: 12))
         if !queryText.isEmpty {
@@ -369,7 +370,7 @@ struct ComposerClipboardPickerSheet: View {
         Image(systemName: "photo.stack")
           .font(.system(size: 28, weight: .light))
           .foregroundStyle(.secondary)
-        Text("暂无匹配的剪贴板或截图图片")
+        Text(L10n.Composer.pickerEmpty)
           .font(.system(size: 13, weight: .medium))
           .foregroundStyle(.secondary)
       }
@@ -399,18 +400,18 @@ struct ComposerClipboardPickerSheet: View {
       if allowsMultiple {
         Text(
           selectedOrder.isEmpty
-            ? "点击图片按顺序勾选"
-            : "已选 \(selectedOrder.count) / \(maxSelection) 张"
+            ? L10n.Composer.pickerClickOrderHint
+            : L10n.Composer.pickerSelectedCount(selectedOrder.count, maxSelection)
         )
         .font(.system(size: 12, weight: .medium).monospacedDigit())
         .foregroundStyle(.secondary)
       } else {
-        Text("共 \(items.count) 张可用图片")
+        Text(L10n.Composer.pickerAvailableCount(items.count))
           .font(.system(size: 12).monospacedDigit())
           .foregroundStyle(.secondary)
       }
       Spacer()
-      Button("取消", action: onCancel)
+      Button(L10n.Common.cancel, action: onCancel)
         .controlSize(.regular)
       if allowsMultiple {
         Button {
@@ -444,15 +445,17 @@ struct ComposerClipboardPickerSheet: View {
     }
     if let existing = selectedOrder.firstIndex(of: item.id) {
       selectedOrder.remove(at: existing)
+      selectedItemsByID.removeValue(forKey: item.id)
     } else if selectedOrder.count < maxSelection {
       selectedOrder.append(item.id)
+      selectedItemsByID[item.id] = item
     }
   }
 
   private func commitSelection() {
-    let lookup = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+    let fallbackLookup = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
     let urls = selectedOrder.compactMap { id in
-      lookup[id].flatMap(ComposerClipboardImageSource.materializeURL(for:))
+      (selectedItemsByID[id] ?? fallbackLookup[id]).flatMap(ComposerClipboardImageSource.materializeURL(for:))
     }
     guard !urls.isEmpty else { return }
     onConfirmURLs(urls)

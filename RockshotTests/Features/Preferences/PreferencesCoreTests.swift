@@ -156,6 +156,27 @@ final class PreferencesCoreTests: XCTestCase {
     XCTAssertEqual(AnnotateToolPreference.defaultTool(userDefaults: defaults), .arrow)
   }
 
+  func testRecommendedDefaultsBootstrap_migratesLegacyPinZoomModeOnceAndRespectsPostMigrationChoice() throws {
+    let defaults = try makeDefaults()
+    defaults.set(3, forKey: PreferencesKeys.recommendedDefaultsProfileVersion)
+    defaults.set(QuickAccessPinZoomMode.fixedViewport.rawValue, forKey: PreferencesKeys.quickAccessPinZoomMode)
+
+    let didMigrate = RockshotRecommendedDefaults.bootstrap(userDefaults: defaults)
+    XCTAssertTrue(didMigrate)
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode),
+      QuickAccessPinZoomMode.windowFollowsImage.rawValue
+    )
+
+    // Explicit user switch back to fixedViewport after v4 migration must survive subsequent launches.
+    defaults.set(QuickAccessPinZoomMode.fixedViewport.rawValue, forKey: PreferencesKeys.quickAccessPinZoomMode)
+    XCTAssertFalse(RockshotRecommendedDefaults.bootstrap(userDefaults: defaults))
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode),
+      QuickAccessPinZoomMode.fixedViewport.rawValue
+    )
+  }
+
   func testAnnotateToolPreference_rejectsUnsupportedAndInvalidValues() throws {
     let defaults = try makeDefaults()
     defaults.set(AnnotationToolType.crop.rawValue, forKey: PreferencesKeys.annotateDefaultTool)

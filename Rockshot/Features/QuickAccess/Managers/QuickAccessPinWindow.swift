@@ -8,6 +8,7 @@
  */
 
 import AppKit
+import Combine
 
 /// Per-gesture decision logic for pin-window background dragging.
 ///
@@ -164,6 +165,10 @@ final class QuickAccessPinWindow: NSPanel {
   var onEscapeRequested: (() -> Void)?
   /// 超级钉图键盘命令。返回 true 表示已处理，事件不再下发。
   var onSuperPinCommand: ((QuickAccessPinKeyCommand) -> Bool)?
+  /// 标准 macOS 快捷键动作（⌘C 复制图像、⌘S 另存为、⌘E 在标注编辑器中打开）。
+  var onCopyImage: (() -> Void)?
+  var onSaveImage: (() -> Void)?
+  var onOpenInAnnotate: (() -> Void)?
   /// 一次合格的背景拖拽刚按下。边缘磁吸从这里开始跟踪本次手势。
   var onBackgroundDragBegan: (() -> Void)?
   /// 用户拖动钉图四边/四角时回调目标等比窗口框。
@@ -212,11 +217,85 @@ final class QuickAccessPinWindow: NSPanel {
   override var canBecomeMain: Bool { false }
 
   override func keyDown(with event: NSEvent) {
-    if handleEscapeIfNeeded(event) || handleSuperPinKey(event, isGlobal: false) {
+    if handleEscapeIfNeeded(event)
+      || handleQuickAnnotateKey(event)
+      || handleSuperPinKey(event, isGlobal: false) {
       return
     }
 
     super.keyDown(with: event)
+  }
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard event.type == .keyDown else {
+      return super.performKeyEquivalent(with: event)
+    }
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else {
+      return super.performKeyEquivalent(with: event)
+    }
+
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+
+    if pinState.isQuickAnnotating {
+      // ⌘Z — Undo stroke during quick annotation
+      if event.keyCode == 6 && flags == .command {
+        pinState.quickAnnotateUndoRequested.send()
+        return true
+      }
+      // Return / Enter — Commit quick annotations
+      if (event.keyCode == 36 || event.keyCode == 76) && flags.isEmpty {
+        pinState.quickAnnotateCommitRequested.send()
+        return true
+      }
+    }
+
+    // ⌘C — Copy pin image (defer to Live Text when text is selected)
+    if event.keyCode == 8 && flags == .command {
+      if let docView = findPinImageDocumentView(), docView.hasActiveLiveTextSelection {
+        return super.performKeyEquivalent(with: event)
+      }
+      onCopyImage?()
+      return true
+    }
+
+    // ⌘S — Save / Export pin image
+    if event.keyCode == 1 && flags == .command {
+      onSaveImage?()
+      return true
+    }
+
+    // ⌘W — Close pin window
+    if event.keyCode == 13 && flags == .command {
+      onEscapeRequested?()
+      return true
+    }
+
+    // ⌘= / ⌘+ — Zoom in
+    if (event.keyCode == 24 || event.charactersIgnoringModifiers == "+" || event.charactersIgnoringModifiers == "=")
+      && (flags == .command || flags == [.command, .shift]) {
+      pinState.updateZoomFactor(pinState.zoomFactor * 1.25)
+      return true
+    }
+
+    // ⌘- — Zoom out
+    if event.keyCode == 27 && flags == .command {
+      pinState.updateZoomFactor(pinState.zoomFactor / 1.25)
+      return true
+    }
+
+    // ⌘0 — Reset zoom
+    if event.keyCode == 29 && flags == .command {
+      pinState.resetZoom()
+      return true
+    }
+
+    // ⌘E — Open in Annotate
+    if event.keyCode == 14 && flags == .command {
+      onOpenInAnnotate?()
+      return true
+    }
+
+    return super.performKeyEquivalent(with: event)
   }
 
   override func sendEvent(_ event: NSEvent) {
@@ -226,7 +305,9 @@ final class QuickAccessPinWindow: NSPanel {
         super.sendEvent(event)
       }
     case .scrollWheel:
-      super.sendEvent(event)
+      if !routeScrollWheelToImageScrollView(event) {
+        super.sendEvent(event)
+      }
     case .leftMouseDown:
       if beginManualResizeIfEligible(with: event) {
         return
@@ -290,6 +371,33 @@ final class QuickAccessPinWindow: NSPanel {
       responder = current.nextResponder
     }
     return false
+  }
+
+  /// 把滚轮事件直接路由到钉图滚动视口，防止 Live Text 浮层或边缘工具栏吞掉滚轮导致窗口不缩放。
+  @discardableResult
+  private func routeScrollWheelToImageScrollView(_ event: NSEvent) -> Bool {
+    guard let pinState,
+          !pinState.isLocked,
+          !pinState.isCollapsed,
+          !pinState.isQuickAnnotating,
+          !isInFlight,
+          attachedSheet == nil,
+          let scrollView = findPinImageScrollView()
+    else { return false }
+    scrollView.scrollWheel(with: event)
+    return true
+  }
+
+  private func findPinImageScrollView() -> QuickAccessPinImageScrollView? {
+    guard let contentView else { return nil }
+    var stack: [NSView] = [contentView]
+    while let view = stack.popLast() {
+      if let scrollView = view as? QuickAccessPinImageScrollView {
+        return scrollView
+      }
+      stack.append(contentsOf: view.subviews)
+    }
+    return nil
   }
 
   private var isMouseMonitorsSuspended = false
@@ -413,7 +521,9 @@ final class QuickAccessPinWindow: NSPanel {
       localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         let didHandle = MainActor.assumeIsolated {
           guard let self else { return false }
-          return self.handleEscapeIfNeeded(event) || self.handleSuperPinKey(event, isGlobal: false)
+          return self.handleEscapeIfNeeded(event)
+            || self.handleQuickAnnotateKey(event)
+            || self.handleSuperPinKey(event, isGlobal: false)
         }
         return didHandle ? nil : event
       }
@@ -770,10 +880,26 @@ final class QuickAccessPinWindow: NSPanel {
     return true
   }
 
-  /// 单键命令只在钉图是 key window 时生效，否则会把用户的输入抢走。
+  private func handleQuickAnnotateKey(_ event: NSEvent) -> Bool {
+    guard isKeyWindow, let pinState, pinState.isQuickAnnotating, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else {
+      return false
+    }
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    if event.keyCode == 6 && flags == .command {
+      pinState.quickAnnotateUndoRequested.send()
+      return true
+    }
+    if (event.keyCode == 36 || event.keyCode == 76) && flags.isEmpty {
+      pinState.quickAnnotateCommitRequested.send()
+      return true
+    }
+    return false
+  }
+
+  /// 单键命令只在钉图是 key window 且未处于就地标注态时生效，否则会把用户的输入抢走。
   private func handleSuperPinKey(_ event: NSEvent, isGlobal: Bool) -> Bool {
     guard !isGlobal, isKeyWindow else { return false }
-    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !isInFlight else { return false }
+    guard let pinState, !pinState.isLocked, !pinState.isCollapsed, !pinState.isQuickAnnotating, !isInFlight else { return false }
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     guard let command = QuickAccessPinKeyCommand.resolve(
       characters: event.charactersIgnoringModifiers,

@@ -182,6 +182,8 @@ enum PreferencesKeys {
   static let floatingSwipeSensitivity = "floatingScreenshot.swipeSensitivity"
   static let quickAccessTrackpadSwipeMode = "quickAccess.trackpad.swipe.mode"
   static let quickAccessPinZoomMode = "quickAccess.pin.zoom.mode"
+  /// 一次性迁移标记：把历史版本遗留的默认 fixedViewport 自动迁回窗口随图缩放。
+  static let quickAccessPinZoomModeMigratedToWindowFollows = "quickAccess.pin.zoom.mode.migratedToWindowFollowsV1"
   /// 钉住卡片是否开启边框美化（默认关闭，记住上次选择）。
   static let quickAccessPinBeautifyEnabled = "quickAccess.pin.beautifyEnabled"
   static let quickAccessActionOrder = "quickAccess.actions.order.v1"

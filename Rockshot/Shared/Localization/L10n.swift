@@ -1063,6 +1063,22 @@ nonisolated enum L10n {
   }
 
   enum Menu {
+    static var releaseNotes: String {
+      string(
+        "menu.release-notes",
+        defaultValue: "Release Notes…",
+        comment: "Status bar menu item title for viewing version release notes"
+      )
+    }
+
+    static var releaseNotesUpdateAvailable: String {
+      string(
+        "menu.release-notes-update-available",
+        defaultValue: "Update Available · View Release Notes…",
+        comment: "Status bar menu item title when a newer version is available"
+      )
+    }
+
     static func delayedCapture(_ seconds: Int) -> String {
       format(
         "menu.delayed-capture",

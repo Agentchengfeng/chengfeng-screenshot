@@ -360,7 +360,7 @@ struct AdjustmentSliderRow: View {
           .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
           .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
           .frame(width: Self.thumbDiameter, height: Self.thumbDiameter)
-          .scaleEffect(dragValue != nil ? 1.15 : (isHoveringTrack ? 1.05 : 1))
+          .scaleEffect(dragValue != nil ? 1.15 : 1)
           .offset(x: thumbX - Self.thumbDiameter / 2)
       }
       .frame(width: width, height: proxy.size.height)

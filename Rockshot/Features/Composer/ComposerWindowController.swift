@@ -13,10 +13,85 @@
 import AppKit
 import SwiftUI
 
-/// Esc 关窗。
+/// Esc 关窗 + 工作室常用快捷键（⌘C / ⌘S / ⌘V / ⌘W / ← → 翻页）。
 private final class ComposerWindow: NSWindow {
+  weak var composerState: ComposerState?
+
+  private var isTextInputActive: Bool {
+    guard let responder = firstResponder else { return false }
+    return responder is NSTextView || responder is NSTextField
+  }
+
   override func cancelOperation(_ sender: Any?) {
     performClose(sender)
+  }
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard event.type == .keyDown, attachedSheet == nil else {
+      return super.performKeyEquivalent(with: event)
+    }
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+
+    // ⌘W — Close window
+    if event.keyCode == 13 && flags == .command {
+      performClose(nil)
+      return true
+    }
+
+    guard !isTextInputActive, let state = composerState else {
+      return super.performKeyEquivalent(with: event)
+    }
+
+    // ⌘C — Copy output
+    if event.keyCode == 8 && flags == .command {
+      switch state.mode {
+      case .slicer:
+        if !state.pages.isEmpty { state.copyCurrentPage() }
+      case .bento:
+        if state.bentoPreview != nil { state.copyBento() }
+      }
+      return true
+    }
+
+    // ⌘S — Save / Export
+    if event.keyCode == 1 && flags == .command {
+      switch state.mode {
+      case .slicer:
+        if !state.pages.isEmpty { state.exportAllPages() }
+      case .bento:
+        if state.bentoPreview != nil { state.saveBentoPNG() }
+      }
+      return true
+    }
+
+    // ⌘V — Paste clipboard image
+    if event.keyCode == 9 && flags == .command {
+      return state.pasteImageFromClipboard()
+    }
+
+    return super.performKeyEquivalent(with: event)
+  }
+
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .keyDown,
+       attachedSheet == nil,
+       !isTextInputActive,
+       let state = composerState,
+       state.mode == .slicer,
+       !state.pages.isEmpty {
+      let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+      if flags.isEmpty {
+        if event.keyCode == 123 { // ← previous slice page
+          state.selectedPageIndex = max(0, state.selectedPageIndex - 1)
+          return
+        }
+        if event.keyCode == 124 { // → next slice page
+          state.selectedPageIndex = min(state.pages.count - 1, state.selectedPageIndex + 1)
+          return
+        }
+      }
+    }
+    super.sendEvent(event)
   }
 }
 
@@ -24,8 +99,9 @@ private final class ComposerWindow: NSWindow {
 final class ComposerWindowController: NSObject, NSWindowDelegate {
   static let shared = ComposerWindowController()
 
-  private var window: NSWindow?
+  private var window: ComposerWindow?
   private var state: ComposerState?
+  private var didElevateActivationPolicy = false
 
   private override init() { super.init() }
 
@@ -59,7 +135,14 @@ final class ComposerWindowController: NSObject, NSWindowDelegate {
     self.state = state
     state.mode = mode
 
+    if !didElevateActivationPolicy || NSApp.activationPolicy() != .regular {
+      NSApp.setActivationPolicy(.regular)
+      didElevateActivationPolicy = true
+      DiagnosticLogger.shared.log(.debug, .ui, "Activation policy elevated for composer window")
+    }
+
     if let window {
+      window.composerState = state
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
       return state
@@ -71,6 +154,7 @@ final class ComposerWindowController: NSObject, NSWindowDelegate {
       backing: .buffered,
       defer: false
     )
+    window.composerState = state
     window.title = L10n.Composer.windowTitle
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
@@ -89,7 +173,13 @@ final class ComposerWindowController: NSObject, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    NSApp.revertActivationPolicyToAccessoryIfNeeded(excluding: window)
+    if NSApp.activationPolicy() == .accessory {
+      didElevateActivationPolicy = false
+      DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored to accessory after composer closed")
+    }
     state?.cancelAllTasks()
+    window?.composerState = nil
     window?.contentView = nil
     window = nil
     state = nil

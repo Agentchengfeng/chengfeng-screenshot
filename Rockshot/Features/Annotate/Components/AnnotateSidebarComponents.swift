@@ -89,19 +89,18 @@ struct CustomWallpaperButton: View {
       }
       .buttonStyle(.plain)
 
-      if isHovering {
-        Button(action: onRemove) {
-          Image(systemName: "xmark.circle.fill")
-            .font(.system(size: 14, weight: .semibold))
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, .black.opacity(0.65))
-            .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
-        }
-        .buttonStyle(.plain)
-        .tip(L10n.AnnotateUI.removeCustomWallpaper)
-        .offset(x: -4, y: -4)
-        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+      Button(action: onRemove) {
+        Image(systemName: "xmark.circle.fill")
+          .font(.system(size: 14, weight: .semibold))
+          .symbolRenderingMode(.palette)
+          .foregroundStyle(.white, .black.opacity(0.65))
+          .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
       }
+      .buttonStyle(.plain)
+      .tip(L10n.AnnotateUI.removeCustomWallpaper)
+      .offset(x: -4, y: -4)
+      .opacity(isHovering ? 1 : 0)
+      .allowsHitTesting(isHovering)
     }
     .animation(.easeInOut(duration: 0.15), value: isHovering)
     .onHover { isHovering = $0 }

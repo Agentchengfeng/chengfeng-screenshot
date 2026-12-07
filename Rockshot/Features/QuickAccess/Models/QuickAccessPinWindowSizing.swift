@@ -12,8 +12,9 @@ import QuartzCore
 enum QuickAccessPinWindowSizing {
   static let minimumInteractiveSize = CGSize(width: 240, height: 180)
   /// Aspect-locked lower bounds when shrinking or manually resizing a pinned window.
-  nonisolated static let minimumResizedLongEdge: CGFloat = 180
-  nonisolated static let minimumResizedShortEdge: CGFloat = 100
+  /// 保证全屏/4K 钉图可缩至 5%–10% 小缩略图，同时防止小图缩成不可点击的隐形点。
+  nonisolated static let minimumResizedLongEdge: CGFloat = 80
+  nonisolated static let minimumResizedShortEdge: CGFloat = 48
 
   /// Band the entrance is allowed to travel across, as a fraction of the resting size. A hairline
   /// selection would otherwise start from a sub-pixel speck, and a capture larger than the resting

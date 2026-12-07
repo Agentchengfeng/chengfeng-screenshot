@@ -50,21 +50,29 @@ final class QuickAccessPinWindowState: ObservableObject {
 
   private(set) var baseSize: CGSize
   var onWindowResize: ((CGSize, CGPoint) -> Void)?
+  var onQuickAnnotatedImageApplied: ((NSImage) -> Void)?
+  let quickAnnotateUndoRequested = PassthroughSubject<Void, Never>()
+  let quickAnnotateCommitRequested = PassthroughSubject<Void, Never>()
 
-  static let minimumZoomFactor: CGFloat = 0.25
+  static let minimumZoomFactor: CGFloat = 0.05
   static let maximumZoomFactor: CGFloat = 4
+
+  static func effectiveMinimumZoomFactor(baseSize: CGSize) -> CGFloat {
+    guard baseSize.width > 0, baseSize.height > 0 else { return minimumZoomFactor }
+    let shortEdge = min(baseSize.width, baseSize.height)
+    let longEdge = max(baseSize.width, baseSize.height)
+    let minShort = min(shortEdge, QuickAccessPinWindowSizing.minimumResizedShortEdge)
+    let minLong = min(longEdge, QuickAccessPinWindowSizing.minimumResizedLongEdge)
+    let minScale = max(minShort / shortEdge, minLong / longEdge)
+    return min(max(minimumZoomFactor, minScale), maximumZoomFactor)
+  }
 
   static func windowFollowsImageDisplaySize(baseSize: CGSize, zoomFactor: CGFloat) -> CGSize {
     guard baseSize.width > 0, baseSize.height > 0 else {
       return QuickAccessPinWindowSizing.minimumInteractiveSize
     }
     let factor = min(max(zoomFactor, minimumZoomFactor), maximumZoomFactor)
-    let shortEdge = min(baseSize.width, baseSize.height)
-    let longEdge = max(baseSize.width, baseSize.height)
-    let minShort = min(shortEdge, QuickAccessPinWindowSizing.minimumResizedShortEdge)
-    let minLong = min(longEdge, QuickAccessPinWindowSizing.minimumResizedLongEdge)
-    let minScale = max(minShort / shortEdge, minLong / longEdge)
-    let effectiveScale = max(factor, minScale)
+    let effectiveScale = max(factor, effectiveMinimumZoomFactor(baseSize: baseSize))
     return CGSize(
       width: max((baseSize.width * effectiveScale).rounded(), 1),
       height: max((baseSize.height * effectiveScale).rounded(), 1)
@@ -123,7 +131,7 @@ final class QuickAccessPinWindowState: ObservableObject {
   }
 
   var zoomMenuPercents: [Int] {
-    var percents = [25, 50, 75, 100, 150, 200, 300, 400].filter { percent in
+    var percents = [10, 25, 50, 75, 100, 150, 200, 300, 400].filter { percent in
       let factor = CGFloat(percent) / 100
       return factor >= Self.minimumZoomFactor - 0.001 && factor <= Self.maximumZoomFactor + 0.001
     }
@@ -161,16 +169,16 @@ final class QuickAccessPinWindowState: ObservableObject {
     return updateSizing(baseSize: baseSize)
   }
 
-  /// 就地快速标注提交后，直接更新当前钉图画面与缩略图并写回磁盘（若可写）。
+  /// 就地快速标注提交后，直接更新当前钉图画面与缩略图、按原格式写回磁盘，并通知控制器同步源图缓存。
   func applyQuickAnnotatedImage(_ updatedImage: NSImage) {
     image = updatedImage
-    thumbnail = updatedImage
+    thumbnail = QuickAccessPinBeautifyResolver.makeThumbnail(from: updatedImage)
     isQuickAnnotating = false
-    if let tiff = updatedImage.tiffRepresentation,
-       let rep = NSBitmapImageRep(data: tiff),
-       let png = rep.representation(using: .png, properties: [:]) {
-      try? png.write(to: url, options: .atomic)
+    let ext = url.pathExtension.isEmpty ? "png" : url.pathExtension
+    if let data = AnnotateExporter.imageData(from: updatedImage, for: ext) {
+      try? data.write(to: url, options: .atomic)
     }
+    onQuickAnnotatedImageApplied?(updatedImage)
     flashHUD(.annotated)
   }
 

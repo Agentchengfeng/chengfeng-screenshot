@@ -140,7 +140,6 @@ struct ColorSwatchStyle: ViewModifier {
         Circle()
           .stroke(borderColor, lineWidth: borderWidth)
       )
-      .scaleEffect(isHovering && !isSelected ? 1.1 : 1.0)
       .animation(.easeInOut(duration: 0.15), value: isHovering)
       .onHover { isHovering = $0 }
   }

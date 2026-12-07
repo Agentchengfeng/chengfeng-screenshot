@@ -13,8 +13,33 @@ struct ChatCompletionRequest: Encodable {
 }
 
 struct ChatCompletionMessage: Encodable {
+  enum Content: Encodable {
+    case text(String)
+    case parts([ChatCompletionContentPart])
+
+    func encode(to encoder: Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .text(let string):
+        try container.encode(string)
+      case .parts(let parts):
+        try container.encode(parts)
+      }
+    }
+  }
+
   let role: String
-  let content: [ChatCompletionContentPart]
+  let content: Content
+
+  init(role: String, text: String) {
+    self.role = role
+    self.content = .text(text)
+  }
+
+  init(role: String, content: [ChatCompletionContentPart]) {
+    self.role = role
+    self.content = .parts(content)
+  }
 }
 
 enum ChatCompletionContentPart: Encodable {

@@ -379,7 +379,10 @@ final class QuickAccessPinImageScrollView: NSScrollView {
 
   func applyMagnificationDelta(_ delta: CGFloat, centeredAtContentPoint point: CGPoint, windowPoint: CGPoint) {
     let baseMagnification = zoomMode == .windowFollowsImage ? requestedMagnification : magnification
-    let target = min(max(baseMagnification * (1 + delta), minMagnification), maxMagnification)
+    let lowerBound = zoomMode == .windowFollowsImage
+      ? max(minMagnification, QuickAccessPinWindowState.effectiveMinimumZoomFactor(baseSize: configuredImageSize))
+      : minMagnification
+    let target = min(max(baseMagnification * (1 + delta), lowerBound), maxMagnification)
     guard abs(target - baseMagnification) > 0.000_1 else { return }
 
     if zoomMode == .windowFollowsImage {

@@ -384,6 +384,40 @@ final class AnnotateExporterTests: XCTestCase {
     XCTAssertLessThan(bkgdRange.lowerBound, idatRange.lowerBound)
   }
 
+  func testRenderFinalImage_preservesOuterCornerClipWhenSpotlightActive() throws {
+    let sourceImage = try makeSolidImage(width: 120, height: 100, pointSize: CGSize(width: 120, height: 100))
+    let state = AnnotateState()
+    Self.retainedAnnotateStates.append(state)
+    state.sourceImage = sourceImage
+    state.backgroundStyle = .solidColor(.white)
+    state.padding = 0
+    state.cornerRadius = 10
+    state.outerCornerRadius = 28
+    var props = AnnotationProperties()
+    props.spotlightOpacity = 0.75
+    state.annotations = [
+      AnnotationItem(type: .spotlight, bounds: CGRect(x: 30, y: 25, width: 60, height: 50), properties: props)
+    ]
+
+    let rendered = try XCTUnwrap(AnnotateExporter.renderFinalImage(state: state))
+    let cgImage = try XCTUnwrap(AnnotateExporter.bestCGImage(from: rendered))
+    let bytes = try rgbaBytes(from: cgImage)
+
+    // Outer corner pixels outside the 28pt rounded corner must remain transparent even with spotlight overlay.
+    let topLeft = rgbaPixel(in: bytes, x: 0, y: 0, width: cgImage.width)
+    let topRight = rgbaPixel(in: bytes, x: cgImage.width - 1, y: 0, width: cgImage.width)
+    let bottomLeft = rgbaPixel(in: bytes, x: 0, y: cgImage.height - 1, width: cgImage.width)
+    let bottomRight = rgbaPixel(in: bytes, x: cgImage.width - 1, y: cgImage.height - 1, width: cgImage.width)
+    XCTAssertEqual(topLeft[3], 0, "Top-left outer corner must remain clipped transparent")
+    XCTAssertEqual(topRight[3], 0, "Top-right outer corner must remain clipped transparent")
+    XCTAssertEqual(bottomLeft[3], 0, "Bottom-left outer corner must remain clipped transparent")
+    XCTAssertEqual(bottomRight[3], 0, "Bottom-right outer corner must remain clipped transparent")
+
+    // Center pixel inside spotlight stays opaque.
+    let center = rgbaPixel(in: bytes, x: cgImage.width / 2, y: cgImage.height / 2, width: cgImage.width)
+    XCTAssertEqual(center[3], 255)
+  }
+
   private func makeRGBACGImage(width: Int, height: Int, draw: (CGContext) -> Void) -> CGImage? {
     guard let context = CGContext(
       data: nil,

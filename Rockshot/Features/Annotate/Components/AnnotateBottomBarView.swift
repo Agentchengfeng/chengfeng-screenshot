@@ -356,8 +356,6 @@ struct AnnotateBottomBarView: View {
         isVisible: true,
         isActive: isLit
       )
-      // Rule 2: scale, not opacity — a transform never detaches the glass backdrop.
-      .scaleEffect(isLit ? 1.02 : 1)
       .onHover { hovering in
         withAnimation(LiquidGlassTokens.hoverSpring) {
           isDragHovering = hovering

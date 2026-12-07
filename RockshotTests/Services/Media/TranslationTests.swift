@@ -117,12 +117,45 @@ final class RemoteTranslationProviderTests: XCTestCase {
     let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
     XCTAssertEqual(json["model"] as? String, "gpt-test")
     let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
-    XCTAssertEqual(messages.count, 1)
-    let parts = try XCTUnwrap(messages[0]["content"] as? [[String: Any]])
-    XCTAssertEqual(parts.count, 1, "text only, no image part")
-    let prompt = try XCTUnwrap(parts[0]["text"] as? String)
-    XCTAssertTrue(prompt.contains("Vietnamese"))
-    XCTAssertTrue(prompt.contains("<text>\nHello\n</text>"))
+    XCTAssertEqual(messages.count, 2)
+    XCTAssertEqual(messages[0]["role"] as? String, "system")
+    let systemContent = try XCTUnwrap(messages[0]["content"] as? String)
+    XCTAssertTrue(systemContent.contains("Vietnamese"))
+    XCTAssertEqual(messages[1]["role"] as? String, "user")
+    XCTAssertEqual(messages[1]["content"] as? String, "Hello", "user message must carry only source text")
+  }
+
+  func testFallsBackToSingleUserMessageWhenServerRejectsSystemRoleWithHTTP400() async throws {
+    var callCount = 0
+    let session = MockURLSession { _ in
+      callCount += 1
+      if callCount == 1 {
+        return MockURLSession.makeResponse(statusCode: 400, data: Data("system role unsupported".utf8))
+      }
+      return MockURLSession.makeResponse(statusCode: 200, data: self.completion("<text>\nXin chào\n</text>"))
+    }
+    let provider = RemoteTranslationProvider(model: model, keychainStore: FakeOCRKeychainStore(), session: session)
+
+    let output = try await provider.translate("Hello", to: TranslationLanguage(identifier: "vi"))
+
+    XCTAssertEqual(output, "Xin chào")
+    XCTAssertEqual(session.requests.count, 2)
+    let fallbackBody = try XCTUnwrap(session.requests[1].httpBody)
+    let fallbackJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: fallbackBody) as? [String: Any])
+    let fallbackMessages = try XCTUnwrap(fallbackJSON["messages"] as? [[String: Any]])
+    XCTAssertEqual(fallbackMessages.count, 1)
+    XCTAssertEqual(fallbackMessages[0]["role"] as? String, "user")
+    let fallbackPrompt = try XCTUnwrap(fallbackMessages[0]["content"] as? String)
+    XCTAssertTrue(fallbackPrompt.contains("Vietnamese"))
+    XCTAssertTrue(fallbackPrompt.contains("<text>\nHello\n</text>"))
+  }
+
+  func testStripsAccidentalTextWrapperTags() async throws {
+    let session = MockURLSession { _ in MockURLSession.makeResponse(statusCode: 200, data: self.completion("  <text>  你好世界  </text>  ")) }
+    let provider = RemoteTranslationProvider(model: model, keychainStore: FakeOCRKeychainStore(), session: session)
+
+    let output = try await provider.translate("Hello world", to: TranslationLanguage(identifier: "zh-Hans"))
+    XCTAssertEqual(output, "你好世界")
   }
 
   func testEmptyCompletionIsInvalidResponse() async {

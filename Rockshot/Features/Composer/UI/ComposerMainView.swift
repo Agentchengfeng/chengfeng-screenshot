@@ -88,14 +88,14 @@ struct ComposerMainView: View {
 
         // 右侧高频出口：剪贴板选图 + 复制 + 主导出
         ComposerStudioButton(
-          title: "剪贴板",
+          title: L10n.Composer.clipboardButton,
           icon: "photo.on.rectangle.angled",
           emphasis: .secondary,
           isEnabled: state.mode == .slicer || state.bentoImages.count < ComposerState.maxBentoImages
         ) {
           isClipboardPickerPresented = true
         }
-        .tip("从剪贴板与截图历史选取图片")
+        .tip(L10n.Composer.clipboardButtonHelp)
 
         if state.mode == .slicer {
           ComposerStudioButton(
@@ -149,7 +149,7 @@ struct ComposerMainView: View {
         if state.isAnalyzing {
           ProgressView().controlSize(.mini)
         }
-        Text("\(state.pages.count) 页 · \(state.aspect.ratioLabel)")
+        Text(L10n.Composer.statusPagesRatio(state.pages.count, state.aspect.ratioLabel))
           .font(.system(size: 11.5, weight: .medium).monospacedDigit())
           .foregroundStyle(.secondary)
       }
@@ -161,7 +161,7 @@ struct ComposerMainView: View {
         if state.isComposing {
           ProgressView().controlSize(.mini)
         }
-        Text("\(state.bentoImages.count) / \(ComposerState.maxBentoImages) 张")
+        Text(L10n.Composer.statusBentoCount(state.bentoImages.count, ComposerState.maxBentoImages))
           .font(.system(size: 11.5, weight: .medium).monospacedDigit())
           .foregroundStyle(.secondary)
       }
@@ -253,9 +253,11 @@ struct ComposerMainView: View {
     let remaining = max(0, ComposerState.maxBentoImages - state.bentoImages.count)
     let hintText: String = {
       if state.mode == .slicer {
-        return "松手载入长图并自动寻找最佳切线"
+        return L10n.Composer.dropSlicerHint
       }
-      return remaining > 0 ? "松手加入拼图（还可添加 \(remaining) 张）" : "已达拼图上限（5 张）"
+      return remaining > 0
+        ? L10n.Composer.dropBentoHint(remaining)
+        : L10n.Composer.dropBentoLimit(ComposerState.maxBentoImages)
     }()
 
     return ZStack {
@@ -351,7 +353,7 @@ struct ComposerEmptyState: View {
 
         HStack(spacing: 10) {
           ComposerStudioButton(
-            title: "从剪贴板选取",
+            title: L10n.Composer.pickFromClipboard,
             icon: "photo.on.rectangle.angled",
             emphasis: .primary,
             controlHeight: 32,

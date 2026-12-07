@@ -863,7 +863,6 @@ private struct CloudUploadExpandedCardView: View {
     )
     .shadow(color: cardShadowColor, radius: isHovering ? 12 : 8, x: 0, y: isHovering ? 7 : 5)
     .contentShape(Radius.rect(Radius.card))
-    .scaleEffect(isHovering ? 1.005 : 1)
     .onHover { isHovering = $0 }
     .animation(.easeOut(duration: 0.16), value: isHovering)
     .simultaneousGesture(
@@ -877,7 +876,7 @@ private struct CloudUploadExpandedCardView: View {
     ZStack {
       CloudUploadPreview(record: record, iconSize: 30, cornerRadius: Radius.tile)
 
-      if isHovering {
+      ZStack {
         Radius.rect(Radius.tile)
           .fill(Color.black.opacity(0.34))
 
@@ -899,8 +898,9 @@ private struct CloudUploadExpandedCardView: View {
           )
         }
         .disabled(isDeleting)
-        .transition(.opacity)
       }
+      .opacity(isHovering ? 1 : 0)
+      .allowsHitTesting(isHovering)
     }
     .aspectRatio(16 / 10, contentMode: .fit)
   }

@@ -414,6 +414,51 @@ final class QuickAccessCoreTests: XCTestCase {
     XCTAssertEqual(reloadedStore.mode, .fixedViewport)
   }
 
+  func testQuickAccessPinZoomModeStore_migratesLegacyFixedViewportOnceAndRespectsLaterSelection() {
+    let suiteName = "QuickAccessPinZoomModeMigrationTests-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    // 模拟 v2.5.0 老用户遗留的 fixedViewport 默认值（尚未打迁移标记）。
+    defaults.set(QuickAccessPinZoomMode.fixedViewport.rawValue, forKey: PreferencesKeys.quickAccessPinZoomMode)
+
+    let migratedStore = QuickAccessPinZoomModeStore(defaults: defaults)
+    Self.retainedPinZoomModeStores.append(migratedStore)
+    XCTAssertEqual(migratedStore.mode, .windowFollowsImage)
+    XCTAssertEqual(
+      defaults.string(forKey: PreferencesKeys.quickAccessPinZoomMode),
+      QuickAccessPinZoomMode.windowFollowsImage.rawValue
+    )
+
+    // 迁移后用户若明确切回固定视口，后续启动必须尊重显式选择。
+    migratedStore.setMode(.fixedViewport)
+    let reloadedStore = QuickAccessPinZoomModeStore(defaults: defaults)
+    Self.retainedPinZoomModeStores.append(reloadedStore)
+    XCTAssertEqual(reloadedStore.mode, .fixedViewport)
+  }
+
+  func testQuickAccessPinWindowState_effectiveMinimumZoomFactorMatchesWindowLowerBound() {
+    let smallBase = CGSize(width: 400, height: 300)
+    let minFactor = QuickAccessPinWindowState.effectiveMinimumZoomFactor(baseSize: smallBase)
+    // 400x300 最小物理边长保护为 80x48 → minScale = max(80/400, 48/300) = 0.20
+    XCTAssertEqual(minFactor, 0.20, accuracy: 0.001)
+
+    let scrollView = QuickAccessPinImageScrollView(frame: NSRect(origin: .zero, size: smallBase))
+    let image = NSImage(size: smallBase)
+    var lastRequestedZoom: CGFloat = 1
+    scrollView.onViewportChange = { magnification, _ in lastRequestedZoom = magnification }
+    scrollView.update(
+      image: image,
+      viewportSize: smallBase,
+      imageSize: smallBase,
+      zoomMode: .windowFollowsImage,
+      magnification: 1,
+      panOffset: .zero
+    )
+    scrollView.applyMagnificationDelta(-0.95, centeredAtContentPoint: CGPoint(x: 200, y: 150), windowPoint: CGPoint(x: 200, y: 150))
+    XCTAssertEqual(lastRequestedZoom, 0.20, accuracy: 0.001)
+  }
+
   func testQuickAccessPinWindowState_defaultsToWindowFollowsImage() {
     let image = NSImage(size: CGSize(width: 400, height: 300))
     let state = QuickAccessPinWindowState(
@@ -536,12 +581,13 @@ final class QuickAccessCoreTests: XCTestCase {
     )
     Self.retainedPinWindowStates.append(state)
 
-    state.setZoomPercent(10)
+    state.setZoomPercent(2)
 
-    XCTAssertEqual(state.displaySize, CGSize(width: 180, height: 120))
-    XCTAssertEqual(state.imageDisplaySize.width, 180, accuracy: 0.001)
-    XCTAssertEqual(state.imageDisplaySize.height, 120, accuracy: 0.001)
-    XCTAssertEqual(state.zoomPercent, 25)
+    XCTAssertEqual(state.displaySize, CGSize(width: 80, height: 53))
+    XCTAssertEqual(state.imageDisplaySize.width, 80, accuracy: 0.5)
+    XCTAssertEqual(state.imageDisplaySize.height, 53, accuracy: 0.5)
+    XCTAssertEqual(state.zoomPercent, 5)
+    XCTAssertTrue(state.zoomMenuPercents.contains(10))
     XCTAssertTrue(state.zoomMenuPercents.contains(400))
 
     state.setZoomPercent(900)
@@ -969,7 +1015,7 @@ final class QuickAccessCoreTests: XCTestCase {
     documentView.magnify(with: QuickAccessPinMockMagnifyEvent(delta: 20))
     XCTAssertEqual(scrollView.magnification, 4, accuracy: 0.001)
     documentView.magnify(with: QuickAccessPinMockMagnifyEvent(delta: -20))
-    XCTAssertEqual(scrollView.magnification, 0.25, accuracy: 0.001)
+    XCTAssertEqual(scrollView.magnification, 0.05, accuracy: 0.001)
 
     state.isLocked = true
     let zoomBeforeLock = state.zoomFactor
@@ -1064,7 +1110,7 @@ final class QuickAccessCoreTests: XCTestCase {
   func testQuickAccessPinImageScrollView_tinyFortyPercentZoomKeepsStateAndEventWindowSizesAligned() throws {
     let image = NSImage(size: CGSize(width: 24, height: 16))
     let baseSize = CGSize(width: 270, height: 180)
-    let expectedMinSize = CGSize(width: 180, height: 120)
+    let expectedMinSize = CGSize(width: 80, height: 53)
     let state = QuickAccessPinWindowState(
       id: UUID(),
       url: URL(fileURLWithPath: "/tmp/tiny.png"),
@@ -1077,7 +1123,7 @@ final class QuickAccessCoreTests: XCTestCase {
     var stateResizeRequests: [CGSize] = []
     state.onWindowResize = { size, _ in stateResizeRequests.append(size) }
 
-    state.updateZoomFactor(0.4)
+    state.updateZoomFactor(0.2)
     XCTAssertEqual(stateResizeRequests.last, expectedMinSize)
     state.updateZoomFactor(1)
 
@@ -1097,20 +1143,22 @@ final class QuickAccessCoreTests: XCTestCase {
     )
 
     scrollView.applyMagnificationDelta(
-      -0.8,
+      -0.95,
       centeredAtContentPoint: CGPoint(x: 120, y: 90),
       windowPoint: CGPoint(x: 120, y: 90)
     )
 
     let requestedEventSize = try XCTUnwrap(eventResizeRequest)
-    XCTAssertEqual(state.zoomFactor, 0.25, accuracy: 0.001)
+    let expectedMinFactor = QuickAccessPinWindowState.effectiveMinimumZoomFactor(baseSize: baseSize)
+    XCTAssertEqual(state.zoomFactor, expectedMinFactor, accuracy: 0.001)
     XCTAssertEqual(state.displaySize, expectedMinSize)
     XCTAssertEqual(requestedEventSize, state.displaySize)
-    XCTAssertEqual(state.imageDisplaySize, expectedMinSize)
+    XCTAssertEqual(state.imageDisplaySize.width, expectedMinSize.width, accuracy: 0.5)
+    XCTAssertEqual(state.imageDisplaySize.height, expectedMinSize.height, accuracy: 0.5)
     XCTAssertEqual(scrollView.currentPanOffset.x, 0, accuracy: 0.001)
     XCTAssertEqual(scrollView.currentPanOffset.y, 0, accuracy: 0.001)
 
-    state.updateZoomFactor(0.25)
+    state.updateZoomFactor(0.05)
     XCTAssertEqual(stateResizeRequests.last, requestedEventSize)
   }
 

@@ -689,7 +689,7 @@ final class AnnotateExporter {
     }
 
     if snapshot.isCombineMode {
-      context.resetClip()
+      context.restoreGState()
     }
 
     NSGraphicsContext.restoreGraphicsState()
@@ -726,6 +726,7 @@ final class AnnotateExporter {
     )
     AnnotateCanvasFrameRenderer.drawUnderlay(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius, in: context)
 
+    context.saveGState()
     if cornerRadius > 0 || frameStyle.hasWindowChrome {
       context.addPath(AnnotateCanvasFrameRenderer.contentClipPath(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius))
       context.clip()
@@ -736,7 +737,7 @@ final class AnnotateExporter {
     }
     drawPixels()
     if !keepsClip {
-      context.resetClip()
+      context.restoreGState()
     }
     AnnotateCanvasFrameRenderer.drawOverlay(frameStyle, imageRect: imageRect, cornerRadius: cornerRadius, in: context)
   }

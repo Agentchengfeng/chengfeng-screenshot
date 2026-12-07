@@ -638,7 +638,9 @@ final class AppStatusBarController: ObservableObject {
 
     // Release Notes & Check for Updates
     let releaseNotesItem = NSMenuItem(
-      title: PreferencesUpdateStatus.shared.hasUpdate ? "有新版本可用 · 查看更新说明…" : "版本更新说明…",
+      title: PreferencesUpdateStatus.shared.hasUpdate
+        ? L10n.Menu.releaseNotesUpdateAvailable
+        : L10n.Menu.releaseNotes,
       action: #selector(showReleaseNotesAction),
       keyEquivalent: ""
     )

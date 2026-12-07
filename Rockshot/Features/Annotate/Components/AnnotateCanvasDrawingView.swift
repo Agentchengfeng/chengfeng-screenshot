@@ -1249,12 +1249,22 @@ final class DrawingCanvasNSView: NSView {
   }
 
   override func mouseDown(with event: NSEvent) {
-    let wasEditingText = state.editingTextAnnotationId != nil
+    let editingTextId = state.editingTextAnnotationId
     window?.makeFirstResponder(self)
     // Safety net: no drop or drag is in flight on a fresh press.
     state.endExternalCombineDrop()
-    if wasEditingText {
-      // Capture `wasEditingText` before `makeFirstResponder(self)` resigns the inline NSTextView
+    if let editingTextId {
+      let displayPoint = convert(event.locationInWindow, from: nil)
+      let imagePoint = interactionPoint(from: displayPoint)
+      if event.clickCount == 2,
+         let hit = hitTestAnnotation(at: imagePoint),
+         hit.id == editingTextId {
+        state.selectedAnnotationId = editingTextId
+        state.beginTextEditing(id: editingTextId, recordsUndo: false)
+        invalidateDrawing()
+        return
+      }
+      // Capture `editingTextId` before `makeFirstResponder(self)` resigns the inline NSTextView
       // (which synchronously clears `editingTextAnnotationId` in `textDidEndEditing`), so the
       // committed text stays selected in move/scale/rotate mode instead of falling through to `.draw`.
       state.commitTextEditing(selectsCommittedText: true)
