@@ -5,6 +5,30 @@
     <link>https://github.com/joeseesun/rockshot/releases/latest/download/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Version 2.6.2</title>
+      <sparkle:version>258</sparkle:version>
+      <sparkle:shortVersionString>2.6.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 07 Dec 2026 05:45:30 GMT</pubDate>
+      <description><![CDATA[
+        <style>:root { color-scheme: light dark; } body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; padding: 8px 16px; } h3 { font-size: 14px; margin: 12px 0 6px; } ul { padding-left: 20px; margin: 4px 0; } li { margin: 3px 0; }</style>
+        <h3>钉图交互升级（v2.6.2 · Hover 移动控制条、Space 抓手拖窗与三档响应式精简）</h3><ul><li><strong>Hover 顶部专属移动控制条与按住空格抓手拖窗</strong>：鼠标悬停钉图顶部浮现毛玻璃移动控制条（关闭 + 点阵拖拽握把 + 缩放复位），在握把区拖动直接绕过 Live Text 划词层并切换手型光标顺滑移窗；聚焦钉图时<strong>按住 <code>Space</code> 空格键</strong>也可随时临时抓手拖窗，文字密集截图同样一拖即走。</li><li><strong>三档响应式控件密度（Full / Compact / Micro）</strong>：随钉图缩小至 <code>5%</code>（<code>80×48pt</code>）自动逐级收敛控件——正常尺寸（<code>≥240×220pt</code>）完整展示；紧凑缩略图（<code>≥140×100pt</code>）自动将右侧工具收束为顶栏 <code>⋯</code> 菜单；微缩参考图（<code>&lt;140×100pt</code>）仅保留 <code>18pt</code> 关闭与 <code>100%</code> 还原角标，并自动暂停 Live Text 让整张微缩图直接可拖，杜绝图标重叠或遮挡画面。</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/joeseesun/rockshot/releases/download/v2.6.2/Rockshot-v2.6.2.dmg"
+        sparkle:edSignature="VHk0x+noau4AL4YRLjz0vPJv3xxU4jMQx/fH8LSe21PWTRZy7HymRsClYGsUtcrZ4DoucXU/XyT8sWfJEyYaAA=="
+        length="90758020"
+        type="application/octet-stream"/>
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/joeseesun/rockshot/releases/download/v2.6.2/Rockshot-257-to-258.delta"
+          sparkle:deltaFrom="257"
+          length="3334610"
+          type="application/octet-stream"
+          sparkle:edSignature="3qLnYUz/AMtNdRMur/yV9/idT91DXmi1deqAYpzyG5Etg4hngGo34hb0cVpnqifHYRJUC41YquWzNmxikn5kCQ=="/>
+      </sparkle:deltas>
+    </item>
+    <item>
       <title>Version 2.6.1</title>
       <sparkle:version>257</sparkle:version>
       <sparkle:shortVersionString>2.6.1</sparkle:shortVersionString>
