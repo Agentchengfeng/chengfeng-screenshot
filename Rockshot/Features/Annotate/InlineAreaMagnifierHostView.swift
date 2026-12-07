@@ -45,6 +45,8 @@ final class InlineAreaMagnifierHostView: NSView {
   /// a SwiftUI `Image` sibling: it then shares the coordinate bubble's layer, update call and
   /// `CATransaction`, so it can never lag, freeze or vanish while the bubble keeps tracking
   /// the pointer (observed on macOS 27 with the SwiftUI-drawn proxy).
+  private(set) var crosshairGuideShadowLayer: CAShapeLayer?
+  private(set) var crosshairGuideLightLayer: CAShapeLayer?
   private(set) var crosshairProxyLayer: CALayer?
   private var crosshairProxySourceImage: NSImage?
 
@@ -73,6 +75,8 @@ final class InlineAreaMagnifierHostView: NSView {
     magnifier.removeLayers()
     coordinateBubbleBackgroundLayer?.isHidden = true
     coordinateBubbleTextLayer?.isHidden = true
+    crosshairGuideShadowLayer?.isHidden = true
+    crosshairGuideLightLayer?.isHidden = true
     crosshairProxyLayer?.isHidden = true
   }
 
@@ -95,7 +99,56 @@ final class InlineAreaMagnifierHostView: NSView {
       in: layer
     )
     updateCoordinateBubble(at: point, in: layer)
+    updateCrosshairGuides(at: point, in: layer)
     updateCrosshairProxy(at: point, in: layer)
+  }
+
+  private func updateCrosshairGuides(at point: CGPoint, in layer: CALayer) {
+    guard displayBounds.width > 0, displayBounds.height > 0, displayBounds.contains(point) else {
+      crosshairGuideShadowLayer?.isHidden = true
+      crosshairGuideLightLayer?.isHidden = true
+      return
+    }
+
+    let disabledActions: [String: CAAction] = [
+      kCAOnOrderIn: NSNull(), kCAOnOrderOut: NSNull(), "bounds": NSNull(), "position": NSNull(),
+      "hidden": NSNull(), "path": NSNull(),
+    ]
+    let shadow = crosshairGuideShadowLayer ?? {
+      let newLayer = CAShapeLayer()
+      newLayer.strokeColor = NSColor.black.withAlphaComponent(0.28).cgColor
+      newLayer.fillColor = nil
+      newLayer.lineWidth = 1.5
+      newLayer.zPosition = 5
+      newLayer.actions = disabledActions
+      layer.addSublayer(newLayer)
+      crosshairGuideShadowLayer = newLayer
+      return newLayer
+    }()
+    let light = crosshairGuideLightLayer ?? {
+      let newLayer = CAShapeLayer()
+      newLayer.strokeColor = NSColor.white.withAlphaComponent(0.65).cgColor
+      newLayer.fillColor = nil
+      newLayer.lineWidth = 0.75
+      newLayer.zPosition = 5
+      newLayer.actions = disabledActions
+      layer.addSublayer(newLayer)
+      crosshairGuideLightLayer = newLayer
+      return newLayer
+    }()
+
+    let path = AreaSelectionOverlayView.fullScreenCrosshairGuidePath(
+      at: point,
+      in: displayBounds,
+      centerGapRadius: 18.0
+    )
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    shadow.path = path
+    light.path = path
+    shadow.isHidden = false
+    light.isHidden = false
+    CATransaction.commit()
   }
 
   /// Mirrors `AreaSelectionOverlayView.updateCursorProxy`: same image, same hot-spot math

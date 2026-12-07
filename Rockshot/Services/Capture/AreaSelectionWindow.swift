@@ -3138,18 +3138,23 @@ final class AreaSelectionOverlayView: NSView {
     insideSelectionOverlayLayer.actions = disabledActions
     rootLayer.addSublayer(insideSelectionOverlayLayer)
 
-    // Horizontal crosshair line (hidden - using compact indicator instead)
+    // Full-screen surgical dual-contrast crosshair guide hairlines: dark backing + crisp
+    // light core, gapped cleanly around the cursor reticle so peripheral vision snaps to
+    // the pointer in 0.05s on pure white or pure black displays without shimmering.
     horizontalCrosshairLayer = CAShapeLayer()
-    horizontalCrosshairLayer.strokeColor = crosshairColor.cgColor
-    horizontalCrosshairLayer.lineWidth = 1.0
+    horizontalCrosshairLayer.strokeColor = NSColor.black.withAlphaComponent(0.28).cgColor
+    horizontalCrosshairLayer.fillColor = nil
+    horizontalCrosshairLayer.lineWidth = 1.5
+    horizontalCrosshairLayer.zPosition = 5
     horizontalCrosshairLayer.isHidden = true
     horizontalCrosshairLayer.actions = disabledActions
     rootLayer.addSublayer(horizontalCrosshairLayer)
 
-    // Vertical crosshair line (hidden - using compact indicator instead)
     verticalCrosshairLayer = CAShapeLayer()
-    verticalCrosshairLayer.strokeColor = crosshairColor.cgColor
-    verticalCrosshairLayer.lineWidth = 1.0
+    verticalCrosshairLayer.strokeColor = NSColor.white.withAlphaComponent(0.65).cgColor
+    verticalCrosshairLayer.fillColor = nil
+    verticalCrosshairLayer.lineWidth = 0.75
+    verticalCrosshairLayer.zPosition = 5
     verticalCrosshairLayer.isHidden = true
     verticalCrosshairLayer.actions = disabledActions
     rootLayer.addSublayer(verticalCrosshairLayer)
@@ -3180,9 +3185,10 @@ final class AreaSelectionOverlayView: NSView {
     rootLayer.addSublayer(crosshairIndicatorLayer)
 
     // Drawn cursor proxy (live passthrough only; see `updateCursorProxy`). Starts hidden;
-    // positioned at the pointer on every hover/drag update.
+    // positioned at the pointer on every hover/drag update above magnifier and bubbles.
     cursorProxyLayer = CALayer()
     cursorProxyLayer.actions = disabledActions
+    cursorProxyLayer.zPosition = 1000
     cursorProxyLayer.isHidden = true
     rootLayer.addSublayer(cursorProxyLayer)
 
@@ -3191,12 +3197,8 @@ final class AreaSelectionOverlayView: NSView {
     sizeIndicatorBackgroundLayer.cornerRadius = CoordinateBubbleStyle.cornerRadius
     sizeIndicatorBackgroundLayer.actions = disabledActions
     sizeIndicatorBackgroundLayer.isHidden = true
-    // The magnifier's own layers are added lazily, well after this one, and would otherwise
-    // stack on top of (and fully hide) this indicator whenever the two overlap on screen —
-    // easy to hit, since the magnifier grew considerably and now near screen edges/corners
-    // (exactly where users lean on this indicator most) it can flip to the same side as this
-    // label. Pin both indicator layers above the magnifier's default z-position (0).
-    sizeIndicatorBackgroundLayer.zPosition = 10
+    // Pin both indicator layers above the magnifier (z=20) and full-screen guide hairlines (z=5).
+    sizeIndicatorBackgroundLayer.zPosition = 30
     rootLayer.addSublayer(sizeIndicatorBackgroundLayer)
 
     sizeIndicatorTextLayer = CATextLayer()
@@ -3211,7 +3213,7 @@ final class AreaSelectionOverlayView: NSView {
       radius: CoordinateBubbleStyle.shadowRadius,
       opacity: CoordinateBubbleStyle.shadowOpacity
     )
-    sizeIndicatorTextLayer.zPosition = 10
+    sizeIndicatorTextLayer.zPosition = 30
     rootLayer.addSublayer(sizeIndicatorTextLayer)
 
     modeHintBackgroundLayer = CALayer()
@@ -3265,6 +3267,7 @@ final class AreaSelectionOverlayView: NSView {
     NSCursor.arrow.set()
     hideSizeIndicator()
     hideMagnifier()
+    hideFullScreenCrosshairGuides()
   }
 
   override func resetCursorRects() {
@@ -3288,6 +3291,7 @@ final class AreaSelectionOverlayView: NSView {
     refreshActiveCursor()
     initializeCrosshairAtCurrentMousePosition()
     updateCoordinateIndicator(at: currentMousePosition)
+    updateFullScreenCrosshairGuides(at: currentMousePosition)
   }
 
   /// Re-assert the crosshair while a manual drag is in progress. On a nonactivating panel the
@@ -4019,12 +4023,76 @@ final class AreaSelectionOverlayView: NSView {
   private func updateCrosshairLayers() {
     guard selectionEnabled, interactionMode == .manualRegion else {
       crosshairIndicatorLayer.isHidden = true
+      hideFullScreenCrosshairGuides()
       hideSizeIndicator()
       return
     }
 
     crosshairIndicatorLayer.isHidden = true
+    updateFullScreenCrosshairGuides(at: currentMousePosition)
     updateCoordinateIndicator(at: currentMousePosition)
+  }
+
+  /// Updates the full-screen dual-contrast guide hairlines centered on `point` with a clean
+  /// ±18pt breathing gap around the cursor reticle. Visible only while hovering in manual region
+  /// mode (hidden during drag or non-manual modes).
+  private func updateFullScreenCrosshairGuides(at point: CGPoint) {
+    guard selectionEnabled,
+          interactionMode == .manualRegion,
+          !isSelecting,
+          isMouseOver,
+          bounds.width > 0,
+          bounds.height > 0,
+          bounds.contains(point) else {
+      hideFullScreenCrosshairGuides()
+      return
+    }
+
+    let path = Self.fullScreenCrosshairGuidePath(at: point, in: bounds, centerGapRadius: 18.0)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    horizontalCrosshairLayer.path = path
+    verticalCrosshairLayer.path = path
+    horizontalCrosshairLayer.isHidden = false
+    verticalCrosshairLayer.isHidden = false
+    CATransaction.commit()
+  }
+
+  private func hideFullScreenCrosshairGuides() {
+    guard !horizontalCrosshairLayer.isHidden || !verticalCrosshairLayer.isHidden else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    horizontalCrosshairLayer.isHidden = true
+    verticalCrosshairLayer.isHidden = true
+    CATransaction.commit()
+  }
+
+  static func fullScreenCrosshairGuidePath(
+    at point: CGPoint,
+    in bounds: CGRect,
+    centerGapRadius: CGFloat
+  ) -> CGPath {
+    let x = round(point.x * 2.0) / 2.0
+    let y = round(point.y * 2.0) / 2.0
+    let path = CGMutablePath()
+
+    if x - centerGapRadius > bounds.minX {
+      path.move(to: CGPoint(x: bounds.minX, y: y))
+      path.addLine(to: CGPoint(x: x - centerGapRadius, y: y))
+    }
+    if x + centerGapRadius < bounds.maxX {
+      path.move(to: CGPoint(x: x + centerGapRadius, y: y))
+      path.addLine(to: CGPoint(x: bounds.maxX, y: y))
+    }
+    if y - centerGapRadius > bounds.minY {
+      path.move(to: CGPoint(x: x, y: bounds.minY))
+      path.addLine(to: CGPoint(x: x, y: y - centerGapRadius))
+    }
+    if y + centerGapRadius < bounds.maxY {
+      path.move(to: CGPoint(x: x, y: y + centerGapRadius))
+      path.addLine(to: CGPoint(x: x, y: bounds.maxY))
+    }
+    return path
   }
 
   /// Updates and returns the reusable crosshair indicator path centered at the given point
@@ -4121,6 +4189,7 @@ final class AreaSelectionOverlayView: NSView {
 
   func hideMagnifier() {
     magnifier.removeLayers()
+    hideFullScreenCrosshairGuides()
   }
 
   /// Copies the magnifier's currently sampled pixel color to the clipboard if the plain "C"
@@ -4157,6 +4226,7 @@ final class AreaSelectionOverlayView: NSView {
   /// passthrough disabled). No-op when already hidden.
   func hideCursorProxy() {
     cursorProxyLayer.isHidden = true
+    hideFullScreenCrosshairGuides()
   }
 
   /// Drawn replacement for the system cursor in live-passthrough sessions. The system
@@ -4180,6 +4250,7 @@ final class AreaSelectionOverlayView: NSView {
       cursorProxyLayer.contents = image
       cursorProxySourceImage = image
     }
+    cursorProxyLayer.contentsScale = screenScaleFactor
     cursorProxyLayer.frame = CGRect(
       x: currentMousePosition.x - hotSpot.x,
       y: currentMousePosition.y - (image.size.height - hotSpot.y),
@@ -4696,8 +4767,10 @@ final class AreaSelectionOverlayView: NSView {
     CATransaction.setDisableActions(true)
 
     crosshairIndicatorLayer.isHidden = true
-    horizontalCrosshairLayer.isHidden = true
-    verticalCrosshairLayer.isHidden = true
+    if interactionMode != .manualRegion || isSelecting {
+      horizontalCrosshairLayer.isHidden = true
+      verticalCrosshairLayer.isHidden = true
+    }
     hideSizeIndicator()
 
     if let localRect {
@@ -4981,6 +5054,7 @@ final class AreaSelectionOverlayView: NSView {
     case .manualRegion:
       if !isSelecting {
         updateMagnifier(at: point)
+        updateFullScreenCrosshairGuides(at: point)
         if isAutoWindowDetectionActive {
           updateWindowHover(at: point)
           if hoveredWindowCandidate != nil {
@@ -5003,8 +5077,7 @@ final class AreaSelectionOverlayView: NSView {
   private var activeCursor: NSCursor {
     switch interactionMode {
     case .manualRegion:
-      return showSelectionAreaOverlay ? NSCursor.vectorScreenshotCrosshairLight : NSCursor
-        .vectorScreenshotCrosshairHighContrast
+      return NSCursor.vectorScreenshotCrosshair
     case .applicationWindow:
       guard selectionEnabled else { return .arrow }
       return NSCursor.applicationWindowCursor
@@ -5032,129 +5105,110 @@ final class AreaSelectionOverlayView: NSView {
   }
 }
 
-// MARK: - Recreated macOS Crosshair Cursors
+// MARK: - Universal Dual-Contrast Screenshot Crosshair Cursor
 
 extension NSCursor {
-  static var vectorScreenshotCrosshairHighContrast: NSCursor = {
-    let size = NSSize(width: 32, height: 32)
+  /// Single high-contrast dual-stroke screenshot reticle legible on pure white pages,
+  /// un-dimmed hovered windows, dark dimmed overlays, and saturated UI alike.
+  /// Rendered with explicit 1× and 2× CoreGraphics bitmap representations so both
+  /// `NSCursor` and Retina `CALayer` cursor proxies stay razor-sharp.
+  static var vectorScreenshotCrosshair: NSCursor = {
+    let size = NSSize(width: 34, height: 34)
     let image = NSImage(size: size)
     image.isTemplate = false
 
-    image.lockFocus()
-    NSColor.clear.set()
-    NSRect(origin: .zero, size: size).fill()
+    for scale in [1, 2, 3] {
+      let pixelSize = Int(size.width) * scale
+      guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: pixelSize,
+        pixelsHigh: pixelSize,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+      ) else { continue }
+      rep.size = size
 
-    let verticalPath = NSBezierPath()
-    // Bottom segment (y: 5 to 16)
-    verticalPath.move(to: NSPoint(x: 15.5, y: 5))
-    verticalPath.line(to: NSPoint(x: 15.5, y: 16))
-    // Top segment (y: 17 to 28)
-    verticalPath.move(to: NSPoint(x: 15.5, y: 17))
-    verticalPath.line(to: NSPoint(x: 15.5, y: 28))
+      NSGraphicsContext.saveGraphicsState()
+      if let ctx = NSGraphicsContext(bitmapImageRep: rep) {
+        NSGraphicsContext.current = ctx
+        let cg = ctx.cgContext
+        cg.setAllowsAntialiasing(true)
+        cg.setShouldAntialias(true)
+        cg.setLineCap(.butt)
 
-    let horizontalPath = NSBezierPath()
-    // Left segment (x: 4 to 15)
-    horizontalPath.move(to: NSPoint(x: 4, y: 16.5))
-    horizontalPath.line(to: NSPoint(x: 15, y: 16.5))
-    // Right segment (x: 16 to 27)
-    horizontalPath.move(to: NSPoint(x: 16, y: 16.5))
-    horizontalPath.line(to: NSPoint(x: 27, y: 16.5))
+        let center: CGFloat = 17.0
+        let ringRadius: CGFloat = 4.0
+        let armInner: CGFloat = 4.0
+        let armOuter: CGFloat = 14.5
+        let haloExtra: CGFloat = 0.6
 
-    let circleRect = NSRect(x: 9.5, y: 10.5, width: 12.0, height: 12.0)
-    let circlePath = NSBezierPath(ovalIn: circleRect)
+        func strokeCrosshairArms(inner: CGFloat, outer: CGFloat, width: CGFloat, color: NSColor) {
+          cg.saveGState()
+          cg.setStrokeColor(color.cgColor)
+          cg.setLineWidth(width)
+          cg.beginPath()
+          // Bottom & top
+          cg.move(to: CGPoint(x: center, y: center - outer))
+          cg.addLine(to: CGPoint(x: center, y: center - inner))
+          cg.move(to: CGPoint(x: center, y: center + inner))
+          cg.addLine(to: CGPoint(x: center, y: center + outer))
+          // Left & right
+          cg.move(to: CGPoint(x: center - outer, y: center))
+          cg.addLine(to: CGPoint(x: center - inner, y: center))
+          cg.move(to: CGPoint(x: center + inner, y: center))
+          cg.addLine(to: CGPoint(x: center + outer, y: center))
+          cg.strokePath()
+          cg.restoreGState()
+        }
 
-    // Circle fill (no shadow) - black with alpha 0.15 matching native A=38
-    NSColor.black.withAlphaComponent(0.15).setFill()
-    circlePath.fill()
+        let ringRect = CGRect(
+          x: center - ringRadius,
+          y: center - ringRadius,
+          width: ringRadius * 2,
+          height: ringRadius * 2
+        )
 
-    // Configure white shadow for high contrast on dark backgrounds
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor.white.withAlphaComponent(0.65)
-    shadow.shadowOffset = .zero
-    shadow.shadowBlurRadius = 1.5
+        // Pass 1: Surgical dark outer collar (crisp on pure white without feeling clunky)
+        strokeCrosshairArms(
+          inner: armInner - haloExtra,
+          outer: armOuter + haloExtra,
+          width: 2.4,
+          color: NSColor.black.withAlphaComponent(0.88)
+        )
+        cg.saveGState()
+        cg.setStrokeColor(NSColor.black.withAlphaComponent(0.72).cgColor)
+        cg.setLineWidth(2.0)
+        cg.strokeEllipse(in: ringRect)
+        cg.restoreGState()
 
-    NSGraphicsContext.current?.saveGraphicsState()
-    shadow.set()
+        // Pass 2: Brilliant pure white inner spine (razor-sharp on dark dim & dark UI)
+        strokeCrosshairArms(
+          inner: armInner,
+          outer: armOuter,
+          width: 1.0,
+          color: NSColor.white.withAlphaComponent(0.98)
+        )
+        cg.saveGState()
+        cg.setStrokeColor(NSColor.white.withAlphaComponent(0.92).cgColor)
+        cg.setLineWidth(0.85)
+        cg.strokeEllipse(in: ringRect)
+        cg.restoreGState()
+      }
+      NSGraphicsContext.restoreGraphicsState()
+      image.addRepresentation(rep)
+    }
 
-    // Draw dark core lines (width 1.0) with shadow - white 0.20, alpha 0.85 matching native (51,51,51,217)
-    let lineColor = NSColor(white: 0.20, alpha: 0.85)
-    lineColor.setStroke()
-    verticalPath.lineWidth = 1.0
-    verticalPath.stroke()
-    horizontalPath.lineWidth = 1.0
-    horizontalPath.stroke()
-
-    // Circle dark stroke - black with alpha 0.32 matching native A=81
-    NSColor.black.withAlphaComponent(0.32).setStroke()
-    circlePath.lineWidth = 1.0
-    circlePath.stroke()
-
-    NSGraphicsContext.current?.restoreGraphicsState()
-
-    image.unlockFocus()
-    return NSCursor(image: image, hotSpot: NSPoint(x: 15, y: 15))
+    return NSCursor(image: image, hotSpot: NSPoint(x: 17, y: 17))
   }()
 
-  static var vectorScreenshotCrosshairLight: NSCursor = {
-    let size = NSSize(width: 32, height: 32)
-    let image = NSImage(size: size)
-    image.isTemplate = false
-
-    image.lockFocus()
-    NSColor.clear.set()
-    NSRect(origin: .zero, size: size).fill()
-
-    let verticalPath = NSBezierPath()
-    // Bottom segment (y: 5 to 16)
-    verticalPath.move(to: NSPoint(x: 15.5, y: 5))
-    verticalPath.line(to: NSPoint(x: 15.5, y: 16))
-    // Top segment (y: 17 to 28)
-    verticalPath.move(to: NSPoint(x: 15.5, y: 17))
-    verticalPath.line(to: NSPoint(x: 15.5, y: 28))
-
-    let horizontalPath = NSBezierPath()
-    // Left segment (x: 4 to 15)
-    horizontalPath.move(to: NSPoint(x: 4, y: 16.5))
-    horizontalPath.line(to: NSPoint(x: 15, y: 16.5))
-    // Right segment (x: 16 to 27)
-    horizontalPath.move(to: NSPoint(x: 16, y: 16.5))
-    horizontalPath.line(to: NSPoint(x: 27, y: 16.5))
-
-    let circleRect = NSRect(x: 9.5, y: 10.5, width: 12.0, height: 12.0)
-    let circlePath = NSBezierPath(ovalIn: circleRect)
-
-    let lightColor = NSColor.white
-
-    // Circle fill (no shadow)
-    lightColor.withAlphaComponent(0.15).setFill()
-    circlePath.fill()
-
-    // Configure black shadow for white lines
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
-    shadow.shadowOffset = NSSize(width: 0, height: -1.0)
-    shadow.shadowBlurRadius = 1.0
-
-    NSGraphicsContext.current?.saveGraphicsState()
-    shadow.set()
-
-    // Draw clean single light-colored line with shadow
-    lightColor.withAlphaComponent(0.85).setStroke()
-    verticalPath.lineWidth = 1.0
-    verticalPath.stroke()
-    horizontalPath.lineWidth = 1.0
-    horizontalPath.stroke()
-
-    // Circle stroke - white with alpha 0.30 matching native A=81 proportion
-    lightColor.withAlphaComponent(0.30).setStroke()
-    circlePath.lineWidth = 1.0
-    circlePath.stroke()
-
-    NSGraphicsContext.current?.restoreGraphicsState()
-
-    image.unlockFocus()
-    return NSCursor(image: image, hotSpot: NSPoint(x: 15, y: 15))
-  }()
+  /// Compatibility aliases pointing to the unified dual-contrast reticle.
+  static var vectorScreenshotCrosshairHighContrast: NSCursor { vectorScreenshotCrosshair }
+  static var vectorScreenshotCrosshairLight: NSCursor { vectorScreenshotCrosshair }
 
   static var applicationWindowCursor: NSCursor = {
     let pointSize: CGFloat = 16

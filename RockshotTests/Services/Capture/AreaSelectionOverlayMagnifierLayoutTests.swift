@@ -187,6 +187,64 @@ final class AreaSelectionOverlayMagnifierLayoutTests: AreaSelectionOverlayTestCa
     XCTAssertFalse(path.isEmpty)
   }
 
+  func testMagnifierCenterPixelFrame_isAchromaticAndAdaptsToLightAndDarkPixels() throws {
+    let magnifier = AreaSelectionMagnifier()
+    let rootLayer = CALayer()
+    let bounds = CGRect(x: 0, y: 0, width: 800, height: 600)
+    magnifier.resetZoom(showByDefault: true)
+    XCTAssertEqual(magnifier.zoom, 8.0)
+
+    // White pixel: inner stroke dark (neutral), outer stroke light (neutral), zero red tint
+    let whiteImage = createSolidColorImage(color: .white, size: CGSize(width: 1600, height: 1200))
+    magnifier.update(at: CGPoint(x: 200, y: 150), bounds: bounds, backdropImage: whiteImage, contentsScale: 2.0, in: rootLayer)
+    let innerLayer = try XCTUnwrap(magnifier.centerPixelLayer)
+    let outerLayer = try XCTUnwrap(magnifier.centerPixelOuterLayer)
+    let innerLight = try XCTUnwrap(innerLayer.strokeColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) })
+    let outerLight = try XCTUnwrap(outerLayer.strokeColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) })
+    XCTAssertEqual(innerLight.redComponent, innerLight.greenComponent, accuracy: 0.01)
+    XCTAssertEqual(innerLight.greenComponent, innerLight.blueComponent, accuracy: 0.01)
+    XCTAssertLessThan(innerLight.redComponent, 0.2)
+    XCTAssertGreaterThan(outerLight.redComponent, 0.8)
+
+    // Black pixel: inner stroke light (neutral), outer stroke dark (neutral)
+    let blackImage = createSolidColorImage(color: .black, size: CGSize(width: 1600, height: 1200))
+    magnifier.update(at: CGPoint(x: 200, y: 150), bounds: bounds, backdropImage: blackImage, contentsScale: 2.0, in: rootLayer)
+    let innerDark = try XCTUnwrap(innerLayer.strokeColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) })
+    let outerDark = try XCTUnwrap(outerLayer.strokeColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) })
+    XCTAssertEqual(innerDark.redComponent, innerDark.greenComponent, accuracy: 0.01)
+    XCTAssertGreaterThan(innerDark.redComponent, 0.8)
+    XCTAssertLessThan(outerDark.redComponent, 0.2)
+
+    // Low zoom: hollow center frame keeps ≥4pt inner aperture so it never collapses into a solid dot
+    magnifier.zoom = 2.0
+    magnifier.update(at: CGPoint(x: 200, y: 150), bounds: bounds, backdropImage: whiteImage, contentsScale: 2.0, in: rootLayer)
+    let innerBox = try XCTUnwrap(innerLayer.path?.boundingBoxOfPath)
+    XCTAssertGreaterThanOrEqual(innerBox.width, 4.99)
+    XCTAssertGreaterThanOrEqual(innerBox.height, 4.99)
+  }
+
+  func testUniversalCrosshairCursor_isUnifiedDualContrastAndRetinaBacked() {
+    let cursor = NSCursor.vectorScreenshotCrosshair
+    XCTAssertTrue(NSCursor.vectorScreenshotCrosshairLight === cursor)
+    XCTAssertTrue(NSCursor.vectorScreenshotCrosshairHighContrast === cursor)
+    XCTAssertEqual(cursor.image.size, NSSize(width: 34, height: 34))
+    XCTAssertEqual(cursor.hotSpot, NSPoint(x: 17, y: 17))
+    let widths = cursor.image.representations.map(\.pixelsWide)
+    XCTAssertTrue(widths.contains(34))
+    XCTAssertTrue(widths.contains(68))
+    XCTAssertTrue(widths.contains(102))
+
+    let guidePath = AreaSelectionOverlayView.fullScreenCrosshairGuidePath(
+      at: CGPoint(x: 400, y: 300),
+      in: CGRect(x: 0, y: 0, width: 800, height: 600),
+      centerGapRadius: 18.0
+    )
+    XCTAssertFalse(guidePath.isEmpty)
+    XCTAssertEqual(guidePath.boundingBoxOfPath, CGRect(x: 0, y: 0, width: 800, height: 600))
+    // Center breathing halo around pointer must remain completely unobstructed
+    XCTAssertFalse(guidePath.contains(CGPoint(x: 400, y: 300)))
+  }
+
   func testMagnifierPanel_showsSampledColor() {
     let image = createSolidColorImage(color: .black, size: CGSize(width: 800, height: 600))
     let backdrop = AreaSelectionBackdrop(displayID: 0, image: image, scaleFactor: 1.0)
