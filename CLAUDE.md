@@ -9,7 +9,7 @@ Swift 6 + SwiftUI + AppKit + ScreenCaptureKit + Vision + GRDB(SQLite) + Sparkle 
 Swift 模块名 Rockshot，测试 target RockshotTests。
 命令行: cfshot（内嵌 Contents/Helpers/cfshot，链到 ~/.local/bin/cfshot；Debug 为 cfshot-debug）。
 URL scheme: cfshot://。路径截图: cfshot://path/area、cfshot://path/full（Services/PathShot/PathShotService.swift）。
-内置自动化「路径截图」（AutomationPreset.pathShot）：⌃⌥⇧A 框选 → 存 ~/Pictures/截图/{datetime}.png → 复制 {saved.path} → 通知。
+内置自动化「路径截图」（AutomationPreset.pathShot）：⌥⇧A 框选 → 存 ~/Pictures/截图/{datetime}.png → 复制 {saved.path} → 通知。
 全局快捷键默认全部留空（KeyboardShortcutManager.occamOptionalGlobalKinds = 全部）。
 自动更新关闭：Info.plist 没有 SUFeedURL / SUPublicEDKey，UpdaterManager 不启动 Sparkle。合并上游后必须核对这一条。
 数据目录、配置文件仍沿用上游路径: ~/Library/Application Support/Rockshot，~/.config/rockshot/config.toml。

@@ -3,7 +3,7 @@
 //  Rockshot（成峰截图）
 //
 //  路径截图：截图存成文件，剪贴板里只放路径文字，方便贴给终端里的 Agent。
-//  - 框选：内置自动化「路径截图」（AutomationPreset.pathShot），默认快捷键 ⌃⌥⇧A，
+//  - 框选：内置自动化「路径截图」（AutomationPreset.pathShot），默认快捷键 ⌥⇧A，
 //    也在菜单栏 ▸ 自动化 里。URL：cfshot://path/area
 //  - 不出声截主屏：cfshot://path/full（给 Agent、脚本用）。走 HeadlessCaptureService：
 //    没有选区、没有快门声、不弹预览、不进历史。
@@ -22,10 +22,10 @@ enum PathShotService {
       .appendingPathComponent("截图", isDirectory: true)
   }
 
-  /// ⌃⌥⇧A。原「路径截图」占着 ⌥⇧A，用户试过说好再挪过来。
+  /// ⌥⇧A，和原「路径截图」应用同一个键；两个应用别同时开。
   static let defaultHotkey = ShortcutConfig(
     keyCode: UInt32(kVK_ANSI_A),
-    modifiers: UInt32(controlKey | optionKey | shiftKey)
+    modifiers: UInt32(optionKey | shiftKey)
   )
 
   /// 年-月-日_时-分-秒（CaptureOutputNaming 的 {datetime}）。
